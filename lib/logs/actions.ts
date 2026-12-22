@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isSignedIn } from "@/lib/auth/session";
 import { EVERYONE_MIN_RATINGS, LOG_PICK_COUNT, SEARCH_MAX_CHARS } from "@/lib/config";
 import { isLiveSite } from "@/lib/env";
+import { filmQuerySchema } from "@/lib/films/query";
 import { getFilm, listFilms } from "@/lib/films/source";
 import { canPublish } from "@/lib/reviews";
 import { logSchema, toPickedFilm, type PickedFilm } from "./log";
@@ -15,7 +16,7 @@ export async function findFilmsToLog(search: unknown): Promise<PickedFilm[]> {
   const q = searchSchema.safeParse(search);
   if (!q.success || !(await isSignedIn())) return [];
 
-  const { films } = await listFilms({ q: q.data, sort: "title", genre: "", page: 1 });
+  const { films } = await listFilms(filmQuerySchema.parse({ q: q.data, sort: "title" }));
   return films.slice(0, LOG_PICK_COUNT).map(toPickedFilm);
 }
 

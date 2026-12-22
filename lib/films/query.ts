@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { FILMS_PAGE_SIZE, SEARCH_MAX_CHARS } from "@/lib/config";
+import {
+  FILM_PLACE_MAX_CHARS,
+  FILMS_PAGE_SIZE,
+  RUNTIME_LONG_OVER_MINUTES,
+  RUNTIME_SHORT_UNDER_MINUTES,
+  SEARCH_MAX_CHARS,
+} from "@/lib/config";
 import type { Film } from "./types";
 
 export const SORTS = [
@@ -7,6 +13,15 @@ export const SORTS = [
   { value: "newest", label: "Newest" },
   { value: "title", label: "Title, A to Z" },
 ] as const;
+
+/** The three runtime ranges a person can filter by: short, feature length, and long. */
+export const RUNTIME_RANGES = [
+  { value: "short", label: `Under ${RUNTIME_SHORT_UNDER_MINUTES} min` },
+  { value: "feature", label: `${RUNTIME_SHORT_UNDER_MINUTES} to ${RUNTIME_LONG_OVER_MINUTES} min` },
+  { value: "long", label: `Over ${RUNTIME_LONG_OVER_MINUTES} min` },
+] as const;
+
+export type RuntimeRange = (typeof RUNTIME_RANGES)[number]["value"];
 
 /**
  * What the Films page reads from its address: /films?q=tide&sort=newest&genre=Drama&page=2
@@ -16,6 +31,10 @@ export const filmQuerySchema = z.object({
   q: z.string().trim().max(SEARCH_MAX_CHARS).catch(""),
   sort: z.enum(["everyone", "newest", "title"]).catch("everyone"),
   genre: z.string().trim().max(40).catch(""),
+  country: z.string().trim().max(FILM_PLACE_MAX_CHARS).catch(""),
+  language: z.string().trim().max(FILM_PLACE_MAX_CHARS).catch(""),
+  /** One of the RUNTIME_RANGES, or "" for any runtime. */
+  runtime: z.enum(["", "short", "feature", "long"]).catch(""),
   page: z.coerce.number().int().min(1).max(1000).catch(1),
 });
 
@@ -34,6 +53,10 @@ export function queryFilms(all: Film[], query: FilmQuery): FilmResults {
 
   const matching = all.filter((film) => {
     if (query.genre && film.genre !== query.genre) return false;
+    // A film without details has no country or language, so it only shows when those filters are off.
+    if (query.country && !film.details?.countries.includes(query.country)) return false;
+    if (query.language && film.details?.language !== query.language) return false;
+    if (query.runtime && runtimeRangeOf(film.runtime) !== query.runtime) return false;
     return `${film.title} ${film.director}`.toLowerCase().includes(search);
   });
 
@@ -52,6 +75,40 @@ export function genresOf(films: Film[]): string[] {
   return [...new Set(films.map((film) => film.genre))].sort();
 }
 
+/** True when the query narrows the films in any way. Sort and page only change what order and how many. */
+export function isFiltered(query: FilmQuery): boolean {
+  return [query.q, query.genre, query.country, query.language, query.runtime].some((value) => value !== "");
+}
+
+/**
+ * Which range a runtime in minutes falls in. The limits themselves are feature length:
+ * with limits of 90 and 150, 89 is short, 90 and 150 are feature, and 151 is long.
+ * A film with no known runtime (0) is in no range.
+ */
+export function runtimeRangeOf(minutes: number): RuntimeRange | "" {
+  if (!(minutes > 0)) return "";
+  if (minutes < RUNTIME_SHORT_UNDER_MINUTES) return "short";
+  if (minutes > RUNTIME_LONG_OVER_MINUTES) return "long";
+  return "feature";
+}
+
+/** Every country that produced one of these films, in alphabetical order, each once. */
+export function countriesOf(films: Film[]): string[] {
+  return [...new Set(films.flatMap((film) => film.details?.countries ?? []))].sort();
+}
+
+/** Every language these films were made in, in alphabetical order, each once. Unknown ("") is left out. */
+export function languagesOf(films: Film[]): string[] {
+  const languages = films.map((film) => film.details?.language ?? "").filter((language) => language !== "");
+  return [...new Set(languages)].sort();
+}
+
+/** The runtime ranges that have at least one of these films, shortest first. */
+export function runtimeRangesOf(films: Film[]): RuntimeRange[] {
+  const found = new Set(films.map((film) => runtimeRangeOf(film.runtime)));
+  return RUNTIME_RANGES.map((range) => range.value).filter((value) => found.has(value));
+}
+
 /**
  * The Films page address for a query: { q: "tide", sort: "newest" } becomes /films?q=tide&sort=newest
  * Defaults are left out, so the plain page is just /films.
@@ -61,6 +118,9 @@ export function filmsAddress(query: Partial<FilmQuery>): string {
   if (query.q) params.set("q", query.q);
   if (query.sort && query.sort !== "everyone") params.set("sort", query.sort);
   if (query.genre) params.set("genre", query.genre);
+  if (query.country) params.set("country", query.country);
+  if (query.language) params.set("language", query.language);
+  if (query.runtime) params.set("runtime", query.runtime);
   if (query.page && query.page > 1) params.set("page", String(query.page));
   const text = params.toString();
   return text ? `/films?${text}` : "/films";

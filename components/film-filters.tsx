@@ -2,11 +2,14 @@
 
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import type { Route } from "next";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useTransition, type ReactNode } from "react";
+import { buttonClass } from "@/components/button";
 import { Select, TextInput } from "@/components/field";
 import { SEARCH_MAX_CHARS } from "@/lib/config";
-import { filmQuerySchema, filmsAddress, SORTS, type FilmQuery } from "@/lib/films/query";
+import { filmQuerySchema, filmsAddress, RUNTIME_RANGES, SORTS, type FilmQuery } from "@/lib/films/query";
+import type { FilmChoices } from "@/lib/films/source";
 
 // How long to wait after the last keystroke before searching, in milliseconds.
 const TYPING_PAUSE = 250;
@@ -14,17 +17,30 @@ const TYPING_PAUSE = 250;
 type FilmFiltersProps = {
   /** What the page is showing now, read from its address. */
   query: FilmQuery;
-  genres: string[];
+  /** What each filter can offer. A filter with nothing to offer is left out. */
+  choices: FilmChoices;
   /** The results. They dim while the next results load. */
   children: ReactNode;
 };
 
+// The fields that narrow the films. "Clear filters" empties these and leaves the sort alone.
+const FILTER_FIELDS = ["q", "genre", "country", "language", "runtime"] as const;
+
+type ClearFiltersAction = {
+  /** The page with no filters, in the same order as now. */
+  address: string;
+  /** Empties the filter fields, which would otherwise keep showing the old choices. */
+  emptyFields: () => void;
+};
+
+const ClearFiltersContext = createContext<ClearFiltersAction | null>(null);
+
 /**
- * The search box, sort, and genre choices on the Films page.
+ * The search box, sort, and filter choices on the Films page.
  * Every change goes into the address, so a search can be shared or reloaded.
  * Without JavaScript it is a plain form: type, press Enter, and it still works.
  */
-export function FilmFilters({ query, genres, children }: FilmFiltersProps) {
+export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -45,8 +61,18 @@ export function FilmFilters({ query, genres, children }: FilmFiltersProps) {
     typingTimer.current = setTimeout(showResults, TYPING_PAUSE);
   }
 
+  function emptyFields() {
+    clearTimeout(typingTimer.current);
+    for (const name of FILTER_FIELDS) {
+      const field = form.current?.elements.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.value = "";
+    }
+  }
+
+  const runtimes = RUNTIME_RANGES.filter((range) => choices.runtimes.includes(range.value));
+
   return (
-    <>
+    <ClearFiltersContext value={{ address: filmsAddress({ sort: query.sort }), emptyFields }}>
       <form
         ref={form}
         action="/films"
@@ -97,15 +123,88 @@ export function FilmFilters({ query, genres, children }: FilmFiltersProps) {
           onChange={showResults}
         >
           <option value="">All genres</option>
-          {genres.map((genre) => (
+          {choices.genres.map((genre) => (
             <option key={genre}>{genre}</option>
           ))}
         </Select>
+
+        {choices.countries.length > 0 && (
+          <Select
+            name="country"
+            aria-label="Country"
+            defaultValue={query.country}
+            // A little wider than the others, because country names run long.
+            className="flex-[1_1_175px]"
+            onChange={showResults}
+          >
+            <option value="">All countries</option>
+            {choices.countries.map((country) => (
+              <option key={country}>{country}</option>
+            ))}
+          </Select>
+        )}
+
+        {choices.languages.length > 0 && (
+          <Select
+            name="language"
+            aria-label="Original language"
+            defaultValue={query.language}
+            className="flex-[1_1_150px]"
+            onChange={showResults}
+          >
+            <option value="">All languages</option>
+            {choices.languages.map((language) => (
+              <option key={language}>{language}</option>
+            ))}
+          </Select>
+        )}
+
+        {runtimes.length > 0 && (
+          <Select
+            name="runtime"
+            aria-label="Runtime"
+            defaultValue={query.runtime}
+            className="flex-[1_1_150px]"
+            onChange={showResults}
+          >
+            <option value="">Any runtime</option>
+            {runtimes.map((range) => (
+              <option key={range.value} value={range.value}>
+                {range.label}
+              </option>
+            ))}
+          </Select>
+        )}
       </form>
 
       <div aria-busy={loading} className={`transition-opacity duration-150 ease-out ${loading ? "opacity-50" : ""}`}>
         {children}
       </div>
-    </>
+    </ClearFiltersContext>
+  );
+}
+
+/**
+ * A link back to every film, keeping the sort. It only works inside FilmFilters.
+ * "text" is the quiet one beside the count, and "button" is the one shown when nothing matches.
+ */
+export function ClearFilters({ look }: { look: "text" | "button" }) {
+  const action = useContext(ClearFiltersContext);
+  if (!action) return null;
+
+  return (
+    <Link
+      href={action.address as Route}
+      replace
+      scroll={false}
+      onClick={action.emptyFields}
+      className={
+        look === "button"
+          ? buttonClass("quiet")
+          : "text-sm text-soft underline underline-offset-4 transition-colors duration-150 ease-out hover:text-ink"
+      }
+    >
+      Clear filters
+    </Link>
   );
 }

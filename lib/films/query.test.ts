@@ -1,20 +1,90 @@
 import { describe, expect, it } from "vitest";
-import { FILMS_PAGE_SIZE } from "@/lib/config";
+import {
+  FILM_PLACE_MAX_CHARS,
+  FILMS_PAGE_SIZE,
+  RUNTIME_LONG_OVER_MINUTES,
+  RUNTIME_SHORT_UNDER_MINUTES,
+} from "@/lib/config";
 import { demoFilms } from "@/lib/demo/films";
-import { filmQuerySchema, filmsAddress, genresOf, queryFilms } from "./query";
-import type { Film } from "./types";
+import {
+  countriesOf,
+  filmQuerySchema,
+  filmsAddress,
+  genresOf,
+  isFiltered,
+  languagesOf,
+  queryFilms,
+  runtimeRangeOf,
+  runtimeRangesOf,
+} from "./query";
+import type { Film, FilmDetails } from "./types";
 
 const defaults = filmQuerySchema.parse({});
 const titles = (films: Film[]) => films.map((film) => film.title);
 
+const noDetails: FilmDetails = {
+  cinematography: [],
+  editing: [],
+  music: [],
+  writing: [],
+  cast: [],
+  countries: [],
+  language: "",
+  originalTitle: "",
+};
+
+/** A made-up film for the filter tests. Without countries and a language it has no details, like a demo film. */
+function film(title: string, runtime: number, countries?: string[], language = ""): Film {
+  const details = countries ? { ...noDetails, countries, language } : undefined;
+  return { ...demoFilms[0], id: title, title, runtime, details };
+}
+
+const placed = [
+  film("Salt Road", 84, ["France", "Belgium"], "French"),
+  film("Paper Lanterns", 121, ["Japan"], "Japanese"),
+  film("The Long Field", 192, ["France"], "French"),
+  film("Night Ferry", 101, ["Japan", "France"], "Japanese"),
+  film("Unplaced", 110, [], ""),
+  film("Demo Only", 95),
+];
+
 describe("filmQuerySchema", () => {
   it("falls back to defaults when nothing is given", () => {
-    expect(defaults).toEqual({ q: "", sort: "everyone", genre: "", page: 1 });
+    expect(defaults).toEqual({
+      q: "",
+      sort: "everyone",
+      genre: "",
+      country: "",
+      language: "",
+      runtime: "",
+      page: 1,
+    });
   });
 
   it("falls back to defaults for bad values instead of failing", () => {
-    const query = filmQuerySchema.parse({ sort: "sideways", page: "-3", q: ["a", "b"] });
-    expect(query).toEqual({ q: "", sort: "everyone", genre: "", page: 1 });
+    const query = filmQuerySchema.parse({
+      sort: "sideways",
+      page: "-3",
+      q: ["a", "b"],
+      country: ["France", "Japan"],
+      language: "x".repeat(FILM_PLACE_MAX_CHARS + 1),
+      runtime: "endless",
+    });
+    expect(query).toEqual(defaults);
+  });
+
+  it("reads a country, a language, and a runtime range", () => {
+    const query = filmQuerySchema.parse({ country: " France ", language: "French", runtime: "long" });
+    expect(query).toMatchObject({ country: "France", language: "French", runtime: "long" });
+  });
+
+  it("takes each runtime range and nothing else", () => {
+    for (const runtime of ["short", "feature", "long", ""]) {
+      expect(filmQuerySchema.parse({ runtime }).runtime).toBe(runtime);
+    }
+    for (const runtime of ["Short", "90", 90, null, ["long"]]) {
+      expect(filmQuerySchema.parse({ runtime }).runtime).toBe("");
+    }
   });
 
   it("reads the page number from text", () => {
@@ -66,6 +136,120 @@ describe("queryFilms", () => {
   });
 });
 
+describe("queryFilms with country, language, and runtime", () => {
+  const found = (query: Partial<typeof defaults>) =>
+    titles(queryFilms(placed, { ...defaults, sort: "title", ...query }).films);
+
+  it("shows every film, with or without details, when no filter is set", () => {
+    expect(found({})).toHaveLength(placed.length);
+  });
+
+  it("filters by country, matching any of a film's countries", () => {
+    expect(found({ country: "France" })).toEqual(["Night Ferry", "Salt Road", "The Long Field"]);
+    expect(found({ country: "Belgium" })).toEqual(["Salt Road"]);
+  });
+
+  it("filters by language", () => {
+    expect(found({ language: "Japanese" })).toEqual(["Night Ferry", "Paper Lanterns"]);
+  });
+
+  it("filters by runtime, for films with and without details", () => {
+    expect(found({ runtime: "short" })).toEqual(["Salt Road"]);
+    expect(found({ runtime: "feature" })).toEqual(["Demo Only", "Night Ferry", "Paper Lanterns", "Unplaced"]);
+    expect(found({ runtime: "long" })).toEqual(["The Long Field"]);
+  });
+
+  it("leaves out films without details when a country or language is set", () => {
+    expect(found({ country: "Japan" })).not.toContain("Demo Only");
+    expect(found({ language: "French" })).not.toContain("Demo Only");
+    expect(found({ language: "French" })).not.toContain("Unplaced");
+  });
+
+  it("needs a film to pass every filter that is set", () => {
+    expect(found({ country: "France", language: "Japanese" })).toEqual(["Night Ferry"]);
+    expect(found({ country: "France", runtime: "long" })).toEqual(["The Long Field"]);
+    expect(found({ country: "France", language: "French", runtime: "short" })).toEqual(["Salt Road"]);
+    expect(found({ country: "Japan", language: "French" })).toEqual([]);
+  });
+
+  it("works together with search", () => {
+    expect(found({ q: "ferry", country: "Japan" })).toEqual(["Night Ferry"]);
+    expect(found({ q: "ferry", runtime: "long" })).toEqual([]);
+  });
+
+  it("matches nothing for a country or language no film has", () => {
+    expect(found({ country: "Atlantis" })).toEqual([]);
+    expect(found({ language: "Klingon" })).toEqual([]);
+  });
+});
+
+describe("runtimeRangeOf", () => {
+  it("counts the limits themselves as feature length", () => {
+    expect(runtimeRangeOf(RUNTIME_SHORT_UNDER_MINUTES - 1)).toBe("short");
+    expect(runtimeRangeOf(RUNTIME_SHORT_UNDER_MINUTES)).toBe("feature");
+    expect(runtimeRangeOf(RUNTIME_LONG_OVER_MINUTES)).toBe("feature");
+    expect(runtimeRangeOf(RUNTIME_LONG_OVER_MINUTES + 1)).toBe("long");
+  });
+
+  it("puts a film with no known runtime in no range", () => {
+    expect(runtimeRangeOf(0)).toBe("");
+    expect(runtimeRangeOf(Number.NaN)).toBe("");
+  });
+
+  it("filters films exactly at the limits as feature length", () => {
+    const edges = [
+      film("Just under", RUNTIME_SHORT_UNDER_MINUTES - 1),
+      film("Lower limit", RUNTIME_SHORT_UNDER_MINUTES),
+      film("Upper limit", RUNTIME_LONG_OVER_MINUTES),
+      film("Just over", RUNTIME_LONG_OVER_MINUTES + 1),
+      film("Unknown", 0),
+    ];
+    const found = (runtime: "short" | "feature" | "long") =>
+      titles(queryFilms(edges, { ...defaults, sort: "title", runtime }).films);
+    expect(found("short")).toEqual(["Just under"]);
+    expect(found("feature")).toEqual(["Lower limit", "Upper limit"]);
+    expect(found("long")).toEqual(["Just over"]);
+  });
+});
+
+describe("countriesOf and languagesOf", () => {
+  it("lists each country once, in alphabetical order", () => {
+    expect(countriesOf(placed)).toEqual(["Belgium", "France", "Japan"]);
+  });
+
+  it("lists each language once, in alphabetical order, without the unknown one", () => {
+    expect(languagesOf(placed)).toEqual(["French", "Japanese"]);
+  });
+
+  it("is empty when no film has details", () => {
+    expect(countriesOf(demoFilms)).toEqual([]);
+    expect(languagesOf(demoFilms)).toEqual([]);
+  });
+});
+
+describe("runtimeRangesOf", () => {
+  it("lists only the ranges that have a film, shortest first", () => {
+    expect(runtimeRangesOf(placed)).toEqual(["short", "feature", "long"]);
+    expect(runtimeRangesOf([film("Long", 200), film("Middling", 100)])).toEqual(["feature", "long"]);
+    expect(runtimeRangesOf([film("Unknown", 0)])).toEqual([]);
+  });
+});
+
+describe("isFiltered", () => {
+  it("is false for the plain page, whatever the sort or page", () => {
+    expect(isFiltered(defaults)).toBe(false);
+    expect(isFiltered({ ...defaults, sort: "newest", page: 2 })).toBe(false);
+  });
+
+  it("is true when a search or any filter is set", () => {
+    expect(isFiltered({ ...defaults, q: "tide" })).toBe(true);
+    expect(isFiltered({ ...defaults, genre: "Drama" })).toBe(true);
+    expect(isFiltered({ ...defaults, country: "France" })).toBe(true);
+    expect(isFiltered({ ...defaults, language: "French" })).toBe(true);
+    expect(isFiltered({ ...defaults, runtime: "short" })).toBe(true);
+  });
+});
+
 describe("genresOf", () => {
   it("lists each genre once, in alphabetical order", () => {
     expect(genresOf(demoFilms)).toEqual(["Comedy", "Coming of age", "Drama", "Horror", "Romance", "Sci-fi", "Thriller"]);
@@ -80,10 +264,21 @@ describe("filmsAddress", () => {
   it("keeps only what differs from the defaults", () => {
     expect(filmsAddress({ ...defaults, q: "low tide", sort: "newest" })).toBe("/films?q=low+tide&sort=newest");
     expect(filmsAddress({ ...defaults, genre: "Drama", page: 2 })).toBe("/films?genre=Drama&page=2");
+    expect(filmsAddress({ ...defaults, country: "South Korea", language: "Korean", runtime: "long" })).toBe(
+      "/films?country=South+Korea&language=Korean&runtime=long",
+    );
   });
 
   it("reads back to the same query", () => {
-    const query = { q: "a & b", sort: "title", genre: "Sci-fi", page: 3 } as const;
+    const query = {
+      q: "a & b",
+      sort: "title",
+      genre: "Sci-fi",
+      country: "Côte d’Ivoire",
+      language: "French",
+      runtime: "feature",
+      page: 3,
+    } as const;
     const params = new URL(filmsAddress(query), "http://x").searchParams;
     expect(filmQuerySchema.parse(Object.fromEntries(params))).toEqual(query);
   });

@@ -44,6 +44,16 @@ export const FILMS_PAGE_SIZE = 24;
 /** The longest search a person can type on the Films page. */
 export const SEARCH_MAX_CHARS = 100;
 
+/** The longest country or language name the Films page accepts in its address. */
+export const FILM_PLACE_MAX_CHARS = 60;
+
+/**
+ * The runtime filter on the Films page sorts films into three ranges by these two limits, in minutes.
+ * Short is under the first, long is over the second, and feature length is everything from one to the other.
+ */
+export const RUNTIME_SHORT_UNDER_MINUTES = 90;
+export const RUNTIME_LONG_OVER_MINUTES = 150;
+
 /** A rating this high or higher counts as "loved" on the home page. */
 export const LOVED_MIN_RATING = 4;
 
@@ -55,6 +65,9 @@ export const HOME_REVIEWS_SHOWN = 4;
 
 /** The most reviews one person can have on the home page, so no single account fills it. */
 export const HOME_REVIEWS_PER_PERSON = 2;
+
+/** How many of a person's recent films the People page shows beside their name. */
+export const PEOPLE_RECENT_FILMS = 4;
 
 /** Discussion threads are version two. Everything about them stays hidden while this is false. */
 export const DISCUSSION_ENABLED = false;
