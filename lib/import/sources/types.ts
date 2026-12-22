@@ -1,5 +1,6 @@
 import type { MatchedFilm } from "@/lib/import/match";
-import type { ImportedFilm, ParsedExport } from "@/lib/letterboxd/parse";
+import type { WholeExport } from "@/lib/import/files";
+import type { ImportedFilm } from "@/lib/letterboxd/parse";
 import type { FilmList } from "@/lib/lists/model";
 import type { SavedFilm } from "@/lib/saved/model";
 import type { LogDetails } from "./details";
@@ -23,10 +24,13 @@ export type Extras = { wantToWatch: SavedFilm[]; lists: FilmList[] };
 /** A chosen file, read. Whatever kind it was, the screen shows it the same way. */
 export type ChosenFile = {
   kind: SourceKind;
-  /** The films, in the shape every part of the import already reads. */
-  parsed: Omit<ParsedExport, "films"> & { films: SourceFilm[] };
+  /**
+   * What is in it, in the shape every part of the import already reads. Only a Letterboxd export
+   * has `wanted` and `lists` here, because only its films saved for later and its lists need finding.
+   */
+  whole: Omit<WholeExport, "films"> & { films: SourceFilm[] };
   /** Where the file came from and how it was read, as sentences to show above the numbers. */
   about: string[];
-  /** Only our own download has these. */
+  /** Only our own download has these. They are films we already know, so they need no finding. */
   extras?: Extras;
 };

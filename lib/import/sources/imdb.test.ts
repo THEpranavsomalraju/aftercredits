@@ -35,14 +35,14 @@ describe("readImdbRatings", () => {
   it("reads a film with its id, its year and its rating halved", () => {
     const read = readImdbRatings(file(ORBIT));
     expect(read.kind).toBe("imdb");
-    expect(read.parsed.films).toEqual([{ title: "Orbit", year: 2019, rating: 4, review: null, imdbId: "tt9000001" }]);
-    expect(read.parsed.diary).toEqual([]);
+    expect(read.whole.films).toEqual([{ title: "Orbit", year: 2019, rating: 4, review: null, imdbId: "tt9000001" }]);
+    expect(read.whole.diary).toEqual([]);
     expect(read.about[0]).toMatch(/IMDb/);
   });
 
   it("leaves out what is not a film, and says how many", () => {
     const read = readImdbRatings(file(ORBIT, SERIES));
-    expect(read.parsed.films).toHaveLength(1);
+    expect(read.whole.films).toHaveLength(1);
     expect(read.about[1]).toMatch(/^1 row is a series/);
   });
 
@@ -55,19 +55,19 @@ describe("readImdbRatings", () => {
       ].join("\n"),
     );
     const read = readImdbRatings(old);
-    expect(read.parsed.films).toEqual([{ title: "Low Tide", year: 2001, rating: 0.5, review: null, imdbId: "tt9000003" }]);
+    expect(read.whole.films).toEqual([{ title: "Low Tide", year: 2001, rating: 0.5, review: null, imdbId: "tt9000003" }]);
   });
 
   it("keeps a film with no rating or no usable id, and reads one film once", () => {
     const unrated = "tt9000005,,2026-01-06,Quiet Hours,Quiet Hours,,Movie,,,2020,,,,";
     const noId = "nonsense,7,2026-01-06,Paper Boats,Paper Boats,,Movie,,,2018,,,,";
     const read = readImdbRatings(file(ORBIT, ORBIT, unrated, noId));
-    expect(read.parsed.films.map((film) => [film.title, film.rating, film.imdbId])).toEqual([
+    expect(read.whole.films.map((film) => [film.title, film.rating, film.imdbId])).toEqual([
       ["Orbit", 4, "tt9000001"],
       ["Quiet Hours", null, "tt9000005"],
       ["Paper Boats", 3.5, undefined],
     ]);
-    expect(read.parsed.warnings).toEqual(["1 film has no IMDb id, so it is looked up by its title."]);
+    expect(read.whole.warnings).toEqual(["1 film has no IMDb id, so it is looked up by its title."]);
   });
 
   it("refuses a file with nothing but series", () => {

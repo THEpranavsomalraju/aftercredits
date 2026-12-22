@@ -90,5 +90,5 @@ export function readImdbRatings(table: Table): ChosenFile {
     );
   }
 
-  return { kind: "imdb", parsed: { films: [...films.values()], diary: [], warnings }, about };
+  return { kind: "imdb", whole: { films: [...films.values()], diary: [], warnings, wanted: [], lists: [] }, about };
 }

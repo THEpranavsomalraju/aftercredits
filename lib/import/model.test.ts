@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { IMPORT_KEPT_FILMS_MAX } from "@/lib/config";
 import type { ImportedDiaryEntry, ImportedFilm } from "@/lib/letterboxd/parse";
 import type { MatchedFilm } from "./match";
-import { filmsToKeep, keepFilms, latestImport, parseKept, ratingToShow, undoImport, type FilmToKeep, type KeptFilm } from "./model";
+import { filmsToKeep, keepFilms, latestImport, parseKept, ratingToShow, restoreFilms, undoImport, type FilmToKeep, type KeptFilm } from "./model";
 
 // Every film and review here is made up.
 const NOW = "2026-12-22T10:00:00.000Z";
@@ -78,15 +78,39 @@ describe("keepFilms", () => {
     expect(twice.kept).toBe(once.kept);
   });
 
-  it("adds only the new films from a later export, and leaves the kept ones as they are", () => {
-    const once = keepFilms([], toKeep, "first", NOW);
-    const twice = keepFilms(once.kept, [{ ...orbit, rating: 1 }, pears], "second", LATER);
-    expect(twice).toMatchObject({ added: 1, alreadyKept: 1 });
-    expect(twice.kept.map((kept) => [kept.tmdbId, kept.importId, kept.rating])).toEqual([
-      [1, "first", 4.5],
-      [2, "first", undefined],
-      [3, "second", undefined],
+  it("adds the new films from a later export, and updates the rating, review and watch date that changed", () => {
+    const first: FilmToKeep[] = [{ ...orbit, rating: 4.5, watchedOn: "2025-06-09" }, { ...halogen, rating: 3 }];
+    const once = keepFilms([], first, "first", NOW);
+    const newer: FilmToKeep[] = [
+      { ...orbit, rating: 5, review: { text: "Better the second time.", visibility: "private" }, watchedOn: "2026-11-30" },
+      { ...halogen, rating: 3 },
+      pears,
+    ];
+    const twice = keepFilms(once.kept, newer, "second", LATER);
+
+    expect(twice).toMatchObject({ added: 1, updated: 1, alreadyKept: 1, noRoom: 0 });
+    // An updated film stays under the import that first brought it.
+    expect(twice.kept).toEqual([
+      { ...newer[0], importId: "first", importedAt: NOW },
+      { ...halogen, rating: 3, importId: "first", importedAt: NOW },
+      { ...pears, importId: "second", importedAt: LATER },
     ]);
+    expect(twice.before).toEqual([once.kept[0]]);
+    expect(restoreFilms(twice.kept, twice.before).slice(0, 2)).toEqual(once.kept);
+  });
+
+  it("leaves a kept rating, review and date alone when the newer export has none", () => {
+    const once = keepFilms([], [{ ...orbit, rating: 4.5, review: { text: "Slow.", visibility: "private" }, watchedOn: "2025-06-09" }], "first", NOW);
+    const twice = keepFilms(once.kept, [orbit], "second", LATER);
+    expect(twice).toMatchObject({ added: 0, updated: 0, alreadyKept: 1 });
+    expect(twice.kept).toBe(once.kept);
+  });
+
+  it("updates one part and keeps the others", () => {
+    const once = keepFilms([], [{ ...orbit, rating: 4.5, watchedOn: "2025-06-09" }], "first", NOW);
+    const twice = keepFilms(once.kept, [{ ...orbit, rating: 2 }], "second", LATER);
+    expect(twice.kept[0]).toMatchObject({ rating: 2, watchedOn: "2025-06-09", importId: "first" });
+    expect(twice.updated).toBe(1);
   });
 
   it("does not keep the same film twice from one import", () => {

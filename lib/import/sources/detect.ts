@@ -1,6 +1,6 @@
 import { unzipSync } from "fflate";
 import { APP_NAME, EXPORT_JSON_NAME, IMPORT_MAX_UNZIPPED_BYTES, IMPORT_MAX_ZIP_BYTES } from "@/lib/config";
-import { readExport, type PickedFile } from "@/lib/import/read";
+import { expectedFile, readPickedFiles, readWholeExport, unzipExport, type PickedFile } from "@/lib/import/files";
 import { ImportError } from "@/lib/letterboxd/parse";
 import { readHalationJson } from "./halation";
 import { isImdbTable, readImdbRatings } from "./imdb";
@@ -20,16 +20,13 @@ export const NOT_RECOGNISED = `We could not tell what that file is. Choose an ex
  * What is wrong with a chosen file before it is opened, in words we can show, or null when it is worth
  * opening. It runs before the file is read into memory, so a huge file is turned away without loading it.
  */
-export function problemWithChosenFile(file: PickedFile): string | null {
+export function problemWithChosenFile(file: { size: number }): string | null {
   if (file.size === 0) return "That file is empty. Download it again from where it came from.";
   if (file.size > IMPORT_MAX_ZIP_BYTES) {
     return `That file is over ${IMPORT_MAX_ZIP_BYTES / BYTES_PER_MB} MB. A file of films is much smaller.`;
   }
   return null;
 }
-
-// The files a Letterboxd export is known by. lib/letterboxd/parse.ts reads these same four.
-const LETTERBOXD_FILES = ["watched.csv", "ratings.csv", "diary.csv", "reviews.csv"];
 
 /** Every zip file starts with the letters PK. */
 function isZip(bytes: Uint8Array): boolean {
@@ -94,7 +91,8 @@ export function detectSource(bytes: Uint8Array): SourceKind | null {
   if (isZip(bytes)) {
     const names = namesInZip(bytes);
     if (jsonNameIn(names)) return "halation";
-    if (names.some((name) => LETTERBOXD_FILES.includes(name))) return "letterboxd";
+    // The files a Letterboxd export is known by: see expectedFile in lib/import/files.ts.
+    if (names.some((name) => expectedFile(name) !== null)) return "letterboxd";
     return null;
   }
 
@@ -119,7 +117,7 @@ export function readChosenFile(bytes: Uint8Array): ChosenFile {
   const kind = detectSource(bytes);
   switch (kind) {
     case "letterboxd":
-      return { kind, parsed: readExport(bytes), about: ["This is an export from Letterboxd."] };
+      return fromLetterboxd(readWholeExport(unzipExport(bytes)));
     case "halation":
       return readHalationJson(isZip(bytes) ? textFromZip(bytes, jsonNameIn(namesInZip(bytes)) ?? EXPORT_JSON_NAME) : decodeText(bytes));
     case "imdb":
@@ -129,4 +127,56 @@ export function readChosenFile(bytes: Uint8Array): ChosenFile {
     default:
       throw new ImportError(NOT_RECOGNISED);
   }
+}
+
+/** A Letterboxd export, read the way lib/import/files.ts reads it, as a chosen file. */
+function fromLetterboxd(whole: ChosenFile["whole"]): ChosenFile {
+  return { kind: "letterboxd", whole, about: ["This is an export from Letterboxd."] };
+}
+
+/** How many loose files are opened to see what they are, when none has a name we know. */
+const FILES_TO_LOOK_AT = 5;
+
+/** The last part of a path, in lower case: "My Folder/Ratings.csv" gives "ratings.csv". */
+const baseName = (path: string) => (path.split(/[\\/]/).pop() ?? "").toLowerCase();
+
+async function bytesOf(one: PickedFile): Promise<Uint8Array> {
+  const wrong = problemWithChosenFile(one.file);
+  if (wrong) throw new ImportError(wrong);
+  return new Uint8Array(await one.file.arrayBuffer());
+}
+
+/**
+ * Reads whatever a person chose or dropped, however it arrived: one file, several loose files,
+ * or a folder. This is the one way in for the import screen.
+ *
+ * - A zip is opened and told by what is in it: our own download, or a Letterboxd export.
+ * - Our own JSON file, on its own or in the unzipped folder, is our download.
+ * - Files with the names a Letterboxd export uses are read as that export, loose or in a folder.
+ *   The one exception is a single file whose header says it is from IMDb, because IMDb also
+ *   calls its ratings file ratings.csv.
+ * - Anything else is told by its contents: an IMDb ratings file, or a plain CSV with a title column.
+ *
+ * Throws an ImportError, with a message safe to show, when nothing chosen can be used.
+ */
+export async function readPicked(picked: PickedFile[]): Promise<ChosenFile> {
+  const zip = picked.find((one) => baseName(one.path).endsWith(".zip"));
+  if (zip) return readChosenFile(await bytesOf(zip));
+
+  const ours = picked.find((one) => baseName(one.path) === EXPORT_JSON_NAME);
+  if (ours) return readChosenFile(await bytesOf(ours));
+
+  if (picked.some((one) => expectedFile(one.path) !== null)) {
+    if (picked.length === 1) {
+      const bytes = await bytesOf(picked[0]);
+      if (detectSource(bytes) === "imdb") return readChosenFile(bytes);
+    }
+    return fromLetterboxd(await readPickedFiles(picked));
+  }
+
+  for (const one of picked.slice(0, FILES_TO_LOOK_AT)) {
+    const bytes = await bytesOf(one);
+    if (detectSource(bytes) !== null) return readChosenFile(bytes);
+  }
+  throw new ImportError(NOT_RECOGNISED);
 }

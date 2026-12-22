@@ -22,7 +22,7 @@ const server: Askers = { byTitle: matchImportedFilms, byImdbId: matchImdbFilms }
  * "not found" for the films that needed it, so that what needs no matching can still be kept.
  */
 export async function matchSourceChunk(
-  films: SourceFilm[],
+  films: Pick<SourceFilm, "title" | "year" | "imdbId" | "known">[],
   whenUnavailable: "stop" | "leave-out" = "stop",
   ask: Askers = server,
 ): Promise<MatchChunkResult> {

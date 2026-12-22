@@ -80,6 +80,15 @@ export const IMDB_RATING_SCALE: ImportRatingScale = 10;
  */
 export const IMDB_FILM_TITLE_TYPES: readonly string[] = ["movie", "tvmovie", "short", "tvshort", "video"];
 
+/** The most list files read from one export. Lists past LISTS_MAX do not fit anyway, so this only bounds the reading. */
+export const IMPORT_MAX_LIST_FILES = 200;
+
+/** The most unmatched films kept aside to find later. */
+export const IMPORT_ASIDE_MAX = 1_000;
+
+/** How many imports are remembered so they can be undone. The oldest is forgotten first, and its films stay. */
+export const IMPORT_UNDO_MAX = 20;
+
 /** How many films the Films page shows before "Show more". */
 export const FILMS_PAGE_SIZE = 24;
 

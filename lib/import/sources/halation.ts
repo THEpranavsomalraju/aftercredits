@@ -163,8 +163,6 @@ export function readHalationJson(text: string): ChosenFile {
       `It has ${formatCount(logs.length)} logs of ${formatFilmCount(films.size)}. Each film is kept once, with the details of your latest log of it.`,
     );
   }
-  const extras = extrasLine(wantToWatch.length, lists.length);
-  if (extras) about.push(extras);
 
   const warnings: string[] = [];
   if (unreadable > 0) {
@@ -173,21 +171,10 @@ export function readHalationJson(text: string): ChosenFile {
 
   return {
     kind: "halation",
-    parsed: { films: [...films.values()], diary, warnings },
+    whole: { films: [...films.values()], diary, warnings, wanted: [], lists: [] },
     about,
     ...((wantToWatch.length > 0 || lists.length > 0) && { extras: { wantToWatch, lists } }),
   };
-}
-
-/** "It also holds 3 films you want to watch and 2 lists. They come back when you keep it." */
-function extrasLine(saved: number, lists: number): string | null {
-  const parts = [
-    saved > 0 ? `${formatFilmCount(saved)} you want to watch` : "",
-    lists > 0 ? (lists === 1 ? "1 list" : `${formatCount(lists)} lists`) : "",
-  ].filter(Boolean);
-  if (parts.length === 0) return null;
-  const they = saved + lists === 1 ? "It comes" : "They come";
-  return `It also holds ${parts.join(" and ")}. ${they} back when you press the button below.`;
 }
 
 /**
@@ -195,7 +182,7 @@ function extrasLine(saved: number, lists: number): string | null {
  * the file's films and what each was matched to, in the same order. Two of the file's films that
  * turned out to be one TMDB film give that film the first one's details, as with ratings.
  */
-export function withLogDetails(toKeep: FilmToKeep[], films: SourceFilm[], chosen: (MatchedFilm | null)[]): FilmToKeep[] {
+export function withLogDetails<Film extends FilmToKeep>(toKeep: Film[], films: SourceFilm[], chosen: (MatchedFilm | null)[]): Film[] {
   const details = new Map<number, LogDetails>();
   films.forEach((film, index) => {
     const match = chosen[index];

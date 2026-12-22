@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { LIST_FILMS_MAX, LISTS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
+import { keepWhole, latestWholeImport, undoWhole, type Everything } from "@/lib/import/whole";
 import type { FilmList } from "@/lib/lists/model";
-import { createListsStore } from "@/lib/lists/store";
 import type { SavedFilm } from "@/lib/saved/model";
-import { createSavedStore } from "@/lib/saved/store";
-import { mergeLists, mergeSaved, restoreExtras, restoredAnything, takeBackLists, takeBackSaved, undoRestore } from "./restore";
+import { finishRestore, mergeLists, mergeSaved, takeBackRestored } from "./restore";
+import type { SourceFilm } from "./types";
 
 // Made-up films and lists.
 const THEN = "2026-11-01T10:00:00.000Z";
@@ -27,7 +27,7 @@ describe("mergeSaved", () => {
     const merge = mergeSaved([savedFilm("orbit", { savedAt: NOW })], [savedFilm("orbit"), savedFilm("motel")]);
     expect(merge.list).toEqual([savedFilm("orbit", { savedAt: NOW }), savedFilm("motel")]);
     expect(merge.added).toEqual([savedFilm("motel")]);
-    expect(merge.noRoom).toBe(0);
+    expect(merge).toMatchObject({ alreadySaved: 1, noRoom: 0 });
   });
 
   it("knows the same film by its TMDB id too, and hands back the same list when nothing is new", () => {
@@ -46,25 +46,12 @@ describe("mergeSaved", () => {
   });
 });
 
-describe("takeBackSaved", () => {
-  it("takes out only what the merge added", () => {
-    const merge = mergeSaved([savedFilm("orbit")], [savedFilm("motel")]);
-    expect(takeBackSaved(merge.list, merge.added)).toEqual([savedFilm("orbit")]);
-  });
-
-  it("leaves a film the person saved again themself", () => {
-    const savedAgain = [savedFilm("motel", { savedAt: NOW })];
-    expect(takeBackSaved(savedAgain, [savedFilm("motel")])).toBe(savedAgain);
-  });
-});
-
 describe("mergeLists", () => {
   it("adds a list that is not there, whole", () => {
     const noir = filmList("noir", [entry("motel", "The ending.")]);
     const merge = mergeLists([filmList("mine", [])], [noir]);
     expect(merge.lists).toEqual([filmList("mine", []), noir]);
-    expect(merge.addedLists).toEqual(["noir"]);
-    expect(merge.addedFilms).toEqual([]);
+    expect(merge.added).toEqual([{ listId: "noir", made: true, filmIds: ["motel"] }]);
   });
 
   it("changes nothing when the same download comes back twice", () => {
@@ -72,72 +59,95 @@ describe("mergeLists", () => {
     const once = mergeLists([], [noir]);
     const twice = mergeLists(once.lists, [noir]);
     expect(twice.lists).toBe(once.lists);
-    expect(twice.addedLists).toEqual([]);
-    expect(twice.addedFilms).toEqual([]);
+    expect(twice).toMatchObject({ added: [], alreadyHere: 1 });
   });
 
   it("gives a list already there only the films it lacks, and keeps its name, order and notes", () => {
     const mine = filmList("noir", [entry("motel", "My note")], "Noir, renamed");
     const merge = mergeLists([mine], [filmList("noir", [entry("orbit"), entry("motel", "Old note")], "Noir")]);
     expect(merge.lists).toEqual([filmList("noir", [entry("motel", "My note"), entry("orbit")], "Noir, renamed")]);
-    expect(merge.addedFilms).toEqual([{ listId: "noir", film: { filmId: "orbit", tmdbId: undefined } }]);
+    expect(merge.added).toEqual([{ listId: "noir", made: false, filmIds: ["orbit"] }]);
   });
 
   it("holds to the limits on lists and on films in a list", () => {
     const every = Array.from({ length: LISTS_MAX }, (_, n) => filmList(`list-${n}`, []));
-    expect(mergeLists(every, [filmList("one-more", [])])).toMatchObject({ lists: every, addedLists: [], noRoom: 1 });
+    expect(mergeLists(every, [filmList("one-more", [])])).toMatchObject({ lists: every, added: [], noRoom: 1 });
 
     const full = filmList("big", Array.from({ length: LIST_FILMS_MAX }, (_, n) => entry(`film-${n}`)));
     const merge = mergeLists([full], [filmList("big", [entry("extra")])]);
     expect(merge.lists).toEqual([full]);
-    expect(merge.addedFilms).toEqual([]);
+    expect(merge.added).toEqual([]);
   });
 });
 
-describe("takeBackLists", () => {
-  it("takes out the lists and the films a merge added, and leaves the rest", () => {
+describe("takeBackRestored", () => {
+  it("takes out the saved films, the lists and the films a restore put back, and leaves the rest", () => {
+    const saved = mergeSaved([savedFilm("mine")], [savedFilm("motel")]);
     const before = [filmList("noir", [entry("motel", "My note")])];
-    const merge = mergeLists(before, [filmList("noir", [entry("orbit")]), filmList("westerns", [entry("dust")])]);
-    expect(takeBackLists(merge.lists, merge)).toEqual(before);
+    const lists = mergeLists(before, [filmList("noir", [entry("orbit")]), filmList("westerns", [entry("dust")]), filmList("empty", [])]);
+    const restored = { saved: saved.added.map(({ filmId, savedAt }) => ({ filmId, savedAt })), lists: lists.added };
+
+    expect(takeBackRestored(saved.list, lists.lists, restored)).toEqual({ saved: [savedFilm("mine")], lists: before });
   });
 
-  it("hands back the same lists when the merge added nothing", () => {
-    const lists = [filmList("noir", [])];
-    expect(takeBackLists(lists, { addedLists: [], addedFilms: [] })).toBe(lists);
+  it("leaves a film the person saved again themself, and a restored list they have added to", () => {
+    const savedAgain = [savedFilm("motel", { savedAt: NOW })];
+    const grown = [filmList("westerns", [entry("dust"), entry("my-own")])];
+    const restored = { saved: [{ filmId: "motel", savedAt: THEN }], lists: [{ listId: "westerns", made: true, filmIds: ["dust"] }] };
+
+    const back = takeBackRestored(savedAgain, grown, restored);
+    expect(back.saved).toBe(savedAgain);
+    expect(back.lists).toEqual([filmList("westerns", [entry("my-own")])]);
   });
 });
 
-describe("restoreExtras and undoRestore", () => {
-  /** Stands in for the browser's storage. */
-  function browser() {
-    const items = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => items.get(key) ?? null,
-      setItem: (key: string, value: string) => void items.set(key, value),
-    });
-    vi.stubGlobal("window", { addEventListener: () => {}, removeEventListener: () => {} });
-    return { saved: createSavedStore(), lists: createListsStore() };
+describe("finishRestore, with keepWhole and undoWhole", () => {
+  const nothing: Everything = { kept: [], saved: [], lists: [], trail: { aside: [], imports: [] } };
+  const orbit = { tmdbId: 101, title: "Orbit", year: 2019 };
+  const films: SourceFilm[] = [{ title: "Orbit", year: 2019, rating: 4, review: null, known: orbit, log: { where: "The Rex", onlyMe: true } }];
+  const whole = { films, diary: [], warnings: [], wanted: [], lists: [] };
+  const extras = { wantToWatch: [savedFilm("motel")], lists: [filmList("noir", [entry("dust", "The ending.")])] };
+
+  function restore(before: Everything, importId: string, now: string, withExtras = extras) {
+    const choice = { whole, chosen: [orbit], skipped: new Set<number>() };
+    const kept = keepWhole(before, choice, importId, now, () => "unused");
+    return finishRestore(kept, { films, chosen: choice.chosen, extras: withExtras }, importId, now);
   }
 
-  afterEach(() => vi.unstubAllGlobals());
+  it("keeps the films with their log details, puts the rest back as it was, and counts it all", () => {
+    const { after, summary } = restore(nothing, "a", NOW);
 
-  it("puts both back into the stores, once, and can take them out again", () => {
-    const stores = browser();
-    stores.saved.write([savedFilm("mine")]);
-    const extras = { wantToWatch: [savedFilm("motel")], lists: [filmList("noir", [entry("orbit")])] };
+    expect(after.kept).toEqual([{ ...orbit, rating: 4, log: { where: "The Rex", onlyMe: true }, importId: "a", importedAt: NOW }]);
+    // The moment each was first saved or added comes back with it.
+    expect(after.saved).toEqual(extras.wantToWatch);
+    expect(after.lists).toEqual(extras.lists);
+    expect(summary).toMatchObject({ films: { added: 1 }, want: { added: 1 }, lists: { added: 1 } });
+    expect(latestWholeImport(after)).toEqual({ importId: "a", films: 1, want: 1, lists: 1 });
+  });
 
-    const restored = restoreExtras(extras, stores);
-    expect(restoredAnything(restored)).toBe(true);
-    expect(stores.saved.read().map((film) => film.filmId).sort()).toEqual(["mine", "motel"]);
-    expect(stores.lists.read()).toEqual(extras.lists);
+  it("changes nothing the second time", () => {
+    const once = restore(nothing, "a", NOW).after;
+    const { after, summary } = restore(once, "b", "2026-12-23T10:00:00.000Z");
+    expect(after).toEqual(once);
+    expect(summary).toMatchObject({ films: { added: 0, alreadyKept: 1 }, want: { added: 0, alreadySaved: 1 }, lists: { added: 0, alreadyHere: 1 } });
+  });
 
-    const again = restoreExtras(extras, stores);
-    expect(restoredAnything(again)).toBe(false);
-    expect(stores.saved.read()).toHaveLength(2);
-    expect(stores.lists.read()).toHaveLength(1);
+  it("is undone exactly, and what the person had or added themself stays", () => {
+    const mine: Everything = { ...nothing, saved: [savedFilm("mine")], lists: [filmList("own", [entry("kite")])] };
+    const { after } = restore(mine, "a", NOW);
+    const added = { ...after, saved: [...after.saved, savedFilm("later", { savedAt: NOW })] };
 
-    undoRestore(restored, stores);
-    expect(stores.saved.read()).toEqual([savedFilm("mine")]);
-    expect(stores.lists.read()).toEqual([]);
+    const undone = undoWhole(added, "a");
+    expect(undone.kept).toEqual([]);
+    expect(undone.saved).toEqual([savedFilm("mine"), savedFilm("later", { savedAt: NOW })]);
+    expect(undone.lists).toEqual(mine.lists);
+    expect(undone.trail.imports).toEqual([]);
+  });
+
+  it("leaves a record to undo by even when the download had no films to keep", () => {
+    const kept = keepWhole(nothing, { whole: { ...whole, films: [] }, chosen: [], skipped: new Set() }, "a", NOW, () => "unused");
+    const { after } = finishRestore(kept, { films: [], chosen: [], extras }, "a", NOW);
+    expect(latestWholeImport(after)).toEqual({ importId: "a", films: 0, want: 1, lists: 1 });
+    expect(undoWhole(after, "a")).toMatchObject({ saved: [], lists: [] });
   });
 });

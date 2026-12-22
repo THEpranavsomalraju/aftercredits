@@ -61,7 +61,7 @@ describe("readHalationJson", () => {
     );
 
     expect(read.kind).toBe("halation");
-    expect(read.parsed.films).toEqual([
+    expect(read.whole.films).toEqual([
       {
         title: "Orbit",
         year: 2019,
@@ -80,14 +80,14 @@ describe("readHalationJson", () => {
         },
       },
     ]);
-    expect(read.parsed.diary).toEqual([{ title: "Orbit", year: 2019, watchedOn: "2026-03-01", rewatch: false, rating: 4 }]);
+    expect(read.whole.diary).toEqual([{ title: "Orbit", year: 2019, watchedOn: "2026-03-01", rewatch: false, rating: 4 }]);
     expect(read.about).toEqual([`This is a ${APP_NAME} download from 22 December 2026.`]);
     expect(read.extras).toBeUndefined();
   });
 
   it("gives a plain log no details, and a film without a TMDB id no match", () => {
     const read = readHalationJson(download([log({ tmdbId: undefined })]));
-    expect(read.parsed.films).toEqual([{ title: "Orbit", year: 2019, rating: 4, review: null }]);
+    expect(read.whole.films).toEqual([{ title: "Orbit", year: 2019, rating: 4, review: null }]);
   });
 
   it("keeps a film once, with its newest log, and counts every viewing", () => {
@@ -97,24 +97,25 @@ describe("readHalationJson", () => {
         log({ id: "new", watchedOn: "2026-03-01", rating: 5, where: "The Rex" }),
       ]),
     );
-    expect(read.parsed.films).toHaveLength(1);
-    expect(read.parsed.films[0]).toMatchObject({ rating: 5, log: { where: "The Rex" } });
-    expect(read.parsed.diary.map((entry) => [entry.watchedOn, entry.rewatch])).toEqual([
+    expect(read.whole.films).toHaveLength(1);
+    expect(read.whole.films[0]).toMatchObject({ rating: 5, log: { where: "The Rex" } });
+    expect(read.whole.diary.map((entry) => [entry.watchedOn, entry.rewatch])).toEqual([
       ["2024-01-01", false],
       ["2026-03-01", true],
     ]);
     expect(read.about[1]).toMatch(/2 logs of 1\u00a0film/);
   });
 
-  it("brings Want to watch and lists along, and says so", () => {
+  it("brings Want to watch and lists along", () => {
     const read = readHalationJson(download([log({})], [saved], [list]));
     expect(read.extras).toEqual({ wantToWatch: [saved], lists: [list] });
-    expect(read.about.at(-1)).toBe("It also holds 1\u00a0film you want to watch and 1 list. They come back when you press the button below.");
+    // They are films we already know, so they are not among the films to find.
+    expect(read.whole).toMatchObject({ wanted: [], lists: [] });
   });
 
   it("reads a download with no logs but something else in it", () => {
     const read = readHalationJson(download([], [saved]));
-    expect(read.parsed.films).toEqual([]);
+    expect(read.whole.films).toEqual([]);
     expect(read.extras?.wantToWatch).toEqual([saved]);
   });
 
@@ -133,10 +134,10 @@ describe("readHalationJson", () => {
     });
     const read = readHalationJson(text);
 
-    expect(read.parsed.films).toEqual([
+    expect(read.whole.films).toEqual([
       { title: "Orbit", year: null, rating: null, review: null, known: { tmdbId: 101, title: "Orbit" }, log: { where: "x".repeat(LOG_WHERE_MAX_CHARS) } },
     ]);
-    expect(read.parsed.warnings).toEqual(["3 logs could not be read, so they were skipped."]);
+    expect(read.whole.warnings).toEqual(["3 logs could not be read, so they were skipped."]);
     expect(read.extras).toEqual({ wantToWatch: [saved], lists: [list] });
     expect(read.about[0]).toBe(`This is a ${APP_NAME} download.`);
   });
@@ -158,8 +159,8 @@ describe("readHalationJson", () => {
 describe("withLogDetails", () => {
   it("puts each film's log details on the film that is kept", () => {
     const read = readHalationJson(download([log({ where: "The Rex" }), log({ id: "b", title: "Low Tide", tmdbId: 202, year: 2001 })]));
-    const chosen = read.parsed.films.map((film) => film.known ?? null);
-    const kept = withLogDetails(filmsToKeep(read.parsed, chosen), read.parsed.films, chosen);
+    const chosen = read.whole.films.map((film) => film.known ?? null);
+    const kept = withLogDetails(filmsToKeep(read.whole, chosen), read.whole.films, chosen);
     expect(kept).toEqual([
       { tmdbId: 101, title: "Orbit", year: 2019, rating: 4, watchedOn: "2026-03-01", log: { where: "The Rex" } },
       { tmdbId: 202, title: "Low Tide", year: 2001, rating: 4, watchedOn: "2026-03-01" },
@@ -168,7 +169,7 @@ describe("withLogDetails", () => {
 
   it("hands back the same films when none has details, or none was matched", () => {
     const read = readHalationJson(download([log({ where: "The Rex" })]));
-    const none = filmsToKeep(read.parsed, [null]);
-    expect(withLogDetails(none, read.parsed.films, [null])).toBe(none);
+    const none = filmsToKeep(read.whole, [null]);
+    expect(withLogDetails(none, read.whole.films, [null])).toBe(none);
   });
 });

@@ -15,7 +15,7 @@ const DAY_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
 const TMDB_IMAGES = "https://image.tmdb.org/t/p/";
 
 /** What a person wrote about a film on Letterboxd. An imported review is always private. */
-const importedReviewSchema = z.object({
+export const importedReviewSchema = z.object({
   text: z.string().min(1),
   visibility: z.literal("private"),
 });
@@ -46,6 +46,32 @@ export const keptFilmSchema = filmToKeepSchema.extend({
 
 export type KeptFilm = z.infer<typeof keptFilmSchema>;
 
+// The parser tells films apart by title and year, so the diary is looked up the same way.
+const key = (film: { title: string; year: number | null }) => `${film.title.toLowerCase()}|${film.year ?? ""}`;
+
+/** The last day each film was watched, by the film's title and year (see `whatTheySaid`). */
+function lastWatchedDays(diary: ParsedExport["diary"]): Map<string, string> {
+  const lastWatched = new Map<string, string>();
+  for (const entry of diary) {
+    const before = lastWatched.get(key(entry));
+    if (!before || entry.watchedOn > before) lastWatched.set(key(entry), entry.watchedOn);
+  }
+  return lastWatched;
+}
+
+/** What the export says a person thought of each of its films, in the export's order. */
+export function whatTheySaid(parsed: Pick<ParsedExport, "films" | "diary">): Pick<FilmToKeep, "rating" | "review" | "watchedOn">[] {
+  const lastWatched = lastWatchedDays(parsed.diary);
+  return parsed.films.map((film) => {
+    const watchedOn = lastWatched.get(key(film));
+    return {
+      ...(film.rating !== null && { rating: film.rating }),
+      ...(film.review !== null && { review: { text: film.review, visibility: "private" as const } }),
+      ...(watchedOn && { watchedOn }),
+    };
+  });
+}
+
 /**
  * The films to keep from an export. `chosen` has one entry per film in the export, in
  * the same order: the TMDB film it was matched to, or null for a film to leave out.
@@ -54,13 +80,7 @@ export type KeptFilm = z.infer<typeof keptFilmSchema>;
  * here, and the first one's rating, review and watch date win where both have one.
  */
 export function filmsToKeep(parsed: Pick<ParsedExport, "films" | "diary">, chosen: (MatchedFilm | null)[]): FilmToKeep[] {
-  // The parser tells films apart by title and year, so the diary is looked up the same way.
-  const key = (film: { title: string; year: number | null }) => `${film.title.toLowerCase()}|${film.year ?? ""}`;
-  const lastWatched = new Map<string, string>();
-  for (const entry of parsed.diary) {
-    const before = lastWatched.get(key(entry));
-    if (!before || entry.watchedOn > before) lastWatched.set(key(entry), entry.watchedOn);
-  }
+  const lastWatched = lastWatchedDays(parsed.diary);
 
   const byTmdbId = new Map<number, FilmToKeep>();
   parsed.films.forEach((film, index) => {
@@ -82,36 +102,73 @@ export function filmsToKeep(parsed: Pick<ParsedExport, "films" | "diary">, chose
 }
 
 export type KeepResult = {
-  /** Everything kept, after this import. The very same list as before when nothing was added. */
+  /** Everything kept, after this import. The very same list as before when nothing changed. */
   kept: KeptFilm[];
   /** How many films this import added. */
   added: number;
-  /** How many were kept already, from an earlier import, and so were left as they are. */
+  /** How many were kept already and now have a different rating, review or watch date. */
+  updated: number;
+  /** How many were kept already and are the same in this export, and so were left as they are. */
   alreadyKept: number;
   /** How many did not fit, because IMPORT_KEPT_FILMS_MAX films are kept. */
   noRoom: number;
+  /** The updated films as they were before, so the update can be taken back. */
+  before: KeptFilm[];
 };
 
+/** The parts of a kept film a newer export can change. */
+function changesFrom(old: KeptFilm, film: FilmToKeep): Partial<KeptFilm> | null {
+  const changes: Partial<KeptFilm> = {};
+  if (film.rating !== undefined && film.rating !== old.rating) changes.rating = film.rating;
+  if (film.review !== undefined && film.review.text !== old.review?.text) changes.review = film.review;
+  if (film.watchedOn !== undefined && film.watchedOn !== old.watchedOn) changes.watchedOn = film.watchedOn;
+  return Object.keys(changes).length === 0 ? null : changes;
+}
+
 /**
- * Adds an import's films to the ones already kept. A film that is already kept is
- * not added again, so bringing the same export twice changes nothing.
+ * Merges an export's films into the ones already kept.
+ *
+ * A film that is not kept yet is added, under this import. A film that is kept already
+ * stays under the import that first brought it, and takes the export's rating, review
+ * and watch date where the export has one and it differs. What the export leaves empty
+ * changes nothing, so an export with only part of the files in it cannot wipe a rating.
+ * Bringing the same export twice changes nothing at all.
  */
 export function keepFilms(kept: KeptFilm[], films: FilmToKeep[], importId: string, now: string): KeepResult {
-  const have = new Set(kept.map((film) => film.tmdbId));
-  const fresh: KeptFilm[] = [];
+  const at = new Map(kept.map((film, index) => [film.tmdbId, index]));
+  const merged = [...kept];
+  const before: KeptFilm[] = [];
+  let added = 0;
   let alreadyKept = 0;
   let noRoom = 0;
 
   for (const film of films) {
-    if (have.has(film.tmdbId)) alreadyKept++;
-    else if (kept.length + fresh.length >= IMPORT_KEPT_FILMS_MAX) noRoom++;
+    const index = at.get(film.tmdbId);
+    if (index === undefined) {
+      if (merged.length >= IMPORT_KEPT_FILMS_MAX) noRoom++;
+      else {
+        at.set(film.tmdbId, merged.length);
+        merged.push({ ...film, importId, importedAt: now });
+        added++;
+      }
+      continue;
+    }
+    const changes = changesFrom(merged[index], film);
+    if (!changes) alreadyKept++;
     else {
-      have.add(film.tmdbId);
-      fresh.push({ ...film, importId, importedAt: now });
+      before.push(merged[index]);
+      merged[index] = { ...merged[index], ...changes };
     }
   }
 
-  return { kept: fresh.length === 0 ? kept : [...kept, ...fresh], added: fresh.length, alreadyKept, noRoom };
+  const changed = added > 0 || before.length > 0;
+  return { kept: changed ? merged : kept, added, updated: before.length, alreadyKept, noRoom, before };
+}
+
+/** The kept films with some of them put back as they were. A film that is no longer kept stays gone. */
+export function restoreFilms(kept: KeptFilm[], before: KeptFilm[]): KeptFilm[] {
+  const old = new Map(before.map((film) => [film.tmdbId, film]));
+  return kept.some((film) => old.has(film.tmdbId)) ? kept.map((film) => old.get(film.tmdbId) ?? film) : kept;
 }
 
 /** The kept films without the ones a given import added. The same list comes back when it added none. */

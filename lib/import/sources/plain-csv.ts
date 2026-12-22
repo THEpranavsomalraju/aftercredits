@@ -97,7 +97,13 @@ export function readPlainCsv(table: Table): ChosenFile {
 
   return {
     kind: "csv",
-    parsed: { films: [...films.values()], diary: [...diary.values()].sort((a, b) => a.watchedOn.localeCompare(b.watchedOn)), warnings },
+    whole: {
+      films: [...films.values()],
+      diary: [...diary.values()].sort((a, b) => a.watchedOn.localeCompare(b.watchedOn)),
+      warnings,
+      wanted: [],
+      lists: [],
+    },
     about,
   };
 }
