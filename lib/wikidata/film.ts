@@ -5,8 +5,9 @@ import {
   WIKIDATA_TIMEOUT_MS,
   WIKIDATA_USER_AGENT,
 } from "@/lib/config";
+import { toRecognition, type Recognition } from "./recognition";
 
-// Talks to Wikidata (wikidata.org), where a film's aspect ratio and color come from.
+// Talks to Wikidata (wikidata.org), where a film's aspect ratio, color, awards and registry year come from.
 // Its facts are in the public domain. TMDB tells us each film's Wikidata id.
 //
 // Wikidata lets a visitor who does not say who they are make only about ten requests a minute,
@@ -57,6 +58,9 @@ export type PictureFacts = {
   /** "Colour", "Black and white", or "Colour and black and white". */
   colour: string;
 };
+
+/** Everything we read about one film from Wikidata: how it looks (here) and how it was received (recognition.ts). */
+export type FilmFacts = PictureFacts & Recognition;
 
 /** True for text shaped like a Wikidata id: "Q34414". Check this before putting an id in an address. */
 export function isWikidataId(text: string): boolean {
@@ -132,9 +136,9 @@ export function toPictureFacts(wikidataFilm: unknown): PictureFacts {
  * Never throws. Null means Wikidata did not answer properly (it was down, slow, or said we ask too often),
  * so the caller knows the facts are missing and not just empty.
  */
-export async function fetchPictureFacts(wikidataIds: string[]): Promise<Map<string, PictureFacts> | null> {
+export async function fetchFilmFacts(wikidataIds: string[]): Promise<Map<string, FilmFacts> | null> {
   const ids = [...new Set(wikidataIds.filter(isWikidataId))];
-  const facts = new Map<string, PictureFacts>();
+  const facts = new Map<string, FilmFacts>();
 
   try {
     // One request after another, never several at once, to stay well inside Wikidata's limits.
@@ -142,7 +146,8 @@ export async function fetchPictureFacts(wikidataIds: string[]): Promise<Map<stri
       const asked = ids.slice(start, start + WIKIDATA_IDS_PER_REQUEST);
       const films = await wikidataFilms(asked);
       for (const id of asked) {
-        if (films[id] !== undefined) facts.set(id, toPictureFacts(films[id]));
+        // Both are read from the one answer, so the awards cost no extra request.
+        if (films[id] !== undefined) facts.set(id, { ...toPictureFacts(films[id]), ...toRecognition(films[id]) });
       }
     }
     return facts;

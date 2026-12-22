@@ -176,6 +176,45 @@ describe("toTmdbFilm Wikidata id", () => {
   });
 });
 
+describe("toTmdbFilm premiere", () => {
+  /** TMDB's release dates for one country. */
+  function country(...releases: { type: number; release_date: string; note?: string | null }[]) {
+    return { iso_3166_1: "IT", release_dates: releases };
+  }
+
+  it("reads the festival premiere out of the release dates of every country", () => {
+    const releaseDates = {
+      results: [
+        country({ type: 3, release_date: "2019-03-08T00:00:00.000Z", note: "" }),
+        country({ type: 1, release_date: "2018-09-02T00:00:00.000Z", note: "Venice Film Festival" }),
+      ],
+    };
+    expect(toTmdbFilm({ ...answer, release_dates: releaseDates }).details.premiere).toEqual({
+      festival: "Venice Film Festival",
+      date: "2018-09-02",
+    });
+  });
+
+  it("has no premiere when TMDB sends no release dates, or none at a festival", () => {
+    expect(toTmdbFilm(answer).details).not.toHaveProperty("premiere");
+    const plain = { results: [country({ type: 3, release_date: "2019-03-08T00:00:00.000Z", note: null })] };
+    expect(toTmdbFilm({ ...answer, release_dates: plain }).details).not.toHaveProperty("premiere");
+  });
+
+  it("still reads the film when the release dates are not the shape we expect", () => {
+    for (const odd of [null, "soon", { results: "none" }, { results: [{ release_dates: [{ type: "1" }] }] }]) {
+      const film = toTmdbFilm({ ...answer, release_dates: odd });
+      expect(film.title).toBe("A Quiet Orbit");
+      expect(film.details).not.toHaveProperty("premiere");
+    }
+  });
+
+  it("skips a release whose date is not a day", () => {
+    const releaseDates = { results: [country({ type: 1, release_date: "soon", note: "Sundance Film Festival" })] };
+    expect(toTmdbFilm({ ...answer, release_dates: releaseDates }).details).not.toHaveProperty("premiere");
+  });
+});
+
 describe("crewWith", () => {
   it("matches the whole job name, not part of it", () => {
     const crew = [
@@ -222,7 +261,7 @@ describe("fetchTmdbFilm", () => {
 
     expect(film.title).toBe("A Quiet Orbit");
     const [url, options] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://api.themoviedb.org/3/movie/101?append_to_response=credits,external_ids");
+    expect(url).toBe("https://api.themoviedb.org/3/movie/101?append_to_response=credits,external_ids,release_dates");
     expect(options.headers).toMatchObject({ Authorization: "Bearer test-token" });
   });
 

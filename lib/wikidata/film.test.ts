@@ -3,7 +3,7 @@ import { FILM_ASPECT_RATIOS_SHOWN, WIKIDATA_IDS_PER_REQUEST, WIKIDATA_USER_AGENT
 import {
   aspectRatioText,
   colourText,
-  fetchPictureFacts,
+  fetchFilmFacts,
   formatAspectRatio,
   isWikidataId,
   toPictureFacts,
@@ -151,7 +151,7 @@ describe("toPictureFacts", () => {
   });
 });
 
-describe("fetchPictureFacts", () => {
+describe("fetchFilmFacts", () => {
   it("asks for every film in one request, saying who we are, and gives the facts by id", async () => {
     const fetchMock = vi.fn<WikidataFetch>(async () =>
       Response.json({
@@ -163,7 +163,7 @@ describe("fetchPictureFacts", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const facts = await fetchPictureFacts(["Q11", "Q12"]);
+    const facts = await fetchFilmFacts(["Q11", "Q12"]);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [address, options] = fetchMock.mock.calls[0];
@@ -189,7 +189,7 @@ describe("fetchPictureFacts", () => {
     const fetchMock = vi.fn<WikidataFetch>(async () => Response.json({ entities: {} }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await fetchPictureFacts(["Q11", "", "Q1|Q2", "Q1&action=edit", "tt0050083", "Q11"]);
+    await fetchFilmFacts(["Q11", "", "Q1|Q2", "Q1&action=edit", "tt0050083", "Q11"]);
 
     expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get("ids")).toBe("Q11");
   });
@@ -198,8 +198,8 @@ describe("fetchPictureFacts", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(await fetchPictureFacts([])).toEqual(new Map());
-    expect(await fetchPictureFacts(["nonsense"])).toEqual(new Map());
+    expect(await fetchFilmFacts([])).toEqual(new Map());
+    expect(await fetchFilmFacts(["nonsense"])).toEqual(new Map());
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -216,7 +216,7 @@ describe("fetchPictureFacts", () => {
       ),
     );
 
-    const facts = await fetchPictureFacts(["Q11", "Q12"]);
+    const facts = await fetchFilmFacts(["Q11", "Q12"]);
 
     expect(facts).toEqual(new Map([["Q11", { aspectRatio: "", colour: "Black and white" }]]));
   });
@@ -226,7 +226,7 @@ describe("fetchPictureFacts", () => {
     vi.stubGlobal("fetch", fetchMock);
     const ids = Array.from({ length: WIKIDATA_IDS_PER_REQUEST + 1 }, (_, index) => `Q${index + 1}`);
 
-    await fetchPictureFacts(ids);
+    await fetchFilmFacts(ids);
 
     const asked = fetchMock.mock.calls.map(([address]) => new URL(address).searchParams.get("ids")?.split("|").length);
     expect(asked).toEqual([WIKIDATA_IDS_PER_REQUEST, 1]);
@@ -236,15 +236,41 @@ describe("fetchPictureFacts", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
 
     vi.stubGlobal("fetch", vi.fn(async () => new Response("Too many requests", { status: 429 })));
-    expect(await fetchPictureFacts(["Q11"])).toBeNull();
+    expect(await fetchFilmFacts(["Q11"])).toBeNull();
 
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("fetch failed"))));
-    expect(await fetchPictureFacts(["Q11"])).toBeNull();
+    expect(await fetchFilmFacts(["Q11"])).toBeNull();
 
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>not JSON</html>")));
-    expect(await fetchPictureFacts(["Q11"])).toBeNull();
+    expect(await fetchFilmFacts(["Q11"])).toBeNull();
 
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: { code: "no-such-entity" } })));
-    expect(await fetchPictureFacts(["Q11"])).toBeNull();
+    expect(await fetchFilmFacts(["Q11"])).toBeNull();
+  });
+});
+
+describe("fetchFilmFacts recognition", () => {
+  it("reads the awards and the registry year from the same answer, with no extra request", async () => {
+    const year = (property: string, time: string) => ({ [property]: [{ datavalue: { value: { time } } }] });
+    const film = {
+      claims: {
+        P462: [statement(COLOR)],
+        // The Golden Bear, and "part of" the National Film Registry.
+        P166: [{ ...statement("Q154590"), qualifiers: year("P585", "+1957-01-01T00:00:00Z") }],
+        P361: [{ ...statement("Q823422"), qualifiers: year("P580", "+2007-00-00T00:00:00Z") }],
+      },
+    };
+    const fetchMock = vi.fn<WikidataFetch>(async () => Response.json({ entities: { Q11: film } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const facts = await fetchFilmFacts(["Q11"]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(facts?.get("Q11")).toEqual({
+      aspectRatio: "",
+      colour: "Colour",
+      awards: { shown: [{ name: "Golden Bear", year: 1957, won: true }], moreWins: 0, moreNominations: 0 },
+      registryYear: 2007,
+    });
   });
 });

@@ -71,6 +71,12 @@ describe("overlayFilm", () => {
     expect(overlayFilm(demo, real, null, { aspectRatio: "", colour: "" }).details).toEqual(real.details);
   });
 
+  it("adds the awards and the registry year that Wikidata has", () => {
+    const awards = { shown: [{ name: "Golden Bear", year: 1957, won: true }], moreWins: 0, moreNominations: 0 };
+    const film = overlayFilm(demo, real, null, { aspectRatio: "", colour: "", awards, registryYear: 2007 });
+    expect(film.details).toEqual({ ...real.details, awards, registryYear: 2007 });
+  });
+
   it("keeps the TMDB id and the directors as people, so the crew screen can link both ways", () => {
     expect(overlayFilm(demo, real, "#abcdef")).toMatchObject({
       tmdbId: 101,

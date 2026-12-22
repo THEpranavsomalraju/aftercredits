@@ -23,3 +23,5 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Scores from other sites and canon-list ranks on the film page. The most-installed extension for other film sites adds this, but the data is not freely licensed
 - Follow a director or cinematographer and hear when they have a new film
 - Import screens (#29) wait on the import job (#28)
+- Awards that Wikidata keeps on a person's page and not the film's (an actor's or cinematographer's award "for work" on the film). Reading them needs a request per person, which waits on the contact address above
+- More awards on the film page than the short list in `lib/wikidata/recognition.ts`: acting prizes at Cannes, Venice and Berlin, the other BAFTA and César categories, critics' circles

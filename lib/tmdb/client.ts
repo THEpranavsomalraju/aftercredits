@@ -3,6 +3,7 @@ import { FILM_CAST_SHOWN, FILM_CREW_PER_ROLE, TMDB_TIMEOUT_MS } from "@/lib/conf
 import type { CrewMember, CrewRole } from "@/lib/films/crew";
 import type { FilmDetails } from "@/lib/films/types";
 import { isWikidataId } from "@/lib/wikidata/film";
+import { festivalPremiere, type Release } from "./premiere";
 
 // Talks to TMDB (themoviedb.org), where film details and images come from.
 // Server only: the token is secret, so never import this file from a client component.
@@ -43,6 +44,20 @@ const filmSchema = z.object({
   }),
   // The film's ids on other sites. We read the Wikidata one: "Q34414". TMDB has none for some films.
   external_ids: z.object({ wikidata_id: z.string().nullish() }).optional(),
+  // Every release of the film, country by country. These are extras, so a list we cannot read counts as no list.
+  release_dates: z
+    .object({
+      results: z.array(
+        z.object({
+          release_dates: z.array(
+            // "release_date" is a day and a time: "1954-08-22T00:00:00.000Z". "type" 1 is a premiere.
+            z.object({ type: z.number(), release_date: z.string(), note: z.string().nullish() }),
+          ),
+        }),
+      ),
+    })
+    .optional()
+    .catch(undefined),
 });
 
 type Crew = z.infer<typeof filmSchema>["credits"]["crew"];
@@ -87,6 +102,16 @@ export function crewWith(crew: Crew, jobs: string[]): CrewMember[] {
   return once.slice(0, FILM_CREW_PER_ROLE);
 }
 
+/** Every release in every country as one flat list, leaving out any whose date is not a day we can read. */
+function releasesOf(releaseDates: z.infer<typeof filmSchema>["release_dates"]): Release[] {
+  const all = (releaseDates?.results ?? []).flatMap((country) => country.release_dates);
+  return all.flatMap((release) => {
+    const date = release.release_date.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+    return [{ type: release.type, date, note: release.note ?? "" }];
+  });
+}
+
 /** A language code as an English name: "fr" gives "French". "" for a code that is not a known language. */
 export function languageName(code: string): string {
   try {
@@ -128,6 +153,7 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
   const cast = [...(film.credits.cast ?? [])].sort((a, b) => a.order - b.order);
   const originalTitle = film.original_title ?? "";
   const wikidataId = film.external_ids?.wikidata_id ?? "";
+  const premiere = festivalPremiere(releasesOf(film.release_dates));
 
   return {
     tmdbId: film.id,
@@ -150,13 +176,15 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
       countries: (film.production_countries ?? []).map((country) => country.name),
       language: languageName(film.original_language ?? ""),
       originalTitle: originalTitle === film.title ? "" : originalTitle,
+      // Left out, not set to undefined, when the film has no festival premiere.
+      ...(premiere && { premiere }),
     },
   };
 }
 
-/** Fetches one film, with its credits and its ids on other sites, by its TMDB id. Throws when TMDB does not answer with a film. */
+/** Fetches one film, with its credits, its ids on other sites and its release dates, by its TMDB id. Throws when TMDB does not answer with a film. */
 export async function fetchTmdbFilm(tmdbId: number, token: string): Promise<TmdbFilm> {
-  return toTmdbFilm(await tmdbGet(`/movie/${tmdbId}?append_to_response=credits,external_ids`, token, `film ${tmdbId}`));
+  return toTmdbFilm(await tmdbGet(`/movie/${tmdbId}?append_to_response=credits,external_ids,release_dates`, token, `film ${tmdbId}`));
 }
 
 /**

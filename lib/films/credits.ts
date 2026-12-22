@@ -37,8 +37,3 @@ export function creditRows(details: FilmDetails | undefined): CreditRow[] {
 function crewRow(label: string, role: CrewRole, people: CrewMember[]): CreditRow {
   return { label, value: people.map((person) => person.name).join(", "), crew: { role, people } };
 }
-
-/** True when the credits block shows something from Wikidata, so the page can say where it came from. */
-export function showsWikidata(details: FilmDetails | undefined): boolean {
-  return Boolean(details?.aspectRatio || details?.colour);
-}

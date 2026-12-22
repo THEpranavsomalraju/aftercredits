@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creditRows, showsWikidata } from "./credits";
+import { creditRows } from "./credits";
 import type { FilmDetails } from "./types";
 
 const ann = { id: 1, name: "Ann Lens" };
@@ -74,18 +74,5 @@ describe("creditRows", () => {
     expect(creditRows({ ...nothing, colour: "Colour" })).toEqual([{ label: "Picture", value: "Colour" }]);
     expect(creditRows({ ...nothing, aspectRatio: "2.39:1" })).toEqual([{ label: "Aspect ratio", value: "2.39:1" }]);
     expect(creditRows({ ...nothing, aspectRatio: "", colour: "" })).toEqual([]);
-  });
-});
-
-describe("showsWikidata", () => {
-  it("is true when either Wikidata row shows", () => {
-    expect(showsWikidata({ ...nothing, aspectRatio: "2.39:1" })).toBe(true);
-    expect(showsWikidata({ ...nothing, colour: "Colour" })).toBe(true);
-  });
-
-  it("is false for a film with neither, and for a film with no details", () => {
-    expect(showsWikidata(nothing)).toBe(false);
-    expect(showsWikidata({ ...nothing, aspectRatio: "", colour: "" })).toBe(false);
-    expect(showsWikidata(undefined)).toBe(false);
   });
 });

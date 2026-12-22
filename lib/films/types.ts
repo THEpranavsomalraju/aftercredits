@@ -32,7 +32,8 @@ export type Film = {
 /**
  * Who made a film and where it is from, as TMDB credits it.
  * A list is empty, and a text is "", when TMDB has nothing for it.
- * The last two come from Wikidata, and are missing when it has nothing for them.
+ * The aspect ratio, the colour, the awards and the registry year come from Wikidata.
+ * They are missing when it has nothing for them. The premiere is missing when TMDB names no festival.
  */
 export type FilmDetails = {
   cinematography: CrewMember[];
@@ -51,6 +52,38 @@ export type FilmDetails = {
   aspectRatio?: string;
   /** "Colour", "Black and white", or "Colour and black and white". */
   colour?: string;
+  /** The festival the film was first shown at. */
+  premiere?: FilmPremiere;
+  /** The major awards it won and was nominated for. Never an empty list: a film with none has no awards at all. */
+  awards?: FilmAwards;
+  /** The year it was added to the National Film Registry of the United States. */
+  registryYear?: number;
+};
+
+/** Where and when a film was first shown: "Venice Film Festival", "1954-08-22". */
+export type FilmPremiere = {
+  festival: string;
+  /** The day, as year-month-day. */
+  date: string;
+};
+
+/** One award a film won or was nominated for. */
+export type FilmAward = {
+  /** "Academy Award for Best Picture". */
+  name: string;
+  /** The year of the ceremony. Missing when Wikidata does not say. */
+  year?: number;
+  /** True for a win, false for a nomination. */
+  won: boolean;
+};
+
+/** A film's awards, wins first. Only the first few are listed, and the rest are counted. */
+export type FilmAwards = {
+  shown: FilmAward[];
+  /** How many more wins there are than the ones shown. */
+  moreWins: number;
+  /** How many more nominations there are than the ones shown. */
+  moreNominations: number;
 };
 
 /** A person as the pages show them. */
