@@ -18,6 +18,27 @@ export type Film = {
   everyoneScore: number;
   /** How many reviewed ratings that average is built from. */
   ratingCount: number;
+  /** Who made the film and where it is from. Only real films from TMDB have this. */
+  details?: FilmDetails;
+};
+
+/**
+ * Who made a film and where it is from, as TMDB credits it.
+ * A list is empty, and a text is "", when TMDB has nothing for it.
+ */
+export type FilmDetails = {
+  cinematography: string[];
+  editing: string[];
+  music: string[];
+  writing: string[];
+  /** The top-billed cast, first billed first. */
+  cast: string[];
+  /** The countries that produced it, by their English names. */
+  countries: string[];
+  /** The language it was made in, as an English name: "French". */
+  language: string;
+  /** The title in its own language. "" when that is the title we already show. */
+  originalTitle: string;
 };
 
 /** A person as the pages show them. */
