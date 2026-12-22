@@ -27,6 +27,13 @@ export const RATING_STEP = 0.5;
  */
 export const EVERYONE_MIN_RATINGS = 3;
 
+/**
+ * The cookie that remembers "Hide scores until I ask", and how long the browser keeps it, in seconds.
+ * A cookie for now. Saved settings (#58) will replace it.
+ */
+export const HIDE_SCORES_COOKIE = "hide-scores";
+export const HIDE_SCORES_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+
 /** Fallback accent when a poster has no usable color. */
 export const DEFAULT_ACCENT = "#f78fb3";
 
@@ -43,6 +50,15 @@ export const FILMS_PAGE_SIZE = 24;
 
 /** The longest search a person can type on the Films page. */
 export const SEARCH_MAX_CHARS = 100;
+
+/**
+ * How forgiving film search is with typos. A search word this long or longer may have one
+ * wrong letter and still match. Shorter words must be exact, or "cat" would find "Car".
+ */
+export const TYPO_ONE_EDIT_MIN_LETTERS = 4;
+
+/** A search word this long or longer may have two wrong letters and still match. */
+export const TYPO_TWO_EDITS_MIN_LETTERS = 8;
 
 /** The longest country or language name the Films page accepts in its address. */
 export const FILM_PLACE_MAX_CHARS = 60;
@@ -179,3 +195,17 @@ export const TASTE_SLIDE_MS = 6000;
 
 /** A press held this long, in milliseconds, is a pause and not a tap, so letting go does not change the slide. */
 export const TASTE_HOLD_MS = 300;
+/** How long to wait for Wikidata before giving up on a request, in milliseconds. */
+export const WIKIDATA_TIMEOUT_MS = 10_000;
+
+/** The most films we ask Wikidata about in one request. Fifty is the most it allows. */
+export const WIKIDATA_IDS_PER_REQUEST = 50;
+
+/**
+ * How we introduce ourselves to Wikidata. It names no person and no email address.
+ * Wikidata allows more requests to a visitor who gives a contact address: see docs/LATER.md.
+ */
+export const WIKIDATA_USER_AGENT = "film-details-fetch/1.0";
+
+/** The most aspect ratios a film page lists for one film. A few films use several. */
+export const FILM_ASPECT_RATIOS_SHOWN = 4;

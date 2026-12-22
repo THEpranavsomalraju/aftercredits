@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { Avatar } from "@/components/avatar";
+import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
 import type { Review } from "@/lib/films/types";
 import { formatCount } from "@/lib/format";
@@ -15,10 +16,10 @@ export function FilmReview({ review, authorColor }: { review: Review; authorColo
           <b>{review.author}</b>
           <Stars rating={review.rating} />
         </p>
-        {/* Review text is always rendered as text, never as HTML. */}
-        <p className="mt-1.5 max-w-[65ch] font-read text-[17px] leading-[1.6] text-pretty [overflow-wrap:anywhere]">
-          {review.text}
-        </p>
+        <ReviewText
+          review={review}
+          className="mt-1.5 max-w-[65ch] font-read text-[17px] leading-[1.6] text-pretty [overflow-wrap:anywhere]"
+        />
         <p className="flex flex-wrap items-center gap-x-[18px] text-sm">
           <span className="text-soft tabular-nums">{formatCount(review.helpfulCount)}&nbsp;found this helpful</span>
           <Link

@@ -2,6 +2,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { Button } from "@/components/button";
+import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
@@ -22,6 +23,11 @@ export default function ProfilePage() {
       <Suspense fallback={<ProfileLoading />}>
         <ProfileBody />
       </Suspense>
+
+      <section className="mt-14 max-w-[760px]">
+        <h2 className="text-xl leading-tight font-semibold">Scores</h2>
+        <HideScoresSwitch />
+      </section>
 
       <form action="/auth/sign-out" method="post" className="mt-14">
         <Button type="submit" variant="quiet">

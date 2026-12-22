@@ -7,9 +7,11 @@ import { Avatar } from "@/components/avatar";
 import { buttonClass } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { Poster } from "@/components/poster";
+import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
 import type { Person } from "@/lib/films/types";
 import { formatCount } from "@/lib/format";
+import { openingWords } from "@/lib/reviews";
 import type { FilmReview } from "@/lib/home/feed";
 
 type JustWatchedProps = { entries: FilmReview[]; people: Person[] };
@@ -55,8 +57,8 @@ export function JustWatched({ entries, people }: JustWatchedProps) {
                   aria-label={`Read what ${review.author} wrote about ${film.title}`}
                   className="mt-1.5 block min-h-11 w-full cursor-pointer border-l-2 border-(--accent) pl-2 text-left text-soft transition-colors duration-150 ease-out hover:text-ink"
                 >
-                  {/* Review text is always rendered as text, never as HTML. */}
-                  <span className="line-clamp-2 font-read text-sm leading-snug [overflow-wrap:anywhere]">{review.text}</span>
+                  {/* Review text is always rendered as text, never as HTML. One that gives away the plot shows a short line instead. */}
+                  <span className="line-clamp-2 font-read text-sm leading-snug [overflow-wrap:anywhere]">{openingWords(review)}</span>
                 </button>
               )}
             </div>
@@ -69,7 +71,7 @@ export function JustWatched({ entries, people }: JustWatchedProps) {
         onClose={() => setOpen(null)}
         title={shown ? `${shown.review.author} on ${shown.film.title}` : "Review"}
       >
-        {shown && <ReviewWindow entry={shown} authorColor={colorOf(shown.review.author)} />}
+        {shown && <ReviewWindow key={shown.review.id} entry={shown} authorColor={colorOf(shown.review.author)} />}
       </Dialog>
     </>
   );
@@ -97,10 +99,12 @@ function ReviewWindow({ entry, authorColor }: { entry: FilmReview; authorColor?:
         </div>
       </div>
 
-      {/* Review text is always rendered as text, never as HTML. Line breaks the writer typed are kept. */}
-      <p className="mt-5 font-read text-[18px] leading-[1.65] text-pretty whitespace-pre-line [overflow-wrap:anywhere]">
-        {review.text}
-      </p>
+      {/* Line breaks the writer typed are kept. */}
+      <ReviewText
+        review={review}
+        className="mt-5 font-read text-[18px] leading-[1.65] text-pretty whitespace-pre-line [overflow-wrap:anywhere]"
+        coverClassName="mt-3"
+      />
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
         <span className="text-sm text-soft tabular-nums">{formatCount(review.helpfulCount)}&nbsp;found this helpful</span>
