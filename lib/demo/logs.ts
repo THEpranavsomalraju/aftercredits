@@ -2,12 +2,15 @@ import type { Log } from "@/lib/films/types";
 
 // The signed-in person's made-up log from design/demo.html. For development only.
 // It has all three kinds of log: a full review, a short private note, and a rating alone.
+// Three of them also say how the film was watched, which cut, or both.
 export const demoLogs: Log[] = [
   {
     id: "l0",
     filmId: "orbit",
     rating: 5,
     watchedOn: "2025-12-19",
+    howWatched: "70mm",
+    cut: "directors",
     text:
       "The station’s routine is the real story here. Once I knew the order of her checks, I noticed every skipped one, and that told me how far gone she was before she said it. The long quiet stretch lost me for a few minutes around the second repair, but the payoff on the radio needs that patience. The planet staying silent to the end was the right call.",
   },
@@ -16,6 +19,7 @@ export const demoLogs: Log[] = [
     filmId: "letters",
     rating: 4.5,
     watchedOn: "2025-12-14",
+    howWatched: "cinema",
     text: "",
   },
   {
@@ -38,6 +42,7 @@ export const demoLogs: Log[] = [
     filmId: "violin",
     rating: 3,
     watchedOn: "2025-11-27",
+    cut: "restoration",
     text: "",
   },
   {

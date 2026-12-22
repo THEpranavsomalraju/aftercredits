@@ -4,16 +4,17 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { Button, buttonClass, type ButtonVariant } from "@/components/button";
+import { ChoiceChips } from "@/components/choice-chips";
 import { CountUp } from "@/components/count-up";
 import { Dialog } from "@/components/dialog";
 import { Textarea, TextInput } from "@/components/field";
 import { Poster } from "@/components/poster";
 import { StarRatingInput } from "@/components/star-rating";
-import { REVIEW_MAX_CHARS, SEARCH_MAX_CHARS } from "@/lib/config";
+import { FILM_CUTS, HOW_WATCHED, REVIEW_MAX_CHARS, SEARCH_MAX_CHARS } from "@/lib/config";
 import { formatScore } from "@/lib/format";
 import { findFilmsToLog, saveLog, type SaveLogResult } from "@/lib/logs/actions";
-import { clearDraft, readDraft, writeDraft } from "@/lib/logs/draft";
-import { reviewHint, type PickedFilm } from "@/lib/logs/log";
+import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
+import { reviewHint, watchDetailsLine, type PickedFilm } from "@/lib/logs/log";
 import { starFillPercent } from "@/lib/ratings";
 
 // How long to wait after the last keystroke before searching, in milliseconds.
@@ -75,20 +76,30 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   // An unfinished log from before a reload comes back, unless this window was opened for another film.
   const [start] = useState(() => {
     const draft = readDraft();
-    if (givenFilm) return draft?.film.id === givenFilm.id ? draft : { film: givenFilm, rating: null, text: "" };
-    return draft;
+    if (!givenFilm || draft?.film.id === givenFilm.id) return draft;
+    return { film: givenFilm, rating: null, text: "", howWatched: null, cut: null };
   });
 
   const [film, setFilm] = useState<PickedFilm | null>(start?.film ?? null);
   const [rating, setRating] = useState<number | null>(start?.rating ?? null);
   const [text, setText] = useState(start?.text ?? "");
+  const [howWatched, setHowWatched] = useState(start?.howWatched ?? null);
+  const [cut, setCut] = useState(start?.cut ?? null);
+  // The two optional details stay folded away until asked for, unless the draft already has one.
+  const [detailsOpen, setDetailsOpen] = useState(Boolean(start?.howWatched || start?.cut));
   const [saved, setSaved] = useState<Saved | null>(null);
   const [problem, setProblem] = useState("");
   const [saving, startSaving] = useTransition();
 
+  /** Keeps the unfinished log in the browser, with whatever just changed. */
+  function keepDraft(changes: Partial<LogDraft>) {
+    const draft = { film, rating, text, howWatched, cut, ...changes };
+    if (draft.film) writeDraft({ ...draft, film: draft.film });
+  }
+
   function pick(picked: PickedFilm) {
     setFilm(picked);
-    writeDraft({ film: picked, rating, text });
+    keepDraft({ film: picked });
   }
 
   function pickAgain() {
@@ -101,13 +112,22 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
     if (!film || rating === null) return;
     setProblem("");
     startSaving(async () => {
-      const result = await saveLog({ filmId: film.id, rating, text });
+      // A detail that was not chosen is left out.
+      const result = await saveLog({
+        filmId: film.id,
+        rating,
+        text,
+        howWatched: howWatched ?? undefined,
+        cut: cut ?? undefined,
+      });
       if (!result.ok) return setProblem(result.message);
       clearDraft();
       setSaved(result);
     });
   }
 
+  // The chosen details as one line, shown beside the fold when it is closed.
+  const chosenDetails = watchDetailsLine({ howWatched, cut });
   const title = saved ? "Saved to your log" : film ? film.title : "What did you watch?";
 
   return (
@@ -144,7 +164,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                 value={rating}
                 onChange={(next) => {
                   setRating(next);
-                  writeDraft({ film, rating: next, text });
+                  keepDraft({ rating: next });
                 }}
               />
               <label className="mt-2 block">
@@ -157,13 +177,48 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                   aria-describedby="log-review-hint"
                   onChange={(event) => {
                     setText(event.target.value);
-                    writeDraft({ film, rating, text: event.target.value });
+                    keepDraft({ text: event.target.value });
                   }}
                 />
               </label>
               <p id="log-review-hint" className="mt-1.5 text-sm text-soft tabular-nums">
                 {reviewHint(text)}
               </p>
+
+              {/* One quiet line until opened, so a quick rating stays quick. */}
+              <div className="mt-1 flex flex-wrap items-center gap-x-3">
+                <button
+                  type="button"
+                  aria-expanded={detailsOpen}
+                  aria-controls="log-details"
+                  onClick={() => setDetailsOpen(!detailsOpen)}
+                  className="min-h-11 cursor-pointer text-left text-sm text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink"
+                >
+                  {detailsOpen ? "Hide details" : chosenDetails ? "Change details" : "Add details"}
+                </button>
+                {!detailsOpen && chosenDetails && <span className="text-sm text-accent">{chosenDetails}</span>}
+              </div>
+              <div id="log-details" hidden={!detailsOpen} className="mb-2 grid gap-3">
+                <ChoiceChips
+                  label="How you watched it"
+                  options={HOW_WATCHED}
+                  value={howWatched}
+                  onChange={(next) => {
+                    setHowWatched(next);
+                    keepDraft({ howWatched: next });
+                  }}
+                />
+                <ChoiceChips
+                  label="Which cut"
+                  options={FILM_CUTS}
+                  value={cut}
+                  onChange={(next) => {
+                    setCut(next);
+                    keepDraft({ cut: next });
+                  }}
+                />
+              </div>
+
               <p role="alert" className="mt-3 text-sm empty:hidden">
                 {problem}
               </p>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { REVIEW_MAX_CHARS } from "@/lib/config";
-import type { PickedFilm } from "./log";
+import type { FilmCut, HowWatched } from "@/lib/config";
+import { cutSchema, howWatchedSchema, type PickedFilm } from "./log";
 
 // An unfinished log is kept in the browser, so a reload or a closed window does not lose it.
 const KEY = "log-draft";
@@ -16,9 +17,19 @@ const draftSchema = z.object({
   }),
   rating: z.number().nullable(),
   text: z.string().max(REVIEW_MAX_CHARS),
+  // A draft saved before these two existed has neither, and reads as not chosen.
+  howWatched: howWatchedSchema.nullable().default(null),
+  cut: cutSchema.nullable().default(null),
 });
 
-export type LogDraft = { film: PickedFilm; rating: number | null; text: string };
+export type LogDraft = {
+  film: PickedFilm;
+  rating: number | null;
+  text: string;
+  /** Null until the person picks one. */
+  howWatched: HowWatched | null;
+  cut: FilmCut | null;
+};
 
 /** The saved draft, or null when there is none or it cannot be read. */
 export function readDraft(): LogDraft | null {

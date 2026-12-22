@@ -59,6 +59,28 @@ export const MORE_LIKE_THIS_COUNT = 3;
 /** How many films the log window offers at once while a person searches. */
 export const LOG_PICK_COUNT = 12;
 
+/**
+ * The two optional details on a log. The id is what gets saved, and the label is what people read.
+ * Removing an id later would orphan saved logs, so add to these lists instead of renaming.
+ */
+export const HOW_WATCHED = [
+  { id: "cinema", label: "In a cinema" },
+  { id: "35mm", label: "On 35mm" },
+  { id: "70mm", label: "On 70mm" },
+  { id: "home", label: "At home" },
+  { id: "disc", label: "On disc" },
+] as const;
+
+export const FILM_CUTS = [
+  { id: "theatrical", label: "Theatrical" },
+  { id: "directors", label: "Director’s cut" },
+  { id: "extended", label: "Extended" },
+  { id: "restoration", label: "Restoration" },
+] as const;
+
+export type HowWatched = (typeof HOW_WATCHED)[number]["id"];
+export type FilmCut = (typeof FILM_CUTS)[number]["id"];
+
 /** TMDB image sizes. The names are TMDB's own: "w500" is 500 pixels wide. */
 export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";

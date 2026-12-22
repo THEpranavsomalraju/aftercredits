@@ -6,7 +6,7 @@ import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
 import { formatCount, formatDay, formatMonth } from "@/lib/format";
-import { logStatus } from "@/lib/logs/log";
+import { logStatus, watchDetailsLine } from "@/lib/logs/log";
 import type { LogEntry } from "@/lib/profile/months";
 import { getMyProfile } from "@/lib/profile/source";
 
@@ -75,9 +75,11 @@ function plural(count: number, word: string): string {
 
 /**
  * One logged film, set like a line in a cinema programme: a small poster, the
- * title and its credit, then the rating, what was written, and the day.
+ * title, its credit and how it was watched, then the rating, what was written, and the day.
  */
 function LogRow({ log, film }: LogEntry) {
+  const details = watchDetailsLine(log);
+
   return (
     <li
       className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-line py-3 sm:grid-cols-[44px_minmax(0,1fr)_auto_96px_52px] sm:gap-x-5"
@@ -96,6 +98,8 @@ function LogRow({ log, film }: LogEntry) {
         <p className="text-sm text-soft">
           {film.director}, {film.year}
         </p>
+        {/* How they watched it and which cut, only when they said. */}
+        {details && <p className="text-sm text-soft">{details}</p>}
       </div>
       <p className="max-sm:col-start-2 max-sm:row-start-2">
         <Stars rating={log.rating} />
