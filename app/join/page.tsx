@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { SignInButtons } from "@/components/sign-in-buttons";
+import { SignInButton } from "@/components/sign-in-button";
 import { APP_NAME } from "@/lib/config";
 
 export const metadata: Metadata = { title: `Join ${APP_NAME}` };
@@ -18,9 +18,9 @@ export default function JoinPage() {
         <p className="mt-4 text-soft">Log, rate, and review films with people who give reasons.</p>
       </div>
 
-      {/* The buttons read the page address, which is only known per request. */}
-      <Suspense fallback={<div className="min-h-32" />}>
-        <SignInButtons />
+      {/* The button reads the page address, which is only known per request. */}
+      <Suspense fallback={<div className="min-h-20" />}>
+        <SignInButton />
       </Suspense>
 
       <p className="text-sm text-soft">

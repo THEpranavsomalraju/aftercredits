@@ -8,3 +8,5 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - iOS app in Swift on the same API
 - 30-second video reviews attached to a written review, visible to friends only
 - Paid tier with deeper stats and a yearly recap
+- Sign in with Apple. Dropped from sprint 0 to keep sign-in to one provider. It needs a paid Apple Developer account, and so does the iOS app
+- Sign in with Letterboxd, which would also let us import without a file. Only possible if Letterboxd approves our API application (#59)

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { safeNextPath } from "@/lib/auth/paths";
 import { createClient } from "@/lib/supabase/server";
 
-// Google and Apple send the person back here after they approve the sign-in.
+// Google sends the person back here after they approve the sign-in.
 // We swap the one-time code in the link for a session, then send them on.
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
