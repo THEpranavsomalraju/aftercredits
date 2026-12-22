@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from "react";
 import { Button, buttonClass } from "@/components/button";
 import { ImportAside } from "@/components/import-aside";
+import { ImportDropTarget } from "@/components/import-drop-target";
 import { ImportStatsView } from "@/components/import-stats";
 import { UnmatchedFilm, type Fix } from "@/components/import-unmatched";
 import { APP_NAME, IMPORT_MATCH_CHUNK_SIZE } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import type { MatchChunkResult } from "@/lib/import/actions";
-import { carriesFiles, droppedFiles } from "@/lib/import/drop";
-import { filmsToMatch, type PickedFile } from "@/lib/import/files";
+import { filmsToMatch } from "@/lib/import/files";
+import { takeHeldFile } from "@/lib/import/held-store";
 import type { MatchedFilm } from "@/lib/import/match";
 import { filmsToKeep } from "@/lib/import/model";
 import { readPicked } from "@/lib/import/sources/detect";
@@ -18,6 +19,7 @@ import { matchSourceChunk } from "@/lib/import/sources/match";
 import type { ChosenFile, SourceFilm } from "@/lib/import/sources/types";
 import { importStats, type ImportStats } from "@/lib/import/stats";
 import { isKeptOnDevice } from "@/lib/import/store";
+import { useFileDrop } from "@/lib/import/use-file-drop";
 import { useImportedFilms } from "@/lib/import/use-import";
 import type { KeepSummary } from "@/lib/import/whole";
 import { countsInWords, summaryInWords } from "@/lib/import/words";
@@ -70,8 +72,6 @@ export function ImportScreen() {
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  // True while files are being dragged over the page.
-  const [dragging, setDragging] = useState(false);
   // One entry per film checked so far, in the order of `loaded.all`. Null is a film that was not found.
   const [matches, setMatches] = useState<(MatchedFilm | null)[]>([]);
   const [matching, setMatching] = useState<Matching>({ status: "running" });
@@ -81,6 +81,8 @@ export function ImportScreen() {
 
   // Counts the files picked. Matching checks it after every answer, and stops when another file has been picked since.
   const pick = useRef(0);
+  // True once any file has been taken, whether chosen, dropped or held.
+  const chose = useRef(false);
   useEffect(() => {
     const picks = pick;
     // Leaving the page counts as picking something else, so matching stops asking.
@@ -114,9 +116,10 @@ export function ImportScreen() {
     setMatching({ status: "done" });
   }
 
-  /** Reads what the person chose or dropped, and starts matching its films. */
-  async function take(files: Promise<PickedFile[]>) {
+  /** Takes a file as it is read, from what the person chose or dropped or from what was held, and starts matching its films. */
+  async function take(read: Promise<ChosenFile>) {
     const picked = ++pick.current;
+    chose.current = true;
     setLoaded(null);
     setMatches([]);
     setFixes({});
@@ -124,7 +127,7 @@ export function ImportScreen() {
     setProblem("");
     setReading(true);
     try {
-      const source = await readPicked(await files);
+      const source = await read;
       if (pick.current !== picked) return;
       const whole = source.whole;
       // The logged films come first and in their own order, so each keeps what its file knows about it.
@@ -150,33 +153,26 @@ export function ImportScreen() {
     const files = Array.from(event.target.files ?? []);
     // Cleared, so picking the same file again after an error still counts as a change.
     event.target.value = "";
-    if (files.length > 0) void take(Promise.resolve(files.map((file) => ({ path: file.name, file }))));
+    if (files.length > 0) void take(readPicked(files.map((file) => ({ path: file.name, file }))));
   }
 
-  // How many elements the dragged files are over right now.
-  const over = useRef(0);
-  // A drop anywhere on the page counts, so the whole window listens while this screen is up.
-  const onDrag = useEffectEvent((event: DragEvent) => {
-    if (!carriesFiles(event.dataTransfer)) return;
-    // Without this the browser would open the dropped file in place of the page.
-    event.preventDefault();
-    // Moving from one element to the next enters the new one before it leaves the old one,
-    // so the count only falls to nothing when the files leave the window.
-    if (event.type === "dragenter") over.current++;
-    if (event.type === "dragleave") over.current--;
-    if (event.type === "drop") over.current = 0;
-    setDragging(over.current > 0);
-    if (event.type === "drop") {
-      if (!reading && event.dataTransfer) void take(droppedFiles(event.dataTransfer));
-    }
+  const dragging = useFileDrop((files) => {
+    if (!reading) void take(files.then(readPicked));
+  });
+
+  // A file read on the public screen before sign-in (/try) is held in this browser. It is loaded
+  // here as though it had just been chosen, and taking it also throws the held copy away.
+  const asked = useRef(false);
+  const takeHeld = useEffectEvent(async () => {
+    const held = await takeHeldFile();
+    // A file the person chose while this was being looked up wins.
+    if (held && !chose.current) void take(Promise.resolve(held));
   });
   useEffect(() => {
-    const listener = (event: DragEvent) => onDrag(event);
-    const kinds = ["dragenter", "dragover", "dragleave", "drop"] as const;
-    for (const kind of kinds) window.addEventListener(kind, listener);
-    return () => {
-      for (const kind of kinds) window.removeEventListener(kind, listener);
-    };
+    // Asked once, even when React runs this effect twice while developing: the second ask would find the copy already gone.
+    if (asked.current) return;
+    asked.current = true;
+    void takeHeld();
   }, []);
 
   const whole = loaded?.whole;
@@ -379,14 +375,7 @@ export function ImportScreen() {
         </>
       )}
 
-      {dragging && (
-        // Only a picture of where to let go. It takes no clicks, and appears without any movement.
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 bg-backdrop p-3">
-          <div className="grid h-full place-items-center rounded-dialog border-2 border-dashed border-soft bg-bg/80 p-6 text-center">
-            <p className="text-2xl leading-tight font-semibold">Drop your file anywhere</p>
-          </div>
-        </div>
-      )}
+      {dragging && <ImportDropTarget />}
     </main>
   );
 }

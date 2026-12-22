@@ -126,6 +126,13 @@ Match `design/demo.html` for layout and motion.
 - The user can skip the import and rate 10 films by hand
 - After import: show the count, play the taste story, then offer "Find people"
 
+### See your history first
+- A public screen at `/try`, with no sign-in. A visitor chooses or drops the same files the import screen takes and sees the same history figures
+- Everything is worked out in the browser. Nothing is sent to the server for a signed-out visitor: no matching and no search
+- One main button, "Sign in to keep these films", leads to the join page and on to the import screen
+- What was read is held in the browser's IndexedDB across sign-in, so the file is not chosen again. It is capped at `IMPORT_HELD_MAX_BYTES`, used once, and never used when older than `IMPORT_HELD_MAX_AGE_MS`. The import screen checks it again with Zod (`lib/import/held.ts`)
+- A signed-in person who opens `/try` is sent to the import screen
+
 ### Home
 1. Poster carousel, "Loved by people you follow." Films rated 4 or higher by people the user follows, ranked by number of those people, then by Helpful votes. The page color follows the centered film. With no follows, show "Loved this week."
 2. "Friends just watched." Each poster has the friend and their rating. If they wrote a review, its opening words sit underneath, and clicking them opens the review in a window

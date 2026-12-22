@@ -89,6 +89,16 @@ export const IMPORT_ASIDE_MAX = 1_000;
 /** How many imports are remembered so they can be undone. The oldest is forgotten first, and its films stay. */
 export const IMPORT_UNDO_MAX = 20;
 
+/**
+ * A file read on the public "See your film history" screen is held in the browser across sign-in,
+ * so the person does not choose it again. What is held is the file as read, written as text.
+ * A file that comes to more than this is not held, and the person chooses it again after signing in.
+ */
+export const IMPORT_HELD_MAX_BYTES = 5 * 1024 * 1024;
+
+/** How long a held file is good for. An older one is thrown away without being used. */
+export const IMPORT_HELD_MAX_AGE_MS = 60 * 60 * 1000;
+
 /** How many films the Films page shows before "Show more". */
 export const FILMS_PAGE_SIZE = 24;
 
