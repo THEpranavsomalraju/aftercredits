@@ -65,4 +65,4 @@ Ask in the group chat after 30 minutes of being stuck. Say what you tried. Every
 
 ## Using an AI assistant
 
-Go ahead. `CLAUDE.md` gives it the project rules. You are still responsible for the code: read it, run it, and be able to explain it in review.
+Go ahead. `AGENTS.md` gives it the project rules, whichever assistant you use. You are still responsible for the code: read it, run it, and be able to explain it in review.
