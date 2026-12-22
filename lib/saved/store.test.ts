@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SavedFilm } from "./model";
-import { createBrowserStore, forgetSavedFilm, NOTHING_SAVED, SAVED_KEY } from "./store";
+import { createSavedStore, forgetSavedFilm, NOTHING_SAVED, SAVED_KEY } from "./store";
 
 const orbit: SavedFilm = { filmId: "orbit", savedAt: "2026-01-01T10:00:00.000Z", title: "Orbit", inCatalogue: true };
 const motel: SavedFilm = { filmId: "motel", savedAt: "2026-01-02T10:00:00.000Z", title: "Motel", inCatalogue: true };
@@ -42,12 +42,12 @@ afterEach(() => vi.unstubAllGlobals());
 describe("the browser store", () => {
   it("reads an empty list when nothing was ever saved", () => {
     browser();
-    expect(createBrowserStore().read()).toBe(NOTHING_SAVED);
+    expect(createSavedStore().read()).toBe(NOTHING_SAVED);
   });
 
   it("writes under the versioned key and reads the same list back", () => {
     const { items } = browser();
-    const store = createBrowserStore();
+    const store = createSavedStore();
     store.write([orbit]);
     expect(JSON.parse(items.get("want-to-watch:v1") ?? "")).toEqual([orbit]);
     expect(store.read()).toEqual([orbit]);
@@ -55,7 +55,7 @@ describe("the browser store", () => {
 
   it("hands back the very same array until the list changes", () => {
     browser(JSON.stringify([orbit]));
-    const store = createBrowserStore();
+    const store = createSavedStore();
     const first = store.read();
     expect(store.read()).toBe(first);
     store.write([orbit, motel]);
@@ -64,14 +64,14 @@ describe("the browser store", () => {
 
   it("reads kept text that is damaged as an empty list, and drops entries that are not saved films", () => {
     browser("{not json");
-    expect(createBrowserStore().read()).toEqual([]);
+    expect(createSavedStore().read()).toEqual([]);
     browser(JSON.stringify([orbit, { filmId: "", title: 4 }]));
-    expect(createBrowserStore().read()).toEqual([orbit]);
+    expect(createSavedStore().read()).toEqual([orbit]);
   });
 
   it("tells every subscriber about a write, until they stop listening", () => {
     browser();
-    const store = createBrowserStore();
+    const store = createSavedStore();
     const first = vi.fn();
     const second = vi.fn();
     const stopFirst = store.subscribe(first);
@@ -89,7 +89,7 @@ describe("the browser store", () => {
 
   it("picks up a change made in another tab, and ignores other keys", () => {
     const tab = browser();
-    const store = createBrowserStore();
+    const store = createSavedStore();
     const onChange = vi.fn();
     store.subscribe(onChange);
 
@@ -103,7 +103,7 @@ describe("the browser store", () => {
 
   it("listens to the browser only while someone is subscribed", () => {
     const tab = browser();
-    const store = createBrowserStore();
+    const store = createSavedStore();
     const stopA = store.subscribe(() => {});
     const stopB = store.subscribe(() => {});
     expect(tab.storageListeners.size).toBe(1);
@@ -114,7 +114,7 @@ describe("the browser store", () => {
 
   it("still works for the open page when storage is turned off", () => {
     browserWithoutStorage();
-    const store = createBrowserStore();
+    const store = createSavedStore();
     const onChange = vi.fn();
     store.subscribe(onChange);
 
@@ -129,14 +129,14 @@ describe("the browser store", () => {
 describe("forgetSavedFilm", () => {
   it("takes a logged film off the list", () => {
     browser(JSON.stringify([orbit, motel]));
-    const store = createBrowserStore();
+    const store = createSavedStore();
     forgetSavedFilm("orbit", store);
     expect(store.read()).toEqual([motel]);
   });
 
   it("writes nothing when the film was not on the list", () => {
     browser(JSON.stringify([motel]));
-    const store = createBrowserStore();
+    const store = createSavedStore();
     const onChange = vi.fn();
     store.subscribe(onChange);
     forgetSavedFilm("orbit", store);

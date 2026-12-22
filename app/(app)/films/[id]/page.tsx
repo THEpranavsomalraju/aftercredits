@@ -2,6 +2,7 @@ import type { Metadata, Route } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AddToListButton } from "@/components/add-to-list";
 import { Backdrop } from "@/components/backdrop";
 import { CrewNames } from "@/components/crew-names";
 import { FilmReviews } from "@/components/film-reviews";
@@ -81,6 +82,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
                 Log this film
               </LogFilmButton>
               <WantToWatchButton film={filmToSave(film)} />
+              <AddToListButton film={filmToSave(film)} />
             </div>
           </div>
         </div>

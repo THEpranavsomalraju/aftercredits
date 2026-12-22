@@ -22,3 +22,13 @@ export async function getMyProfile(): Promise<Profile> {
   if (isLiveSite()) return { filmCount: 0, followingCount: 0, months: [] };
   return { filmCount: demoLogs.length, followingCount: demoFollowing.length, months: groupByMonth(demoLogs, await getDevFilms()) };
 }
+
+/**
+ * The ids of the films the signed-in person has logged, each once.
+ * A list uses them to say how many of its films were watched.
+ * Like the profile, this is the demo's log for now, and empty on the live site.
+ */
+export async function getMyLoggedFilmIds(): Promise<string[]> {
+  if (isLiveSite()) return [];
+  return [...new Set(demoLogs.map((log) => log.filmId))];
+}
