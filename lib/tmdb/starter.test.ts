@@ -16,6 +16,16 @@ const real: TmdbFilm = {
   director: "A Real Director",
   posterPath: "/poster.jpg",
   backdropPath: "/backdrop.jpg",
+  details: {
+    cinematography: ["A Real Camera Person"],
+    editing: [],
+    music: [],
+    writing: [],
+    cast: [],
+    countries: ["France"],
+    language: "French",
+    originalTitle: "",
+  },
 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -40,6 +50,10 @@ describe("overlayFilm", () => {
       backdrop: "https://image.tmdb.org/t/p/w1280/backdrop.jpg",
       accent: "#abcdef",
     });
+  });
+
+  it("takes the crew, cast, and country details from TMDB", () => {
+    expect(overlayFilm(demo, real, "#abcdef").details).toEqual(real.details);
   });
 
   it("keeps the demo film's id, score, and rating count, so reviews and logs still match", () => {
