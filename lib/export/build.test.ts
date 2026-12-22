@@ -318,3 +318,13 @@ describe("buildExportFiles", () => {
     expect(files["README.txt"]).toBe(readme);
   });
 });
+
+describe("the written details of a log", () => {
+  it("come through to the download, who they saw it with included", () => {
+    const [kept] = toExportLogs(
+      [{ id: "x", filmId: "none", watchedOn: "2026-01-02", text: "", versionNote: "Live score", where: "Prism Cinema", watchedWith: "Maya" }],
+      [],
+    );
+    expect(kept).toMatchObject({ versionNote: "Live score", where: "Prism Cinema", watchedWith: "Maya" });
+  });
+});

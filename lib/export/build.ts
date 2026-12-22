@@ -32,6 +32,10 @@ export type ExportLog = {
   text: string;
   howWatched?: HowWatched;
   cut?: FilmCut;
+  /** The three written details. Who they saw it with is included: the download is the owner's own. */
+  versionNote?: string;
+  where?: string;
+  watchedWith?: string;
   didNotFinish: boolean;
   onlyMe: boolean;
   spoilers: boolean;
@@ -68,6 +72,9 @@ export function toExportLogs(logs: (Log & { spoilers?: boolean })[], films: Film
         text: log.text,
         howWatched: log.howWatched,
         cut: log.cut,
+        versionNote: log.versionNote,
+        where: log.where,
+        watchedWith: log.watchedWith,
         didNotFinish: Boolean(log.didNotFinish),
         onlyMe: Boolean(log.onlyMe),
         spoilers: Boolean(log.spoilers) && log.text.trim() !== "",
