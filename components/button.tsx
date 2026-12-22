@@ -1,0 +1,29 @@
+import type { ComponentProps } from "react";
+
+export type ButtonVariant = "white" | "quiet" | "outlined";
+
+const base =
+  "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-button px-5 font-semibold " +
+  "transition-[scale,background-color] duration-150 active:scale-[0.96] " +
+  "disabled:cursor-default disabled:opacity-40 disabled:active:scale-100";
+
+const variants: Record<ButtonVariant, string> = {
+  white: "bg-ink text-bg",
+  quiet: "bg-raised text-ink",
+  outlined: "text-soft inset-ring inset-ring-line",
+};
+
+/**
+ * The classes for a button look. Use this to make a link look like a button:
+ * <Link className={buttonClass("white")} href="/films">Browse films</Link>
+ */
+export function buttonClass(variant: ButtonVariant = "white"): string {
+  return `${base} ${variants[variant]}`;
+}
+
+type ButtonProps = ComponentProps<"button"> & { variant?: ButtonVariant };
+
+/** White is the main action, quiet is a second choice, outlined shows a state such as "Following". */
+export function Button({ variant = "white", type = "button", className = "", ...props }: ButtonProps) {
+  return <button type={type} className={`${buttonClass(variant)} ${className}`} {...props} />;
+}
