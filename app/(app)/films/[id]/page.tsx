@@ -82,9 +82,9 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
             {film.genre}, {film.runtime}&nbsp;minutes
           </p>
 
-          <Credits film={film} />
-
           <Scores film={film} />
+
+          <Credits film={film} />
 
           <FilmSections
             reviews={
@@ -142,7 +142,7 @@ function Credits({ film }: { film: Film }) {
   if (rows.length === 0) return null;
 
   return (
-    <dl className="mt-6 grid max-w-[62ch] gap-y-2.5 min-[480px]:grid-cols-[8.5rem_minmax(0,1fr)] min-[480px]:gap-x-4 min-[480px]:gap-y-1.5">
+    <dl className="mt-8 grid max-w-[62ch] gap-y-2.5 min-[480px]:grid-cols-[8.5rem_minmax(0,1fr)] min-[480px]:gap-x-4 min-[480px]:gap-y-1.5">
       {rows.map((row) => (
         // On a wide screen the div steps aside, so every label and value lines up on the one grid.
         <div key={row.label} className="min-[480px]:contents">
@@ -154,7 +154,6 @@ function Credits({ film }: { film: Film }) {
   );
 }
 
-/** The wide still behind the top of the page. It fades into the page so the text stays readable. */
 const scoreClass = "block text-[clamp(38px,6vw,58px)] leading-none font-semibold tracking-[-0.03em] tabular-nums";
 
 /** The two scores, side by side. Everyone is always gray. Your taste takes the film's color once it exists. */
