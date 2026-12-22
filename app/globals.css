@@ -95,8 +95,8 @@ body {
  * --stars (how many) and --fill (how much of the row is filled).
  */
 .stars {
-  /* The filled star from the Phosphor icon set, the same set as every other icon. */
-  --star-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z'/%3E%3C/svg%3E");
+  /* A plain five-point star with sharp tips, so it stays crisp at small sizes. */
+  --star-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.00 1.10L14.88 8.64L22.94 9.05L16.66 14.11L18.76 21.90L12.00 17.50L5.24 21.90L7.34 14.11L1.06 9.05L9.12 8.64Z'/%3E%3C/svg%3E");
   display: inline-block;
   flex: none;
   width: calc(var(--stars) * 1em);

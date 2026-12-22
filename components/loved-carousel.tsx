@@ -18,6 +18,11 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+// How the side posters are posed, for each step away from the middle.
+const TURN_DEGREES = 34; // how far a side poster turns toward the middle
+const SET_BACK = 110; // how far back it sits, in pixels
+const TUCK = 92; // how far it slides in behind its neighbor, in pixels
+
 type LovedCarouselProps = {
   heading: string;
   items: LovedFilm[];
@@ -70,9 +75,14 @@ export function LovedCarousel({ heading, items, people }: LovedCarouselProps) {
       }
       if (flat) return;
       const lean = Math.max(-2.5, Math.min(2.5, distance));
-      const size = 1 - Math.min(0.2, Math.abs(lean) * 0.13);
-      poster.style.transform = `perspective(1000px) translateX(${-lean * 16}px) rotateY(${-lean * 15}deg) scale(${size})`;
-      poster.style.opacity = String(1 - Math.min(0.6, Math.abs(lean) * 0.26));
+      const away = Math.abs(lean);
+      // Side posters turn toward the middle, sit further back, and tuck in behind their neighbor.
+      // They all turn by the same angle once they are a full step away, like a fanned stack.
+      const turn = Math.max(-1, Math.min(1, lean)) * -TURN_DEGREES;
+      poster.style.transform = `perspective(900px) translateX(${-lean * TUCK}px) translateZ(${-away * SET_BACK}px) rotateY(${turn}deg)`;
+      // Darkened, not faded, so each poster keeps a solid, crisp edge against the one behind it.
+      poster.style.filter = `brightness(${1 - Math.min(0.62, away * 0.34)})`;
+      poster.style.zIndex = String(10 - Math.round(away * 2));
     });
 
     if (closest !== currentRef.current) {
@@ -148,7 +158,7 @@ export function LovedCarousel({ heading, items, people }: LovedCarouselProps) {
                 event.preventDefault();
                 goTo(index);
               }}
-              className="w-(--poster) flex-none snap-center will-change-transform"
+              className="relative w-(--poster) flex-none snap-center will-change-transform"
             >
               <Poster title={item.film.title} color={item.film.accent} decorative />
             </Link>
