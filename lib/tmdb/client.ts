@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FILM_CAST_SHOWN, FILM_CREW_PER_ROLE, TMDB_TIMEOUT_MS } from "@/lib/config";
+import type { CrewMember, CrewRole } from "@/lib/films/crew";
 import type { FilmDetails } from "@/lib/films/types";
 
 // Talks to TMDB (themoviedb.org), where film details and images come from.
@@ -34,7 +35,8 @@ const filmSchema = z.object({
   original_language: z.string().optional(),
   production_countries: z.array(z.object({ name: z.string() })).optional(),
   credits: z.object({
-    crew: z.array(z.object({ job: z.string(), name: z.string() })),
+    // "id" is TMDB's id for the person, which the crew screen is opened with.
+    crew: z.array(z.object({ id: z.number(), job: z.string(), name: z.string() })),
     // "order" is the billing order: 0 is the first name on the poster.
     cast: z.array(z.object({ name: z.string(), order: z.number() })).optional(),
   }),
@@ -43,6 +45,7 @@ const filmSchema = z.object({
 type Crew = z.infer<typeof filmSchema>["credits"]["crew"];
 
 // TMDB's names for the jobs we show. They are not documented, so these come from its real answers.
+const DIRECTOR_JOBS = ["Director"];
 const CINEMATOGRAPHY_JOBS = ["Director of Photography"];
 const EDITING_JOBS = ["Editor"];
 const COMPOSER_JOBS = ["Original Music Composer"];
@@ -51,15 +54,34 @@ const MUSIC_JOBS = ["Music"];
 // In this order, so the people who wrote the script come before the people who had the idea.
 const WRITING_JOBS = ["Screenplay", "Writer", "Story"];
 
+/**
+ * Every TMDB job that counts toward each role. A person's films are picked with the same lists as a film's crew.
+ * Music takes both kinds of credit, because a person's list of films cannot tell which one a film page showed.
+ */
+export const JOBS_BY_ROLE: Record<CrewRole, string[]> = {
+  director: DIRECTOR_JOBS,
+  cinematography: CINEMATOGRAPHY_JOBS,
+  editing: EDITING_JOBS,
+  music: [...COMPOSER_JOBS, ...MUSIC_JOBS],
+  writing: WRITING_JOBS,
+};
+
 const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
 
 /**
- * The names of the people who did one of these jobs, each name once.
- * At most FILM_CREW_PER_ROLE names, in the order of the jobs given.
+ * The people who did one of these jobs, each person once.
+ * At most FILM_CREW_PER_ROLE people, in the order of the jobs given.
  */
-export function crewWith(crew: Crew, jobs: string[]): string[] {
-  const names = jobs.flatMap((job) => crew.filter((person) => person.job === job).map((person) => person.name));
-  return [...new Set(names)].slice(0, FILM_CREW_PER_ROLE);
+export function crewWith(crew: Crew, jobs: string[]): CrewMember[] {
+  const people = jobs.flatMap((job) => crew.filter((person) => person.job === job));
+  const seen = new Set<number>();
+  const once: CrewMember[] = [];
+  for (const person of people) {
+    if (seen.has(person.id)) continue;
+    seen.add(person.id);
+    once.push({ id: person.id, name: person.name });
+  }
+  return once.slice(0, FILM_CREW_PER_ROLE);
 }
 
 /** A language code as an English name: "fr" gives "French". "" for a code that is not a known language. */
@@ -84,6 +106,8 @@ export type TmdbFilm = {
   synopsis: string;
   /** "" when TMDB credits no director. Two directors are joined with "and". */
   director: string;
+  /** Every credited director, so each name can open that person's films. */
+  directors: CrewMember[];
   posterPath: string | null;
   backdropPath: string | null;
   details: FilmDetails;
@@ -92,7 +116,9 @@ export type TmdbFilm = {
 /** Checks a TMDB film answer and picks out what we use. Throws when the answer is not the shape we expect. */
 export function toTmdbFilm(answer: unknown): TmdbFilm {
   const film = filmSchema.parse(answer);
-  const directors = film.credits.crew.filter((person) => person.job === "Director").map((person) => person.name);
+  const directors = film.credits.crew
+    .filter((person) => DIRECTOR_JOBS.includes(person.job))
+    .map((person) => ({ id: person.id, name: person.name }));
   const composers = crewWith(film.credits.crew, COMPOSER_JOBS);
   const cast = [...(film.credits.cast ?? [])].sort((a, b) => a.order - b.order);
   const originalTitle = film.original_title ?? "";
@@ -104,7 +130,8 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
     runtime: film.runtime ?? 0,
     genre: film.genres[0]?.name ?? "",
     synopsis: film.overview,
-    director: directors.join(" and "),
+    director: directors.map((person) => person.name).join(" and "),
+    directors,
     posterPath: film.poster_path,
     backdropPath: film.backdrop_path,
     details: {
@@ -122,10 +149,18 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
 
 /** Fetches one film, with its credits, by its TMDB id. Throws when TMDB does not answer with a film. */
 export async function fetchTmdbFilm(tmdbId: number, token: string): Promise<TmdbFilm> {
-  const response = await fetch(`${API_URL}/movie/${tmdbId}?append_to_response=credits`, {
+  return toTmdbFilm(await tmdbGet(`/movie/${tmdbId}?append_to_response=credits`, token, `film ${tmdbId}`));
+}
+
+/**
+ * Asks TMDB for one thing and gives back its answer, not yet checked.
+ * "what" names the thing in the error: "film 101". Throws when TMDB says no or takes too long.
+ */
+export async function tmdbGet(path: string, token: string, what: string): Promise<unknown> {
+  const response = await fetch(`${API_URL}${path}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     signal: AbortSignal.timeout(TMDB_TIMEOUT_MS),
   });
-  if (!response.ok) throw new Error(`TMDB answered ${response.status} for film ${tmdbId}`);
-  return toTmdbFilm(await response.json());
+  if (!response.ok) throw new Error(`TMDB answered ${response.status} for ${what}`);
+  return response.json();
 }

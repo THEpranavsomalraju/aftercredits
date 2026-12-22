@@ -3,10 +3,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
 import { EveryoneScore } from "@/components/everyone-score";
-import { FilmFilters } from "@/components/film-filters";
+import { ClearFilters, FilmFilters } from "@/components/film-filters";
 import { Lean } from "@/components/lean";
 import { Poster } from "@/components/poster";
-import { filmQuerySchema, filmsAddress } from "@/lib/films/query";
+import { filmQuerySchema, filmsAddress, isFiltered } from "@/lib/films/query";
 import { listFilms } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { formatCount } from "@/lib/format";
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Films" };
 
 const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-3.5 gap-y-[22px]";
 
-// The Films page: every film as a wall of posters, with search, sort, and a genre filter.
+// The Films page: every film as a wall of posters, with search, sort, and a few quiet filters.
 export default function FilmsPage({ searchParams }: PageProps<"/films">) {
   return (
     <main className="mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16">
@@ -30,8 +30,8 @@ export default function FilmsPage({ searchParams }: PageProps<"/films">) {
 
 async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchParams">) {
   const query = filmQuerySchema.parse(await searchParams);
-  const { films, total, genres } = await listFilms(query);
-  const filtered = query.q !== "" || query.genre !== "";
+  const { films, total, choices } = await listFilms(query);
+  const filtered = isFiltered(query);
 
   // No films at all, before any search. This is what the live site shows until the catalog is loaded.
   if (total === 0 && !filtered) {
@@ -41,18 +41,22 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
   }
 
   return (
-    <FilmFilters query={query} genres={genres}>
-      {/* Read out when the results change, for people who cannot see the grid update. */}
-      <p role="status" className="mb-4 text-sm text-soft tabular-nums">
-        {countLine(total, filtered)}
-      </p>
+    <FilmFilters query={query} choices={choices}>
+      <div className="mb-4 flex items-baseline justify-between gap-4">
+        {/* Read out when the results change, for people who cannot see the grid update. */}
+        <p role="status" className="text-sm text-soft tabular-nums">
+          {countLine(total, filtered)}
+        </p>
+        {/* When nothing matches, the one below is the only way out, so this one steps aside. */}
+        {filtered && total > 0 && <ClearFilters look="text" />}
+      </div>
 
       {total === 0 ? (
         <div>
-          <p className="text-soft">Try a shorter search or another genre.</p>
-          <Link href="/films" className={`${buttonClass("quiet")} mt-3`}>
-            Show all films
-          </Link>
+          <p className="text-soft">Try a shorter search or fewer filters.</p>
+          <div className="mt-3">
+            <ClearFilters look="button" />
+          </div>
         </div>
       ) : (
         <ul className={gridClass}>
@@ -115,8 +119,9 @@ function FilmsLoading() {
     <div aria-busy="true" aria-label="Loading films">
       <div className="mt-5 mb-6 flex flex-wrap gap-3">
         <div className="h-11 flex-[2_1_220px] rounded-button bg-raised" />
-        <div className="h-11 flex-[1_1_150px] rounded-button bg-raised" />
-        <div className="h-11 flex-[1_1_150px] rounded-button bg-raised" />
+        {Array.from({ length: 5 }, (_, box) => (
+          <div key={box} className="h-11 flex-[1_1_150px] rounded-button bg-raised" />
+        ))}
       </div>
       <div className="mb-4 h-5" />
       <div className={gridClass}>

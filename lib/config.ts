@@ -44,6 +44,16 @@ export const FILMS_PAGE_SIZE = 24;
 /** The longest search a person can type on the Films page. */
 export const SEARCH_MAX_CHARS = 100;
 
+/** The longest country or language name the Films page accepts in its address. */
+export const FILM_PLACE_MAX_CHARS = 60;
+
+/**
+ * The runtime filter on the Films page sorts films into three ranges by these two limits, in minutes.
+ * Short is under the first, long is over the second, and feature length is everything from one to the other.
+ */
+export const RUNTIME_SHORT_UNDER_MINUTES = 90;
+export const RUNTIME_LONG_OVER_MINUTES = 150;
+
 /** A rating this high or higher counts as "loved" on the home page. */
 export const LOVED_MIN_RATING = 4;
 
@@ -127,3 +137,6 @@ export const ACCENT_SAMPLE_HEIGHT = 48;
 
 /** An accent is made at least this vivid (0 to 1), so a muted poster still gives a real color. */
 export const ACCENT_MIN_SATURATION = 0.45;
+
+/** The most films a crew member's screen shows for one role. The newest are kept. */
+export const CREW_FILMS_SHOWN = 60;

@@ -53,7 +53,7 @@ describe("getDevFilms", () => {
           genres: [{ name: "Drama" }],
           poster_path: "/poster.jpg",
           backdrop_path: "/backdrop.jpg",
-          credits: { crew: [{ job: "Director", name: "A Real Director" }] },
+          credits: { crew: [{ id: 7, job: "Director", name: "A Real Director" }] },
         }),
       ),
     );

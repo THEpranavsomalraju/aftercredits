@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 import { creditRows } from "./credits";
 import type { FilmDetails } from "./types";
 
+const ann = { id: 1, name: "Ann Lens" };
+const bo = { id: 2, name: "Bo Cutter" };
+const cy = { id: 3, name: "Cy Note" };
+const di = { id: 4, name: "Di Chord" };
+const ed = { id: 5, name: "Ed Page" };
+
 // Made-up details, with something in every row.
 const details: FilmDetails = {
-  cinematography: ["Ann Lens"],
-  editing: ["Bo Cutter"],
-  music: ["Cy Note", "Di Chord"],
-  writing: ["Ed Page"],
+  cinematography: [ann],
+  editing: [bo],
+  music: [cy, di],
+  writing: [ed],
   cast: ["Flo Lead", "Gus Second"],
   countries: ["France"],
   language: "French",
@@ -28,15 +34,21 @@ const nothing: FilmDetails = {
 describe("creditRows", () => {
   it("lists every row in order, joining several names with commas", () => {
     expect(creditRows(details)).toEqual([
-      { label: "Cinematography", value: "Ann Lens" },
-      { label: "Editing", value: "Bo Cutter" },
-      { label: "Music", value: "Cy Note, Di Chord" },
-      { label: "Written by", value: "Ed Page" },
+      { label: "Cinematography", value: "Ann Lens", crew: { role: "cinematography", people: [ann] } },
+      { label: "Editing", value: "Bo Cutter", crew: { role: "editing", people: [bo] } },
+      { label: "Music", value: "Cy Note, Di Chord", crew: { role: "music", people: [cy, di] } },
+      { label: "Written by", value: "Ed Page", crew: { role: "writing", people: [ed] } },
       { label: "Cast", value: "Flo Lead, Gus Second" },
       { label: "Country", value: "France" },
       { label: "Language", value: "French" },
       { label: "Original title", value: "Une orbite tranquille" },
     ]);
+  });
+
+  it("gives a crew row its people and their role, and no other row", () => {
+    const rows = creditRows(details);
+    const withPeople = rows.filter((row) => row.crew).map((row) => row.label);
+    expect(withPeople).toEqual(["Cinematography", "Editing", "Music", "Written by"]);
   });
 
   it("says Countries when there is more than one", () => {
@@ -45,7 +57,7 @@ describe("creditRows", () => {
   });
 
   it("leaves out the rows that have nothing to say", () => {
-    const rows = creditRows({ ...nothing, editing: ["Bo Cutter"], language: "French" });
+    const rows = creditRows({ ...nothing, editing: [bo], language: "French" });
     expect(rows.map((row) => row.label)).toEqual(["Editing", "Language"]);
   });
 

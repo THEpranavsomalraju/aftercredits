@@ -1,7 +1,16 @@
 import { isLiveSite } from "@/lib/env";
 import { demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
-import { genresOf, queryFilms, type FilmQuery, type FilmResults } from "./query";
+import {
+  countriesOf,
+  genresOf,
+  languagesOf,
+  queryFilms,
+  runtimeRangesOf,
+  type FilmQuery,
+  type FilmResults,
+  type RuntimeRange,
+} from "./query";
 import { moreLikeThis, reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
 import type { Film, Person, Review } from "./types";
@@ -19,9 +28,27 @@ async function allFilms(): Promise<Film[]> {
   return isLiveSite() ? [] : getDevFilms();
 }
 
-export async function listFilms(query: FilmQuery): Promise<FilmResults & { genres: string[] }> {
+/**
+ * What the Films page filters can offer. Each list is built from every film there is,
+ * so a choice is only offered when at least one film has it.
+ */
+export type FilmChoices = {
+  genres: string[];
+  /** Empty when no film has details, as with the demo films. */
+  countries: string[];
+  languages: string[];
+  runtimes: RuntimeRange[];
+};
+
+export async function listFilms(query: FilmQuery): Promise<FilmResults & { choices: FilmChoices }> {
   const films = await allFilms();
-  return { ...queryFilms(films, query), genres: genresOf(films) };
+  const choices = {
+    genres: genresOf(films),
+    countries: countriesOf(films),
+    languages: languagesOf(films),
+    runtimes: runtimeRangesOf(films),
+  };
+  return { ...queryFilms(films, query), choices };
 }
 
 /** One film, or null when there is no film with that id. */

@@ -16,11 +16,14 @@ export function Textarea({ className = "", ...props }: ComponentProps<"textarea"
   return <textarea className={`${fieldClass} min-h-48 resize-y ${className}`} {...props} />;
 }
 
-/** The className goes on the wrapper, so it can size the select in a row of fields. */
+/**
+ * The className goes on the wrapper, so it can size the select in a row of fields.
+ * A choice too long for a narrow select ends in "…" instead of being cut mid-letter.
+ */
 export function Select({ className = "", ...props }: ComponentProps<"select">) {
   return (
     <span className={`relative block ${className}`}>
-      <select className={`${fieldClass} appearance-none pr-9`} {...props} />
+      <select className={`${fieldClass} appearance-none truncate pr-9`} {...props} />
       <CaretDownIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-soft" />
     </span>
   );
