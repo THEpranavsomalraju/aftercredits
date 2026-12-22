@@ -140,3 +140,42 @@ export const ACCENT_MIN_SATURATION = 0.45;
 
 /** The most films a crew member's screen shows for one role. The newest are kept. */
 export const CREW_FILMS_SHOWN = 60;
+
+/** A person needs this many finished films before their taste story can play. */
+export const TASTE_STORY_MIN_FILMS = 3;
+
+/** The viewing style slide needs this many finished films. With fewer, one film would decide the line. */
+export const TASTE_STYLE_MIN_FILMS = 5;
+
+/** The top genre slide needs this many films in the winning genre. One film is not a habit. */
+export const TASTE_GENRE_MIN_FILMS = 2;
+
+/** How many posters the top genre slide shows, and how many the final card shows. */
+export const TASTE_GENRE_POSTERS = 3;
+export const TASTE_CARD_POSTERS = 4;
+
+/**
+ * The numbers behind the viewing style line. The rules that use them are at the top of lib/taste/story.ts.
+ * A share is a part of the person's finished films, from 0 to 1.
+ */
+/** This share or more seen in a cinema makes "the big screen" the style. */
+export const TASTE_CINEMA_MIN_SHARE = 0.5;
+/** The ways of watching that count as a cinema. Ids from HOW_WATCHED. */
+export const TASTE_CINEMA_WAYS: readonly HowWatched[] = ["cinema", "35mm", "70mm"];
+/** A film released before this year counts as from an older decade. */
+export const TASTE_OLDER_BEFORE_YEAR = 1980;
+/** This share or more from before that year makes "older decades" the style. */
+export const TASTE_OLDER_MIN_SHARE = 0.4;
+/** An average runtime of this many minutes or more makes "long films" the style. */
+export const TASTE_LONG_MIN_AVERAGE_MINUTES = 135;
+/** An average rating this low or lower makes a tough rater, and this high or higher a generous one. */
+export const TASTE_TOUGH_MAX_AVERAGE_RATING = 2.75;
+export const TASTE_GENEROUS_MIN_AVERAGE_RATING = 4;
+/** Ratings spread this wide or wider (their standard deviation, in stars) make "strong feelings" the style. */
+export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
+
+/** How long a taste story slide stays before the next one, in milliseconds. */
+export const TASTE_SLIDE_MS = 6000;
+
+/** A press held this long, in milliseconds, is a pause and not a tap, so letting go does not change the slide. */
+export const TASTE_HOLD_MS = 300;

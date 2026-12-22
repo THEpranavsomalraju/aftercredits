@@ -5,10 +5,12 @@ import { Button } from "@/components/button";
 import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
+import { PlayMyTaste } from "@/components/taste-story";
 import { formatCount, formatDay, formatMonth } from "@/lib/format";
 import { logStatus, watchDetailsLine } from "@/lib/logs/log";
 import type { LogEntry } from "@/lib/profile/months";
 import { getMyProfile } from "@/lib/profile/source";
+import { getMyTasteStory } from "@/lib/taste/source";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -38,6 +40,7 @@ async function ProfileBody() {
       <p className="mt-2.5 text-soft tabular-nums">
         {plural(profile.filmCount, "film")} logged, {formatCount(profile.followingCount)}&nbsp;following
       </p>
+      <PlayMyTaste story={await getMyTasteStory()} />
 
       <section className="mt-10 max-w-[760px]">
         <h2 className="text-xl leading-tight font-semibold">Your log</h2>
