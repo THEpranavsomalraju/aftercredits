@@ -1,6 +1,6 @@
-# Aftercredits: project brief and build plan
+# Halation: project brief and build plan
 
-Aftercredits is a working name. Keep it in one config value so the team can change it later.
+The name lives in one config value, `APP_NAME` in `lib/config.ts`.
 
 This file describes the product. `design/demo.html` shows the look and motion. If they disagree, this file wins on behavior and the demo wins on visuals.
 
@@ -75,7 +75,7 @@ Approved or verified raters, weekly matches, small group chats, swiping through 
 
 | Question | Default until he decides |
 |---|---|
-| Final name | Aftercredits |
+| Final name | Decided: Halation |
 | Must new users send 1 or 2 invites to get in? | No. Show the taste card first, then offer 2 invites that can be skipped |
 | Are imported Letterboxd reviews published? | No. Import them as private, then let the user publish any that meet the 200 character minimum |
 | Do imported ratings feed the Your taste score? | Yes. They feed matching and Your taste, never the Everyone score |

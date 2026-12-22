@@ -1,8 +1,8 @@
 // Every product number lives here so the team can tune it in one place.
 // These are starting guesses. Change them here, never inline.
 
-/** Working name. Change it here and it changes everywhere. */
-export const APP_NAME = "Aftercredits";
+/** The app name. Change it here and it changes everywhere. */
+export const APP_NAME = "Halation";
 
 /** A review needs this many characters (after trimming) to be published. */
 export const REVIEW_MIN_CHARS = 200;

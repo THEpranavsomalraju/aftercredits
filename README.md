@@ -1,16 +1,14 @@
-# Aftercredits
+# Halation
 
 A place to log, rate, and review films, for people who want reviews that give reasons.
-
-Aftercredits is a working name.
 
 ## Run it
 
 You need [Node.js](https://nodejs.org) 22 or newer and git.
 
 ```
-git clone https://github.com/THEpranavsomalraju/aftercredits.git
-cd aftercredits
+git clone https://github.com/THEpranavsomalraju/halation.git
+cd halation
 npm install
 cp .env.example .env.local
 npm run dev
