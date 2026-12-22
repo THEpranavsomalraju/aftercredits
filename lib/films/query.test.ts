@@ -4,6 +4,7 @@ import {
   FILMS_PAGE_SIZE,
   RUNTIME_LONG_OVER_MINUTES,
   RUNTIME_SHORT_UNDER_MINUTES,
+  SEARCH_MAX_CHARS,
 } from "@/lib/config";
 import { demoFilms } from "@/lib/demo/films";
 import {
@@ -133,6 +134,75 @@ describe("queryFilms", () => {
     expect(queryFilms(many, { ...defaults, page: 2 }).films).toHaveLength(FILMS_PAGE_SIZE * 2);
     expect(queryFilms(many, { ...defaults, page: 3 }).films).toHaveLength(many.length);
     expect(queryFilms(many, defaults).total).toBe(many.length);
+  });
+});
+
+describe("queryFilms with a forgiving search", () => {
+  /** A made-up film with its own director, score and year, for the ordering tests. */
+  function scored(title: string, director: string, everyoneScore: number, year: number): Film {
+    return { ...demoFilms[0], id: title, title, director, everyoneScore, year };
+  }
+
+  const shelf = [
+    scored("Harbour Lights", "Ines Kite", 4.9, 2001),
+    scored("Paper Kites", "Odile Marchetti", 4.8, 2002),
+    scored("Kitefall", "Tomas Brandt", 3.1, 2003),
+    scored("Kite", "Lena Voss", 2.0, 2004),
+    scored("The Kite", "Sora Lindqvist", 2.5, 2005),
+    scored("Skite", "Noor Abbasi", 4.7, 2006),
+    scored("Café Müller & Sons", "Bruno Halvorsen", 3.0, 2007),
+  ];
+
+  it("puts better matches first, whatever their scores", () => {
+    expect(titles(queryFilms(shelf, { ...defaults, q: "kite" }).films)).toEqual([
+      "The Kite", // exact, and rated above the other exact match
+      "Kite", // exact
+      "Kitefall", // title starts with it
+      "Paper Kites", // a word in the title starts with it
+      "Skite", // title contains it
+      "Harbour Lights", // the director matches
+    ]);
+  });
+
+  it("keeps the chosen sort among films that match equally well", () => {
+    const newest = titles(queryFilms(shelf, { ...defaults, q: "kite", sort: "newest" }).films);
+    expect(newest.slice(0, 3)).toEqual(["The Kite", "Kite", "Kitefall"]);
+    const byTitle = titles(queryFilms(shelf, { ...defaults, q: "kite", sort: "title" }).films);
+    expect(byTitle.slice(0, 3)).toEqual(["Kite", "The Kite", "Kitefall"]);
+  });
+
+  it("puts a typo match after every plain match", () => {
+    const found = titles(queryFilms(shelf, { ...defaults, q: "kites" }).films);
+    expect(found[0]).toBe("Paper Kites");
+    // "Kite" is one letter away. "Kitefall" and "Skite" are too far from "kites".
+    expect(found.slice(1).sort()).toEqual(["Harbour Lights", "Kite", "The Kite"]);
+  });
+
+  it("finds films despite typos, missing accents, and missing punctuation", () => {
+    expect(titles(queryFilms(shelf, { ...defaults, q: "harbor lihgts" }).films)).toEqual(["Harbour Lights"]);
+    expect(titles(queryFilms(shelf, { ...defaults, q: "cafe muller and sons" }).films)).toEqual([
+      "Café Müller & Sons",
+    ]);
+    expect(titles(queryFilms(shelf, { ...defaults, q: "marcheti" }).films)).toEqual(["Paper Kites"]);
+  });
+
+  it("still applies the filters to what the search finds", () => {
+    const films = [film("Salt Road", 84, ["France"], "French"), film("Salt Roads", 120, ["Japan"], "Japanese")];
+    expect(queryFilms(films, { ...defaults, q: "slat road" }).total).toBe(2);
+    const found = queryFilms(films, { ...defaults, q: "slat road", country: "Japan" });
+    expect(titles(found.films)).toEqual(["Salt Roads"]);
+  });
+
+  it("shows every film for an empty search and none for one of only punctuation", () => {
+    expect(queryFilms(shelf, { ...defaults, q: "" }).total).toBe(shelf.length);
+    expect(queryFilms(shelf, { ...defaults, q: "?!" }).total).toBe(0);
+  });
+
+  it("drops a search longer than the limit, like any bad value in the address", () => {
+    expect(filmQuerySchema.parse({ q: "k".repeat(SEARCH_MAX_CHARS + 1) }).q).toBe("");
+    expect(filmQuerySchema.parse({ q: "   " }).q).toBe("");
+    const longest = filmQuerySchema.parse({ q: "k".repeat(SEARCH_MAX_CHARS) });
+    expect(queryFilms(shelf, longest).total).toBe(0);
   });
 });
 

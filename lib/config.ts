@@ -51,6 +51,15 @@ export const FILMS_PAGE_SIZE = 24;
 /** The longest search a person can type on the Films page. */
 export const SEARCH_MAX_CHARS = 100;
 
+/**
+ * How forgiving film search is with typos. A search word this long or longer may have one
+ * wrong letter and still match. Shorter words must be exact, or "cat" would find "Car".
+ */
+export const TYPO_ONE_EDIT_MIN_LETTERS = 4;
+
+/** A search word this long or longer may have two wrong letters and still match. */
+export const TYPO_TWO_EDITS_MIN_LETTERS = 8;
+
 /** The longest country or language name the Films page accepts in its address. */
 export const FILM_PLACE_MAX_CHARS = 60;
 
