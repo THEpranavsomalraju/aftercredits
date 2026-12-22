@@ -48,6 +48,10 @@ export async function submitEmailForm(_previous: EmailFormState, formData: FormD
 
   return {
     sent: true,
-    message: "Check your inbox. Open the link we sent you, in this browser, to finish creating your account.",
+    // Supabase gives this same answer when the email already has an account, and
+    // sends nothing, so the message has to cover that case too.
+    message:
+      "Check your inbox and open the link we sent, in this browser, to finish. " +
+      "No email? You may already have an account: try signing in, or Continue with Google.",
   };
 }
