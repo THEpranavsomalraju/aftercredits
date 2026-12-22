@@ -1,5 +1,5 @@
 /** Pages a signed-out visitor may open. Everything else needs sign-in. */
-const PUBLIC_PATHS = ["/join", "/auth/callback", "/auth/sign-out"];
+const PUBLIC_PATHS = ["/join", "/promises", "/auth/callback", "/auth/sign-out"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.includes(pathname);

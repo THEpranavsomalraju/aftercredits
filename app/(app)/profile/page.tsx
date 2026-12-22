@@ -36,6 +36,7 @@ export default function ProfilePage() {
           Sign out
         </Button>
       </form>
+      <p className="mt-4 text-sm text-soft"><Link href="/promises" className="underline decoration-line underline-offset-4 hover:text-ink">What you can count on</Link></p>
     </main>
   );
 }

@@ -8,8 +8,12 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/auth/sign-out")).toBe(true);
   });
 
+  it("lets signed-out visitors read what we promise", () => {
+    expect(isPublicPath("/promises")).toBe(true);
+  });
+
   it("protects everything else", () => {
-    for (const path of ["/", "/films", "/join/extra", "/api/v1/films", "/auth/other"]) {
+    for (const path of ["/", "/films", "/profile", "/join/extra", "/promises/extra", "/api/v1/films", "/auth/other"]) {
       expect(isPublicPath(path)).toBe(false);
     }
   });
