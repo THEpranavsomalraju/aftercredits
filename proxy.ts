@@ -56,6 +56,11 @@ export async function proxy(request: NextRequest) {
     return withCookies(NextResponse.redirect(new URL("/", request.url)), response);
   }
 
+  // The public screen for seeing a history before signing in. A signed-in person has the real import screen.
+  if (signedIn && pathname === "/try") {
+    return withCookies(NextResponse.redirect(new URL("/import", request.url)), response);
+  }
+
   return response;
 }
 
