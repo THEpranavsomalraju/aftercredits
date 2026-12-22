@@ -24,8 +24,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Import screens (#29) wait on the import job (#28)
 - Awards that Wikidata keeps on a person's page and not the film's (an actor's or cinematographer's award "for work" on the film). Reading them needs a request per person, which waits on the contact address above
 - More awards on the film page than the short list in `lib/wikidata/recognition.ts`: acting prizes at Cannes, Venice and Berlin, the other BAFTA and César categories, critics' circles
-- Bringing a newer export updates the ratings and reviews of films already kept. For now a film that is already kept is left as it is (#122)
-- Keep the films an import could not match, so they can be fixed on a later visit. For now they are only on the import screen. Needs the database (#4)
 - Look in our own films before asking TMDB when matching an import (#27), once films are stored in the database (#4)
 - Show imported films on the profile, with their ratings. For now the profile only counts them (#122)
 - Fill the Tags column of the downloaded `logs.csv` from how a film was watched and which cut ("70mm", "restoration"), so that detail survives an import elsewhere
@@ -33,3 +31,11 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Put the day in the download's file name, so two downloads do not overwrite each other
 - A choice to leave private logs out of the download, for a file meant to be handed to another site
 - Build the download on the server (`GET /me/export`) once logs are saved (#21), so it holds Want to watch and lists from every device
+- Check the export's `watchlist.csv` and `lists/` files against a real export. The list file layout in `lib/letterboxd/extras.ts` is from memory (#127)
+- A brought-over list that was brought before takes the films a newer export added to it. For now it is left as it is (#127)
+- Give a film brought into Want to watch or a list its page here, its runtime and its release date, by looking it up in our own films. For now it only has what the search gave: title, year and poster (#127)
+- Strip the markup Letterboxd allows in a list's description and notes. For now it shows as the text it is (#127)
+- Say whether a brought-over list is ranked. The export may not say, so every list comes over unranked (#127)
+- A way to choose a whole folder with the file control, for people who cannot drag. For now they choose the CSV files together, which leaves the lists out (#127)
+- Find the export when the folder that was dropped has it one level down (#127)
+- Keep the films an import set aside, and what it added, in the database (#4), so they follow the person to another device

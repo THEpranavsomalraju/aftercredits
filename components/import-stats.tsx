@@ -2,8 +2,16 @@ import { REVIEW_MIN_CHARS } from "@/lib/config";
 import { formatCount, formatScore } from "@/lib/format";
 import type { ImportStats } from "@/lib/import/stats";
 
+type ImportStatsViewProps = {
+  stats: ImportStats;
+  /** How many films the export has saved for later. */
+  wanted?: number;
+  /** How many lists the export has. */
+  lists?: number;
+};
+
 /** What an export says about a person's watching: the counts, the years, and the films by decade. */
-export function ImportStatsView({ stats }: { stats: ImportStats }) {
+export function ImportStatsView({ stats, wanted = 0, lists = 0 }: ImportStatsViewProps) {
   const busiest = Math.max(...stats.decades.map((decade) => decade.count), 1);
 
   return (
@@ -17,6 +25,8 @@ export function ImportStatsView({ stats }: { stats: ImportStats }) {
         <Figure label="Ratings" value={formatCount(stats.ratings)} />
         <Figure label="Reviews" value={formatCount(stats.reviews)} />
         <Figure label="Average rating" value={stats.averageRating === null ? "None yet" : formatScore(stats.averageRating)} />
+        {wanted > 0 && <Figure label="For Want to watch" value={formatCount(wanted)} />}
+        {lists > 0 && <Figure label={lists === 1 ? "List" : "Lists"} value={formatCount(lists)} />}
       </dl>
 
       <div className="mt-5 grid max-w-[60ch] gap-1 text-soft">
