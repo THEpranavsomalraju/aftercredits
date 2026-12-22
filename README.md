@@ -35,6 +35,7 @@ To look a key up yourself: Supabase dashboard, pick the project, then Project Se
 | `npm run dev` | Start the app |
 | `npm run check` | Run every check that GitHub runs: types, lint, tests, build |
 | `npm run test:watch` | Re-run tests as you edit |
+| `npm run test:e2e` | Open a real browser and click through the app. The first time, run `npx playwright install chromium` |
 
 ## Start here
 
