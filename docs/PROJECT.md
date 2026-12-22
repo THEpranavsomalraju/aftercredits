@@ -128,7 +128,7 @@ Match `design/demo.html` for layout and motion.
 
 ### Home
 1. Poster carousel, "Loved by people you follow." Films rated 4 or higher by people the user follows, ranked by number of those people, then by Helpful votes. The page color follows the centered film. With no follows, show "Loved this week."
-2. "Friends just watched"
+2. "Friends just watched." Each poster has the friend and their rating. If they wrote a review, its opening words sit underneath, and clicking them opens the review in a window
 3. "Because you loved [film]"
 4. "Being talked about" (version two)
 5. Reviews from people the user follows, cut to four lines with a link to the full review
@@ -322,6 +322,7 @@ No use of their name as branding, their logo, their dots, their green, orange, a
 What people recognise as theirs at a glance, so none of it appears here:
 
 - A feature called "Diary" with calendar-style rows. Ours is "Your log": rows grouped by month, each with a small poster, the title and its credit.
+- A small icon under a poster to mark that a review exists. Ours shows the review's opening words.
 - A row of four favorite posters at the top of a profile.
 - A dark blue-gray page with green stars and green buttons.
 - The words "Diary," "Members," "Journal," "Patron," and "I watched."
