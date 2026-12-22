@@ -33,6 +33,7 @@ This is a film logging and review site built by four students. Favor clear code 
 | `npm run dev` | Start the app at http://localhost:3000 |
 | `npm run check` | Type check, lint, tests, and build |
 | `npm run test:watch` | Re-run tests as you edit |
+| `npm run test:e2e` | Run the browser tests in `tests/e2e/` |
 
 <!-- BEGIN:nextjs-agent-rules -->
 
