@@ -17,8 +17,11 @@ type PosterProps = {
   decorative?: boolean;
 };
 
+// The ::after layer draws a faint light edge on top of the picture, so a dark
+// poster still has an outline against the dark page. No drop shadow.
 const frame =
-  "relative block aspect-[2/3] overflow-hidden rounded-poster bg-raised ring-1 ring-ink/10 shadow-lg shadow-shadow";
+  "relative block aspect-[2/3] overflow-hidden rounded-poster bg-raised " +
+  "after:pointer-events-none after:absolute after:inset-0 after:rounded-poster after:inset-ring after:inset-ring-ink/10";
 
 /** A film poster in the 2:3 shape. Its width comes from whatever it is placed in. */
 export function Poster({ title, year, src, color, href, sizes = "200px", decorative = false }: PosterProps) {
@@ -30,13 +33,7 @@ export function Poster({ title, year, src, color, href, sizes = "200px", decorat
     <span
       className="flex size-full items-end p-2 text-sm leading-tight font-semibold text-ink"
       // The film's color, deepened toward the page background so a wall of posters stays calm.
-      style={
-        color
-          ? {
-              background: `linear-gradient(165deg, color-mix(in oklch, ${color} 64%, var(--bg)), color-mix(in oklch, ${color} 24%, var(--bg)))`,
-            }
-          : undefined
-      }
+      style={color ? { background: `color-mix(in oklch, ${color} 46%, var(--bg))` } : undefined}
     >
       {title}
     </span>
@@ -59,10 +56,13 @@ export function Poster({ title, year, src, color, href, sizes = "200px", decorat
   }
 
   return (
-    <Link href={href} aria-label={label} className={`group ${frame}`}>
+    // On hover the faint edge becomes a clear white one.
+    <Link
+      href={href}
+      aria-label={label}
+      className={`${frame} after:transition-shadow after:duration-150 after:ease-out hover:after:inset-ring-2 hover:after:inset-ring-ink`}
+    >
       {picture}
-      {/* The white edge that shows on hover. */}
-      <span className="absolute inset-0 rounded-poster transition-shadow duration-150 group-hover:inset-ring-[3px] group-hover:inset-ring-ink" />
     </Link>
   );
 }

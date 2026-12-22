@@ -1,5 +1,6 @@
 "use client";
 
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Route } from "next";
@@ -134,13 +135,7 @@ export function LovedCarousel({ heading, items, people }: LovedCarouselProps) {
   const filmPage = `/films/${film.id}` as Route;
 
   return (
-    <section aria-roledescription="carousel" aria-label={heading} className="relative isolate pt-4">
-      {/* The glow: a soft bloom of the centered film's color behind the posters. */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 -top-[68px] -z-10 h-[560px] bg-[radial-gradient(55%_50%_at_50%_50%,color-mix(in_oklch,var(--accent)_34%,transparent),transparent)]"
-      />
-
+    <section aria-roledescription="carousel" aria-label={heading} className="pt-4">
       <h1 className="text-center text-[clamp(24px,3.4vw,32px)] leading-tight font-bold tracking-tight text-balance">
         {heading}
       </h1>
@@ -196,7 +191,7 @@ export function LovedCarousel({ heading, items, people }: LovedCarouselProps) {
             Read reviews
           </Link>
           <span className="text-sm text-soft tabular-nums">
-            {current + 1} of {items.length}
+            {current + 1}&nbsp;of&nbsp;{items.length}
           </span>
         </div>
       </div>
@@ -221,13 +216,11 @@ function ArrowButton({
       aria-disabled={disabled}
       onClick={() => !disabled && onClick()}
       // aria-disabled keeps keyboard focus on the button at either end of the row.
-      className={`absolute top-1/2 z-10 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-bg/70 transition-opacity duration-150 ease-out max-sm:hidden ${
+      className={`absolute top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-raised inset-ring inset-ring-ink/10 transition-[opacity,scale,background-color] duration-150 ease-out max-sm:hidden ${
         next ? "right-[3vw]" : "left-[3vw]"
-      } ${disabled ? "cursor-default opacity-30" : ""}`}
+      } ${disabled ? "cursor-default opacity-30" : "cursor-pointer hover:bg-line active:scale-[0.97]"}`}
     >
-      <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d={next ? "m7.5 4 6 6-6 6" : "M12.5 4 6.5 10l6 6"} />
-      </svg>
+      {next ? <CaretRightIcon size={20} aria-hidden="true" /> : <CaretLeftIcon size={20} aria-hidden="true" />}
     </button>
   );
 }

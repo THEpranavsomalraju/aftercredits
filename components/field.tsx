@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 // One look for every form field, so inputs, textareas, and selects line up.
 const fieldClass =
   "min-h-11 w-full rounded-button border border-line bg-raised px-3 py-2.5 text-base text-ink " +
-  "placeholder:text-soft disabled:opacity-40";
+  "transition-colors duration-150 ease-out placeholder:text-soft hover:border-soft/60 disabled:pointer-events-none disabled:opacity-40";
 
 // Every field needs a label: wrap it in <label>, or pass aria-label.
 

@@ -36,7 +36,10 @@ async function HomeFeed() {
         <section className="mt-[52px]">
           <div className="mb-3.5 flex items-center justify-between gap-3">
             <h2 className="text-xl leading-tight font-semibold">Friends just watched</h2>
-            <Link href="/people" className="flex min-h-11 items-center text-sm text-soft">
+            <Link
+              href="/people"
+              className="flex min-h-11 items-center text-sm text-soft transition-colors duration-150 ease-out hover:text-ink"
+            >
               Find people
             </Link>
           </div>

@@ -43,17 +43,21 @@ export function SignInButton() {
 
   return (
     <div className="grid gap-3">
+      {/*
+        This button follows Google's sign-in branding rules: their white fill, gray
+        edge, and dark text, their own multi-color G, and their spacing around it.
+      */}
       <button
         type="button"
         onClick={signIn}
         disabled={waiting}
         aria-busy={waiting}
-        className="flex min-h-11 cursor-pointer items-center justify-center gap-3 rounded-button bg-ink px-5 font-semibold text-bg transition-transform active:scale-[.97] disabled:cursor-default disabled:opacity-40"
+        className="flex min-h-11 cursor-pointer items-center justify-center gap-2.5 rounded-button bg-google-fill px-3 text-sm leading-5 font-medium text-google-text inset-ring inset-ring-google-line transition-[scale] duration-150 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
       >
         <GoogleLogo />
         Continue with Google
       </button>
-      <p role="alert" className="min-h-5 text-sm text-soft">
+      <p role="alert" className="text-sm text-soft empty:hidden">
         {failed ? "That sign-in did not go through. Try again." : ""}
       </p>
     </div>

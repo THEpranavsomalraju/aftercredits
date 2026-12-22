@@ -22,21 +22,23 @@ export function ReviewPreview({ review, film }: FilmReview) {
       <Poster title={film.title} year={film.year} color={film.accent} href={filmPage} />
       <div>
         <h3 className="font-semibold">
-          <Link href={filmPage}>{film.title}</Link> <span className="font-normal text-soft">{film.year}</span>
+          <Link href={filmPage} className="hover:underline">
+            {film.title}
+          </Link> <span className="font-normal text-soft">{film.year}</span>
         </h3>
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           <b>{review.author}</b>
           <Stars rating={review.rating} />
         </p>
         {/* Review text is always rendered as text, never as HTML. */}
-        <p className="mt-1.5 mb-1.5 line-clamp-4 max-w-[65ch] font-read text-[17px] leading-[1.6] [overflow-wrap:anywhere]">
+        <p className="mt-1.5 mb-1.5 line-clamp-4 max-w-[65ch] font-read text-[17px] leading-[1.6] text-pretty [overflow-wrap:anywhere]">
           {review.text}
         </p>
         <p className="flex flex-wrap items-center gap-x-[18px] text-sm">
-          <Link href={filmPage} className="flex min-h-11 items-center underline">
+          <Link href={filmPage} className="flex min-h-11 items-center underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink">
             Read full review
           </Link>
-          <span className="text-soft tabular-nums">{formatCount(review.helpfulCount)} found this helpful</span>
+          <span className="text-soft tabular-nums">{formatCount(review.helpfulCount)}&nbsp;found this helpful</span>
         </p>
       </div>
     </article>
