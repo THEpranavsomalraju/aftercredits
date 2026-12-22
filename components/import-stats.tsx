@@ -1,0 +1,82 @@
+import { REVIEW_MIN_CHARS } from "@/lib/config";
+import { formatCount, formatScore } from "@/lib/format";
+import type { ImportStats } from "@/lib/import/stats";
+
+/** What an export says about a person's watching: the counts, the years, and the films by decade. */
+export function ImportStatsView({ stats }: { stats: ImportStats }) {
+  const busiest = Math.max(...stats.decades.map((decade) => decade.count), 1);
+
+  return (
+    <section aria-labelledby="import-history" className="mt-8">
+      <h2 id="import-history" className="text-xl leading-tight font-semibold">
+        Your history
+      </h2>
+
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+        <Figure label="Films" value={formatCount(stats.films)} />
+        <Figure label="Ratings" value={formatCount(stats.ratings)} />
+        <Figure label="Reviews" value={formatCount(stats.reviews)} />
+        <Figure label="Average rating" value={stats.averageRating === null ? "None yet" : formatScore(stats.averageRating)} />
+      </dl>
+
+      <div className="mt-5 grid max-w-[60ch] gap-1 text-soft">
+        {stats.watchedYears && <p>{watchedLine(stats.watchedYears)}</p>}
+        {stats.reviews > 0 && <p>{reviewLine(stats)}</p>}
+      </div>
+
+      {stats.decades.length > 0 && (
+        <>
+          <h3 className="mt-8 border-b border-line pb-2 text-sm text-soft">Films by release decade</h3>
+          {/* Plain gray bars. The accent color is kept for stars, the taste score and the main button. */}
+          <ul className="mt-3 grid max-w-[560px] gap-1.5">
+            {stats.decades.map(({ decade, count }) => (
+              <li key={decade} className="grid grid-cols-[3.5rem_minmax(0,1fr)_3rem] items-center gap-3 text-sm tabular-nums">
+                <span className="text-soft">{decade}s</span>
+                <span aria-hidden="true" className="h-2.5 rounded-xs bg-raised">
+                  {count > 0 && (
+                    <span className="block h-full min-w-0.5 rounded-xs bg-soft" style={{ width: `${(count / busiest) * 100}%` }} />
+                  )}
+                </span>
+                <span className="text-right">
+                  {formatCount(count)}
+                  <span className="sr-only">{count === 1 ? " film" : " films"}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {stats.filmsWithoutYear > 0 && (
+            <p className="mt-2 text-sm text-soft">
+              {stats.filmsWithoutYear === 1
+                ? "1 film has no year in your export, so it is not in the chart."
+                : `${formatCount(stats.filmsWithoutYear)} films have no year in your export, so they are not in the chart.`}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** One big number with its name under it. */
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col-reverse">
+      <dt className="text-sm text-soft">{label}</dt>
+      <dd className="text-3xl leading-tight font-bold tracking-tight tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function watchedLine(years: { first: number; last: number }): string {
+  return years.first === years.last ? `Watched in ${years.first}.` : `Watched from ${years.first} to ${years.last}.`;
+}
+
+function reviewLine(stats: ImportStats): string {
+  const longEnough =
+    stats.reviews === 1
+      ? stats.publishableReviews === 1
+        ? "Your review is long enough to publish here"
+        : "Your review is too short to publish here"
+      : `${formatCount(stats.publishableReviews)} of your ${formatCount(stats.reviews)} reviews ${stats.publishableReviews === 1 ? "is" : "are"} long enough to publish here`;
+  return `${longEnough}, which takes ${REVIEW_MIN_CHARS} characters. Imported reviews are kept private.`;
+}

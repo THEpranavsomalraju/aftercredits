@@ -24,6 +24,10 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Import screens (#29) wait on the import job (#28)
 - Awards that Wikidata keeps on a person's page and not the film's (an actor's or cinematographer's award "for work" on the film). Reading them needs a request per person, which waits on the contact address above
 - More awards on the film page than the short list in `lib/wikidata/recognition.ts`: acting prizes at Cannes, Venice and Berlin, the other BAFTA and César categories, critics' circles
+- Bringing a newer export updates the ratings and reviews of films already kept. For now a film that is already kept is left as it is (#122)
+- Keep the films an import could not match, so they can be fixed on a later visit. For now they are only on the import screen. Needs the database (#4)
+- Look in our own films before asking TMDB when matching an import (#27), once films are stored in the database (#4)
+- Show imported films on the profile, with their ratings. For now the profile only counts them (#122)
 - Fill the Tags column of the downloaded `logs.csv` from how a film was watched and which cut ("70mm", "restoration"), so that detail survives an import elsewhere
 - Check the downloaded `logs.csv` against Letterboxd's importer with a real import. Its help page could not be read while building #121, so the columns are from memory
 - Put the day in the download's file name, so two downloads do not overwrite each other
