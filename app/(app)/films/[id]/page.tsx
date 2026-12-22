@@ -3,7 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Backdrop } from "@/components/backdrop";
-import { FilmReview } from "@/components/film-review";
+import { FilmReviews } from "@/components/film-reviews";
 import { FilmSections } from "@/components/film-sections";
 import { Lean } from "@/components/lean";
 import { LogFilmButton } from "@/components/log-film";
@@ -40,7 +40,6 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
   if (!page) notFound();
 
   const { film, reviews, people, moreLikeThis } = page;
-  const colorOf = (name: string) => people.find((person) => person.name === name)?.color;
 
   return (
     <main className="pb-16">
@@ -86,9 +85,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
           <FilmSections
             reviews={
               reviews.length > 0 ? (
-                reviews.map((review) => (
-                  <FilmReview key={review.id} review={review} authorColor={colorOf(review.author)} />
-                ))
+                <FilmReviews key={film.id} reviews={reviews} people={people} />
               ) : (
                 <p className="max-w-[46ch] py-[22px] text-soft">
                   No reviews yet. The first one will show here as soon as someone writes it.
