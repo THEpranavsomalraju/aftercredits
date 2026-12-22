@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { isPublicPath, safeNextPath } from "./paths";
+
+describe("isPublicPath", () => {
+  it("lets signed-out visitors reach the join page and the sign-in routes", () => {
+    expect(isPublicPath("/join")).toBe(true);
+    expect(isPublicPath("/auth/callback")).toBe(true);
+    expect(isPublicPath("/auth/sign-out")).toBe(true);
+  });
+
+  it("protects everything else", () => {
+    for (const path of ["/", "/films", "/join/extra", "/api/v1/films", "/auth/other"]) {
+      expect(isPublicPath(path)).toBe(false);
+    }
+  });
+});
+
+describe("safeNextPath", () => {
+  it("keeps paths on our site, with their query", () => {
+    expect(safeNextPath("/films")).toBe("/films");
+    expect(safeNextPath("/films?sort=newest")).toBe("/films?sort=newest");
+  });
+
+  it("falls back to home when there is nothing to go back to", () => {
+    expect(safeNextPath(null)).toBe("/");
+    expect(safeNextPath("")).toBe("/");
+  });
+
+  it("refuses links to other websites", () => {
+    for (const next of ["https://evil.example", "//evil.example", "/\\evil.example", "evil.example"]) {
+      expect(safeNextPath(next)).toBe("/");
+    }
+  });
+
+  it("does not loop back to the sign-in pages", () => {
+    expect(safeNextPath("/join")).toBe("/");
+    expect(safeNextPath("/auth/callback")).toBe("/");
+  });
+});
