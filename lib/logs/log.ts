@@ -143,9 +143,9 @@ export function watchDetailsLine(details: { howWatched?: HowWatched | null; cut?
 
 /**
  * Everything chosen behind "Add details" as one quiet line, shown while it is folded shut:
- * "On 70mm, director’s cut · Did not finish · Only you can see this".
+ * "On 70mm, director’s cut; Did not finish; Only you can see this".
  */
 export function chosenDetailsLine(log: LogChoices & { howWatched?: HowWatched | null; cut?: FilmCut | null }): string {
   const parts = [watchDetailsLine(log), log.didNotFinish ? "Did not finish" : "", log.onlyMe ? "Only you can see this" : ""];
-  return parts.filter(Boolean).join(" · ");
+  return parts.filter(Boolean).join("; ");
 }

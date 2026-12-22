@@ -214,7 +214,7 @@ describe("savedLine", () => {
 describe("chosenDetailsLine", () => {
   it("adds the two choices after the watch details", () => {
     expect(chosenDetailsLine({ howWatched: "70mm", cut: "directors", ...both })).toBe(
-      "On 70mm, director\u2019s cut · Did not finish · Only you can see this",
+      "On 70mm, director\u2019s cut; Did not finish; Only you can see this",
     );
     expect(chosenDetailsLine({ howWatched: null, cut: null, ...unfinished })).toBe("Did not finish");
     expect(chosenDetailsLine({ ...hidden })).toBe("Only you can see this");
