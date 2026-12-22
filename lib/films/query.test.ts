@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FILMS_PAGE_SIZE } from "@/lib/config";
 import { demoFilms } from "@/lib/demo/films";
-import { filmQuerySchema, genresOf, queryFilms } from "./query";
+import { filmQuerySchema, filmsAddress, genresOf, queryFilms } from "./query";
 import type { Film } from "./types";
 
 const defaults = filmQuerySchema.parse({});
@@ -69,5 +69,22 @@ describe("queryFilms", () => {
 describe("genresOf", () => {
   it("lists each genre once, in alphabetical order", () => {
     expect(genresOf(demoFilms)).toEqual(["Comedy", "Coming of age", "Drama", "Horror", "Romance", "Sci-fi", "Thriller"]);
+  });
+});
+
+describe("filmsAddress", () => {
+  it("is the plain page when everything is the default", () => {
+    expect(filmsAddress(defaults)).toBe("/films");
+  });
+
+  it("keeps only what differs from the defaults", () => {
+    expect(filmsAddress({ ...defaults, q: "low tide", sort: "newest" })).toBe("/films?q=low+tide&sort=newest");
+    expect(filmsAddress({ ...defaults, genre: "Drama", page: 2 })).toBe("/films?genre=Drama&page=2");
+  });
+
+  it("reads back to the same query", () => {
+    const query = { q: "a & b", sort: "title", genre: "Sci-fi", page: 3 } as const;
+    const params = new URL(filmsAddress(query), "http://x").searchParams;
+    expect(filmQuerySchema.parse(Object.fromEntries(params))).toEqual(query);
   });
 });
