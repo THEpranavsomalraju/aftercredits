@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { REVIEW_MAX_CHARS, REVIEW_MIN_CHARS } from "@/lib/config";
-import { FILM_CUTS, HOW_WATCHED } from "@/lib/config";
+import { FILM_CUTS, HOW_WATCHED, LOG_VERSION_NOTE_MAX_CHARS, LOG_WATCHED_WITH_MAX_CHARS, LOG_WHERE_MAX_CHARS } from "@/lib/config";
 import {
   chosenDetailsLine,
   countsTowardEveryone,
   countsTowardTaste,
+  detailsForOthers,
   logSchema,
   logStatus,
   marksSpoilers,
@@ -64,6 +65,41 @@ describe("logSchema", () => {
     expect(logSchema.safeParse({ filmId: "orbit", rating: 4, text: "", howWatched: "imax" }).success).toBe(false);
     expect(logSchema.safeParse({ filmId: "orbit", rating: 4, text: "", cut: "On 70mm" }).success).toBe(false);
     expect(logSchema.safeParse({ filmId: "orbit", rating: 4, text: "", howWatched: null }).success).toBe(false);
+  });
+});
+
+describe("logSchema, written details", () => {
+  const base = { filmId: "orbit", rating: 4, text: "" };
+
+  it("trims each one and keeps what is left", () => {
+    const log = logSchema.parse({ ...base, versionNote: " 4K restoration ", where: "  Prism Cinema", watchedWith: "Maya  " });
+    expect(log.versionNote).toBe("4K restoration");
+    expect(log.where).toBe("Prism Cinema");
+    expect(log.watchedWith).toBe("Maya");
+  });
+
+  it("leaves out one that is missing, empty or only spaces", () => {
+    const log = logSchema.parse({ ...base, versionNote: "", where: "   " });
+    expect(log.versionNote).toBeUndefined();
+    expect(log.where).toBeUndefined();
+    expect(log.watchedWith).toBeUndefined();
+  });
+
+  it("accepts each at its limit and rejects one character more, counted after trimming", () => {
+    const limits = { versionNote: LOG_VERSION_NOTE_MAX_CHARS, where: LOG_WHERE_MAX_CHARS, watchedWith: LOG_WATCHED_WITH_MAX_CHARS };
+    for (const [field, max] of Object.entries(limits)) {
+      expect(logSchema.safeParse({ ...base, [field]: ` ${"a".repeat(max)} ` }).success).toBe(true);
+      expect(logSchema.safeParse({ ...base, [field]: "a".repeat(max + 1) }).success).toBe(false);
+    }
+  });
+
+  it("rejects one that is not text", () => {
+    expect(logSchema.safeParse({ ...base, where: 7 }).success).toBe(false);
+    expect(logSchema.safeParse({ ...base, watchedWith: ["Maya"] }).success).toBe(false);
+  });
+
+  it("keeps markup as plain characters", () => {
+    expect(logSchema.parse({ ...base, where: "<b>Prism</b>" }).where).toBe("<b>Prism</b>");
   });
 });
 
@@ -164,7 +200,49 @@ describe("whoCanSee", () => {
   });
 });
 
+describe("detailsForOthers", () => {
+  const log = { filmId: "orbit", howWatched: "70mm", cut: "directors", versionNote: "Live score", where: "Prism Cinema", watchedWith: "Maya" } as const;
+
+  it("leaves out who they saw it with and keeps the rest", () => {
+    const shown = detailsForOthers(log);
+    expect(shown).toEqual({ filmId: "orbit", howWatched: "70mm", cut: "directors", versionNote: "Live score", where: "Prism Cinema" });
+    expect("watchedWith" in shown).toBe(false);
+  });
+
+  it("leaves it out of a public log as well as a private one", () => {
+    expect("watchedWith" in detailsForOthers({ ...log, onlyMe: false })).toBe(false);
+    expect("watchedWith" in detailsForOthers({ ...log, onlyMe: true })).toBe(false);
+  });
+
+  it("keeps the name out of the detail line other people read", () => {
+    expect(watchDetailsLine(log)).toContain("Maya");
+    expect(watchDetailsLine(detailsForOthers(log))).toBe("On 70mm, director\u2019s cut; Live score; Prism Cinema");
+  });
+
+  it("does not change the log it was given", () => {
+    detailsForOthers(log);
+    expect(log.watchedWith).toBe("Maya");
+  });
+});
+
 describe("watchDetailsLine", () => {
+  it("adds the version note, where and who with, in that order", () => {
+    expect(
+      watchDetailsLine({ howWatched: "70mm", cut: "directors", versionNote: "4K restoration, live score", where: "Prism Cinema", watchedWith: "Maya" }),
+    ).toBe("On 70mm, director\u2019s cut; 4K restoration, live score; Prism Cinema; With Maya");
+  });
+
+  it("shows a written detail on its own, and skips one that is empty or only spaces", () => {
+    expect(watchDetailsLine({ where: "Prism Cinema" })).toBe("Prism Cinema");
+    expect(watchDetailsLine({ watchedWith: "Maya and Jo" })).toBe("With Maya and Jo");
+    expect(watchDetailsLine({ howWatched: "cinema", versionNote: "", where: "  ", watchedWith: null })).toBe("In a cinema");
+  });
+
+  it("never uses a middle dot", () => {
+    const line = watchDetailsLine({ howWatched: "home", cut: "extended", versionNote: "a", where: "b", watchedWith: "c" });
+    expect(line).not.toContain("\u00b7");
+  });
+
   it("joins both details, with the cut in lower case", () => {
     expect(watchDetailsLine({ howWatched: "70mm", cut: "directors" })).toBe("On 70mm, director\u2019s cut");
     expect(watchDetailsLine({ howWatched: "home", cut: "theatrical" })).toBe("At home, theatrical");
@@ -246,6 +324,13 @@ describe("chosenDetailsLine", () => {
     );
     expect(chosenDetailsLine({ howWatched: null, cut: null, ...unfinished })).toBe("Did not finish");
     expect(chosenDetailsLine({ ...hidden })).toBe("Only you can see this");
+  });
+
+  it("puts the written details with the watch details, before the choices", () => {
+    expect(chosenDetailsLine({ howWatched: "cinema", where: "Prism Cinema", watchedWith: "Maya", ...hidden })).toBe(
+      "In a cinema; Prism Cinema; With Maya; Only you can see this",
+    );
+    expect(chosenDetailsLine({ versionNote: "Live score" })).toBe("Live score");
   });
 
   it("says last that the review gives away the plot", () => {

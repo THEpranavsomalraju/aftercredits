@@ -149,7 +149,7 @@ Match `design/demo.html` for layout and motion.
 ### Log a film
 1. Search and pick a film
 2. Rate it, with an optional review. Prompt: "What was the film going for? Did it get there? Name a scene that shows it."
-   Two optional details sit behind "Add details": how you watched it (in a cinema, on 35mm, on 70mm, at home, on disc) and which cut (theatrical, director's cut, extended, restoration). "Your log" shows them under the film's credit.
+   Two optional details sit behind "Add details": how you watched it (in a cinema, on 35mm, on 70mm, at home, on disc) and which cut (theatrical, director's cut, extended, restoration). Three short written details sit there as well, each optional: a version note (such as "4K restoration, live score"), where you saw it (such as a cinema's name), and who you saw it with. "Your log" shows them all under the film's credit. Who you saw it with is never shown to anyone else, even on a public log.
    Once something is written, a third choice appears: "This review gives away the plot." A review marked this way is published and counted like any other, but everywhere reviews appear its words stay covered behind a short line and a "Show review" button until the reader asks.
    Two choices sit there too. "Did not finish" makes the rating optional and keeps the log out of both scores. "Only you can see this" keeps the whole log private: the film, the date, the rating and the note.
 3. Live counter: how many characters until the review can be published
@@ -163,6 +163,7 @@ Match `design/demo.html` for layout and motion.
 - "Want to watch": the saved films as posters, ordered by date saved, runtime or year, each with a way to remove it. Films not out yet sit apart under "Looking forward to" with their release dates, and move up on the day. "Pick one for tonight" asks how much time there is and suggests one film. Kept in the browser until the database exists (#4)
 - "Lists": the person's own named lists, each a row with a small stack of its first posters, its name and how many films it holds. A list opens at its own address (`/lists/<id>`): its name, description and count, then its films as rows in the order the person chose, each with an optional short note. Films are reordered with "Move up" and "Move down" or by dragging, a list can be ranked (numbered) or not, and a quiet line says how many of its films are in the log ("7 of 12 watched")
 - Lists are kept in the browser until the database exists (#4), on the same kind of store as "Want to watch". So a list is private to the browser it was made in, and there is no sharing yet
+- "Your data": one quiet button, "Download everything", that builds a zip in the browser. Inside: `logs.csv` in the columns Letterboxd's importer reads, `reviews/` with one plain text file per log that has writing, `want-to-watch.csv`, `lists.csv`, `halation.json` with everything (including how watched, cut, did not finish, only you, and spoilers), and a `README.txt`. Private logs are included, because the download is the owner's own. Logs come through `lib/export/source.ts`, which the Log API (#21) will fill
 
 ### Taste story
 Six full-screen slides, tap to move, hold to pause, arrow keys on desktop:

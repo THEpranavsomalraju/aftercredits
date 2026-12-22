@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LOG_WHERE_MAX_CHARS } from "@/lib/config";
 import { readDraft, writeDraft, type LogDraft } from "./draft";
 
 const film = { id: "orbit", title: "Orbit", year: 2021, director: "A. Person", accent: "#888888" };
@@ -24,6 +25,9 @@ describe("readDraft", () => {
       text: "Good.",
       howWatched: null,
       cut: null,
+      versionNote: "",
+      where: "",
+      watchedWith: "",
       didNotFinish: false,
       onlyMe: false,
       spoilers: false,
@@ -31,7 +35,19 @@ describe("readDraft", () => {
   });
 
   it("brings back every choice and a missing rating", () => {
-    const draft: LogDraft = { film, rating: null, text: "", howWatched: "home", cut: null, didNotFinish: true, onlyMe: true, spoilers: true };
+    const draft: LogDraft = {
+      film,
+      rating: null,
+      text: "",
+      howWatched: "home",
+      cut: null,
+      versionNote: "Live score",
+      where: "Prism Cinema",
+      watchedWith: "Maya",
+      didNotFinish: true,
+      onlyMe: true,
+      spoilers: true,
+    };
     storeHolding(null);
     writeDraft(draft);
     expect(readDraft()).toEqual(draft);
@@ -40,6 +56,11 @@ describe("readDraft", () => {
   it("loads a draft saved before the spoiler mark existed", () => {
     storeHolding({ film, rating: 4, text: "Good.", howWatched: "home", cut: null, didNotFinish: false, onlyMe: true });
     expect(readDraft()?.spoilers).toBe(false);
+  });
+
+  it("drops a draft with a written detail longer than a log may carry", () => {
+    storeHolding({ film, rating: 4, text: "", where: "a".repeat(LOG_WHERE_MAX_CHARS + 1) });
+    expect(readDraft()).toBeNull();
   });
 
   it("drops a draft whose choices are not true or false", () => {
