@@ -62,6 +62,12 @@ export const DISCUSSION_ENABLED = false;
 /** How many films the "More like this" row on a film page holds. */
 export const MORE_LIKE_THIS_COUNT = 3;
 
+/** The most names a film page lists for one crew role (cinematography, editing, music, writing). */
+export const FILM_CREW_PER_ROLE = 3;
+
+/** How many top-billed cast names a film page lists. */
+export const FILM_CAST_SHOWN = 5;
+
 /** How many films the log window offers at once while a person searches. */
 export const LOG_PICK_COUNT = 12;
 

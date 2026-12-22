@@ -10,6 +10,7 @@ import { LogFilmButton } from "@/components/log-film";
 import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
 import { EVERYONE_MIN_RATINGS } from "@/lib/config";
+import { creditRows } from "@/lib/films/credits";
 import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { formatCount, formatScore } from "@/lib/format";
@@ -82,6 +83,8 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
 
           <Scores film={film} />
 
+          <Credits film={film} />
+
           <FilmSections
             reviews={
               reviews.length > 0 ? (
@@ -130,7 +133,24 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
   );
 }
 
-/** The wide still behind the top of the page. It fades into the page so the text stays readable. */
+/** Who made the film and where it is from, one quiet line each. Nothing at all for a film with no details. */
+function Credits({ film }: { film: Film }) {
+  const rows = creditRows(film.details);
+  if (rows.length === 0) return null;
+
+  return (
+    <dl className="mt-8 grid max-w-[62ch] gap-y-2.5 min-[480px]:grid-cols-[8.5rem_minmax(0,1fr)] min-[480px]:gap-x-4 min-[480px]:gap-y-1.5">
+      {rows.map((row) => (
+        // On a wide screen the div steps aside, so every label and value lines up on the one grid.
+        <div key={row.label} className="min-[480px]:contents">
+          <dt className="text-sm text-soft min-[480px]:leading-6">{row.label}</dt>
+          <dd className="text-pretty">{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 const scoreClass = "block text-[clamp(38px,6vw,58px)] leading-none font-semibold tracking-[-0.03em] tabular-nums";
 
 /** The two scores, side by side. Everyone is always gray. Your taste takes the film's color once it exists. */
