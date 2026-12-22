@@ -32,7 +32,7 @@ export function ImportAside() {
             {stillToFind(aside.length)}
           </h2>
           <p className="mt-1 max-w-[60ch] text-soft">
-            These were in an export you brought over, and we could not find them. Find each one yourself, or dismiss it.
+            These were in a file you brought over, and we could not find them. Find each one yourself, or dismiss it.
           </p>
           <ul className="mt-3 border-t border-line">
             {aside.map((film) => (

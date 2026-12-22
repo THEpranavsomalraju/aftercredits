@@ -5,6 +5,8 @@ import { listsStore, NO_LISTS, type ListsStore } from "@/lib/lists/store";
 import { NOTHING_SAVED, savedStore, type SavedStore } from "@/lib/saved/store";
 import { useInBrowser } from "@/lib/saved/use-saved";
 import type { MatchedFilm } from "./match";
+import { finishRestore } from "./sources/restore";
+import type { Extras, SourceFilm } from "./sources/types";
 import { importStore, NO_TRAIL, NOTHING_KEPT, trailStore, type ImportStore, type TrailStore } from "./store";
 import { dismissAside, findAside, keepWhole, latestWholeImport, undoWhole, type Choice, type Everything, type KeepSummary } from "./whole";
 
@@ -47,10 +49,15 @@ export function useImportedFilms(stores: ImportStores = STORES) {
     ready,
     /** The most recent import that still has something here, or null. */
     latest: latestWholeImport({ kept, saved, lists, trail }),
-    /** Keeps a whole export under `importId`, and says what that did. */
-    keep(choice: Choice, importId: string): KeepSummary {
+    /**
+     * Keeps a whole export under `importId`, and says what that did. `download` is given when the
+     * file is our own download: its films carry their log details, and it may hold Want to watch and lists.
+     */
+    keep(choice: Choice, importId: string, download?: { films: SourceFilm[]; extras?: Extras }): KeepSummary {
       const before = readAll(stores);
-      const { after, summary } = keepWhole(before, choice, importId, new Date().toISOString(), () => crypto.randomUUID());
+      const now = new Date().toISOString();
+      const kept = keepWhole(before, choice, importId, now, () => crypto.randomUUID());
+      const { after, summary } = download ? finishRestore(kept, { ...download, chosen: choice.chosen }, importId, now) : kept;
       writeChanges(stores, before, after);
       return summary;
     },

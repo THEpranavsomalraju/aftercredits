@@ -15,6 +15,7 @@ import { addSaved, hasSaved, idWithoutPage, isListFull, type FilmToSave, type Sa
 import { filmsToMatch, type WholeExport } from "./files";
 import type { MatchedFilm } from "./match";
 import { filmsToKeep, keepFilms, latestImport, restoreFilms, undoImport, whatTheySaid, type KeptFilm } from "./model";
+import { restoredStillHere, takeBackRestored } from "./sources/restore";
 import type { AsideFilm, ImportRecord, ImportTrail } from "./trail";
 
 // Keeping a whole export, and taking it back. An export touches four things: the kept
@@ -273,7 +274,9 @@ export function undoWhole(before: Everything, importId: string): Everything {
     lists = entries.length === 0 ? deleteList(lists, list.id) : lists.map((one) => (one === list ? { ...list, entries } : one));
   }
 
-  return { kept, saved: saved.length === before.saved.length ? before.saved : saved, lists, trail };
+  // What a restore of our own download put back.
+  const rest = { saved: saved.length === before.saved.length ? before.saved : saved, lists };
+  return { kept, ...(record.restored ? takeBackRestored(rest.saved, rest.lists, record.restored) : rest), trail };
 }
 
 /**
@@ -338,11 +341,12 @@ export type ImportCounts = { importId: string; films: number; want: number; list
 export function latestWholeImport({ kept, saved, lists, trail }: Everything): ImportCounts | null {
   for (const record of [...trail.imports].reverse()) {
     const savedIds = new Set(record.savedFilmIds);
+    const restored = record.restored ? restoredStillHere(saved, lists, record.restored) : { want: 0, lists: 0 };
     const counts = {
       importId: record.importId,
       films: kept.filter((film) => film.importId === record.importId).length,
-      want: saved.filter((film) => savedIds.has(film.filmId) && film.savedAt === record.at).length,
-      lists: record.lists.filter((made) => findList(lists, made.listId)).length,
+      want: saved.filter((film) => savedIds.has(film.filmId) && film.savedAt === record.at).length + restored.want,
+      lists: record.lists.filter((made) => findList(lists, made.listId)).length + restored.lists,
     };
     if (counts.films + counts.want + counts.lists > 0) return counts;
   }

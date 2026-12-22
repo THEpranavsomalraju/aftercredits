@@ -57,8 +57,8 @@ export function ImportStatsView({ stats, wanted = 0, lists = 0 }: ImportStatsVie
           {stats.filmsWithoutYear > 0 && (
             <p className="mt-2 text-sm text-soft">
               {stats.filmsWithoutYear === 1
-                ? "1 film has no year in your export, so it is not in the chart."
-                : `${formatCount(stats.filmsWithoutYear)} films have no year in your export, so they are not in the chart.`}
+                ? "1 film has no year in your file, so it is not in the chart."
+                : `${formatCount(stats.filmsWithoutYear)} films have no year in your file, so they are not in the chart.`}
             </p>
           )}
         </>

@@ -10,7 +10,7 @@ const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
 /**
- * The quiet line on the profile about a Letterboxd import. Before one, it is the
+ * The quiet line on the profile about bringing films over from another place. Before one, it is the
  * way in. After one, it says how many films were brought over, can undo the last
  * import, and points at the films that are still to find.
  */
@@ -30,7 +30,7 @@ export function ImportLine() {
     return (
       <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
         <Link href="/import" className={quietLink}>
-          Bring your films from Letterboxd
+          Bring your films from somewhere else
         </Link>
         {toFind}
       </p>
@@ -59,7 +59,7 @@ export function ImportLine() {
       ) : (
         <>
           <span>
-            {kept.length > 0 ? `${formatFilmCount(kept.length)} brought from Letterboxd` : "Your Letterboxd export is brought over"}, kept on this
+            {kept.length > 0 ? `${formatFilmCount(kept.length)} brought over` : "Your lists and saved films are brought over"}, kept on this
             device for now.
           </span>
           {toFind}

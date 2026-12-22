@@ -6,13 +6,16 @@ import { Button, buttonClass } from "@/components/button";
 import { ImportAside } from "@/components/import-aside";
 import { ImportStatsView } from "@/components/import-stats";
 import { UnmatchedFilm, type Fix } from "@/components/import-unmatched";
-import { IMPORT_MATCH_CHUNK_SIZE, IMPORT_TITLE_MAX_CHARS } from "@/lib/config";
+import { APP_NAME, IMPORT_MATCH_CHUNK_SIZE } from "@/lib/config";
 import { formatCount } from "@/lib/format";
-import { matchImportedFilms, type MatchChunkResult } from "@/lib/import/actions";
+import type { MatchChunkResult } from "@/lib/import/actions";
 import { carriesFiles, droppedFiles } from "@/lib/import/drop";
-import { filmsToMatch, readPickedFiles, type PickedFile, type WholeExport } from "@/lib/import/files";
+import { filmsToMatch, type PickedFile } from "@/lib/import/files";
 import type { MatchedFilm } from "@/lib/import/match";
 import { filmsToKeep } from "@/lib/import/model";
+import { readPicked } from "@/lib/import/sources/detect";
+import { matchSourceChunk } from "@/lib/import/sources/match";
+import type { ChosenFile, SourceFilm } from "@/lib/import/sources/types";
 import { importStats, type ImportStats } from "@/lib/import/stats";
 import { isKeptOnDevice } from "@/lib/import/store";
 import { useImportedFilms } from "@/lib/import/use-import";
@@ -27,11 +30,16 @@ const EXPORT_PAGE = "https://letterboxd.com/settings/data/";
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
-/** An export that has been read, what it says on its own, and every film in it that needs finding. */
+/** A film that needs finding, with whatever its file knows that helps: an IMDb id, or the TMDB film it already is. */
+type FilmToFind = NamedFilm & Pick<SourceFilm, "imdbId" | "known">;
+
+/** A file that has been read, what it says on its own, and every film in it that needs finding. */
 type Loaded = {
-  whole: WholeExport;
+  /** Which kind of file it was, and what else it holds. */
+  source: ChosenFile;
+  whole: ChosenFile["whole"];
   stats: ImportStats;
-  all: NamedFilm[];
+  all: FilmToFind[];
   /** Each film's place in `all`, by title and year. */
   placeOf: Map<string, number>;
   /** The films saved for later, by title and year. */
@@ -49,11 +57,13 @@ type Matching =
 type Outcome = { summary: KeepSummary; importId: string; onDevice: boolean; undone: boolean };
 
 /**
- * The import screen. A person chooses their Letterboxd export or drops it anywhere on
- * the page, as the zip, the unzipped folder, or the loose files. They see what is in
- * it and watch its films get matched, and then decide to keep them. Films that were
- * not found never hold that up: the ones left undecided are set aside for a later visit.
- * The export is read here in the browser and never uploaded: only titles and years are sent, to find each film.
+ * The import screen. A person chooses a file of their films or drops it anywhere on the
+ * page: a Letterboxd export (the zip, the unzipped folder, or the loose files), an IMDb
+ * ratings file, our own download, or a plain CSV. Which one it is gets worked out in
+ * lib/import/sources/detect.ts, and the person is never asked. They see what is in it and
+ * watch its films get matched, and then decide to keep them. Films that were not found never
+ * hold that up: the ones left undecided are set aside for a later visit. The file is read here
+ * in the browser and never uploaded: only titles, years and IMDb ids are sent, to find each film.
  */
 export function ImportScreen() {
   const { keep, undo } = useImportedFilms();
@@ -80,16 +90,15 @@ export function ImportScreen() {
   }, []);
 
   /** Matches the export's films from `start` on, a few at a time, one request after another. */
-  async function matchFrom(films: NamedFilm[], start: number, picked: number) {
+  async function matchFrom(films: FilmToFind[], kind: ChosenFile["kind"], start: number, picked: number) {
     setMatching({ status: "running" });
     for (let at = start; at < films.length; at += IMPORT_MATCH_CHUNK_SIZE) {
-      const chunk = films
-        .slice(at, at + IMPORT_MATCH_CHUNK_SIZE)
-        .map((film) => ({ title: film.title.slice(0, IMPORT_TITLE_MAX_CHARS), year: film.year }));
+      const chunk = films.slice(at, at + IMPORT_MATCH_CHUNK_SIZE);
 
       let result: MatchChunkResult;
       try {
-        result = await matchImportedFilms(chunk);
+        // Our own download carries its films' ids, so it can be put back even when nothing can be looked up.
+        result = await matchSourceChunk(chunk, kind === "halation" ? "leave-out" : "stop");
       } catch {
         result = { ok: false, reason: "failed", message: "Matching stopped because the connection dropped. Try again." };
       }
@@ -115,17 +124,20 @@ export function ImportScreen() {
     setProblem("");
     setReading(true);
     try {
-      const whole = await readPickedFiles(await files);
+      const source = await readPicked(await files);
       if (pick.current !== picked) return;
-      const all = filmsToMatch(whole);
+      const whole = source.whole;
+      // The logged films come first and in their own order, so each keeps what its file knows about it.
+      const all: FilmToFind[] = filmsToMatch(whole).map((film, index) => whole.films[index] ?? film);
       setLoaded({
+        source,
         whole,
         stats: importStats(whole),
         all,
         placeOf: new Map(all.map((film, index) => [filmKey(film), index])),
         wanted: new Set(whole.wanted.map(filmKey)),
       });
-      void matchFrom(all, 0, picked);
+      void matchFrom(all, source.kind, 0, picked);
     } catch (error) {
       if (pick.current !== picked) return;
       setProblem(error instanceof ImportError ? error.message : "That could not be read. Choose it again.");
@@ -168,6 +180,8 @@ export function ImportScreen() {
   }, []);
 
   const whole = loaded?.whole;
+  // Only our own download has these: films and lists we already know, which come back as they are.
+  const extras = loaded?.source.extras;
   const all = loaded?.all ?? [];
   const loggedCount = whole?.films.length ?? 0;
   // For every film checked so far: the film the person chose, or the one that was found, or null when there is neither.
@@ -187,14 +201,19 @@ export function ImportScreen() {
     return Boolean(match) && !logged.has(match?.tmdbId ?? 0);
   };
   const ready = whole
-    ? { films: toKeep.length, want: whole.wanted.filter(isWanted).length, lists: whole.lists.length }
+    ? {
+        films: toKeep.length,
+        want: whole.wanted.filter(isWanted).length + (extras?.wantToWatch.length ?? 0),
+        lists: whole.lists.length + (extras?.lists.length ?? 0),
+      }
     : { films: 0, want: 0, lists: 0 };
   const nothingToKeep = ready.films + ready.want + ready.lists + undecided === 0;
 
   function keepThem() {
-    if (!whole) return;
+    if (!loaded || !whole) return;
     const importId = crypto.randomUUID();
-    const summary = keep({ whole, chosen, skipped }, importId);
+    const download = loaded.source.kind === "halation" ? { films: whole.films, extras } : undefined;
+    const summary = keep({ whole, chosen, skipped }, importId, download);
     setOutcome({ summary, importId, onDevice: isKeptOnDevice(), undone: false });
   }
 
@@ -206,7 +225,7 @@ export function ImportScreen() {
 
   return (
     <main className="mx-auto w-full max-w-[760px] px-4 pt-7 pb-16">
-      <h1 className="text-4xl leading-tight font-bold tracking-tight">Bring your films from Letterboxd</h1>
+      <h1 className="text-4xl leading-tight font-bold tracking-tight">Bring your films with you</h1>
 
       {outcome ? (
         <Kept
@@ -221,14 +240,18 @@ export function ImportScreen() {
           {!loaded && (
             <div className="mt-2.5 grid max-w-[60ch] gap-2 text-soft">
               <p>
-                Letterboxd lets you download everything you have logged as one zip file. Open their export page, press Export
-                your data, and the download starts.
+                Choose the file of your films, or drop it anywhere on this page. It can be an export from Letterboxd, your
+                ratings from IMDb, a download from {APP_NAME}, or any spreadsheet saved as CSV with a column of titles. We work
+                out which it is.
               </p>
               <p>
-                Then choose that file here, or drop it anywhere on this page. If your browser unzipped it, drop the folder, or
-                choose the CSV files inside it together.
+                Letterboxd&rsquo;s export page gives you a zip. If your browser unzipped it, drop the folder. On IMDb, open
+                Your ratings and choose Export.
               </p>
-              <p>It is read on this device, and only film titles and years are sent to find each film. Nothing is kept until you say so.</p>
+              <p>
+                The file is read on this device. Only film titles, years and IMDb ids are sent, to find each film. Nothing is
+                kept until you say so.
+              </p>
             </div>
           )}
 
@@ -240,11 +263,11 @@ export function ImportScreen() {
                   : `${buttonClass("white")} has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent ${reading ? "pointer-events-none opacity-40" : ""}`
               }
             >
-              {loaded ? "Choose a different file" : "Choose your export"}
+              {loaded ? "Choose a different file" : "Choose a file"}
               <input
                 type="file"
                 multiple
-                accept=".zip,.csv,application/zip,text/csv"
+                accept=".zip,.csv,.json,application/zip,text/csv,application/json"
                 onChange={onFile}
                 disabled={reading}
                 className="sr-only"
@@ -255,7 +278,7 @@ export function ImportScreen() {
                 Open Letterboxd&rsquo;s export page<span className="sr-only"> (opens in a new tab)</span>
               </a>
             )}
-            {reading && <p className="text-soft">Reading your export</p>}
+            {reading && <p className="text-soft">Reading your file</p>}
           </div>
 
           <p role="alert" className="mt-3 max-w-[60ch] empty:hidden">
@@ -266,7 +289,19 @@ export function ImportScreen() {
 
           {loaded && (
             <>
-              <ImportStatsView stats={loaded.stats} wanted={loaded.whole.wanted.length} lists={loaded.whole.lists.length} />
+              <div className="mt-6 grid max-w-[60ch] gap-1">
+                {loaded.source.about.map((line, index) => (
+                  <p key={line} className={index === 0 ? "" : "text-soft"}>
+                    {line}
+                  </p>
+                ))}
+              </div>
+
+              <ImportStatsView
+                stats={loaded.stats}
+                wanted={loaded.whole.wanted.length + (extras?.wantToWatch.length ?? 0)}
+                lists={loaded.whole.lists.length + (extras?.lists.length ?? 0)}
+              />
 
               {loaded.whole.warnings.length > 0 && (
                 <ul className="mt-4 grid max-w-[60ch] gap-1 text-sm text-soft">
@@ -276,7 +311,8 @@ export function ImportScreen() {
                 </ul>
               )}
 
-              <section aria-labelledby="import-matching" className="mt-10">
+              {/* A download with only lists and saved films in it has nothing to find. */}
+              <section aria-labelledby="import-matching" className="mt-10" hidden={all.length === 0}>
                 <h2 id="import-matching" className="text-xl leading-tight font-semibold">
                   Finding your films
                 </h2>
@@ -288,11 +324,11 @@ export function ImportScreen() {
                   <div className="mt-3 max-w-[60ch]">
                     <p role="alert">{matching.message}</p>
                     {matching.canRetry ? (
-                      <Button variant="quiet" className="mt-3" onClick={() => void matchFrom(all, matches.length, pick.current)}>
+                      <Button variant="quiet" className="mt-3" onClick={() => void matchFrom(all, loaded.source.kind, matches.length, pick.current)}>
                         Try again
                       </Button>
                     ) : (
-                      <p className="mt-1 text-soft">The numbers above come from your export alone, so they are still right.</p>
+                      <p className="mt-1 text-soft">The numbers above come from your file alone, so they are still right.</p>
                     )}
                   </div>
                 )}
@@ -334,7 +370,7 @@ export function ImportScreen() {
                   <p className="max-w-[60ch] tabular-nums">{keepLine(ready, undecided, skipped.size)}</p>
                   <p className="mt-1 text-sm text-soft">Nothing is kept until you press the button.</p>
                   <Button className="mt-4" disabled={nothingToKeep} onClick={keepThem}>
-                    Keep these films
+                    {ready.films === 0 && undecided === 0 && extras ? "Put these back" : "Keep these films"}
                   </Button>
                 </section>
               )}
@@ -347,7 +383,7 @@ export function ImportScreen() {
         // Only a picture of where to let go. It takes no clicks, and appears without any movement.
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 bg-backdrop p-3">
           <div className="grid h-full place-items-center rounded-dialog border-2 border-dashed border-soft bg-bg/80 p-6 text-center">
-            <p className="text-2xl leading-tight font-semibold">Drop your export anywhere</p>
+            <p className="text-2xl leading-tight font-semibold">Drop your file anywhere</p>
           </div>
         </div>
       )}

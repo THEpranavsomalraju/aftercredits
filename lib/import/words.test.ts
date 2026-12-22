@@ -33,7 +33,7 @@ describe("summaryInWords", () => {
 
   it("says so plainly when nothing changed", () => {
     const { headline, details } = summaryInWords({ ...nothing, films: { ...nothing.films, alreadyKept: 40 }, lists: { ...nothing.lists, alreadyHere: 2 } });
-    expect(headline).toBe("Everything in this export is here already. Nothing changed.");
+    expect(headline).toBe("Everything in this file is here already. Nothing changed.");
     expect(details).toEqual([]);
   });
 

@@ -51,6 +51,18 @@ export const importRecordSchema = z.object({
   ),
   /** The kept films it updated, as they were before. */
   before: z.array(keptFilmSchema),
+  /**
+   * What it put back from our own download (see lib/import/sources/restore.ts). Unlike the films above,
+   * these keep the moments the download gave them, so they are noted one by one.
+   */
+  restored: z
+    .object({
+      /** The films it put back into Want to watch, each with the moment it was first saved. */
+      saved: z.array(z.object({ filmId: z.string().min(1).max(64), savedAt: z.iso.datetime() })),
+      /** The lists it put back whole (`made`), and the films it put into lists that were already there. */
+      lists: z.array(z.object({ listId: listIdSchema, made: z.boolean(), filmIds: z.array(z.string().min(1).max(64)) })),
+    })
+    .optional(),
 });
 
 export type ImportRecord = z.infer<typeof importRecordSchema>;

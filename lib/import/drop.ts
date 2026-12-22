@@ -1,4 +1,4 @@
-import { IMPORT_MAX_LIST_FILES } from "@/lib/config";
+import { EXPORT_JSON_NAME, IMPORT_MAX_LIST_FILES } from "@/lib/config";
 import { expectedFile, type PickedFile } from "./files";
 
 // Taking files out of a drop, in the browser. A drop can carry the zip, loose files,
@@ -31,7 +31,8 @@ const fileOf = (entry: FileSystemEntry) =>
 async function filesInFolder(folder: FileSystemDirectoryEntry): Promise<PickedFile[]> {
   const picked: PickedFile[] = [];
   for (const entry of await entriesIn(folder)) {
-    if (entry.isFile && expectedFile(entry.name)) picked.push({ path: entry.name, file: await fileOf(entry) });
+    // Our own download, unzipped, is a folder too. Its JSON file is the one that is read.
+    if (entry.isFile && (expectedFile(entry.name) || entry.name === EXPORT_JSON_NAME)) picked.push({ path: entry.name, file: await fileOf(entry) });
     if (entry.isDirectory && entry.name.toLowerCase() === "lists") {
       const lists = (await entriesIn(entry as FileSystemDirectoryEntry))
         .filter((inside) => inside.isFile && expectedFile(`lists/${inside.name}`))

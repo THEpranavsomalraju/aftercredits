@@ -31,6 +31,13 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Put the day in the download's file name, so two downloads do not overwrite each other
 - A choice to leave private logs out of the download, for a file meant to be handed to another site
 - Build the download on the server (`GET /me/export`) once logs are saved (#21), so it holds Want to watch and lists from every device
+- Check the IMDb ratings reader against a real file: the column names, the "Title Type" values and the text encoding are from other people's descriptions (#128)
+- Read the day from an IMDb file's "Date Rated" as an optional watch date. Left out for now, because the day a rating was given is not always the day the film was watched
+- Bring an IMDb watchlist into Want to watch. For now a list from IMDb is refused, because it cannot be told apart from any other list
+- A plain CSV with a tmdbID or IMDb id column, such as our own `logs.csv`, could skip matching by title. For now it is matched by title and year
+- More date spellings in a plain CSV (day/month/year and month/day/year cannot be told apart safely, so only year-month-day is read)
+- Put kept imported films into "Download everything", so a restore can itself be downloaded again. For now the download holds logs, Want to watch and lists
+- Keep every log of a film on restore, not only the newest, once logs are saved (#21)
 - Check the export's `watchlist.csv` and `lists/` files against a real export. The list file layout in `lib/letterboxd/extras.ts` is from memory (#127)
 - A brought-over list that was brought before takes the films a newer export added to it. For now it is left as it is (#127)
 - Give a film brought into Want to watch or a list its page here, its runtime and its release date, by looking it up in our own films. For now it only has what the search gave: title, year and poster (#127)

@@ -43,6 +43,11 @@ const PROMISES: Commitment[] = [
     meaning:
       "A button on your profile gives you one zip file: your log and reviews, Want to watch and your lists, as plain files other tools can read. Your private logs are in it, because it is yours. It is put together in your browser, and Want to watch and your lists come from the browser you press it in, the only place they are kept for now.",
   },
+  {
+    statement: "You can put your download back.",
+    meaning:
+      "Choose that zip file on the import screen and your films come back with their ratings, what you wrote, and the details of your latest log of each, along with Want to watch and your lists. Nothing is kept until you say so. For now it all comes back to the browser you do it in.",
+  },
 ];
 
 const NOT_BUILT_YET: Commitment[] = [
