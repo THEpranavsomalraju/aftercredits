@@ -41,7 +41,13 @@ export async function submitEmailForm(_previous: EmailFormState, formData: FormD
     password,
     options: { emailRedirectTo: callback },
   });
-  if (error) return { message: "We could not create that account. Try again, or sign in if you already have one." };
+  if (error) {
+    // Supabase limits how many confirmation emails it sends per hour.
+    if (error.code === "over_email_send_rate_limit") {
+      return { message: "Too many sign-ups right now, so we could not send your email. Try again in a little while." };
+    }
+    return { message: "We could not create that account. Try again, or sign in if you already have one." };
+  }
 
   // With email confirmation turned off in Supabase, the person is signed in right away.
   if (data.session) redirect(next);
