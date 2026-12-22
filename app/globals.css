@@ -151,3 +151,54 @@ body {
     left: 0;
   }
 }
+
+/*
+ * Taste story. components/taste-story.tsx sets --slide-time.
+ * The bar for the slide on screen fills over that time, and the player moves on when it is full.
+ * So with reduced motion, where the rule above stops every animation, nothing moves on by itself.
+ */
+.story-fill {
+  width: 0;
+  animation: story-fill var(--slide-time) linear forwards;
+}
+
+.story-paused .story-fill {
+  animation-play-state: paused;
+}
+
+@keyframes story-fill {
+  to {
+    width: 100%;
+  }
+}
+
+/* With reduced motion the bar only shows where the person is: every slide up to this one is full. */
+@media (prefers-reduced-motion: reduce) {
+  .story-fill {
+    width: 100%;
+  }
+}
+
+/* The parts of a slide rise in one after another. */
+.story-in > * {
+  animation: story-up 0.5s both;
+}
+
+.story-in > :nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.story-in > :nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+.story-in > :nth-child(4) {
+  animation-delay: 0.54s;
+}
+
+@keyframes story-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
