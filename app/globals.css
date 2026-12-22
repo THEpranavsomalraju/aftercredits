@@ -12,7 +12,10 @@
   --accent: #f78fb3; /* film pages replace this with the poster color */
   --star-empty: #56505b; /* the unfilled part of a star rating */
   --backdrop: #0d0b0ecc; /* the dimmed page behind a dialog */
-  --shadow: #00000077; /* the drop shadow under posters */
+  /* Google's own colors for its sign-in button. Their branding rules fix these. */
+  --google-fill: #ffffff;
+  --google-line: #747775;
+  --google-text: #1f1f1f;
 }
 
 /* Makes the tokens usable as Tailwind classes: bg-bg, text-soft, border-line ... */
@@ -26,7 +29,9 @@
   --color-accent: var(--accent);
   --color-star-empty: var(--star-empty);
   --color-backdrop: var(--backdrop);
-  --color-shadow: var(--shadow);
+  --color-google-fill: var(--google-fill);
+  --color-google-line: var(--google-line);
+  --color-google-text: var(--google-text);
   --font-sans: var(--font-hanken), system-ui, sans-serif;
   --font-read: var(--font-newsreader), Georgia, serif; /* review text */
   --radius-poster: 5px;
@@ -68,16 +73,20 @@ body {
   --line: color-mix(in oklch, var(--accent) 20%, #2a2a2a);
 }
 
-/* New content settles in: a short fade and a small rise. */
+/* New content fades in quickly. No movement, because the carousel changes it often. */
 @keyframes settle {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
 }
 
 .settle > * {
-  animation: settle 0.2s ease-out both;
+  animation: settle 0.15s ease-out both;
+}
+
+/* Selected text picks up the page's accent color. */
+::selection {
+  background: color-mix(in oklch, var(--accent) 40%, transparent);
 }
 
 /*
@@ -86,7 +95,8 @@ body {
  * --stars (how many) and --fill (how much of the row is filled).
  */
 .stars {
-  --star-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1.6l2.5 5.4 5.9.7-4.4 4 1.2 5.8L10 14.6l-5.2 2.9L6 11.7l-4.4-4 5.9-.7z'/%3E%3C/svg%3E");
+  /* The filled star from the Phosphor icon set, the same set as every other icon. */
+  --star-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z'/%3E%3C/svg%3E");
   display: inline-block;
   flex: none;
   width: calc(var(--stars) * 1em);

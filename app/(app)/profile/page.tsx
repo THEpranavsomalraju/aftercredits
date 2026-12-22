@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Button } from "@/components/button";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -9,9 +10,9 @@ export default function ProfilePage() {
       <h1 className="text-4xl font-bold tracking-tight">Profile</h1>
       <p className="mt-2 text-soft">Nothing here yet. Your diary will live here.</p>
       <form action="/auth/sign-out" method="post" className="mt-6">
-        <button type="submit" className="min-h-11 cursor-pointer rounded-button bg-raised px-5 font-semibold">
+        <Button type="submit" variant="quiet">
           Sign out
-        </button>
+        </Button>
       </form>
     </main>
   );

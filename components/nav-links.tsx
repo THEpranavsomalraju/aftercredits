@@ -36,8 +36,8 @@ export function NavLinks() {
             key={link.href}
             href={link.href}
             aria-current={current ? "page" : undefined}
-            className={`flex min-h-11 items-center font-medium max-sm:px-2.5 max-sm:text-[15px] ${
-              current ? "text-ink" : "text-soft"
+            className={`flex min-h-11 items-center font-medium transition-colors duration-150 ease-out max-sm:px-2.5 max-sm:text-[15px] ${
+              current ? "text-ink" : "text-soft hover:text-ink"
             }`}
           >
             {link.label}

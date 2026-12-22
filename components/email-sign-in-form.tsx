@@ -3,10 +3,9 @@
 import { useSearchParams } from "next/navigation";
 import { useActionState, useState } from "react";
 import { submitEmailForm, type EmailFormState } from "@/app/join/actions";
+import { Button } from "@/components/button";
+import { TextInput } from "@/components/field";
 import { PASSWORD_MIN_CHARS } from "@/lib/config";
-
-const fieldClass =
-  "min-h-11 w-full rounded-button border border-line bg-raised px-3 py-2.5 text-base text-ink placeholder:text-soft";
 
 const start: EmailFormState = { message: "" };
 
@@ -24,41 +23,35 @@ export function EmailSignInForm() {
 
       <label className="grid gap-1.5">
         <span className="text-sm font-semibold">Email</span>
-        <input type="email" name="email" required autoComplete="email" className={fieldClass} />
+        <TextInput type="email" name="email" required autoComplete="email" />
       </label>
 
       <label className="grid gap-1.5">
         <span className="text-sm font-semibold">Password</span>
-        <input
+        <TextInput
           type="password"
           name="password"
           required
           minLength={PASSWORD_MIN_CHARS}
           autoComplete={creating ? "new-password" : "current-password"}
-          className={fieldClass}
         />
         {creating && <span className="text-sm text-soft">At least {PASSWORD_MIN_CHARS} characters.</span>}
       </label>
 
-      <button
-        type="submit"
-        disabled={waiting}
-        aria-busy={waiting}
-        className="flex min-h-11 cursor-pointer items-center justify-center rounded-button bg-raised px-5 font-semibold text-ink transition-transform active:scale-[.97] disabled:cursor-default disabled:opacity-40"
-      >
+      <Button type="submit" variant="quiet" disabled={waiting} aria-busy={waiting}>
         {creating ? "Create account" : "Sign in"}
-      </button>
+      </Button>
 
-      <p role="alert" className={`min-h-5 text-sm ${state.sent ? "text-ink" : "text-soft"}`}>
+      <p role="alert" className={`text-sm empty:hidden ${state.sent ? "text-ink" : "text-soft"}`}>
         {state.message}
       </p>
 
-      <p className="text-sm text-soft">
+      <p className="-mt-1 text-sm text-soft">
         {creating ? "Already have an account?" : "New here?"}{" "}
         <button
           type="button"
           onClick={() => setMode(creating ? "sign-in" : "sign-up")}
-          className="min-h-11 cursor-pointer font-semibold text-ink underline"
+          className="min-h-11 cursor-pointer font-semibold text-ink underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink"
         >
           {creating ? "Sign in" : "Create an account"}
         </button>

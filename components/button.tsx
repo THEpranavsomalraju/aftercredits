@@ -5,13 +5,13 @@ export type ButtonVariant = "white" | "accent" | "quiet" | "outlined";
 const base =
   "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-button px-5 font-semibold " +
   "transition-[scale,background-color] duration-150 ease-out active:scale-[0.97] " +
-  "disabled:cursor-default disabled:opacity-40 disabled:active:scale-100";
+  "disabled:pointer-events-none disabled:cursor-default disabled:opacity-40";
 
 const variants: Record<ButtonVariant, string> = {
-  white: "bg-ink text-bg",
-  accent: "bg-accent text-bg",
-  quiet: "bg-raised text-ink",
-  outlined: "text-soft inset-ring inset-ring-line",
+  white: "bg-ink text-bg hover:bg-ink/90",
+  accent: "bg-accent text-bg hover:bg-accent/90",
+  quiet: "bg-raised text-ink hover:bg-line",
+  outlined: "text-soft inset-ring inset-ring-line hover:text-ink",
 };
 
 /**

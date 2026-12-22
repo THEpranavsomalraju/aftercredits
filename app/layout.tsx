@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, Newsreader } from "next/font/google";
 import { APP_NAME } from "@/lib/config";
 import "./globals.css";
@@ -7,6 +7,12 @@ const hanken = Hanken_Grotesk({
   variable: "--font-hanken",
   subsets: ["latin"],
 });
+
+// Colors the browser's own bars on phones. Keep it the same as --bg in globals.css.
+export const viewport: Viewport = {
+  themeColor: "#191919",
+  colorScheme: "dark",
+};
 
 // The reading face for review text. Reviews are the point of the site, so they get a serif.
 const newsreader = Newsreader({

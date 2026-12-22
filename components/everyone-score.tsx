@@ -12,8 +12,8 @@ export function EveryoneScore({ film, withCount = false }: { film: Film; withCou
   }
   return (
     <span className="text-everyone tabular-nums">
-      Everyone {formatScore(film.everyoneScore)}
-      {withCount && <span className="text-soft"> from {formatCount(film.ratingCount)} ratings</span>}
+      Everyone&nbsp;{formatScore(film.everyoneScore)}
+      {withCount && <span className="text-soft"> from {formatCount(film.ratingCount)}&nbsp;ratings</span>}
     </span>
   );
 }
