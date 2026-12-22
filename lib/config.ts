@@ -7,6 +7,9 @@ export const APP_NAME = "Halation";
 /** A review needs this many characters (after trimming) to be published. */
 export const REVIEW_MIN_CHARS = 200;
 
+/** The longest review a person can save. */
+export const REVIEW_MAX_CHARS = 10_000;
+
 /** Ratings run from 0.5 to 5 in half steps, the same as Letterboxd. */
 export const RATING_MIN = 0.5;
 export const RATING_MAX = 5;
@@ -52,3 +55,6 @@ export const DISCUSSION_ENABLED = false;
 
 /** How many films the "More like this" row on a film page holds. */
 export const MORE_LIKE_THIS_COUNT = 3;
+
+/** How many films the log window offers at once while a person searches. */
+export const LOG_PICK_COUNT = 12;
