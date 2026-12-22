@@ -4,6 +4,7 @@ import { Suspense, type CSSProperties } from "react";
 import { Button } from "@/components/button";
 import { ListsSection } from "@/components/lists-section";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
+import { ImportLine } from "@/components/import-line";
 import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
@@ -49,6 +50,7 @@ async function ProfileBody() {
       <p className="mt-2.5 text-soft tabular-nums">
         {plural(profile.filmCount, "film")} logged, {formatCount(profile.followingCount)}&nbsp;following
       </p>
+      <ImportLine />
       <PlayMyTaste story={await getMyTasteStory()} />
 
       <WantToWatchSection />

@@ -45,6 +45,24 @@ export const IMPORT_MAX_ZIP_BYTES = 20 * 1024 * 1024;
 export const IMPORT_MAX_UNZIPPED_BYTES = 60 * 1024 * 1024;
 export const IMPORT_MAX_ROWS_PER_FILE = 100_000;
 
+/**
+ * Matching an import to TMDB. The browser sends this many films at a time, one group
+ * after another, so progress shows and TMDB is never asked for much at once.
+ */
+export const IMPORT_MATCH_CHUNK_SIZE = 8;
+
+/** A film still matches when the export's year and TMDB's year are this far apart. The two often disagree by one. */
+export const IMPORT_YEAR_TOLERANCE = 1;
+
+/** The longest film title the matcher accepts. Real titles are far shorter. */
+export const IMPORT_TITLE_MAX_CHARS = 300;
+
+/** How many films the search for an unmatched film offers. */
+export const IMPORT_FIX_RESULTS = 6;
+
+/** The most imported films kept in the browser. It keeps the browser's storage small. */
+export const IMPORT_KEPT_FILMS_MAX = 10_000;
+
 /** How many films the Films page shows before "Show more". */
 export const FILMS_PAGE_SIZE = 24;
 
