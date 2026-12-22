@@ -15,7 +15,7 @@ import { FILM_CUTS, HOW_WATCHED, REVIEW_MAX_CHARS, SEARCH_MAX_CHARS } from "@/li
 import { formatScore } from "@/lib/format";
 import { findFilmsToLog, saveLog, type SaveLogResult } from "@/lib/logs/actions";
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
-import { chosenDetailsLine, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
+import { chosenDetailsLine, marksSpoilers, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
 import { starFillPercent } from "@/lib/ratings";
 
 // How long to wait after the last keystroke before searching, in milliseconds.
@@ -78,7 +78,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   const [start] = useState(() => {
     const draft = readDraft();
     if (!givenFilm || draft?.film.id === givenFilm.id) return draft;
-    return { film: givenFilm, rating: null, text: "", howWatched: null, cut: null, didNotFinish: false, onlyMe: false };
+    return { film: givenFilm, rating: null, text: "", howWatched: null, cut: null, didNotFinish: false, onlyMe: false, spoilers: false };
   });
 
   const [film, setFilm] = useState<PickedFilm | null>(start?.film ?? null);
@@ -88,10 +88,13 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   const [cut, setCut] = useState(start?.cut ?? null);
   const [didNotFinish, setDidNotFinish] = useState(start?.didNotFinish ?? false);
   const [onlyMe, setOnlyMe] = useState(start?.onlyMe ?? false);
+  const [spoilers, setSpoilers] = useState(start?.spoilers ?? false);
+  // The mark is about the words, so it only holds while something is written.
+  const givesAwayPlot = marksSpoilers({ text, spoilers });
   const choices: LogChoices = { didNotFinish, onlyMe };
   // The optional details stay folded away until asked for, unless the draft already has one.
   const [detailsOpen, setDetailsOpen] = useState(
-    Boolean(start?.howWatched || start?.cut || start?.didNotFinish || start?.onlyMe),
+    Boolean(start?.howWatched || start?.cut || start?.didNotFinish || start?.onlyMe || start?.spoilers),
   );
   const [saved, setSaved] = useState<Saved | null>(null);
   const [problem, setProblem] = useState("");
@@ -99,7 +102,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
 
   /** Keeps the unfinished log in the browser, with whatever just changed. */
   function keepDraft(changes: Partial<LogDraft>) {
-    const draft = { film, rating, text, howWatched, cut, didNotFinish, onlyMe, ...changes };
+    const draft = { film, rating, text, howWatched, cut, didNotFinish, onlyMe, spoilers, ...changes };
     if (draft.film) writeDraft({ ...draft, film: draft.film });
   }
 
@@ -128,6 +131,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
         cut: cut ?? undefined,
         didNotFinish,
         onlyMe,
+        spoilers: givesAwayPlot,
       });
       if (!result.ok) return setProblem(result.message);
       clearDraft();
@@ -136,7 +140,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   }
 
   // The chosen details as one line, shown beside the fold when it is closed.
-  const chosenDetails = chosenDetailsLine({ howWatched, cut, didNotFinish, onlyMe });
+  const chosenDetails = chosenDetailsLine({ howWatched, cut, didNotFinish, onlyMe, spoilers: givesAwayPlot });
   const title = saved ? "Saved to your log" : film ? film.title : "What did you watch?";
 
   return (
@@ -264,6 +268,18 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                       keepDraft({ onlyMe: next });
                     }}
                   />
+                  {/* Only once something is written: with no words there is nothing to cover. */}
+                  {text.trim() !== "" && (
+                    <CheckRow
+                      label="This review gives away the plot"
+                      explanation="It stays covered until a reader chooses to see it."
+                      checked={spoilers}
+                      onChange={(next) => {
+                        setSpoilers(next);
+                        keepDraft({ spoilers: next });
+                      }}
+                    />
+                  )}
                 </div>
               </div>
 

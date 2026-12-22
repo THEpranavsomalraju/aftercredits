@@ -7,6 +7,7 @@ import {
   countsTowardTaste,
   logSchema,
   logStatus,
+  marksSpoilers,
   reviewHint,
   savedLine,
   watchDetailsLine,
@@ -95,6 +96,33 @@ describe("logSchema, did not finish and private", () => {
   it("rejects choices that are not true or false", () => {
     expect(logSchema.safeParse({ filmId: "orbit", rating: 4, text: "", didNotFinish: "yes" }).success).toBe(false);
     expect(logSchema.safeParse({ filmId: "orbit", rating: 4, text: "", onlyMe: 1 }).success).toBe(false);
+  });
+});
+
+describe("logSchema, spoilers", () => {
+  it("leaves the mark off when it is not sent", () => {
+    expect(logSchema.parse({ filmId: "orbit", rating: 4, text: full }).spoilers).toBe(false);
+  });
+
+  it("keeps the mark on a log with something written", () => {
+    expect(logSchema.parse({ filmId: "orbit", rating: 4, text: full, spoilers: true }).spoilers).toBe(true);
+  });
+
+  it("drops the mark when nothing was written", () => {
+    expect(logSchema.parse({ filmId: "orbit", rating: 4, text: "   ", spoilers: true }).spoilers).toBe(false);
+  });
+
+  it("rejects a mark that is not true or false", () => {
+    expect(logSchema.safeParse({ filmId: "orbit", rating: 4, text: full, spoilers: "yes" }).success).toBe(false);
+  });
+});
+
+describe("marksSpoilers", () => {
+  it("is true only when the mark is set and something is written", () => {
+    expect(marksSpoilers({ text: "She dies.", spoilers: true })).toBe(true);
+    expect(marksSpoilers({ text: "She dies.", spoilers: false })).toBe(false);
+    expect(marksSpoilers({ text: "She dies." })).toBe(false);
+    expect(marksSpoilers({ text: "  ", spoilers: true })).toBe(false);
   });
 });
 
@@ -218,6 +246,13 @@ describe("chosenDetailsLine", () => {
     );
     expect(chosenDetailsLine({ howWatched: null, cut: null, ...unfinished })).toBe("Did not finish");
     expect(chosenDetailsLine({ ...hidden })).toBe("Only you can see this");
+  });
+
+  it("says last that the review gives away the plot", () => {
+    expect(chosenDetailsLine({ spoilers: true })).toBe("Gives away the plot");
+    expect(chosenDetailsLine({ howWatched: "cinema", ...hidden, spoilers: true })).toBe(
+      "In a cinema; Only you can see this; Gives away the plot",
+    );
   });
 
   it("is the watch details alone, or empty, when neither is chosen", () => {

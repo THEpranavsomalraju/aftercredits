@@ -16,7 +16,7 @@ function storeHolding(saved: unknown) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("readDraft", () => {
-  it("loads a draft saved before the details and the two choices existed", () => {
+  it("loads a draft saved before the details and the choices existed", () => {
     storeHolding({ film, rating: 4, text: "Good." });
     expect(readDraft()).toEqual({
       film,
@@ -26,14 +26,20 @@ describe("readDraft", () => {
       cut: null,
       didNotFinish: false,
       onlyMe: false,
+      spoilers: false,
     });
   });
 
-  it("brings back both choices and a missing rating", () => {
-    const draft: LogDraft = { film, rating: null, text: "", howWatched: "home", cut: null, didNotFinish: true, onlyMe: true };
+  it("brings back every choice and a missing rating", () => {
+    const draft: LogDraft = { film, rating: null, text: "", howWatched: "home", cut: null, didNotFinish: true, onlyMe: true, spoilers: true };
     storeHolding(null);
     writeDraft(draft);
     expect(readDraft()).toEqual(draft);
+  });
+
+  it("loads a draft saved before the spoiler mark existed", () => {
+    storeHolding({ film, rating: 4, text: "Good.", howWatched: "home", cut: null, didNotFinish: false, onlyMe: true });
+    expect(readDraft()?.spoilers).toBe(false);
   });
 
   it("drops a draft whose choices are not true or false", () => {

@@ -7,6 +7,7 @@ import { FollowButton } from "@/components/follow-button";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
 import { PEOPLE_RECENT_FILMS } from "@/lib/config";
+import { openingWords } from "@/lib/reviews";
 import { reviewerFacts, type Reviewer } from "@/lib/people/reviewers";
 import { getPeoplePage } from "@/lib/people/source";
 
@@ -89,9 +90,9 @@ function ReviewerRow({ reviewer, following }: { reviewer: Reviewer; following: b
           // The line beside the words takes the film's own color.
           style={{ "--accent": mostHelpful.film.accent } as CSSProperties}
         >
-          {/* Review text is always rendered as text, never as HTML. */}
+          {/* Review text is always rendered as text, never as HTML. One that gives away the plot shows a short line instead. */}
           <span className="line-clamp-2 font-read text-[17px] leading-normal [overflow-wrap:anywhere]">
-            {mostHelpful.review.text}
+            {openingWords(mostHelpful.review)}
           </span>
           <span className="mt-1 block text-sm">On {mostHelpful.film.title}</span>
         </Link>
