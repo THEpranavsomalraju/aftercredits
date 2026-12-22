@@ -156,3 +156,18 @@ export const ACCENT_MIN_SATURATION = 0.45;
 
 /** The most films a crew member's screen shows for one role. The newest are kept. */
 export const CREW_FILMS_SHOWN = 60;
+
+/** How long to wait for Wikidata before giving up on a request, in milliseconds. */
+export const WIKIDATA_TIMEOUT_MS = 10_000;
+
+/** The most films we ask Wikidata about in one request. Fifty is the most it allows. */
+export const WIKIDATA_IDS_PER_REQUEST = 50;
+
+/**
+ * How we introduce ourselves to Wikidata. It names no person and no email address.
+ * Wikidata allows more requests to a visitor who gives a contact address: see docs/LATER.md.
+ */
+export const WIKIDATA_USER_AGENT = "film-details-fetch/1.0";
+
+/** The most aspect ratios a film page lists for one film. A few films use several. */
+export const FILM_ASPECT_RATIOS_SHOWN = 4;

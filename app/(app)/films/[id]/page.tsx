@@ -13,7 +13,7 @@ import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
 import { Runtime } from "@/components/runtime";
 import { EVERYONE_MIN_RATINGS } from "@/lib/config";
-import { creditRows } from "@/lib/films/credits";
+import { creditRows, showsWikidata } from "@/lib/films/credits";
 import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { formatCount, formatScore } from "@/lib/format";
@@ -141,7 +141,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
         <Image src="/tmdb.svg" alt="TMDB" width={77} height={10} className="shrink-0" />
         <span>
           Film details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by
-          TMDB.
+          TMDB.{showsWikidata(film.details) && " The aspect ratio and colour come from Wikidata."}
         </span>
       </p>
     </main>

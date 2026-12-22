@@ -2,6 +2,7 @@ import { TMDB_BACKDROP_SIZE, TMDB_POSTER_SIZE } from "@/lib/config";
 import { demoFilms } from "@/lib/demo/films";
 import { starterTmdbIds } from "@/lib/demo/starter";
 import type { Film } from "@/lib/films/types";
+import { fetchPictureFacts, type PictureFacts } from "@/lib/wikidata/film";
 import { fetchTmdbFilm, tmdbImageUrl, type TmdbFilm } from "./client";
 import { posterAccent } from "./poster-color";
 
@@ -11,9 +12,14 @@ import { posterAccent } from "./poster-color";
  * The id, score, and rating count stay the demo's, so reviews, logs, and
  * addresses keep working. Where TMDB has nothing (no director, no runtime),
  * the demo's value stays too. A null accent keeps the demo's color. The
- * details (crew, cast, country) are only ever the real film's.
+ * details (crew, cast, country) are only ever the real film's. The picture
+ * facts are Wikidata's, and a film it has nothing for goes without them.
  */
-export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null): Film {
+export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null, picture?: PictureFacts): Film {
+  const details = { ...real.details };
+  if (picture?.aspectRatio) details.aspectRatio = picture.aspectRatio;
+  if (picture?.colour) details.colour = picture.colour;
+
   return {
     ...demo,
     title: real.title,
@@ -27,29 +33,46 @@ export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null): 
     poster: real.posterPath ? tmdbImageUrl(real.posterPath, TMDB_POSTER_SIZE) : undefined,
     backdrop: real.backdropPath ? tmdbImageUrl(real.backdropPath, TMDB_BACKDROP_SIZE) : undefined,
     accent: accent ?? demo.accent,
-    details: real.details,
+    details,
   };
 }
+
+/** The starter films, and whether everything about them could be loaded. */
+export type StarterFilms = {
+  films: Film[];
+  /** False when Wikidata did not answer, so the films are real but have no aspect ratio or color. */
+  complete: boolean;
+};
 
 /**
  * The development starter set: every demo film as its real TMDB film.
  *
- * Throws if any film fails to load, so the caller can show the demo films
- * instead of a mix of real and made-up ones.
+ * Throws if any film fails to load from TMDB, so the caller can show the demo
+ * films instead of a mix of real and made-up ones. Wikidata failing throws
+ * nothing: its facts are extras, and the films show without them.
  */
 export async function loadStarterFilms(
   token: string,
   // Passed in so tests can run without sharp or the network.
   accentOf: (posterPath: string) => Promise<string | null> = posterAccent,
-): Promise<Film[]> {
-  return Promise.all(
+): Promise<StarterFilms> {
+  const loaded = await Promise.all(
     demoFilms.map(async (demo) => {
       const tmdbId = starterTmdbIds[demo.id];
-      if (tmdbId === undefined) return demo;
+      if (tmdbId === undefined) return { demo };
 
       const real = await fetchTmdbFilm(tmdbId, token);
       const accent = real.posterPath ? await accentOf(real.posterPath) : null;
-      return overlayFilm(demo, real, accent);
+      return { demo, real, accent };
     }),
   );
+
+  // Every film's facts in one request, because Wikidata allows only a few requests a minute.
+  const wikidataIds = loaded.flatMap((one) => (one.real?.wikidataId ? [one.real.wikidataId] : []));
+  const pictures = await fetchPictureFacts(wikidataIds);
+
+  const films = loaded.map(({ demo, real, accent }) =>
+    real ? overlayFilm(demo, real, accent, pictures?.get(real.wikidataId)) : demo,
+  );
+  return { films, complete: pictures !== null };
 }
