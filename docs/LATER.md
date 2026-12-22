@@ -33,3 +33,11 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Put the day in the download's file name, so two downloads do not overwrite each other
 - A choice to leave private logs out of the download, for a file meant to be handed to another site
 - Build the download on the server (`GET /me/export`) once logs are saved (#21), so it holds Want to watch and lists from every device
+- Check the IMDb ratings reader against a real file: the column names, the "Title Type" values and the text encoding are from other people's descriptions (#128)
+- Read the day from an IMDb file's "Date Rated" as an optional watch date. Left out for now, because the day a rating was given is not always the day the film was watched
+- Bring an IMDb watchlist into Want to watch. For now a list from IMDb is refused, because it cannot be told apart from any other list
+- A plain CSV with a tmdbID or IMDb id column, such as our own `logs.csv`, could skip matching by title. For now it is matched by title and year
+- More date spellings in a plain CSV (day/month/year and month/day/year cannot be told apart safely, so only year-month-day is read)
+- Put kept imported films into "Download everything", so a restore can itself be downloaded again. For now the download holds logs, Want to watch and lists
+- Keep every log of a film on restore, not only the newest, once logs are saved (#21)
+- "Undo this import" on the profile takes back films only. Undo on the import screen also takes back what a restore put into Want to watch and lists

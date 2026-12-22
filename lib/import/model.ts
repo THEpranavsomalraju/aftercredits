@@ -3,6 +3,7 @@ import { IMPORT_KEPT_FILMS_MAX, IMPORT_TITLE_MAX_CHARS } from "@/lib/config";
 import type { ParsedExport } from "@/lib/letterboxd/parse";
 import { isValidRating } from "@/lib/reviews";
 import type { MatchedFilm } from "./match";
+import { logDetailsSchema } from "./sources/details";
 
 // The films a person kept from an import.
 // Everything here is a plain function of what it is given. Nothing reads the clock
@@ -30,6 +31,8 @@ export const filmToKeepSchema = z.object({
   review: importedReviewSchema.optional(),
   /** The last day the export says they watched it, as year-month-day. */
   watchedOn: z.string().regex(DAY_SHAPE).optional(),
+  /** The details of the log it came from. Only a film restored from our own download has them. */
+  log: logDetailsSchema.optional(),
 });
 
 export type FilmToKeep = z.infer<typeof filmToKeepSchema>;

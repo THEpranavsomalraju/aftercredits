@@ -5,22 +5,26 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Button, buttonClass } from "@/components/button";
 import { ImportStatsView } from "@/components/import-stats";
 import { UnmatchedFilm, type Fix } from "@/components/import-unmatched";
-import { IMPORT_KEPT_FILMS_MAX, IMPORT_MATCH_CHUNK_SIZE, IMPORT_TITLE_MAX_CHARS } from "@/lib/config";
+import { APP_NAME, IMPORT_KEPT_FILMS_MAX, IMPORT_MATCH_CHUNK_SIZE } from "@/lib/config";
 import { formatCount, formatFilmCount } from "@/lib/format";
-import { matchImportedFilms, type MatchChunkResult } from "@/lib/import/actions";
+import type { MatchChunkResult } from "@/lib/import/actions";
 import type { MatchedFilm } from "@/lib/import/match";
 import { filmsToKeep, type KeepResult } from "@/lib/import/model";
-import { problemWithFile, readExport } from "@/lib/import/read";
+import { problemWithChosenFile, readChosenFile } from "@/lib/import/sources/detect";
+import { withLogDetails } from "@/lib/import/sources/halation";
+import { matchSourceChunk } from "@/lib/import/sources/match";
+import { restoreExtras, restoredAnything, undoRestore, type Restored } from "@/lib/import/sources/restore";
+import type { ChosenFile, SourceFilm } from "@/lib/import/sources/types";
 import { importStats, type ImportStats } from "@/lib/import/stats";
 import { isKeptOnDevice } from "@/lib/import/store";
 import { useImportedFilms } from "@/lib/import/use-import";
-import { ImportError, type ParsedExport } from "@/lib/letterboxd/parse";
+import { ImportError } from "@/lib/letterboxd/parse";
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
-/** An export that has been read, and what it says on its own. */
-type Loaded = { parsed: ParsedExport; stats: ImportStats };
+/** A file that has been read, and what it says on its own. `source` is which kind of file it was and what else it holds. */
+type Loaded = { parsed: ChosenFile["parsed"]; stats: ImportStats; source: ChosenFile };
 
 /** Where matching the films to TMDB has got to. */
 type Matching =
@@ -30,13 +34,20 @@ type Matching =
   | { status: "stopped"; message: string; canRetry: boolean };
 
 /** What happened when the person pressed the main button. */
-type Outcome = KeepResult & { importId: string; onDevice: boolean; undone: boolean };
+type Outcome = KeepResult & {
+  importId: string;
+  onDevice: boolean;
+  undone: boolean;
+  /** What came back besides films, from our own download. Null for every other kind of file. */
+  restored: Restored | null;
+};
 
 /**
- * The import screen. A person picks their Letterboxd export, sees what is in it,
+ * The import screen. A person picks a file of their films, sees what is in it,
  * watches its films get matched, sorts out the ones that were not found, and only
- * then decides to keep them. The zip is read here in the browser and never uploaded:
- * only titles and years are sent, to find each film.
+ * then decides to keep them. The file is read here in the browser and never uploaded:
+ * only titles, years and IMDb ids are sent, to find each film. What kind of file it is
+ * gets worked out in lib/import/sources/detect.ts, and the person is never asked.
  */
 export function ImportScreen() {
   const { keep, undo } = useImportedFilms();
@@ -61,16 +72,16 @@ export function ImportScreen() {
   }, []);
 
   /** Matches the export's films from `start` on, a few at a time, one request after another. */
-  async function matchFrom(films: ParsedExport["films"], start: number, picked: number) {
+  async function matchFrom(source: ChosenFile, start: number, picked: number) {
+    const films: SourceFilm[] = source.parsed.films;
     setMatching({ status: "running" });
     for (let at = start; at < films.length; at += IMPORT_MATCH_CHUNK_SIZE) {
-      const chunk = films
-        .slice(at, at + IMPORT_MATCH_CHUNK_SIZE)
-        .map((film) => ({ title: film.title.slice(0, IMPORT_TITLE_MAX_CHARS), year: film.year }));
+      const chunk = films.slice(at, at + IMPORT_MATCH_CHUNK_SIZE);
 
       let result: MatchChunkResult;
       try {
-        result = await matchImportedFilms(chunk);
+        // Our own download carries its films' ids, so it can be put back even when nothing can be looked up.
+        result = await matchSourceChunk(chunk, source.kind === "halation" ? "leave-out" : "stop");
       } catch {
         result = { ok: false, reason: "failed", message: "Matching stopped because the connection dropped. Try again." };
       }
@@ -98,7 +109,7 @@ export function ImportScreen() {
     setFixes({});
     setOutcome(null);
 
-    const wrong = problemWithFile(file);
+    const wrong = problemWithChosenFile(file);
     if (wrong) {
       setProblem(wrong);
       return;
@@ -107,10 +118,10 @@ export function ImportScreen() {
     setProblem("");
     setReading(true);
     try {
-      const parsed = readExport(new Uint8Array(await file.arrayBuffer()));
+      const source = readChosenFile(new Uint8Array(await file.arrayBuffer()));
       if (pick.current !== picked) return;
-      setLoaded({ parsed, stats: importStats(parsed) });
-      void matchFrom(parsed.films, 0, picked);
+      setLoaded({ parsed: source.parsed, stats: importStats(source.parsed), source });
+      void matchFrom(source, 0, picked);
     } catch (error) {
       if (pick.current !== picked) return;
       setProblem(error instanceof ImportError ? error.message : "That file could not be read. Choose it again.");
@@ -119,7 +130,8 @@ export function ImportScreen() {
     }
   }
 
-  const films = loaded?.parsed.films ?? [];
+  const films: SourceFilm[] = loaded?.parsed.films ?? [];
+  const extras = loaded?.source.extras;
   // For every film checked so far: the film the person chose, or the one that was found, or null to leave it out.
   const chosen = matches.map((match, index) => {
     const fix = fixes[index];
@@ -128,24 +140,26 @@ export function ImportScreen() {
   });
   const unmatched = matches.flatMap((match, index) => (match === null ? [index] : []));
   const undecided = unmatched.filter((index) => fixes[index] === undefined).length;
-  const toKeep = loaded ? filmsToKeep(loaded.parsed, chosen) : [];
+  const toKeep = loaded ? withLogDetails(filmsToKeep(loaded.parsed, chosen), films, chosen) : [];
   const leftOut = matches.length - chosen.filter(Boolean).length;
 
   function keepThem() {
     const importId = crypto.randomUUID();
     const result = keep(toKeep, importId);
-    setOutcome({ ...result, importId, onDevice: isKeptOnDevice(), undone: false });
+    const restored = extras ? restoreExtras(extras) : null;
+    setOutcome({ ...result, importId, onDevice: isKeptOnDevice(), undone: false, restored });
   }
 
   return (
     <main className="mx-auto w-full max-w-[760px] px-4 pt-7 pb-16">
-      <h1 className="text-4xl leading-tight font-bold tracking-tight">Bring your films from Letterboxd</h1>
+      <h1 className="text-4xl leading-tight font-bold tracking-tight">Bring your films with you</h1>
 
       {outcome ? (
         <Kept
           outcome={outcome}
           onUndo={() => {
             undo(outcome.importId);
+            if (outcome.restored) undoRestore(outcome.restored);
             setOutcome({ ...outcome, undone: true });
           }}
         />
@@ -154,12 +168,16 @@ export function ImportScreen() {
           {!loaded && (
             <div className="mt-2.5 grid max-w-[60ch] gap-2 text-soft">
               <p>
-                Letterboxd lets you download everything you have logged as one zip file. On their site, open Settings, then
-                Data, then Export your data.
+                Choose the file of your films from wherever you kept them: the export zip from Letterboxd, your ratings file
+                from IMDb, a download from {APP_NAME}, or any spreadsheet saved as CSV with a column of titles. We work out
+                which it is.
               </p>
               <p>
-                Choose that file here. It is read on this device, and only film titles and years are sent to find each film.
-                Nothing is kept until you say so.
+                On Letterboxd, open Settings, then Data, then Export your data. On IMDb, open Your ratings and choose Export.
+              </p>
+              <p>
+                The file is read on this device. Only film titles, years and IMDb ids are sent, to find each film. Nothing
+                is kept until you say so.
               </p>
             </div>
           )}
@@ -172,10 +190,10 @@ export function ImportScreen() {
                   : `${buttonClass("white")} has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent ${reading ? "pointer-events-none opacity-40" : ""}`
               }
             >
-              {loaded ? "Choose a different file" : "Choose your export"}
-              <input type="file" accept=".zip,application/zip" onChange={onFile} disabled={reading} className="sr-only" />
+              {loaded ? "Choose a different file" : "Choose a file"}
+              <input type="file" accept=".zip,.csv,.json,application/zip,text/csv,application/json" onChange={onFile} disabled={reading} className="sr-only" />
             </label>
-            {reading && <p className="text-soft">Reading your export</p>}
+            {reading && <p className="text-soft">Reading your file</p>}
           </div>
 
           <p role="alert" className="mt-3 max-w-[60ch] empty:hidden">
@@ -184,7 +202,15 @@ export function ImportScreen() {
 
           {loaded && (
             <>
-              <ImportStatsView stats={loaded.stats} />
+              <div className="mt-6 grid max-w-[60ch] gap-1">
+                {loaded.source.about.map((line, index) => (
+                  <p key={line} className={index === 0 ? "" : "text-soft"}>
+                    {line}
+                  </p>
+                ))}
+              </div>
+
+              {films.length > 0 && <ImportStatsView stats={loaded.stats} />}
 
               {loaded.parsed.warnings.length > 0 && (
                 <ul className="mt-4 grid max-w-[60ch] gap-1 text-sm text-soft">
@@ -194,7 +220,7 @@ export function ImportScreen() {
                 </ul>
               )}
 
-              <section aria-labelledby="import-matching" className="mt-10">
+              <section aria-labelledby="import-matching" className="mt-10" hidden={films.length === 0}>
                 <h2 id="import-matching" className="text-xl leading-tight font-semibold">
                   Finding your films
                 </h2>
@@ -206,11 +232,11 @@ export function ImportScreen() {
                   <div className="mt-3 max-w-[60ch]">
                     <p role="alert">{matching.message}</p>
                     {matching.canRetry ? (
-                      <Button variant="quiet" className="mt-3" onClick={() => void matchFrom(films, matches.length, pick.current)}>
+                      <Button variant="quiet" className="mt-3" onClick={() => void matchFrom(loaded.source, matches.length, pick.current)}>
                         Try again
                       </Button>
                     ) : (
-                      <p className="mt-1 text-soft">The numbers above come from your export alone, so they are still right.</p>
+                      <p className="mt-1 text-soft">The numbers above come from your file alone, so they are still right.</p>
                     )}
                   </div>
                 )}
@@ -247,12 +273,14 @@ export function ImportScreen() {
 
               {matching.status === "done" && (
                 <section aria-label="Keep these films" className="mt-10">
-                  <p className="max-w-[60ch] tabular-nums">
-                    {toKeep.length === 0 ? "None of these films were found, so there is nothing to keep." : keepLine(toKeep.length, leftOut)}
-                  </p>
+                  {(films.length > 0 || !extras) && (
+                    <p className="max-w-[60ch] tabular-nums">
+                      {toKeep.length === 0 ? "None of these films were found, so there is nothing to keep." : keepLine(toKeep.length, leftOut)}
+                    </p>
+                  )}
                   <p className="mt-1 text-sm text-soft">Nothing is kept until you press the button.</p>
-                  <Button className="mt-4" disabled={toKeep.length === 0} onClick={keepThem}>
-                    Keep these films
+                  <Button className="mt-4" disabled={toKeep.length === 0 && !extras} onClick={keepThem}>
+                    {toKeep.length === 0 && extras ? "Put these back" : "Keep these films"}
                   </Button>
                 </section>
               )}
@@ -307,7 +335,11 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
   if (outcome.undone) {
     return (
       <div className="mt-4 max-w-[60ch]">
-        <p role="status">That import is undone. None of its films are kept.</p>
+        <p role="status">
+          {outcome.restored && restoredAnything(outcome.restored)
+            ? "That import is undone. None of its films are kept, and what it put back in Want to watch and your lists is taken out again."
+            : "That import is undone. None of its films are kept."}
+        </p>
         <p className="mt-5">
           <Link href="/profile" className={quietLink}>
             Back to your profile
@@ -317,10 +349,18 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
     );
   }
 
+  const putBack = outcome.restored !== null && restoredAnything(outcome.restored);
+
   return (
     <div className="mt-4 max-w-[60ch]">
       <p role="status" className="text-xl leading-snug font-semibold tabular-nums">
-        {outcome.added === 0 ? "These films are here already. Nothing new was added." : `Kept ${formatFilmCount(outcome.added)}.`}
+        {outcome.added > 0
+          ? `Kept ${formatFilmCount(outcome.added)}.`
+          : putBack
+            ? "Your lists and saved films are back."
+            : outcome.restored
+              ? "All of this is here already. Nothing new was added."
+              : "These films are here already. Nothing new was added."}
       </p>
       <div className="mt-1 grid gap-1 text-soft tabular-nums">
         {outcome.added > 0 && outcome.alreadyKept > 0 && (
@@ -334,6 +374,7 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
             {formatFilmCount(outcome.noRoom)} did not fit. Up to {formatCount(IMPORT_KEPT_FILMS_MAX)} imported films can be kept for now.
           </p>
         )}
+        {outcome.restored && restoredLines(outcome.restored).map((line) => <p key={line}>{line}</p>)}
         {outcome.added > 0 &&
           (outcome.onDevice ? (
             <p>Kept on this device for now.</p>
@@ -343,7 +384,7 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-        {outcome.added > 0 && (
+        {(outcome.added > 0 || putBack) && (
           <Button variant="quiet" onClick={onUndo}>
             Undo this import
           </Button>
@@ -354,4 +395,25 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
       </div>
     </div>
   );
+}
+
+/** What came back besides films, one sentence each: "2 films are back in Want to watch." */
+function restoredLines(restored: Restored): string[] {
+  const lines: string[] = [];
+  const saved = restored.saved.added.length;
+  const lists = restored.lists.addedLists.length;
+  const films = restored.lists.addedFilms.length;
+
+  if (saved > 0) lines.push(`${formatFilmCount(saved)} ${saved === 1 ? "is" : "are"} back in Want to watch.`);
+  if (lists > 0) lines.push(lists === 1 ? "1 list is back." : `${formatCount(lists)} lists are back.`);
+  if (films > 0) lines.push(`${formatFilmCount(films)} ${films === 1 ? "was" : "were"} added to lists you already had.`);
+  if (restored.saved.noRoom > 0) lines.push(`${formatFilmCount(restored.saved.noRoom)} did not fit in Want to watch, which is full.`);
+  if (restored.lists.noRoom > 0) {
+    lines.push(
+      restored.lists.noRoom === 1
+        ? "1 list did not fit, because you have as many lists as you can make."
+        : `${formatCount(restored.lists.noRoom)} lists did not fit, because you have as many lists as you can make.`,
+    );
+  }
+  return lines;
 }

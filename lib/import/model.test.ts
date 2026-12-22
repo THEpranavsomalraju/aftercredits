@@ -130,6 +130,13 @@ describe("latestImport", () => {
 });
 
 describe("parseKept", () => {
+  it("keeps the details of a restored log, and drops a film whose details are not ones we know", () => {
+    const film = { tmdbId: 5, title: "Orbit", importId: "a", importedAt: "2026-12-22T10:00:00.000Z" };
+    const restored = { ...film, log: { howWatched: "70mm", where: "The Rex", onlyMe: true } };
+    expect(parseKept(JSON.stringify([restored]))).toEqual([restored]);
+    expect(parseKept(JSON.stringify([{ ...film, log: { howWatched: "hologram" } }]))).toEqual([]);
+  });
+
   const kept: KeptFilm[] = keepFilms([], [{ ...orbit, rating: 4.5, review: { text: "Slow.", visibility: "private" }, watchedOn: "2025-06-09" }, halogen], "first", NOW).kept;
 
   it("reads back what was kept", () => {

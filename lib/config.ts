@@ -63,6 +63,23 @@ export const IMPORT_FIX_RESULTS = 6;
 /** The most imported films kept in the browser. It keeps the browser's storage small. */
 export const IMPORT_KEPT_FILMS_MAX = 10_000;
 
+/**
+ * Ratings from other places come on other scales. A file's scale is the smallest of these that holds its largest
+ * rating, and every rating is turned into stars out of RATING_MAX. See lib/import/sources/rating.ts.
+ */
+export const IMPORT_RATING_SCALES = [5, 10, 100] as const;
+export type ImportRatingScale = (typeof IMPORT_RATING_SCALES)[number];
+
+/** IMDb rates out of ten, in whole numbers. */
+export const IMDB_RATING_SCALE: ImportRatingScale = 10;
+
+/**
+ * The "Title Type" values in an IMDb ratings file that count as a film, written in lower case with spaces
+ * taken out, so "TV Movie" and "tvMovie" are both "tvmovie". Films made for television, short films and
+ * films released straight to video are films. Series, episodes, specials, games and podcasts are left out.
+ */
+export const IMDB_FILM_TITLE_TYPES: readonly string[] = ["movie", "tvmovie", "short", "tvshort", "video"];
+
 /** How many films the Films page shows before "Show more". */
 export const FILMS_PAGE_SIZE = 24;
 

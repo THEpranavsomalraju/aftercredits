@@ -246,6 +246,16 @@ Rules:
 - Delete the uploaded file after a successful import
 - Commit only made-up fixture files. Never commit a real person's export
 
+### Other files the import reads
+
+The import screen works out what a chosen file is from what is in it, and never asks (`lib/import/sources/detect.ts`). Besides a Letterboxd export it reads:
+
+- **An IMDb ratings CSV.** Expected columns, from descriptions by people who have the file (IMDb does not document it): Const, Your Rating, Date Rated, Title, Original Title, URL, Title Type, IMDb Rating, Runtime (mins), Year, Genres, Num Votes, Release Date, Directors. **Verify** against a real file. Only films are read (`IMDB_FILM_TITLE_TYPES` in `lib/config.ts`). Each is matched by its IMDb id through TMDB, then by title and year. A list or watchlist from IMDb is refused, because it can hold films not watched
+- **Our own download.** `halation.json` is checked again with Zod. A log with a TMDB id needs no matching. A film is kept once, with the details of its newest log. Want to watch and lists go back without doubling anything. A file with a higher `formatVersion` than `EXPORT_FORMAT_VERSION` is refused
+- **A plain CSV** with a title column, and a year, rating, date and review column when they are there. The rating scale (5, 10 or 100) is guessed from the largest rating and shown
+- Ratings on another scale become half stars by the one rule in `lib/import/sources/rating.ts`: out of ten is halved, so 1 becomes half a star
+- A file that is none of these gets one message naming what is accepted
+
 ### TMDB
 
 - Source for titles, years, directors, genres, runtimes, synopses, posters, and backdrops
