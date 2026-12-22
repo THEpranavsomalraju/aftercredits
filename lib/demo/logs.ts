@@ -3,6 +3,7 @@ import type { Log } from "@/lib/films/types";
 // The signed-in person's made-up log from design/demo.html. For development only.
 // It has all three kinds of log: a full review, a short private note, and a rating alone.
 // Three of them also say how the film was watched, which cut, or both.
+// One is a film they did not finish, and one is kept private.
 export const demoLogs: Log[] = [
   {
     id: "l0",
@@ -31,6 +32,14 @@ export const demoLogs: Log[] = [
       "I liked the setup, where a man who fixes lights starts to fear them, but the film explains its rule three separate times. Each explanation lowers the tension it spent an hour building. The red corridor sequence shows what this could have been, since nobody speaks and the bulbs do the work. The ending depends on a police character who had barely appeared.",
   },
   {
+    id: "l6",
+    filmId: "motel",
+    watchedOn: "2025-12-05",
+    howWatched: "home",
+    didNotFinish: true,
+    text: "Stopped after the second check-in. Might try again.",
+  },
+  {
     id: "l3",
     filmId: "bus",
     rating: 4,
@@ -43,6 +52,7 @@ export const demoLogs: Log[] = [
     rating: 3,
     watchedOn: "2025-11-27",
     cut: "restoration",
+    onlyMe: true,
     text: "",
   },
   {

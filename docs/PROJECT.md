@@ -148,6 +148,7 @@ Match `design/demo.html` for layout and motion.
 1. Search and pick a film
 2. Rate it, with an optional review. Prompt: "What was the film going for? Did it get there? Name a scene that shows it."
    Two optional details sit behind "Add details": how you watched it (in a cinema, on 35mm, on 70mm, at home, on disc) and which cut (theatrical, director's cut, extended, restoration). "Your log" shows them under the film's credit.
+   Two choices sit there too. "Did not finish" makes the rating optional and keeps the log out of both scores. "Only you can see this" keeps the whole log private: the film, the date, the rating and the note.
 3. Live counter: how many characters until the review can be published
 4. Reveal: the user's rating next to both scores, with the dot sliding into place
 
@@ -379,6 +380,7 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 
 - Check permissions on the server for every request, and turn on row-level security in Supabase
 - Private notes are visible only to their author, including through the API
+- A log marked "Only you can see this" is visible only to its author, including through the API, and never counts toward the Everyone score
 - Limit the rate of sign-in, invite, import, review, and report requests
 - Render reviews as text, never as HTML
 - Never expose which private users make up a taste score. Show counts only

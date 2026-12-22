@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { REVIEW_MAX_CHARS, REVIEW_MIN_CHARS } from "@/lib/config";
 import { FILM_CUTS, HOW_WATCHED } from "@/lib/config";
-import { logSchema, logStatus, reviewHint, watchDetailsLine } from "./log";
+import {
+  chosenDetailsLine,
+  countsTowardEveryone,
+  countsTowardTaste,
+  logSchema,
+  logStatus,
+  reviewHint,
+  savedLine,
+  watchDetailsLine,
+  whoCanSee,
+} from "./log";
+
+const full = "a".repeat(REVIEW_MIN_CHARS);
+// The four ways the two choices can be set.
+const plain = { didNotFinish: false, onlyMe: false };
+const unfinished = { didNotFinish: true, onlyMe: false };
+const hidden = { didNotFinish: false, onlyMe: true };
+const both = { didNotFinish: true, onlyMe: true };
 
 describe("logSchema", () => {
   it("accepts a half-star rating with no review", () => {
@@ -49,6 +66,76 @@ describe("logSchema", () => {
   });
 });
 
+describe("logSchema, did not finish and private", () => {
+  it("turns both choices off when they are not sent", () => {
+    const log = logSchema.parse({ filmId: "orbit", rating: 4, text: "" });
+    expect(log.didNotFinish).toBe(false);
+    expect(log.onlyMe).toBe(false);
+  });
+
+  it("needs a rating unless the film was not finished", () => {
+    expect(logSchema.safeParse({ filmId: "orbit", text: "" }).success).toBe(false);
+    expect(logSchema.safeParse({ filmId: "orbit", text: "", didNotFinish: false }).success).toBe(false);
+    expect(logSchema.safeParse({ filmId: "orbit", text: "", onlyMe: true }).success).toBe(false);
+    expect(logSchema.safeParse({ filmId: "orbit", text: "", didNotFinish: true }).success).toBe(true);
+    expect(logSchema.safeParse({ filmId: "orbit", text: "", didNotFinish: true, onlyMe: true }).success).toBe(true);
+  });
+
+  it("says to pick a rating when one is missing", () => {
+    const result = logSchema.safeParse({ filmId: "orbit", text: "" });
+    expect(result.error?.issues[0].message).toMatch(/^Pick a rating/);
+  });
+
+  it("keeps a rating given for a film that was not finished, and still checks it", () => {
+    expect(logSchema.parse({ filmId: "orbit", rating: 2, text: "", didNotFinish: true }).rating).toBe(2);
+    expect(logSchema.safeParse({ filmId: "orbit", rating: 0.25, text: "", didNotFinish: true }).success).toBe(false);
+    expect(logSchema.safeParse({ filmId: "orbit", rating: null, text: "", didNotFinish: true }).success).toBe(false);
+  });
+
+  it("rejects choices that are not true or false", () => {
+    expect(logSchema.safeParse({ filmId: "orbit", rating: 4, text: "", didNotFinish: "yes" }).success).toBe(false);
+    expect(logSchema.safeParse({ filmId: "orbit", rating: 4, text: "", onlyMe: 1 }).success).toBe(false);
+  });
+});
+
+describe("countsTowardEveryone", () => {
+  it("counts only a finished, public log with a full review", () => {
+    expect(countsTowardEveryone({ ...plain, text: full })).toBe(true);
+    expect(countsTowardEveryone({ ...unfinished, text: full })).toBe(false);
+    expect(countsTowardEveryone({ ...hidden, text: full })).toBe(false);
+    expect(countsTowardEveryone({ ...both, text: full })).toBe(false);
+  });
+
+  it("does not count a log without a full review", () => {
+    expect(countsTowardEveryone({ ...plain, text: "Short." })).toBe(false);
+    expect(countsTowardEveryone({ text: "" })).toBe(false);
+  });
+
+  it("reads a log without the choices as finished and public", () => {
+    expect(countsTowardEveryone({ text: full })).toBe(true);
+  });
+});
+
+describe("countsTowardTaste", () => {
+  it("leaves out a film that was not finished, private or not", () => {
+    expect(countsTowardTaste(plain)).toBe(true);
+    expect(countsTowardTaste(hidden)).toBe(true);
+    expect(countsTowardTaste(unfinished)).toBe(false);
+    expect(countsTowardTaste(both)).toBe(false);
+    expect(countsTowardTaste({})).toBe(true);
+  });
+});
+
+describe("whoCanSee", () => {
+  it("keeps a private log to its author, finished or not", () => {
+    expect(whoCanSee(plain)).toBe("everyone");
+    expect(whoCanSee(unfinished)).toBe("everyone");
+    expect(whoCanSee(hidden)).toBe("only you");
+    expect(whoCanSee(both)).toBe("only you");
+    expect(whoCanSee({})).toBe("everyone");
+  });
+});
+
 describe("watchDetailsLine", () => {
   it("joins both details, with the cut in lower case", () => {
     expect(watchDetailsLine({ howWatched: "70mm", cut: "directors" })).toBe("On 70mm, director\u2019s cut");
@@ -81,10 +168,86 @@ describe("reviewHint", () => {
   });
 });
 
+describe("reviewHint, did not finish and private", () => {
+  it("never promises a score for a film that was not finished", () => {
+    expect(reviewHint("", unfinished)).toBe("Optional. Only full reviews are published.");
+    expect(reviewHint("Short.", unfinished)).toMatch(/more characters to publish\. Until then this is a private note\.$/);
+    expect(reviewHint(full, unfinished)).toBe("Ready to publish. A film you did not finish does not count toward any score.");
+  });
+
+  it("never says a private log will be published", () => {
+    for (const choices of [hidden, both]) {
+      expect(reviewHint("", choices)).toBe("Optional. Only you will see what you write here.");
+      expect(reviewHint("Short.", choices)).toBe("Only you can see this. It will not be published.");
+      expect(reviewHint(full, choices)).toBe("Only you can see this. It will not be published.");
+      for (const text of ["", "Short.", full]) {
+        expect(reviewHint(text, choices)).not.toMatch(/to publish|counts toward/);
+      }
+    }
+  });
+
+  it("says what it always said when neither is chosen", () => {
+    for (const text of ["", "Short.", full]) {
+      expect(reviewHint(text, plain)).toBe(reviewHint(text));
+    }
+  });
+});
+
+describe("savedLine", () => {
+  it("says whether a finished, public rating counts", () => {
+    expect(savedLine(plain, true)).toBe("Your rating counts toward the Everyone score.");
+    expect(savedLine(plain, false)).toBe("Write a full review any time and your rating joins the Everyone score.");
+  });
+
+  it("says a film that was not finished counts toward no score", () => {
+    expect(savedLine(unfinished, false)).toBe("A film you did not finish does not count toward any score.");
+    expect(savedLine(both, false)).toBe(
+      "A film you did not finish does not count toward any score. Only you can see this log.",
+    );
+  });
+
+  it("says a private log is private", () => {
+    expect(savedLine(hidden, false)).toBe("Only you can see this log. It does not count toward the Everyone score.");
+  });
+});
+
+describe("chosenDetailsLine", () => {
+  it("adds the two choices after the watch details", () => {
+    expect(chosenDetailsLine({ howWatched: "70mm", cut: "directors", ...both })).toBe(
+      "On 70mm, director\u2019s cut · Did not finish · Only you can see this",
+    );
+    expect(chosenDetailsLine({ howWatched: null, cut: null, ...unfinished })).toBe("Did not finish");
+    expect(chosenDetailsLine({ ...hidden })).toBe("Only you can see this");
+  });
+
+  it("is the watch details alone, or empty, when neither is chosen", () => {
+    expect(chosenDetailsLine({ howWatched: "cinema", ...plain })).toBe("In a cinema");
+    expect(chosenDetailsLine({})).toBe("");
+  });
+});
+
 describe("logStatus", () => {
   it("names the three kinds of log", () => {
-    expect(logStatus("a".repeat(REVIEW_MIN_CHARS))).toBe("Reviewed");
-    expect(logStatus("Loved the ending.")).toBe("Private note");
-    expect(logStatus("  ")).toBe("No review yet");
+    expect(logStatus({ rating: 4, text: full })).toBe("Reviewed");
+    expect(logStatus({ rating: 4, text: "Loved the ending." })).toBe("Private note");
+    expect(logStatus({ rating: 4, text: "  " })).toBe("No review yet");
+  });
+
+  it("says Private for a private log, whatever was written", () => {
+    for (const text of ["", "Loved the ending.", full]) {
+      expect(logStatus({ rating: 4, text, onlyMe: true })).toBe("Private");
+    }
+  });
+
+  it("says a rated film was not finished", () => {
+    expect(logStatus({ rating: 2, text: full, didNotFinish: true })).toBe("Did not finish");
+    expect(logStatus({ rating: 2, text: "", didNotFinish: true, onlyMe: true })).toBe("Private, did not finish");
+  });
+
+  it("goes back to the writing when there is no rating, because the row says it in place of the stars", () => {
+    expect(logStatus({ text: "", didNotFinish: true })).toBe("No review yet");
+    expect(logStatus({ text: "Gave up.", didNotFinish: true })).toBe("Private note");
+    expect(logStatus({ text: full, didNotFinish: true })).toBe("Reviewed");
+    expect(logStatus({ text: "Gave up.", didNotFinish: true, onlyMe: true })).toBe("Private");
   });
 });

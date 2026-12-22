@@ -66,7 +66,8 @@ export type Review = {
 export type Log = {
   id: string;
   filmId: string;
-  rating: number;
+  /** Missing only when they did not finish the film and chose not to rate it. */
+  rating?: number;
   /** The day they watched it, as year-month-day: "2025-12-19". */
   watchedOn: string;
   /** Empty when they only rated. Shorter than a full review, it is a private note. */
@@ -75,4 +76,8 @@ export type Log = {
   howWatched?: HowWatched;
   /** Which cut they watched, when they said. One of the FILM_CUTS ids in lib/config.ts. */
   cut?: FilmCut;
+  /** True when they stopped watching before the end. It then counts toward no score. */
+  didNotFinish?: boolean;
+  /** True when only they can see this log: the film, the date, the rating and the note. */
+  onlyMe?: boolean;
 };
