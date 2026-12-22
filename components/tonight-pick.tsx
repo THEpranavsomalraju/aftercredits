@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRuntime } from "@/lib/format";
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
@@ -71,7 +72,7 @@ export function TonightPick({ open, films, onClose }: TonightPickProps) {
             <div>
               <p className="text-2xl leading-tight font-semibold text-balance [overflow-wrap:anywhere]">{film.title}</p>
               <p className="mt-1.5 text-soft tabular-nums">
-                {[film.year, film.runtime ? `${film.runtime} minutes` : "Runtime not known"].filter(Boolean).join(", ")}
+                {[film.year, film.runtime ? formatRuntime(film.runtime) : "Runtime not known"].filter(Boolean).join(", ")}
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <Button variant="quiet" disabled={others === 0} onClick={() => choice && draw(choice)}>

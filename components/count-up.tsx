@@ -7,11 +7,12 @@ import { formatScore } from "@/lib/format";
 const DURATION = 900;
 
 /**
- * A score that counts up from zero when it appears. The real number is in the
+ * A number that counts up from zero when it appears. It is written as a score
+ * ("4.0") unless `format` says otherwise. The real number is in the
  * page from the start, so it is right without JavaScript and for screen
  * readers. People who prefer reduced motion see it without the counting.
  */
-export function CountUp({ to }: { to: number }) {
+export function CountUp({ to, format = formatScore }: { to: number; format?: (value: number) => string }) {
   const ref = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
@@ -22,23 +23,23 @@ export function CountUp({ to }: { to: number }) {
     let frame = requestAnimationFrame(function draw(now) {
       const progress = Math.min(1, (now - start) / DURATION);
       // Fast at first, slowing as it nears the number.
-      element.textContent = formatScore(to * (1 - (1 - progress) ** 3));
+      element.textContent = format(to * (1 - (1 - progress) ** 3));
       if (progress < 1) frame = requestAnimationFrame(draw);
     });
-    element.textContent = formatScore(0);
+    element.textContent = format(0);
 
     return () => {
       cancelAnimationFrame(frame);
-      element.textContent = formatScore(to);
+      element.textContent = format(to);
     };
-  }, [to]);
+  }, [to, format]);
 
   return (
     <>
       <span ref={ref} aria-hidden="true">
-        {formatScore(to)}
+        {format(to)}
       </span>
-      <span className="sr-only">{formatScore(to)}</span>
+      <span className="sr-only">{format(to)}</span>
     </>
   );
 }

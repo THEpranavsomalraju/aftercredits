@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRuntime } from "@/lib/format";
 import { XIcon } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -123,9 +124,9 @@ export function WantToWatchSection() {
   );
 }
 
-/** The line under a saved poster: "2019, 164 min", or only the part that is known. */
+/** The line under a saved poster: "2019, 2h 44m", or only the part that is known. */
 function details(film: SavedFilm): string {
-  const parts = [film.year, film.runtime && `${film.runtime} min`];
+  const parts = [film.year, film.runtime && formatRuntime(film.runtime)];
   return parts.filter(Boolean).join(", ");
 }
 

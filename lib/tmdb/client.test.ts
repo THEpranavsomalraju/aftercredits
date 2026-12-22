@@ -38,6 +38,7 @@ describe("toTmdbFilm", () => {
       directors: [{ id: 10, name: "Ines Valdarno" }],
       posterPath: "/poster.jpg",
       backdropPath: "/backdrop.jpg",
+      wikidataId: "",
       details: {
         cinematography: [],
         editing: [],
@@ -161,6 +162,20 @@ describe("toTmdbFilm details", () => {
   });
 });
 
+describe("toTmdbFilm Wikidata id", () => {
+  it("reads the film's Wikidata id", () => {
+    expect(toTmdbFilm({ ...answer, external_ids: { wikidata_id: "Q34414" } }).wikidataId).toBe("Q34414");
+  });
+
+  it("gives nothing when TMDB has no Wikidata id, or sends something that is not one", () => {
+    expect(toTmdbFilm(answer).wikidataId).toBe("");
+    expect(toTmdbFilm({ ...answer, external_ids: {} }).wikidataId).toBe("");
+    expect(toTmdbFilm({ ...answer, external_ids: { wikidata_id: null } }).wikidataId).toBe("");
+    expect(toTmdbFilm({ ...answer, external_ids: { wikidata_id: "" } }).wikidataId).toBe("");
+    expect(toTmdbFilm({ ...answer, external_ids: { wikidata_id: "Q1&ids=Q2" } }).wikidataId).toBe("");
+  });
+});
+
 describe("crewWith", () => {
   it("matches the whole job name, not part of it", () => {
     const crew = [
@@ -207,7 +222,7 @@ describe("fetchTmdbFilm", () => {
 
     expect(film.title).toBe("A Quiet Orbit");
     const [url, options] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://api.themoviedb.org/3/movie/101?append_to_response=credits");
+    expect(url).toBe("https://api.themoviedb.org/3/movie/101?append_to_response=credits,external_ids");
     expect(options.headers).toMatchObject({ Authorization: "Bearer test-token" });
   });
 

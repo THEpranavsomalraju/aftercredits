@@ -27,6 +27,13 @@ export const RATING_STEP = 0.5;
  */
 export const EVERYONE_MIN_RATINGS = 3;
 
+/**
+ * The cookie that remembers "Hide scores until I ask", and how long the browser keeps it, in seconds.
+ * A cookie for now. Saved settings (#58) will replace it.
+ */
+export const HIDE_SCORES_COOKIE = "hide-scores";
+export const HIDE_SCORES_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+
 /** Fallback accent when a poster has no usable color. */
 export const DEFAULT_ACCENT = "#f78fb3";
 
@@ -43,6 +50,15 @@ export const FILMS_PAGE_SIZE = 24;
 
 /** The longest search a person can type on the Films page. */
 export const SEARCH_MAX_CHARS = 100;
+
+/**
+ * How forgiving film search is with typos. A search word this long or longer may have one
+ * wrong letter and still match. Shorter words must be exact, or "cat" would find "Car".
+ */
+export const TYPO_ONE_EDIT_MIN_LETTERS = 4;
+
+/** A search word this long or longer may have two wrong letters and still match. */
+export const TYPO_TWO_EDITS_MIN_LETTERS = 8;
 
 /** The longest country or language name the Films page accepts in its address. */
 export const FILM_PLACE_MAX_CHARS = 60;
@@ -155,3 +171,55 @@ export const SAVED_TITLE_MAX_CHARS = 300;
  * The middle choice takes films up to this many minutes. Keep it a whole number of hours, because the label says hours.
  */
 export const TONIGHT_UP_TO_MINUTES = 120;
+/** A person needs this many finished films before their taste story can play. */
+export const TASTE_STORY_MIN_FILMS = 3;
+
+/** The viewing style slide needs this many finished films. With fewer, one film would decide the line. */
+export const TASTE_STYLE_MIN_FILMS = 5;
+
+/** The top genre slide needs this many films in the winning genre. One film is not a habit. */
+export const TASTE_GENRE_MIN_FILMS = 2;
+
+/** How many posters the top genre slide shows, and how many the final card shows. */
+export const TASTE_GENRE_POSTERS = 3;
+export const TASTE_CARD_POSTERS = 4;
+
+/**
+ * The numbers behind the viewing style line. The rules that use them are at the top of lib/taste/story.ts.
+ * A share is a part of the person's finished films, from 0 to 1.
+ */
+/** This share or more seen in a cinema makes "the big screen" the style. */
+export const TASTE_CINEMA_MIN_SHARE = 0.5;
+/** The ways of watching that count as a cinema. Ids from HOW_WATCHED. */
+export const TASTE_CINEMA_WAYS: readonly HowWatched[] = ["cinema", "35mm", "70mm"];
+/** A film released before this year counts as from an older decade. */
+export const TASTE_OLDER_BEFORE_YEAR = 1980;
+/** This share or more from before that year makes "older decades" the style. */
+export const TASTE_OLDER_MIN_SHARE = 0.4;
+/** An average runtime of this many minutes or more makes "long films" the style. */
+export const TASTE_LONG_MIN_AVERAGE_MINUTES = 135;
+/** An average rating this low or lower makes a tough rater, and this high or higher a generous one. */
+export const TASTE_TOUGH_MAX_AVERAGE_RATING = 2.75;
+export const TASTE_GENEROUS_MIN_AVERAGE_RATING = 4;
+/** Ratings spread this wide or wider (their standard deviation, in stars) make "strong feelings" the style. */
+export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
+
+/** How long a taste story slide stays before the next one, in milliseconds. */
+export const TASTE_SLIDE_MS = 6000;
+
+/** A press held this long, in milliseconds, is a pause and not a tap, so letting go does not change the slide. */
+export const TASTE_HOLD_MS = 300;
+/** How long to wait for Wikidata before giving up on a request, in milliseconds. */
+export const WIKIDATA_TIMEOUT_MS = 10_000;
+
+/** The most films we ask Wikidata about in one request. Fifty is the most it allows. */
+export const WIKIDATA_IDS_PER_REQUEST = 50;
+
+/**
+ * How we introduce ourselves to Wikidata. It names no person and no email address.
+ * Wikidata allows more requests to a visitor who gives a contact address: see docs/LATER.md.
+ */
+export const WIKIDATA_USER_AGENT = "film-details-fetch/1.0";
+
+/** The most aspect ratios a film page lists for one film. A few films use several. */
+export const FILM_ASPECT_RATIOS_SHOWN = 4;

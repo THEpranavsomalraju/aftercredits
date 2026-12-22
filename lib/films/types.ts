@@ -32,6 +32,7 @@ export type Film = {
 /**
  * Who made a film and where it is from, as TMDB credits it.
  * A list is empty, and a text is "", when TMDB has nothing for it.
+ * The last two come from Wikidata, and are missing when it has nothing for them.
  */
 export type FilmDetails = {
   cinematography: CrewMember[];
@@ -46,6 +47,10 @@ export type FilmDetails = {
   language: string;
   /** The title in its own language. "" when that is the title we already show. */
   originalTitle: string;
+  /** The shape of the picture: "2.39:1". Several are joined with commas: "1.37:1, 1.85:1". */
+  aspectRatio?: string;
+  /** "Colour", "Black and white", or "Colour and black and white". */
+  colour?: string;
 };
 
 /** A person as the pages show them. */
@@ -63,6 +68,8 @@ export type Review = {
   author: string;
   rating: number;
   text: string;
+  /** True when the writer said the review gives away the plot. It stays covered until a reader asks to see it. */
+  spoilers?: boolean;
   /** How many people marked the review as helpful. */
   helpfulCount: number;
 };

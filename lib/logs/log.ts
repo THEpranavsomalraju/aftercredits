@@ -29,11 +29,20 @@ export const logSchema = z
     didNotFinish: z.boolean().default(false),
     /** The whole log is kept to the person who wrote it. */
     onlyMe: z.boolean().default(false),
+    /** What they wrote gives away the plot, so readers see it covered until they ask. */
+    spoilers: z.boolean().default(false),
   })
   // A rating may be left out only for a film they did not finish.
-  .refine((log) => log.didNotFinish || log.rating !== undefined, { path: ["rating"], message: RATING_NEEDED });
+  .refine((log) => log.didNotFinish || log.rating !== undefined, { path: ["rating"], message: RATING_NEEDED })
+  // With nothing written there is nothing to cover.
+  .transform((log) => ({ ...log, spoilers: marksSpoilers(log) }));
 
 export type LogInput = z.infer<typeof logSchema>;
+
+/** Does this log carry the spoiler mark? Only when something was written, because the mark is about the words. */
+export function marksSpoilers(log: { text: string; spoilers?: boolean }): boolean {
+  return Boolean(log.spoilers) && log.text.trim() !== "";
+}
 
 /** The two choices a person can make about a log. Left out means no. */
 export type LogChoices = { didNotFinish?: boolean; onlyMe?: boolean };
@@ -143,9 +152,16 @@ export function watchDetailsLine(details: { howWatched?: HowWatched | null; cut?
 
 /**
  * Everything chosen behind "Add details" as one quiet line, shown while it is folded shut:
- * "On 70mm, director’s cut; Did not finish; Only you can see this".
+ * "On 70mm, director’s cut; Did not finish; Only you can see this; Gives away the plot".
  */
-export function chosenDetailsLine(log: LogChoices & { howWatched?: HowWatched | null; cut?: FilmCut | null }): string {
-  const parts = [watchDetailsLine(log), log.didNotFinish ? "Did not finish" : "", log.onlyMe ? "Only you can see this" : ""];
+export function chosenDetailsLine(
+  log: LogChoices & { howWatched?: HowWatched | null; cut?: FilmCut | null; spoilers?: boolean },
+): string {
+  const parts = [
+    watchDetailsLine(log),
+    log.didNotFinish ? "Did not finish" : "",
+    log.onlyMe ? "Only you can see this" : "",
+    log.spoilers ? "Gives away the plot" : "",
+  ];
   return parts.filter(Boolean).join("; ");
 }

@@ -6,13 +6,15 @@ import { Backdrop } from "@/components/backdrop";
 import { CrewNames } from "@/components/crew-names";
 import { FilmReviews } from "@/components/film-reviews";
 import { FilmSections } from "@/components/film-sections";
+import { CoveredScore } from "@/components/hide-scores";
 import { Lean } from "@/components/lean";
 import { LogFilmButton } from "@/components/log-film";
 import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
 import { WantToWatchButton } from "@/components/want-to-watch-button";
+import { Runtime } from "@/components/runtime";
 import { EVERYONE_MIN_RATINGS } from "@/lib/config";
-import { creditRows } from "@/lib/films/credits";
+import { creditRows, showsWikidata } from "@/lib/films/credits";
 import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { formatCount, formatScore } from "@/lib/format";
@@ -88,7 +90,13 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
         <div>
           <p className="max-w-[62ch] text-[17px] text-pretty">{film.synopsis}</p>
           <p className="mt-2 text-sm text-soft">
-            {film.genre}, {film.runtime}&nbsp;minutes
+            {film.genre}
+            {/* A runtime of 0 means we do not know it. */}
+            {film.runtime > 0 && (
+              <>
+                , <Runtime minutes={film.runtime} />
+              </>
+            )}
           </p>
 
           <Scores film={film} />
@@ -136,7 +144,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
         <Image src="/tmdb.svg" alt="TMDB" width={77} height={10} className="shrink-0" />
         <span>
           Film details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by
-          TMDB.
+          TMDB.{showsWikidata(film.details) && " The aspect ratio and colour come from Wikidata."}
         </span>
       </p>
     </main>
@@ -175,7 +183,12 @@ function Scores({ film }: { film: Film }) {
         <dt className="text-sm text-soft">Everyone</dt>
         {enoughRatings ? (
           <dd className="mt-1.5">
-            <span className={`${scoreClass} text-everyone`}>{formatScore(film.everyoneScore)}</span>
+            {/* As tall as the number and at least this wide, so nothing moves when a covered score is shown. */}
+            <span className="flex h-[clamp(38px,6vw,58px)] min-w-28 items-center">
+              <CoveredScore filmTitle={film.title} size="block">
+                <span className={`${scoreClass} text-everyone`}>{formatScore(film.everyoneScore)}</span>
+              </CoveredScore>
+            </span>
             <span className="mt-1.5 block text-sm text-soft tabular-nums">
               from {formatCount(film.ratingCount)}&nbsp;ratings
             </span>

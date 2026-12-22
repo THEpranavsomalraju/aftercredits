@@ -25,12 +25,14 @@ export async function getDevFilms(): Promise<Film[]> {
  * "use cache" makes Next.js keep the answer, so TMDB is asked once and not on
  * every page view. A good answer is kept for weeks, because film details
  * rarely change. A failure is kept only for minutes, so we try again soon.
+ * Films that are missing only Wikidata's facts are kept for hours.
  */
 async function cachedStarterFilms(): Promise<Film[] | null> {
   "use cache";
   try {
-    const films = await loadStarterFilms(tmdbToken());
-    cacheLife("weeks");
+    const { films, complete } = await loadStarterFilms(tmdbToken());
+    if (complete) cacheLife("weeks");
+    else cacheLife("hours");
     return films;
   } catch (error) {
     cacheLife("minutes");

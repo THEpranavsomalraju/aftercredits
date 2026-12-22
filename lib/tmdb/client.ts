@@ -2,6 +2,7 @@ import { z } from "zod";
 import { FILM_CAST_SHOWN, FILM_CREW_PER_ROLE, TMDB_TIMEOUT_MS } from "@/lib/config";
 import type { CrewMember, CrewRole } from "@/lib/films/crew";
 import type { FilmDetails } from "@/lib/films/types";
+import { isWikidataId } from "@/lib/wikidata/film";
 
 // Talks to TMDB (themoviedb.org), where film details and images come from.
 // Server only: the token is secret, so never import this file from a client component.
@@ -40,6 +41,8 @@ const filmSchema = z.object({
     // "order" is the billing order: 0 is the first name on the poster.
     cast: z.array(z.object({ name: z.string(), order: z.number() })).optional(),
   }),
+  // The film's ids on other sites. We read the Wikidata one: "Q34414". TMDB has none for some films.
+  external_ids: z.object({ wikidata_id: z.string().nullish() }).optional(),
 });
 
 type Crew = z.infer<typeof filmSchema>["credits"]["crew"];
@@ -110,6 +113,8 @@ export type TmdbFilm = {
   directors: CrewMember[];
   posterPath: string | null;
   backdropPath: string | null;
+  /** The film's id on Wikidata: "Q34414". "" when TMDB has none, or sends something that is not one. */
+  wikidataId: string;
   details: FilmDetails;
 };
 
@@ -122,6 +127,7 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
   const composers = crewWith(film.credits.crew, COMPOSER_JOBS);
   const cast = [...(film.credits.cast ?? [])].sort((a, b) => a.order - b.order);
   const originalTitle = film.original_title ?? "";
+  const wikidataId = film.external_ids?.wikidata_id ?? "";
 
   return {
     tmdbId: film.id,
@@ -134,6 +140,7 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
     directors,
     posterPath: film.poster_path,
     backdropPath: film.backdrop_path,
+    wikidataId: isWikidataId(wikidataId) ? wikidataId : "",
     details: {
       cinematography: crewWith(film.credits.crew, CINEMATOGRAPHY_JOBS),
       editing: crewWith(film.credits.crew, EDITING_JOBS),
@@ -147,9 +154,9 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
   };
 }
 
-/** Fetches one film, with its credits, by its TMDB id. Throws when TMDB does not answer with a film. */
+/** Fetches one film, with its credits and its ids on other sites, by its TMDB id. Throws when TMDB does not answer with a film. */
 export async function fetchTmdbFilm(tmdbId: number, token: string): Promise<TmdbFilm> {
-  return toTmdbFilm(await tmdbGet(`/movie/${tmdbId}?append_to_response=credits`, token, `film ${tmdbId}`));
+  return toTmdbFilm(await tmdbGet(`/movie/${tmdbId}?append_to_response=credits,external_ids`, token, `film ${tmdbId}`));
 }
 
 /**
