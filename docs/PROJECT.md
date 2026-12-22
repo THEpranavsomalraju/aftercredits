@@ -374,7 +374,7 @@ Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contra
 | Jobs | Start with a jobs table and a scheduled worker |
 | Tests | Vitest for logic, Playwright for main flows |
 | Hosting | Vercel for the app, Supabase for data |
-| Errors and analytics | Sentry and PostHog |
+| Errors and user actions | PostHog for both |
 | Matching experiment | Python notebook in `research/` |
 
 Use current stable versions and pin them. **Verify** free-tier limits and commercial-use terms before launch.
