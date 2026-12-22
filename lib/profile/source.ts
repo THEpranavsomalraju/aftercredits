@@ -1,7 +1,7 @@
-import { demoFilms } from "@/lib/demo/films";
 import { demoLogs } from "@/lib/demo/logs";
 import { demoFollowing } from "@/lib/demo/people";
 import { isLiveSite } from "@/lib/env";
+import { getDevFilms } from "@/lib/films/dev";
 import { groupByMonth, type LogMonth } from "./months";
 
 export type Profile = {
@@ -20,5 +20,5 @@ export type Profile = {
  */
 export async function getMyProfile(): Promise<Profile> {
   if (isLiveSite()) return { filmCount: 0, followingCount: 0, months: [] };
-  return { filmCount: demoLogs.length, followingCount: demoFollowing.length, months: groupByMonth(demoLogs, demoFilms) };
+  return { filmCount: demoLogs.length, followingCount: demoFollowing.length, months: groupByMonth(demoLogs, await getDevFilms()) };
 }

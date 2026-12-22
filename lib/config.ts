@@ -58,3 +58,35 @@ export const MORE_LIKE_THIS_COUNT = 3;
 
 /** How many films the log window offers at once while a person searches. */
 export const LOG_PICK_COUNT = 12;
+
+/** TMDB image sizes. The names are TMDB's own: "w500" is 500 pixels wide. */
+export const TMDB_POSTER_SIZE = "w500";
+export const TMDB_BACKDROP_SIZE = "w1280";
+
+/** The small poster we read a film's accent color from. Tiny, because only its main color matters. */
+export const TMDB_SWATCH_SIZE = "w92";
+
+/** How long to wait for TMDB before giving up on a request, in milliseconds. */
+export const TMDB_TIMEOUT_MS = 10_000;
+
+/** The page color an accent has to be readable on. Keep it the same as --bg in app/globals.css. */
+export const ACCENT_PAGE_COLOR = "#191919";
+
+/** An accent is brightened until it has this much contrast against the page. */
+export const ACCENT_MIN_CONTRAST = 4.5;
+
+/**
+ * A color this close to gray or closer (0 is gray, black, or white, 1 is a pure color)
+ * is skipped when reading a poster. A poster with nothing more vivid gets the fallback accent.
+ */
+export const ACCENT_GRAY_BELOW = 0.15;
+
+/** A poster's pixels are sorted into this many groups around the color wheel before the strongest is picked. */
+export const ACCENT_HUE_GROUPS = 24;
+
+/** The poster is shrunk to this many pixels wide and tall before its colors are read. */
+export const ACCENT_SAMPLE_WIDTH = 32;
+export const ACCENT_SAMPLE_HEIGHT = 48;
+
+/** An accent is made at least this vivid (0 to 1), so a muted poster still gives a real color. */
+export const ACCENT_MIN_SATURATION = 0.45;
