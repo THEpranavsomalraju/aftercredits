@@ -43,6 +43,8 @@ To look a key up yourself: Supabase dashboard, pick the project, then Project Se
 2. Read [how we work](CONTRIBUTING.md).
 3. Read the [sprint plan](docs/SPRINTS.md), then pick a ticket from the current sprint's milestone under Issues.
 
+Not on the team? You are welcome to help. Read [Contributing from outside the team](CONTRIBUTING.md#contributing-from-outside-the-team) first: it says which issues are open to you.
+
 The full product brief is in [docs/PROJECT.md](docs/PROJECT.md).
 
 ## Built with

@@ -59,6 +59,50 @@ You do not need to be an expert to review. Check these:
 
 Some folders do not exist yet. The first ticket that needs one creates it.
 
+## Contributing from outside the team
+
+You are welcome here. To keep your time from being wasted, we only take outside work on tasks that are already decided.
+
+### Which issues you can take
+
+Only issues with the [`open to contributors`](https://github.com/THEpranavsomalraju/halation/labels/open%20to%20contributors) label. Each one says which files to change, the exact words that appear on screen, where the numbers go, what is out of scope, and how to check it. Other issues are either waiting on a decision or belong to someone on the team, even when they look free.
+
+Have an idea that is not an issue? Open an issue and describe it. Please do not build it first: a pull request for something we have not agreed to will be closed, however good the code is.
+
+### How to take one
+
+1. Comment on the issue saying you would like it. Wait for a reply before you start, so two people never build the same thing.
+2. Fork the repository and make a branch named `<issue number>-<short-name>`.
+3. If you go quiet for a week, we may hand the issue to someone else.
+
+### Run the app without an invite
+
+You do not need a database invite or any key. This starts the app already signed in, with made-up films:
+
+```
+npm install
+NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY= npm run dev
+```
+
+To see real films and posters, make a free account at themoviedb.org and put your own "API Read Access Token" in `.env.local` as `TMDB_READ_TOKEN`. Never commit it.
+
+### What your pull request needs
+
+- `Closes #<number>` and only what that issue asks for. No refactors, renames, reformatting or new packages on the side. If you think the issue is wrong, say so in a comment on it and wait.
+- `npm run check` passing.
+- A screenshot at 360px wide and on desktop for anything visual.
+- A short, honest note on where an AI assistant was used. Using one is fine. You must have read and run every line, and be able to explain it.
+- The rules in [`AGENTS.md`](AGENTS.md) followed. The ones outside pull requests break most often:
+  - Every product number goes in `lib/config.ts`.
+  - Colors come from the tokens in `app/globals.css`.
+  - Input is validated on the server with Zod.
+  - Test data is made up.
+  - No Letterboxd branding, layouts or feature names.
+
+### What happens next
+
+GitHub holds the checks on a first pull request until someone on the team approves the run, so they will not start straight away. A team member reviews within a few days. Expect to be asked for changes, and expect small ones to be made for you when that is faster.
+
 ## Stuck?
 
 Ask in the group chat after 30 minutes of being stuck. Say what you tried. Everyone here is learning, and asking early is faster than guessing.
