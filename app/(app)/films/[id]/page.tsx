@@ -2,6 +2,7 @@ import type { Metadata, Route } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Backdrop } from "@/components/backdrop";
 import { FilmReview } from "@/components/film-review";
 import { FilmSections } from "@/components/film-sections";
 import { Lean } from "@/components/lean";
@@ -133,15 +134,6 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
 }
 
 /** The wide still behind the top of the page. It fades into the page so the text stays readable. */
-function Backdrop({ src }: { src: string }) {
-  return (
-    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[min(520px,100%)] overflow-hidden">
-      <Image src={src} alt="" fill priority sizes="100vw" className="object-cover opacity-60" />
-      <div className="absolute inset-0 bg-linear-to-b from-bg/40 via-bg/70 to-bg" />
-    </div>
-  );
-}
-
 const scoreClass = "block text-[clamp(38px,6vw,58px)] leading-none font-semibold tracking-[-0.03em] tabular-nums";
 
 /** The two scores, side by side. Everyone is always gray. Your taste takes the film's color once it exists. */

@@ -35,7 +35,7 @@ export function ReviewPreview({ review, film }: FilmReview) {
           {review.text}
         </p>
         <p className="flex flex-wrap items-center gap-x-[18px] text-sm">
-          <Link href={filmPage} className="flex min-h-11 items-center underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink">
+          <Link href={`/reviews/${review.id}` as Route} className="flex min-h-11 items-center underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink">
             Read full review
           </Link>
           <span className="text-soft tabular-nums">{formatCount(review.helpfulCount)}&nbsp;found this helpful</span>

@@ -1,3 +1,5 @@
+import Link from "next/link";
+import type { Route } from "next";
 import { Avatar } from "@/components/avatar";
 import { Stars } from "@/components/star-rating";
 import type { Review } from "@/lib/films/types";
@@ -17,8 +19,14 @@ export function FilmReview({ review, authorColor }: { review: Review; authorColo
         <p className="mt-1.5 max-w-[65ch] font-read text-[17px] leading-[1.6] text-pretty [overflow-wrap:anywhere]">
           {review.text}
         </p>
-        <p className="mt-2 text-sm text-soft tabular-nums">
-          {formatCount(review.helpfulCount)}&nbsp;found this helpful
+        <p className="flex flex-wrap items-center gap-x-[18px] text-sm">
+          <span className="text-soft tabular-nums">{formatCount(review.helpfulCount)}&nbsp;found this helpful</span>
+          <Link
+            href={`/reviews/${review.id}` as Route}
+            className="flex min-h-11 items-center text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink hover:decoration-ink"
+          >
+            Open review
+          </Link>
         </p>
       </div>
     </article>
