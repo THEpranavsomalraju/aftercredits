@@ -13,13 +13,15 @@ type PosterProps = {
   href?: Route;
   /** Tells the browser how wide the poster is drawn, so it picks the right image size. */
   sizes?: string;
+  /** Set this when something around the poster already names the film, so it is not read out twice. */
+  decorative?: boolean;
 };
 
 const frame =
   "relative block aspect-[2/3] overflow-hidden rounded-poster bg-raised ring-1 ring-ink/10 shadow-lg shadow-shadow";
 
 /** A film poster in the 2:3 shape. Its width comes from whatever it is placed in. */
-export function Poster({ title, year, src, color, href, sizes = "200px" }: PosterProps) {
+export function Poster({ title, year, src, color, href, sizes = "200px", decorative = false }: PosterProps) {
   const label = year ? `${title} (${year})` : title;
 
   const picture = src ? (
@@ -27,11 +29,26 @@ export function Poster({ title, year, src, color, href, sizes = "200px" }: Poste
   ) : (
     <span
       className="flex size-full items-end p-2 text-sm leading-tight font-semibold text-ink"
-      style={{ background: color }}
+      // The film's color, deepened toward the page background so a wall of posters stays calm.
+      style={
+        color
+          ? {
+              background: `linear-gradient(165deg, color-mix(in oklch, ${color} 64%, var(--bg)), color-mix(in oklch, ${color} 24%, var(--bg)))`,
+            }
+          : undefined
+      }
     >
       {title}
     </span>
   );
+
+  if (decorative) {
+    return (
+      <span aria-hidden="true" className={frame}>
+        {picture}
+      </span>
+    );
+  }
 
   if (!href) {
     return (

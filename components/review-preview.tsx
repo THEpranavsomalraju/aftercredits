@@ -1,0 +1,44 @@
+import Link from "next/link";
+import type { CSSProperties } from "react";
+import type { Route } from "next";
+import { Poster } from "@/components/poster";
+import { Stars } from "@/components/star-rating";
+import { formatCount } from "@/lib/format";
+import type { FilmReview } from "@/lib/home/feed";
+
+/**
+ * A review shown away from its film page: the poster, who wrote it, and the
+ * first four lines, with a link to read the rest.
+ */
+export function ReviewPreview({ review, film }: FilmReview) {
+  const filmPage = `/films/${film.id}` as Route;
+
+  return (
+    <article
+      className="grid grid-cols-[82px_minmax(0,1fr)] gap-x-[18px] border-b border-line py-[22px]"
+      // Stars take the film's own color.
+      style={{ "--accent": film.accent } as CSSProperties}
+    >
+      <Poster title={film.title} year={film.year} color={film.accent} href={filmPage} />
+      <div>
+        <h3 className="font-semibold">
+          <Link href={filmPage}>{film.title}</Link> <span className="font-normal text-soft">{film.year}</span>
+        </h3>
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <b>{review.author}</b>
+          <Stars rating={review.rating} />
+        </p>
+        {/* Review text is always rendered as text, never as HTML. */}
+        <p className="mt-1.5 mb-1.5 line-clamp-4 max-w-[65ch] font-read text-[17px] leading-[1.6] [overflow-wrap:anywhere]">
+          {review.text}
+        </p>
+        <p className="flex flex-wrap items-center gap-x-[18px] text-sm">
+          <Link href={filmPage} className="flex min-h-11 items-center underline">
+            Read full review
+          </Link>
+          <span className="text-soft tabular-nums">{formatCount(review.helpfulCount)} found this helpful</span>
+        </p>
+      </div>
+    </article>
+  );
+}

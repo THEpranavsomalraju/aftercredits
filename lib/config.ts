@@ -28,3 +28,24 @@ export const PASSWORD_MIN_CHARS = 8;
 export const IMPORT_MAX_ZIP_BYTES = 20 * 1024 * 1024;
 export const IMPORT_MAX_UNZIPPED_BYTES = 60 * 1024 * 1024;
 export const IMPORT_MAX_ROWS_PER_FILE = 100_000;
+
+/** How many films the Films page shows before "Show more". */
+export const FILMS_PAGE_SIZE = 24;
+
+/** The longest search a person can type on the Films page. */
+export const SEARCH_MAX_CHARS = 100;
+
+/** A rating this high or higher counts as "loved" on the home page. */
+export const LOVED_MIN_RATING = 4;
+
+/** How many films the home page carousel holds. */
+export const HOME_CAROUSEL_SIZE = 7;
+
+/** How many reviews the home page shows. */
+export const HOME_REVIEWS_SHOWN = 4;
+
+/** The most reviews one person can have on the home page, so no single account fills it. */
+export const HOME_REVIEWS_PER_PERSON = 2;
+
+/** Discussion threads are version two. Everything about them stays hidden while this is false. */
+export const DISCUSSION_ENABLED = false;

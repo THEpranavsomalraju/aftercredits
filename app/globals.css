@@ -28,6 +28,7 @@
   --color-backdrop: var(--backdrop);
   --color-shadow: var(--shadow);
   --font-sans: var(--font-hanken), system-ui, sans-serif;
+  --font-read: var(--font-newsreader), Georgia, serif; /* review text */
   --radius-poster: 5px;
   --radius-button: 6px;
   --radius-dialog: 12px;
@@ -44,6 +45,39 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/*
+ * The page color follows a film. Registering --accent as a color lets the
+ * browser fade from one film's color to the next instead of snapping.
+ */
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f78fb3;
+}
+
+body {
+  transition: --accent 0.5s ease-out;
+}
+
+/* Put this class on <body> to wash the whole page lightly in the accent color. */
+.tint {
+  --bg: color-mix(in oklch, var(--accent) 6%, #181818);
+  --raised: color-mix(in oklch, var(--accent) 12%, #202020);
+  --line: color-mix(in oklch, var(--accent) 20%, #2a2a2a);
+}
+
+/* New content settles in: a short fade and a small rise. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.settle > * {
+  animation: settle 0.2s ease-out both;
 }
 
 /*

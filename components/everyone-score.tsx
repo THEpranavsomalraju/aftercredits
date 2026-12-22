@@ -1,0 +1,19 @@
+import { EVERYONE_MIN_RATINGS } from "@/lib/config";
+import type { Film } from "@/lib/films/types";
+import { formatCount, formatScore } from "@/lib/format";
+
+/**
+ * The Everyone score, always in gray, always with the number of ratings behind it
+ * so people can judge how much to trust it. Films with too few ratings say so.
+ */
+export function EveryoneScore({ film, withCount = false }: { film: Film; withCount?: boolean }) {
+  if (film.ratingCount < EVERYONE_MIN_RATINGS) {
+    return <span className="text-soft">Not enough reviews yet</span>;
+  }
+  return (
+    <span className="text-everyone tabular-nums">
+      Everyone {formatScore(film.everyoneScore)}
+      {withCount && <span className="text-soft"> from {formatCount(film.ratingCount)} ratings</span>}
+    </span>
+  );
+}
