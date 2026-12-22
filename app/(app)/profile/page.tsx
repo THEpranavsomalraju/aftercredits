@@ -139,8 +139,8 @@ function LogRow({ log, film }: LogEntry) {
         <p className="text-sm text-soft">
           {film.director}, {film.year}
         </p>
-        {/* How they watched it and which cut, only when they said. */}
-        {details && <p className="text-sm text-soft">{details}</p>}
+        {/* How they watched it, which cut, where and who with, only when they said. This is their own page, so the line is the full one. */}
+        {details && <p className="text-sm wrap-anywhere text-soft">{details}</p>}
       </div>
       <p className="max-sm:col-start-2 max-sm:row-start-2">
         {/* Only a film they did not finish can be without a rating. */}
