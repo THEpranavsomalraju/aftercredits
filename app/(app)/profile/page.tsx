@@ -2,6 +2,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { Button } from "@/components/button";
+import { ListsSection } from "@/components/lists-section";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
@@ -50,6 +51,7 @@ async function ProfileBody() {
       <PlayMyTaste story={await getMyTasteStory()} />
 
       <WantToWatchSection />
+      <ListsSection />
 
       <section className="mt-10 max-w-[760px]">
         <h2 className="text-xl leading-tight font-semibold">Your log</h2>

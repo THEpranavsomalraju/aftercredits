@@ -140,6 +140,7 @@ Match `design/demo.html` for layout and motion.
 ### Film page
 - Backdrop, poster, title, year, director, "I watched this" button
 - A "Want to watch" button beside it saves the film for later. A crew member's films have the same choice as a small button on each poster. Logging a film takes it off the list
+- "Add to a list" beside those opens a small window: the person's own lists as rows to tick, and a field that starts a new list with this film in it. Each change is kept at once. A crew member's films have the same choice as a second small button on each poster
 - Synopsis, genre, runtime, both scores with counts, and the score line
 - Rating chart for each score
 - Reviews sorted by taste match, then by Helpful votes. The user's own review sits on top
@@ -160,6 +161,8 @@ Match `design/demo.html` for layout and motion.
 ### Profile
 - Counts, shelf, taste card, "Your log" grouped by month, "Play my taste," "Copy compare link"
 - "Want to watch": the saved films as posters, ordered by date saved, runtime or year, each with a way to remove it. Films not out yet sit apart under "Looking forward to" with their release dates, and move up on the day. "Pick one for tonight" asks how much time there is and suggests one film. Kept in the browser until the database exists (#4)
+- "Lists": the person's own named lists, each a row with a small stack of its first posters, its name and how many films it holds. A list opens at its own address (`/lists/<id>`): its name, description and count, then its films as rows in the order the person chose, each with an optional short note. Films are reordered with "Move up" and "Move down" or by dragging, a list can be ranked (numbered) or not, and a quiet line says how many of its films are in the log ("7 of 12 watched")
+- Lists are kept in the browser until the database exists (#4), on the same kind of store as "Want to watch". So a list is private to the browser it was made in, and there is no sharing yet
 
 ### Taste story
 Six full-screen slides, tap to move, hold to pause, arrow keys on desktop:

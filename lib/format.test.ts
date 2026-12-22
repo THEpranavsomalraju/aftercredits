@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRuntime, runtimeInWords } from "@/lib/format";
+import { formatFilmCount, formatRuntime, runtimeInWords } from "@/lib/format";
 
 describe("formatRuntime", () => {
   it("shows hours and minutes", () => {
@@ -35,5 +35,13 @@ describe("runtimeInWords", () => {
 
   it("says nothing for an unknown runtime of 0", () => {
     expect(runtimeInWords(0)).toBe("");
+  });
+});
+
+describe("formatFilmCount", () => {
+  it("says one film, and any other number of films", () => {
+    expect(formatFilmCount(1)).toBe("1\u00a0film");
+    expect(formatFilmCount(0)).toBe("0\u00a0films");
+    expect(formatFilmCount(1204)).toBe("1,204\u00a0films");
   });
 });
