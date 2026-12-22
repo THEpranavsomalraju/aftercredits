@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CREW_FILMS_SHOWN } from "@/lib/config";
+import { CREW_FILMS_SHOWN, CREW_UPCOMING_SHOWN } from "@/lib/config";
 import { CREW_ROLES, type CrewRole } from "@/lib/films/crew";
 import { JOBS_BY_ROLE, tmdbGet } from "./client";
 
@@ -35,12 +35,23 @@ export type PersonFilm = {
   posterPath: string | null;
 };
 
+/** One film a person worked on that is not out yet. */
+export type UpcomingFilm = {
+  tmdbId: number;
+  title: string;
+  /** The day it comes out, as year-month-day. Null when TMDB has no date yet. */
+  releaseDate: string | null;
+  posterPath: string | null;
+};
+
 /** A person's films in one role. */
 export type RoleFilms = {
   /** Newest first, at most CREW_FILMS_SHOWN of them. */
   films: PersonFilm[];
   /** How many there are in all, which can be more than the films kept. */
   total: number;
+  /** The films that are not out yet, soonest first, at most CREW_UPCOMING_SHOWN of them. */
+  upcoming: UpcomingFilm[];
 };
 
 /** A person as TMDB describes them, in our own words. */
@@ -76,6 +87,29 @@ export function filmsInRole(credits: PersonCredit[], role: CrewRole, today: stri
     }));
 }
 
+/**
+ * Every film a person did one role on that is not out on "today": the dated ones
+ * soonest first, then the ones TMDB has no date for. Each film once.
+ */
+export function upcomingInRole(credits: PersonCredit[], role: CrewRole, today: string): UpcomingFilm[] {
+  const jobs = JOBS_BY_ROLE[role];
+  const upcoming = new Map<number, UpcomingFilm>();
+  for (const credit of credits) {
+    const date = credit.release_date ?? "";
+    const dated = DATE_SHAPE.test(date);
+    if (!jobs.includes(credit.job) || (dated && date <= today) || upcoming.has(credit.id)) continue;
+    upcoming.set(credit.id, {
+      tmdbId: credit.id,
+      title: credit.title,
+      releaseDate: dated ? date : null,
+      posterPath: credit.poster_path ?? null,
+    });
+  }
+
+  // "9999" sorts after every real date.
+  return [...upcoming.values()].sort((a, b) => (a.releaseDate ?? "9999").localeCompare(b.releaseDate ?? "9999"));
+}
+
 /** Checks a TMDB person answer and picks out what we use. Throws when the answer is not the shape we expect. */
 export function toTmdbPerson(answer: unknown, today: string): TmdbPerson {
   const person = personSchema.parse(answer);
@@ -83,7 +117,8 @@ export function toTmdbPerson(answer: unknown, today: string): TmdbPerson {
   const roles = {} as Record<CrewRole, RoleFilms>;
   for (const role of CREW_ROLES) {
     const films = filmsInRole(person.movie_credits.crew, role, today);
-    roles[role] = { films: films.slice(0, CREW_FILMS_SHOWN), total: films.length };
+    const upcoming = upcomingInRole(person.movie_credits.crew, role, today).slice(0, CREW_UPCOMING_SHOWN);
+    roles[role] = { films: films.slice(0, CREW_FILMS_SHOWN), total: films.length, upcoming };
   }
   return { tmdbId: person.id, name: person.name, roles };
 }

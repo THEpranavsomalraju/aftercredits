@@ -13,7 +13,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Store TMDB films in the database once #4 lands, replacing the development starter set. Until then real films only show on laptops and preview links that have a TMDB token
 - Hide scores until you have watched the film, as an opt-in setting. Needs saved settings (#58)
 - Free personal stats with crew breakdowns: most-watched cinematographers, countries, decades. Needs real logs (#21)
-- Pick something from your watchlist for tonight, filtered by runtime. Needs a watchlist
 - Aspect ratio from Wikidata (public domain, joined on TMDB's wikidata id). Coverage is patchy; TMDB has no technical details
 - Each crew name on a film page links to that person's other films (TMDB person movie credits, filtered by job)
 - Filter the Films page by country, language and runtime, once #89 adds that data

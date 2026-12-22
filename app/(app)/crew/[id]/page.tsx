@@ -5,9 +5,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Lean } from "@/components/lean";
 import { Poster } from "@/components/poster";
+import { WantToWatchCorner } from "@/components/want-to-watch-button";
 import { CREW_ROLE_NAMES, crewAddress, crewIdSchema, crewJobSchema, crewRoleLine } from "@/lib/films/crew";
-import { getCrewPage, type CrewFilm } from "@/lib/films/person";
+import { getCrewPage, type CrewFilm, type CrewUpcomingFilm } from "@/lib/films/person";
 import { formatCount } from "@/lib/format";
+import { formatReleaseDate, idWithoutPage, type FilmToSave } from "@/lib/saved/model";
 
 export async function generateMetadata({ params }: PageProps<"/crew/[id]">): Promise<Metadata> {
   const id = crewIdSchema.safeParse((await params).id);
@@ -66,7 +68,22 @@ async function CrewDetail({ params, searchParams }: PageProps<"/crew/[id]">) {
         </nav>
       )}
 
-      <ul className={`${gridClass} mt-7`}>
+      {/* The films still to come go first and get a heading. Most people have none, and then the wall needs no headings. */}
+      {page.upcoming.length > 0 && (
+        <section aria-labelledby="crew-coming-up" className="mt-7">
+          <h2 id="crew-coming-up" className="text-xl leading-tight font-semibold">
+            Coming up
+          </h2>
+          <ul className={`${gridClass} mt-3.5`}>
+            {page.upcoming.map((film) => (
+              <UpcomingFilmCard key={film.tmdbId} film={film} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {page.upcoming.length > 0 && <h2 className="mt-10 text-xl leading-tight font-semibold">Released</h2>}
+
+      <ul className={`${gridClass} ${page.upcoming.length > 0 ? "mt-3.5" : "mt-7"}`}>
         {page.films.map((film) => (
           <CrewFilmCard key={film.tmdbId} film={film} />
         ))}
@@ -84,7 +101,21 @@ async function CrewDetail({ params, searchParams }: PageProps<"/crew/[id]">) {
   );
 }
 
-/** One film on the wall. A film we have opens its page. Any other film is dimmed and goes nowhere. */
+/** What the "Want to watch" list keeps for a film on this screen, whether or not we have a page for it. */
+function toSave(film: CrewFilm | CrewUpcomingFilm): FilmToSave {
+  const filmId = "filmId" in film ? film.filmId : undefined;
+  return {
+    filmId: filmId ?? idWithoutPage(film.tmdbId),
+    inCatalogue: filmId !== undefined,
+    title: film.title,
+    year: "year" in film ? film.year : undefined,
+    releaseDate: "releaseDate" in film ? film.releaseDate : undefined,
+    poster: film.poster,
+    tmdbId: film.tmdbId,
+  };
+}
+
+/** One film on the wall. A film we have opens its page. Any other film is dimmed and goes nowhere. Both can be saved. */
 function CrewFilmCard({ film }: { film: CrewFilm }) {
   const caption = (
     <>
@@ -96,9 +127,12 @@ function CrewFilmCard({ film }: { film: CrewFilm }) {
   if (!film.filmId) {
     return (
       <li className="text-soft">
-        <div className="opacity-55">
-          {/* The caption under it already names the film. */}
-          <Poster title={film.title} year={film.year} src={film.poster} sizes="(min-width: 640px) 180px, 45vw" decorative />
+        <div className="poster-spot relative">
+          <div className="opacity-55">
+            {/* The caption under it already names the film. */}
+            <Poster title={film.title} year={film.year} src={film.poster} sizes="(min-width: 640px) 180px, 45vw" decorative />
+          </div>
+          <WantToWatchCorner film={toSave(film)} />
         </div>
         <p className="mt-2 text-sm leading-snug">{caption}</p>
       </li>
@@ -107,16 +141,40 @@ function CrewFilmCard({ film }: { film: CrewFilm }) {
 
   return (
     <li>
-      <Lean>
-        <Poster
-          title={film.title}
-          year={film.year}
-          src={film.poster}
-          href={`/films/${film.filmId}` as Route}
-          sizes="(min-width: 640px) 180px, 45vw"
-        />
-      </Lean>
+      <div className="poster-spot relative">
+        <Lean>
+          <Poster
+            title={film.title}
+            year={film.year}
+            src={film.poster}
+            href={`/films/${film.filmId}` as Route}
+            sizes="(min-width: 640px) 180px, 45vw"
+          />
+        </Lean>
+        <WantToWatchCorner film={toSave(film)} />
+      </div>
       <p className="mt-2 text-sm leading-snug">{caption}</p>
+    </li>
+  );
+}
+
+/** One film that is not out yet. We have no page for it, so like the other films without one it is dimmed. */
+function UpcomingFilmCard({ film }: { film: CrewUpcomingFilm }) {
+  return (
+    <li className="text-soft">
+      <div className="poster-spot relative">
+        <div className="opacity-55">
+          {/* The caption under it already names the film. */}
+          <Poster title={film.title} src={film.poster} sizes="(min-width: 640px) 180px, 45vw" decorative />
+        </div>
+        <WantToWatchCorner film={toSave(film)} />
+      </div>
+      <p className="mt-2 text-sm leading-snug">
+        <span className="block [overflow-wrap:anywhere]">{film.title}</span>
+        <span className="block tabular-nums">
+          {film.releaseDate ? formatReleaseDate(film.releaseDate) : "Date to be announced"}
+        </span>
+      </p>
     </li>
   );
 }

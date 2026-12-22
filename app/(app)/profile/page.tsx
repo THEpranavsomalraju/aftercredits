@@ -5,6 +5,7 @@ import { Button } from "@/components/button";
 import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
+import { WantToWatchSection } from "@/components/want-to-watch-section";
 import { formatCount, formatDay, formatMonth } from "@/lib/format";
 import { logStatus, watchDetailsLine } from "@/lib/logs/log";
 import type { LogEntry } from "@/lib/profile/months";
@@ -38,6 +39,8 @@ async function ProfileBody() {
       <p className="mt-2.5 text-soft tabular-nums">
         {plural(profile.filmCount, "film")} logged, {formatCount(profile.followingCount)}&nbsp;following
       </p>
+
+      <WantToWatchSection />
 
       <section className="mt-10 max-w-[760px]">
         <h2 className="text-xl leading-tight font-semibold">Your log</h2>
