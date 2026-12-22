@@ -1,12 +1,9 @@
 import Link from "next/link";
-import { Suspense, type CSSProperties } from "react";
-import type { Route } from "next";
-import { Avatar } from "@/components/avatar";
+import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
+import { JustWatched } from "@/components/just-watched";
 import { LovedCarousel } from "@/components/loved-carousel";
-import { Poster } from "@/components/poster";
 import { ReviewPreview } from "@/components/review-preview";
-import { Stars } from "@/components/star-rating";
 import { getHomeFeed } from "@/lib/home/source";
 
 // The home page: what the people you follow love, what they just watched, and what they wrote.
@@ -20,7 +17,6 @@ export default function Home() {
 
 async function HomeFeed() {
   const feed = await getHomeFeed();
-  const colorOf = (name: string) => feed.people.find((person) => person.name === name)?.color;
 
   if (feed.loved.length === 0) return <HomeEmpty />;
 
@@ -45,20 +41,7 @@ async function HomeFeed() {
           </div>
 
           {feed.justWatched.length > 0 ? (
-            <div className="grid auto-cols-[clamp(124px,17vw,168px)] grid-flow-col gap-3.5 overflow-x-auto px-0.5 pt-0.5 pb-3.5 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin]">
-              {feed.justWatched.map(({ review, film }) => (
-                <div key={review.id} style={{ "--accent": film.accent } as CSSProperties}>
-                  <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} sizes="(max-width: 640px) 40vw, 180px" href={`/films/${film.id}` as Route} />
-                  <p className="mt-2 flex items-center gap-2 overflow-hidden text-sm whitespace-nowrap">
-                    <Avatar name={review.author} color={colorOf(review.author)} size="small" />
-                    <span className="truncate">{review.author}</span>
-                  </p>
-                  <p className="mt-1 text-sm">
-                    <Stars rating={review.rating} />
-                  </p>
-                </div>
-              ))}
-            </div>
+            <JustWatched entries={feed.justWatched} people={feed.people} />
           ) : (
             <>
               <p className="text-soft">Follow a few people to see what they watch.</p>
