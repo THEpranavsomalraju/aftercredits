@@ -114,3 +114,15 @@ body {
     transition: none !important;
   }
 }
+
+/*
+ * Posters lean toward the pointer. components/lean.tsx sets --lean-x and
+ * --lean-y, each from -0.5 to 0.5. Only for devices that hover, and only
+ * when the person has not asked for less motion.
+ */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lean {
+    transform: perspective(700px) rotateX(calc(var(--lean-y, 0) * -8deg)) rotateY(calc(var(--lean-x, 0) * 10deg));
+    transition: transform 0.2s ease-out;
+  }
+}

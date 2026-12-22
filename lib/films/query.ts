@@ -51,3 +51,17 @@ export function queryFilms(all: Film[], query: FilmQuery): FilmResults {
 export function genresOf(films: Film[]): string[] {
   return [...new Set(films.map((film) => film.genre))].sort();
 }
+
+/**
+ * The Films page address for a query: { q: "tide", sort: "newest" } becomes /films?q=tide&sort=newest
+ * Defaults are left out, so the plain page is just /films.
+ */
+export function filmsAddress(query: Partial<FilmQuery>): string {
+  const params = new URLSearchParams();
+  if (query.q) params.set("q", query.q);
+  if (query.sort && query.sort !== "everyone") params.set("sort", query.sort);
+  if (query.genre) params.set("genre", query.genre);
+  if (query.page && query.page > 1) params.set("page", String(query.page));
+  const text = params.toString();
+  return text ? `/films?${text}` : "/films";
+}

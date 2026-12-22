@@ -1,3 +1,4 @@
+import { CaretDownIcon } from "@phosphor-icons/react/ssr";
 import type { ComponentProps } from "react";
 
 // One look for every form field, so inputs, textareas, and selects line up.
@@ -15,6 +16,12 @@ export function Textarea({ className = "", ...props }: ComponentProps<"textarea"
   return <textarea className={`${fieldClass} min-h-48 resize-y ${className}`} {...props} />;
 }
 
+/** The className goes on the wrapper, so it can size the select in a row of fields. */
 export function Select({ className = "", ...props }: ComponentProps<"select">) {
-  return <select className={`${fieldClass} ${className}`} {...props} />;
+  return (
+    <span className={`relative block ${className}`}>
+      <select className={`${fieldClass} appearance-none pr-9`} {...props} />
+      <CaretDownIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-soft" />
+    </span>
+  );
 }
