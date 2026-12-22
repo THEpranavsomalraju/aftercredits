@@ -1,0 +1,320 @@
+import { describe, expect, it } from "vitest";
+import { EXPORT_FILE_TITLE_MAX_CHARS, EXPORT_FORMAT_VERSION, EXPORT_JSON_NAME } from "@/lib/config";
+import type { Film, Log } from "@/lib/films/types";
+import { parseCsv, parseCsvRecords } from "@/lib/letterboxd/csv";
+import type { FilmList } from "@/lib/lists/model";
+import type { SavedFilm } from "@/lib/saved/model";
+import {
+  buildExportFiles,
+  exportJson,
+  fileSlug,
+  listsCsv,
+  logsCsv,
+  LOGS_CSV_HEADER,
+  readmeText,
+  reviewFiles,
+  toExportLogs,
+  wantToWatchCsv,
+  type ExportLog,
+} from "./build";
+import { isSafeZipPath } from "./zip";
+
+// Made-up films and logs.
+function film(id: string, title: string, more: Partial<Film> = {}): Film {
+  return {
+    id,
+    title,
+    director: "Ana Reyes",
+    year: 2024,
+    runtime: 100,
+    genre: "Drama",
+    synopsis: "",
+    accent: "#f78fb3",
+    everyoneScore: 0,
+    ratingCount: 0,
+    ...more,
+  };
+}
+
+const films = [
+  film("orbit", "Orbit", { tmdbId: 101, directors: [{ id: 1, name: "Ana Reyes" }, { id: 2, name: "Sam Okafor" }] }),
+  film("bus", "The Last Bus, Again", { year: 1999 }),
+];
+
+const logs: (Log & { spoilers?: boolean })[] = [
+  { id: "a", filmId: "bus", rating: 4, watchedOn: "2025-11-02", text: "Short note." },
+  {
+    id: "b",
+    filmId: "orbit",
+    rating: 4.5,
+    watchedOn: "2025-12-19",
+    text: 'She says "wait", then\nnothing.',
+    howWatched: "70mm",
+    cut: "directors",
+    onlyMe: true,
+    spoilers: true,
+  },
+  { id: "c", filmId: "orbit", watchedOn: "2025-10-01", text: "", didNotFinish: true, spoilers: true },
+];
+
+const exported = toExportLogs(logs, films);
+
+function log(more: Partial<ExportLog>): ExportLog {
+  return {
+    id: "x",
+    filmId: "x",
+    title: "Orbit",
+    year: 2024,
+    directors: [],
+    watchedOn: "2025-12-19",
+    text: "Words.",
+    didNotFinish: false,
+    onlyMe: false,
+    spoilers: false,
+    ...more,
+  };
+}
+
+describe("toExportLogs", () => {
+  it("puts the newest first and the film's details beside each log", () => {
+    expect(exported.map((one) => one.id)).toEqual(["b", "a", "c"]);
+    expect(exported[0]).toMatchObject({ title: "Orbit", year: 2024, tmdbId: 101, directors: ["Ana Reyes", "Sam Okafor"] });
+    expect(exported[1]).toMatchObject({ title: "The Last Bus, Again", directors: ["Ana Reyes"], tmdbId: undefined });
+  });
+
+  it("keeps private logs, and what the CSV cannot hold", () => {
+    expect(exported[0]).toMatchObject({ onlyMe: true, howWatched: "70mm", cut: "directors", spoilers: true });
+    expect(exported[2]).toMatchObject({ didNotFinish: true, rating: undefined });
+  });
+
+  it("writes every choice as yes or no", () => {
+    expect(exported[1]).toMatchObject({ didNotFinish: false, onlyMe: false, spoilers: false });
+  });
+
+  it("drops the spoiler mark when nothing was written", () => {
+    expect(exported[2].spoilers).toBe(false);
+  });
+
+  it("keeps a log whose film we no longer have, without a title", () => {
+    const [lost] = toExportLogs([{ id: "z", filmId: "gone", rating: 3, watchedOn: "2025-01-01", text: "" }], films);
+    expect(lost).toMatchObject({ id: "z", filmId: "gone", title: "", directors: [] });
+  });
+});
+
+describe("logsCsv", () => {
+  const records = parseCsvRecords(logsCsv(exported));
+
+  it("starts with the importer's column names", () => {
+    expect(parseCsv(logsCsv(exported))[0]).toEqual([...LOGS_CSV_HEADER]);
+    expect(LOGS_CSV_HEADER).toEqual(
+      expect.arrayContaining(["tmdbID", "Title", "Year", "Directors", "Rating", "WatchedDate", "Rewatch", "Tags", "Review"]),
+    );
+  });
+
+  it("has one row per log, private ones included", () => {
+    expect(records).toHaveLength(3);
+    expect(records[0]).toMatchObject({
+      tmdbid: "101",
+      title: "Orbit",
+      year: "2024",
+      directors: "Ana Reyes, Sam Okafor",
+      rating: "4.5",
+      watcheddate: "2025-12-19",
+      tags: "",
+    });
+  });
+
+  it("keeps commas, quotes and line breaks in one cell", () => {
+    expect(records[1].title).toBe("The Last Bus, Again");
+    expect(parseCsv(logsCsv(exported))[1][8]).toBe('She says "wait", then\nnothing.');
+  });
+
+  it("marks a rewatch only when the film has an earlier log", () => {
+    expect(records.map((row) => row.rewatch)).toEqual(["true", "false", "false"]);
+  });
+
+  it("leaves the rating empty for an unrated film", () => {
+    expect(records[2].rating).toBe("");
+  });
+
+  it("leaves the TMDB id empty when we have none", () => {
+    expect(records[1].tmdbid).toBe("");
+  });
+
+  it("stops a title or a review from running as a formula", () => {
+    const rows = parseCsv(logsCsv([log({ title: "=cmd|' /C calc'!A0", text: "@SUM(1+1)" })]));
+    expect(rows[1][1]).toBe("'=cmd|' /C calc'!A0");
+    expect(rows[1][8]).toBe("'@SUM(1+1)");
+  });
+
+  it("leaves out a log with no film title", () => {
+    expect(parseCsv(logsCsv([log({ title: "" })]))).toHaveLength(1);
+  });
+
+  it("is only the header when nothing is logged", () => {
+    expect(logsCsv([])).toBe(`${LOGS_CSV_HEADER.join(",")}\r\n`);
+  });
+});
+
+describe("fileSlug", () => {
+  it("keeps only plain letters, digits and dashes", () => {
+    expect(fileSlug("Amélie: Part 2")).toBe("amelie-part-2");
+    expect(fileSlug("../../etc/passwd")).toBe("etc-passwd");
+    expect(fileSlug("C:\\Windows\\x.exe")).toBe("c-windows-x-exe");
+  });
+
+  it("falls back when nothing survives", () => {
+    expect(fileSlug("東京物語")).toBe("film");
+    expect(fileSlug("")).toBe("film");
+  });
+
+  it("is cut to the longest allowed, with no dash left at the end", () => {
+    const slug = fileSlug(`${"a".repeat(EXPORT_FILE_TITLE_MAX_CHARS - 1)} b c`);
+    expect(slug).toBe("a".repeat(EXPORT_FILE_TITLE_MAX_CHARS - 1));
+  });
+});
+
+describe("reviewFiles", () => {
+  const files = reviewFiles(exported);
+
+  it("makes one file for each log with something written", () => {
+    expect(Object.keys(files)).toEqual(["reviews/2025-12-19-orbit.txt", "reviews/2025-11-02-the-last-bus-again.txt"]);
+  });
+
+  it("says what the log is, then gives the words as written", () => {
+    expect(files["reviews/2025-12-19-orbit.txt"]).toBe(
+      [
+        "Orbit (2024)",
+        "Directed by Ana Reyes, Sam Okafor",
+        "Watched 2025-12-19",
+        "Rating: 4.5 out of 5",
+        "On 70mm, director’s cut",
+        "Only you can see this",
+        "Gives away the plot",
+        "",
+        'She says "wait", then\nnothing.',
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("does not guard the words against formulas, because this is not a spreadsheet", () => {
+    expect(Object.values(reviewFiles([log({ text: "=not a formula" })]))[0]).toContain("\n\n=not a formula\n");
+  });
+
+  it("numbers two logs of one film on one day", () => {
+    const twice = reviewFiles([log({ id: "1" }), log({ id: "2" }), log({ id: "3" })]);
+    expect(Object.keys(twice)).toEqual([
+      "reviews/2025-12-19-orbit.txt",
+      "reviews/2025-12-19-orbit-2.txt",
+      "reviews/2025-12-19-orbit-3.txt",
+    ]);
+  });
+
+  it("never takes a path from the title or the date", () => {
+    const hostile = reviewFiles([log({ title: "../../../home/me/.ssh/key", watchedOn: "../../x" })]);
+    expect(Object.keys(hostile)).toEqual(["reviews/undated-home-me-ssh-key.txt"]);
+    expect(Object.keys(hostile).every(isSafeZipPath)).toBe(true);
+  });
+});
+
+const saved: SavedFilm[] = [
+  {
+    filmId: "tmdb-7",
+    savedAt: "2026-01-02T10:00:00.000Z",
+    title: "Soon, Maybe",
+    inCatalogue: false,
+    releaseDate: "2027-03-14",
+    tmdbId: 7,
+  },
+  { filmId: "orbit", savedAt: "2026-01-01T10:00:00.000Z", title: "Orbit", inCatalogue: true, year: 2024, runtime: 118 },
+];
+
+const lists: FilmList[] = [
+  {
+    id: "one",
+    name: "Quiet films, loud endings",
+    description: "",
+    ranked: true,
+    createdAt: "2026-01-01T10:00:00.000Z",
+    updatedAt: "2026-01-03T10:00:00.000Z",
+    entries: [
+      { film: { filmId: "orbit", title: "Orbit", inCatalogue: true, year: 2024, tmdbId: 101 }, note: "", addedAt: "2026-01-01T10:00:00.000Z" },
+      { film: { filmId: "bus", title: "The Last Bus", inCatalogue: true }, note: "-1 for the ending", addedAt: "2026-01-02T10:00:00.000Z" },
+    ],
+  },
+  { id: "two", name: "Empty", description: "", ranked: false, createdAt: "2026-01-04T10:00:00.000Z", updatedAt: "2026-01-04T10:00:00.000Z", entries: [] },
+];
+
+describe("wantToWatchCsv", () => {
+  it("has one row per saved film, with empty cells for what is not known", () => {
+    expect(parseCsv(wantToWatchCsv(saved))).toEqual([
+      ["tmdbID", "Title", "Year", "ReleaseDate", "RuntimeMinutes", "SavedAt"],
+      ["7", "Soon, Maybe", "", "2027-03-14", "", "2026-01-02T10:00:00.000Z"],
+      ["", "Orbit", "2024", "", "118", "2026-01-01T10:00:00.000Z"],
+    ]);
+  });
+});
+
+describe("listsCsv", () => {
+  const rows = parseCsvRecords(listsCsv(lists));
+
+  it("has one row per film per list, with its position from 1", () => {
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ list: "Quiet films, loud endings", ranked: "true", position: "1", title: "Orbit", tmdbid: "101" });
+    expect(rows[1]).toMatchObject({ position: "2", title: "The Last Bus", year: "" });
+  });
+
+  it("guards a note that a spreadsheet would run", () => {
+    expect(rows[1].note).toBe("'-1 for the ending");
+  });
+});
+
+describe("exportJson", () => {
+  const data = { logs: exported, wantToWatch: saved, lists, exportedAt: "2026-12-22T19:30:00.000Z" };
+  const read = JSON.parse(exportJson(data));
+
+  it("holds everything, with the fields the CSV cannot", () => {
+    expect(read.formatVersion).toBe(EXPORT_FORMAT_VERSION);
+    expect(read.exportedAt).toBe("2026-12-22T19:30:00.000Z");
+    expect(read.logs).toHaveLength(3);
+    expect(read.logs[0]).toMatchObject({ howWatched: "70mm", cut: "directors", didNotFinish: false, onlyMe: true, spoilers: true });
+    expect(read.wantToWatch).toEqual(saved);
+    expect(read.lists).toEqual(lists);
+  });
+
+  it("keeps the words exactly as written", () => {
+    expect(read.lists[0].entries[1].note).toBe("-1 for the ending");
+    expect(read.logs[0].text).toBe('She says "wait", then\nnothing.');
+  });
+});
+
+describe("buildExportFiles", () => {
+  const files = buildExportFiles({ logs: exported, wantToWatch: saved, lists, exportedAt: "2026-12-22T19:30:00.000Z" });
+
+  it("has every file, and only safe paths", () => {
+    expect(Object.keys(files).sort()).toEqual(
+      [
+        "README.txt",
+        EXPORT_JSON_NAME,
+        "lists.csv",
+        "logs.csv",
+        "reviews/2025-11-02-the-last-bus-again.txt",
+        "reviews/2025-12-19-orbit.txt",
+        "want-to-watch.csv",
+      ].sort(),
+    );
+    expect(Object.keys(files).every(isSafeZipPath)).toBe(true);
+  });
+
+  it("still has the five main files when there is nothing to download", () => {
+    const empty = buildExportFiles({ logs: [], wantToWatch: [], lists: [], exportedAt: "2026-12-22T19:30:00.000Z" });
+    expect(Object.keys(empty).sort()).toEqual(["README.txt", EXPORT_JSON_NAME, "lists.csv", "logs.csv", "want-to-watch.csv"].sort());
+  });
+
+  it("names every file in the README", () => {
+    const readme = readmeText("2026-12-22T19:30:00.000Z");
+    for (const name of ["logs.csv", "reviews/", "want-to-watch.csv", "lists.csv", EXPORT_JSON_NAME]) expect(readme).toContain(name);
+    expect(files["README.txt"]).toBe(readme);
+  });
+});

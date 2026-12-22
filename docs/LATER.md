@@ -4,7 +4,6 @@ Ideas that are not in the plan yet. Add yours here so we do not lose it, and so 
 
 Write one line per idea: what it is, and why it might matter. We read this list at sprint planning.
 
-- Export of diary data in Letterboxd's import format, so people can use both sites
 - iOS app in Swift on the same API
 - 30-second video reviews attached to a written review, visible to friends only
 - Paid tier with deeper stats and a yearly recap
@@ -25,3 +24,8 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Import screens (#29) wait on the import job (#28)
 - Awards that Wikidata keeps on a person's page and not the film's (an actor's or cinematographer's award "for work" on the film). Reading them needs a request per person, which waits on the contact address above
 - More awards on the film page than the short list in `lib/wikidata/recognition.ts`: acting prizes at Cannes, Venice and Berlin, the other BAFTA and César categories, critics' circles
+- Fill the Tags column of the downloaded `logs.csv` from how a film was watched and which cut ("70mm", "restoration"), so that detail survives an import elsewhere
+- Check the downloaded `logs.csv` against Letterboxd's importer with a real import. Its help page could not be read while building #121, so the columns are from memory
+- Put the day in the download's file name, so two downloads do not overwrite each other
+- A choice to leave private logs out of the download, for a file meant to be handed to another site
+- Build the download on the server (`GET /me/export`) once logs are saved (#21), so it holds Want to watch and lists from every device

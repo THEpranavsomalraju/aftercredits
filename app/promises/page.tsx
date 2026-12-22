@@ -38,13 +38,14 @@ const PROMISES: Commitment[] = [
     statement: "Reviews you import stay private until you choose to publish them.",
     meaning: "They arrive visible only to you, and each one is published only when you say so.",
   },
+  {
+    statement: "You can download everything you have put in.",
+    meaning:
+      "A button on your profile gives you one zip file: your log and reviews, Want to watch and your lists, as plain files other tools can read. Your private logs are in it, because it is yours. It is put together in your browser, and Want to watch and your lists come from the browser you press it in, the only place they are kept for now.",
+  },
 ];
 
 const NOT_BUILT_YET: Commitment[] = [
-  {
-    statement: "Download everything you have logged.",
-    meaning: "Planned. There is no way to do this on the site today.",
-  },
   {
     statement: "Delete your account.",
     meaning: "Planned. There is no way to do this on the site today.",
@@ -67,7 +68,7 @@ export default function PromisesPage() {
       <PromiseList promises={PROMISES} />
 
       <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
-      <p className="mt-2 text-soft">These two are plans, not facts. Neither exists today.</p>
+      <p className="mt-2 text-soft">This one is a plan, not a fact. It does not exist today.</p>
       <PromiseList promises={NOT_BUILT_YET} />
 
       <h2 className="mt-14 text-xl leading-tight font-semibold">Who makes it</h2>
