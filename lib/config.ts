@@ -122,6 +122,14 @@ export const FILM_CUTS = [
 export type HowWatched = (typeof HOW_WATCHED)[number]["id"];
 export type FilmCut = (typeof FILM_CUTS)[number]["id"];
 
+/**
+ * The longest each of a log's three short written details can be, in characters after trimming:
+ * where it was seen, who with, and a note on the version. A line each, not a place to write a review.
+ */
+export const LOG_WHERE_MAX_CHARS = 80;
+export const LOG_WATCHED_WITH_MAX_CHARS = 80;
+export const LOG_VERSION_NOTE_MAX_CHARS = 80;
+
 /** TMDB image sizes. The names are TMDB's own: "w500" is 500 pixels wide. */
 export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";

@@ -121,6 +121,12 @@ export type Log = {
   howWatched?: HowWatched;
   /** Which cut they watched, when they said. One of the FILM_CUTS ids in lib/config.ts. */
   cut?: FilmCut;
+  /** A note on the version, in their own words: "4K restoration, live score". */
+  versionNote?: string;
+  /** Where they saw it, in their own words, such as a cinema's name. */
+  where?: string;
+  /** Who they saw it with, in their own words. Only they ever see this. See detailsForOthers in lib/logs/log.ts. */
+  watchedWith?: string;
   /** True when they stopped watching before the end. It then counts toward no score. */
   didNotFinish?: boolean;
   /** True when only they can see this log: the film, the date, the rating and the note. */

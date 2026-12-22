@@ -11,7 +11,15 @@ import { Dialog } from "@/components/dialog";
 import { Textarea, TextInput } from "@/components/field";
 import { Poster } from "@/components/poster";
 import { StarRatingInput } from "@/components/star-rating";
-import { FILM_CUTS, HOW_WATCHED, REVIEW_MAX_CHARS, SEARCH_MAX_CHARS } from "@/lib/config";
+import {
+  FILM_CUTS,
+  HOW_WATCHED,
+  LOG_VERSION_NOTE_MAX_CHARS,
+  LOG_WATCHED_WITH_MAX_CHARS,
+  LOG_WHERE_MAX_CHARS,
+  REVIEW_MAX_CHARS,
+  SEARCH_MAX_CHARS,
+} from "@/lib/config";
 import { formatScore } from "@/lib/format";
 import { findFilmsToLog, saveLog, type SaveLogResult } from "@/lib/logs/actions";
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
@@ -79,7 +87,19 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   const [start] = useState(() => {
     const draft = readDraft();
     if (!givenFilm || draft?.film.id === givenFilm.id) return draft;
-    return { film: givenFilm, rating: null, text: "", howWatched: null, cut: null, didNotFinish: false, onlyMe: false, spoilers: false };
+    return {
+      film: givenFilm,
+      rating: null,
+      text: "",
+      howWatched: null,
+      cut: null,
+      versionNote: "",
+      where: "",
+      watchedWith: "",
+      didNotFinish: false,
+      onlyMe: false,
+      spoilers: false,
+    };
   });
 
   const [film, setFilm] = useState<PickedFilm | null>(start?.film ?? null);
@@ -87,6 +107,10 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   const [text, setText] = useState(start?.text ?? "");
   const [howWatched, setHowWatched] = useState(start?.howWatched ?? null);
   const [cut, setCut] = useState(start?.cut ?? null);
+  // Three short details in the person's own words. Each starts empty: nothing is carried over from an earlier log.
+  const [versionNote, setVersionNote] = useState(start?.versionNote ?? "");
+  const [where, setWhere] = useState(start?.where ?? "");
+  const [watchedWith, setWatchedWith] = useState(start?.watchedWith ?? "");
   const [didNotFinish, setDidNotFinish] = useState(start?.didNotFinish ?? false);
   const [onlyMe, setOnlyMe] = useState(start?.onlyMe ?? false);
   const [spoilers, setSpoilers] = useState(start?.spoilers ?? false);
@@ -95,7 +119,16 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   const choices: LogChoices = { didNotFinish, onlyMe };
   // The optional details stay folded away until asked for, unless the draft already has one.
   const [detailsOpen, setDetailsOpen] = useState(
-    Boolean(start?.howWatched || start?.cut || start?.didNotFinish || start?.onlyMe || start?.spoilers),
+    Boolean(
+      start?.howWatched ||
+        start?.cut ||
+        start?.versionNote ||
+        start?.where ||
+        start?.watchedWith ||
+        start?.didNotFinish ||
+        start?.onlyMe ||
+        start?.spoilers,
+    ),
   );
   const [saved, setSaved] = useState<Saved | null>(null);
   const [problem, setProblem] = useState("");
@@ -103,7 +136,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
 
   /** Keeps the unfinished log in the browser, with whatever just changed. */
   function keepDraft(changes: Partial<LogDraft>) {
-    const draft = { film, rating, text, howWatched, cut, didNotFinish, onlyMe, spoilers, ...changes };
+    const draft = { film, rating, text, howWatched, cut, versionNote, where, watchedWith, didNotFinish, onlyMe, spoilers, ...changes };
     if (draft.film) writeDraft({ ...draft, film: draft.film });
   }
 
@@ -130,6 +163,9 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
         text,
         howWatched: howWatched ?? undefined,
         cut: cut ?? undefined,
+        versionNote,
+        where,
+        watchedWith,
         didNotFinish,
         onlyMe,
         spoilers: givesAwayPlot,
@@ -142,7 +178,16 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   }
 
   // The chosen details as one line, shown beside the fold when it is closed.
-  const chosenDetails = chosenDetailsLine({ howWatched, cut, didNotFinish, onlyMe, spoilers: givesAwayPlot });
+  const chosenDetails = chosenDetailsLine({
+    howWatched,
+    cut,
+    versionNote,
+    where,
+    watchedWith,
+    didNotFinish,
+    onlyMe,
+    spoilers: givesAwayPlot,
+  });
   const title = saved ? "Saved to your log" : film ? film.title : "What did you watch?";
 
   return (
@@ -230,7 +275,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                 >
                   {detailsOpen ? "Hide details" : chosenDetails ? "Change details" : "Add details"}
                 </button>
-                {!detailsOpen && chosenDetails && <span className="text-sm text-accent">{chosenDetails}</span>}
+                {!detailsOpen && chosenDetails && <span className="min-w-0 text-sm wrap-anywhere text-accent">{chosenDetails}</span>}
               </div>
               <div id="log-details" hidden={!detailsOpen} className="mb-2 grid gap-3">
                 <ChoiceChips
@@ -251,6 +296,42 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                     keepDraft({ cut: next });
                   }}
                 />
+                <DetailField
+                  label="Version note"
+                  name="versionNote"
+                  value={versionNote}
+                  maxLength={LOG_VERSION_NOTE_MAX_CHARS}
+                  placeholder="4K restoration, live score"
+                  onChange={(next) => {
+                    setVersionNote(next);
+                    keepDraft({ versionNote: next });
+                  }}
+                />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <DetailField
+                    label="Where"
+                    name="where"
+                    value={where}
+                    maxLength={LOG_WHERE_MAX_CHARS}
+                    placeholder="A cinema’s name"
+                    onChange={(next) => {
+                      setWhere(next);
+                      keepDraft({ where: next });
+                    }}
+                  />
+                  <DetailField
+                    label="With"
+                    note="only you see this"
+                    name="watchedWith"
+                    value={watchedWith}
+                    maxLength={LOG_WATCHED_WITH_MAX_CHARS}
+                    placeholder="Who you saw it with"
+                    onChange={(next) => {
+                      setWatchedWith(next);
+                      keepDraft({ watchedWith: next });
+                    }}
+                  />
+                </div>
                 <div>
                   <CheckRow
                     label="Did not finish"
@@ -303,6 +384,40 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
         {film && saved && rating === null && <SavedWithoutRating film={film} choices={choices} onClose={onClose} />}
       </div>
     </Dialog>
+  );
+}
+
+type DetailFieldProps = {
+  label: string;
+  /** A few quiet words after the label. */
+  note?: string;
+  name: string;
+  value: string;
+  maxLength: number;
+  placeholder: string;
+  onChange: (next: string) => void;
+};
+
+/**
+ * One short written detail: a labelled line of text, optional, in the person's own words.
+ * The browser is told not to suggest earlier answers, because the form remembers nothing.
+ */
+function DetailField({ label, note, name, value, maxLength, placeholder, onChange }: DetailFieldProps) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm text-soft">
+        {label}
+        {note && `, ${note}`}
+      </span>
+      <TextInput
+        name={name}
+        value={value}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        autoComplete="off"
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
   );
 }
 
