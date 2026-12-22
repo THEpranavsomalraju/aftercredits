@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Button } from "@/components/button";
+import { LogFilmButton } from "@/components/log-film";
 import { NavLinks } from "@/components/nav-links";
 import { APP_NAME } from "@/lib/config";
 
@@ -12,8 +12,7 @@ export function AppHeader() {
           {APP_NAME}
         </Link>
         <NavLinks />
-        {/* The log window is built in its own ticket (#22). Until then this does nothing. */}
-        <Button>Log a film</Button>
+        <LogFilmButton>Log a film</LogFilmButton>
       </div>
     </header>
   );

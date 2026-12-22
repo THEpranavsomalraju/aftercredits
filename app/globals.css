@@ -140,3 +140,14 @@ body {
     transition: transform 0.2s ease-out;
   }
 }
+
+/* The log window's reveal: the person's dot slides along the line to their rating. */
+.track-slide {
+  animation: track-slide 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes track-slide {
+  from {
+    left: 0;
+  }
+}

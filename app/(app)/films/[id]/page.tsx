@@ -5,12 +5,14 @@ import { Suspense } from "react";
 import { FilmReview } from "@/components/film-review";
 import { FilmSections } from "@/components/film-sections";
 import { Lean } from "@/components/lean";
+import { LogFilmButton } from "@/components/log-film";
 import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
 import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { formatCount, formatScore } from "@/lib/format";
+import { toPickedFilm } from "@/lib/logs/log";
 
 export async function generateMetadata({ params }: PageProps<"/films/[id]">): Promise<Metadata> {
   const film = await getFilm((await params).id);
@@ -62,6 +64,11 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
             <p className="mt-2.5 text-soft">
               {film.year}, directed by {film.director}
             </p>
+            <div className="mt-5">
+              <LogFilmButton film={toPickedFilm(film)} variant="accent">
+                I watched this
+              </LogFilmButton>
+            </div>
           </div>
         </div>
       </div>
