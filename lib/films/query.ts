@@ -6,6 +6,8 @@ import {
   RUNTIME_SHORT_UNDER_MINUTES,
   SEARCH_MAX_CHARS,
 } from "@/lib/config";
+import { filmMatcher } from "./match";
+import { formatRuntime } from "@/lib/format";
 import type { Film } from "./types";
 
 export const SORTS = [
@@ -15,10 +17,13 @@ export const SORTS = [
 ] as const;
 
 /** The three runtime ranges a person can filter by: short, feature length, and long. */
+const shortUnder = formatRuntime(RUNTIME_SHORT_UNDER_MINUTES);
+const longOver = formatRuntime(RUNTIME_LONG_OVER_MINUTES);
+
 export const RUNTIME_RANGES = [
-  { value: "short", label: `Under ${RUNTIME_SHORT_UNDER_MINUTES} min` },
-  { value: "feature", label: `${RUNTIME_SHORT_UNDER_MINUTES} to ${RUNTIME_LONG_OVER_MINUTES} min` },
-  { value: "long", label: `Over ${RUNTIME_LONG_OVER_MINUTES} min` },
+  { value: "short", label: `Under ${shortUnder}` },
+  { value: "feature", label: `${shortUnder} to ${longOver}` },
+  { value: "long", label: `Over ${longOver}` },
 ] as const;
 
 export type RuntimeRange = (typeof RUNTIME_RANGES)[number]["value"];
@@ -47,24 +52,36 @@ export type FilmResults = {
   total: number;
 };
 
-/** Search, filter, sort, and page a list of films. */
+/**
+ * Search, filter, sort, and page a list of films.
+ *
+ * Search forgives typos, missing accents and punctuation (see lib/films/match.ts), and the
+ * best matches come first: with a search, films are ordered by how well they match, and the
+ * chosen sort only orders films that match equally well. The query always carries a sort
+ * (the default is "everyone"), so there is no telling a chosen sort from the default one,
+ * and a search for "alien" should open with "Alien" under any of them.
+ */
 export function queryFilms(all: Film[], query: FilmQuery): FilmResults {
-  const search = query.q.toLowerCase();
+  // Without a search every film is in the same tier, so only the sort decides the order.
+  const tierOf = query.q === "" ? () => 0 : filmMatcher(query.q);
 
-  const matching = all.filter((film) => {
-    if (query.genre && film.genre !== query.genre) return false;
+  const matching: { film: Film; tier: number }[] = [];
+  for (const film of all) {
+    if (query.genre && film.genre !== query.genre) continue;
     // A film without details has no country or language, so it only shows when those filters are off.
-    if (query.country && !film.details?.countries.includes(query.country)) return false;
-    if (query.language && film.details?.language !== query.language) return false;
-    if (query.runtime && runtimeRangeOf(film.runtime) !== query.runtime) return false;
-    return `${film.title} ${film.director}`.toLowerCase().includes(search);
-  });
+    if (query.country && !film.details?.countries.includes(query.country)) continue;
+    if (query.language && film.details?.language !== query.language) continue;
+    if (query.runtime && runtimeRangeOf(film.runtime) !== query.runtime) continue;
+    const tier = tierOf(film);
+    if (tier !== null) matching.push({ film, tier });
+  }
 
-  const sorted = [...matching].sort((a, b) => {
+  const bySort = (a: Film, b: Film) => {
     if (query.sort === "newest") return b.year - a.year;
     if (query.sort === "title") return a.title.localeCompare(b.title);
     return b.everyoneScore - a.everyoneScore;
-  });
+  };
+  const sorted = matching.sort((a, b) => a.tier - b.tier || bySort(a.film, b.film)).map((match) => match.film);
 
   // "Show more" raises the page number, and each page adds to what is already shown.
   return { films: sorted.slice(0, query.page * FILMS_PAGE_SIZE), total: sorted.length };

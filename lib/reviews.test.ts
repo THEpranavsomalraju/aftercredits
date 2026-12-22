@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REVIEW_LONGER_CHARS } from "./config";
-import { canPublish, charsToPublish, isLongerReview, isValidRating } from "./reviews";
+import { canPublish, charsToPublish, isLongerReview, isValidRating, openingWords, SPOILER_NOTICE } from "./reviews";
 
 describe("canPublish", () => {
   it("refuses text under 200 characters", () => {
@@ -49,5 +49,16 @@ describe("isValidRating", () => {
 
   it("refuses everything else", () => {
     for (const v of [0, 0.25, 3.3, 5.5, -1, NaN]) expect(isValidRating(v)).toBe(false);
+  });
+});
+
+describe("openingWords", () => {
+  it("is the review's own words when it gives nothing away", () => {
+    expect(openingWords({ text: "The pink light fades." })).toBe("The pink light fades.");
+    expect(openingWords({ text: "The pink light fades.", spoilers: false })).toBe("The pink light fades.");
+  });
+
+  it("is the short line, and none of the review, when it gives away the plot", () => {
+    expect(openingWords({ text: "She was the guest all along.", spoilers: true })).toBe(SPOILER_NOTICE);
   });
 });

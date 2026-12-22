@@ -18,3 +18,9 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Say which aspect ratio is which when a film has several (IMAX scenes, a flashback), from Wikidata's "applies to part" notes
 - Each crew name on a film page links to that person's other films (TMDB person movie credits, filtered by job)
 - Filter the Films page by country, language and runtime, once #89 adds that data
+- Mood and pace votes on each film, shown as percentages. What readers most often praise in book trackers. Needs saved votes
+- Community content notes on a film. Needs saved votes
+- A yearly top-ten ballot with a comment per person, printed in full like a critics' poll
+- Scores from other sites and canon-list ranks on the film page. The most-installed extension for other film sites adds this, but the data is not freely licensed
+- Follow a director or cinematographer and hear when they have a new film
+- Import screens (#29) wait on the import job (#28)

@@ -23,6 +23,8 @@ const draftSchema = z.object({
   // The same goes for these two: an older draft reads as a finished film that is not private.
   didNotFinish: z.boolean().default(false),
   onlyMe: z.boolean().default(false),
+  // And for this one: an older draft reads as a review that gives nothing away.
+  spoilers: z.boolean().default(false),
 });
 
 export type LogDraft = {
@@ -36,6 +38,8 @@ export type LogDraft = {
   didNotFinish: boolean;
   /** The whole log is kept to them. */
   onlyMe: boolean;
+  /** What they wrote gives away the plot. */
+  spoilers: boolean;
 };
 
 /** The saved draft, or null when there is none or it cannot be read. */

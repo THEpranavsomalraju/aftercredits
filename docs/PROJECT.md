@@ -65,7 +65,7 @@ Do not reopen these without asking Pranav.
 | Votes on reviews | "Helpful," not "Like" |
 | Front page | Led by films that people you follow love. Do not center it on films where scores differ |
 | Return hooks | No streaks and no forced weekly events. People come back when they watch a film |
-| Money | Later. A paid tier for extras, possibly light ads. Logging, scores, and forums stay free |
+| Money | Later. A paid tier for extras. No third-party ads, ever. Logging, scores, and forums stay free |
 
 ### Rejected ideas
 
@@ -148,6 +148,7 @@ Match `design/demo.html` for layout and motion.
 1. Search and pick a film
 2. Rate it, with an optional review. Prompt: "What was the film going for? Did it get there? Name a scene that shows it."
    Two optional details sit behind "Add details": how you watched it (in a cinema, on 35mm, on 70mm, at home, on disc) and which cut (theatrical, director's cut, extended, restoration). "Your log" shows them under the film's credit.
+   Once something is written, a third choice appears: "This review gives away the plot." A review marked this way is published and counted like any other, but everywhere reviews appear its words stay covered behind a short line and a "Show review" button until the reader asks.
    Two choices sit there too. "Did not finish" makes the rating optional and keeps the log out of both scores. "Only you can see this" keeps the whole log private: the film, the date, the rating and the note.
 3. Live counter: how many characters until the review can be published
 4. Reveal: the user's rating next to both scores, with the dot sliding into place
@@ -450,5 +451,5 @@ On Reddit, read each community's promotion rules and ask the moderators before p
 | People stay on Letterboxd | Make import and logging fast, and add export so they can use both |
 | Joke reviews return as long filler | Helpful votes first, then the AI check in version two |
 | Abuse in reviews or forums | Report, block, and removal exist before the beta |
-| Film data costs money after launch | Confirm the TMDB license before ads or a paid tier |
+| Film data costs money after launch | Confirm the TMDB license before a paid tier. Its free use is non-commercial only |
 | Four people, too much scope | Version one only. New ideas go in `docs/LATER.md` |

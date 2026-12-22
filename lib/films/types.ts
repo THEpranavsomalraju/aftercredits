@@ -68,6 +68,8 @@ export type Review = {
   author: string;
   rating: number;
   text: string;
+  /** True when the writer said the review gives away the plot. It stays covered until a reader asks to see it. */
+  spoilers?: boolean;
   /** How many people marked the review as helpful. */
   helpfulCount: number;
 };
