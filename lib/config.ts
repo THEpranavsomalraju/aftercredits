@@ -27,6 +27,13 @@ export const RATING_STEP = 0.5;
  */
 export const EVERYONE_MIN_RATINGS = 3;
 
+/**
+ * The cookie that remembers "Hide scores until I ask", and how long the browser keeps it, in seconds.
+ * A cookie for now. Saved settings (#58) will replace it.
+ */
+export const HIDE_SCORES_COOKIE = "hide-scores";
+export const HIDE_SCORES_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+
 /** Fallback accent when a poster has no usable color. */
 export const DEFAULT_ACCENT = "#f78fb3";
 

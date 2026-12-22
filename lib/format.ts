@@ -21,3 +21,26 @@ const monthAndYear = new Intl.DateTimeFormat("en-US", { month: "long", year: "nu
 export function formatMonth(month: string): string {
   return monthAndYear.format(new Date(`${month}-01T00:00:00Z`));
 }
+
+/**
+ * A runtime in hours and minutes: 164 becomes "2h 44m", 44 becomes "44m", and 120 becomes "2h".
+ * A runtime of 0 means we do not know it, and gives "" so nothing is shown.
+ */
+export function formatRuntime(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const parts = [];
+  if (hours > 0) parts.push(`${hours}h`);
+  if (rest > 0) parts.push(`${rest}m`);
+  return parts.join(" ");
+}
+
+/** The same runtime in full words, for screen readers: 164 becomes "2 hours 44 minutes". */
+export function runtimeInWords(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const parts = [];
+  if (hours > 0) parts.push(hours === 1 ? "1 hour" : `${hours} hours`);
+  if (rest > 0) parts.push(rest === 1 ? "1 minute" : `${rest} minutes`);
+  return parts.join(" ");
+}

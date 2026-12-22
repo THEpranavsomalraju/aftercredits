@@ -7,6 +7,7 @@ import {
   SEARCH_MAX_CHARS,
 } from "@/lib/config";
 import { filmMatcher } from "./match";
+import { formatRuntime } from "@/lib/format";
 import type { Film } from "./types";
 
 export const SORTS = [
@@ -16,10 +17,13 @@ export const SORTS = [
 ] as const;
 
 /** The three runtime ranges a person can filter by: short, feature length, and long. */
+const shortUnder = formatRuntime(RUNTIME_SHORT_UNDER_MINUTES);
+const longOver = formatRuntime(RUNTIME_LONG_OVER_MINUTES);
+
 export const RUNTIME_RANGES = [
-  { value: "short", label: `Under ${RUNTIME_SHORT_UNDER_MINUTES} min` },
-  { value: "feature", label: `${RUNTIME_SHORT_UNDER_MINUTES} to ${RUNTIME_LONG_OVER_MINUTES} min` },
-  { value: "long", label: `Over ${RUNTIME_LONG_OVER_MINUTES} min` },
+  { value: "short", label: `Under ${shortUnder}` },
+  { value: "feature", label: `${shortUnder} to ${longOver}` },
+  { value: "long", label: `Over ${longOver}` },
 ] as const;
 
 export type RuntimeRange = (typeof RUNTIME_RANGES)[number]["value"];
