@@ -49,3 +49,6 @@ export const HOME_REVIEWS_PER_PERSON = 2;
 
 /** Discussion threads are version two. Everything about them stays hidden while this is false. */
 export const DISCUSSION_ENABLED = false;
+
+/** How many films the "More like this" row on a film page holds. */
+export const MORE_LIKE_THIS_COUNT = 3;

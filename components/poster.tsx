@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
+import { ViewTransition } from "react";
 
 type PosterProps = {
   title: string;
@@ -15,6 +16,12 @@ type PosterProps = {
   sizes?: string;
   /** Set this when something around the poster already names the film, so it is not read out twice. */
   decorative?: boolean;
+  /**
+   * Give the same name to this film's poster on two pages, and the poster moves
+   * and grows from one into the other when the person goes between them.
+   * A name can be used once per page.
+   */
+  transitionName?: string;
 };
 
 // The ::after layer draws a faint light edge on top of the picture, so a dark
@@ -24,7 +31,17 @@ const frame =
   "after:pointer-events-none after:absolute after:inset-0 after:rounded-poster after:inset-ring after:inset-ring-ink/10";
 
 /** A film poster in the 2:3 shape. Its width comes from whatever it is placed in. */
-export function Poster({ title, year, src, color, href, sizes = "200px", decorative = false }: PosterProps) {
+export function Poster({ title, year, src, color, href, sizes = "200px", decorative = false, transitionName }: PosterProps) {
+  const poster = posterElement({ title, year, src, color, href, sizes, decorative });
+  if (!transitionName) return poster;
+  return (
+    <ViewTransition name={transitionName} share="poster-grow" default="none">
+      {poster}
+    </ViewTransition>
+  );
+}
+
+function posterElement({ title, year, src, color, href, sizes, decorative }: PosterProps) {
   const label = year ? `${title} (${year})` : title;
 
   const picture = src ? (

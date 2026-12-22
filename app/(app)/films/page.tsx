@@ -94,9 +94,11 @@ function FilmCard({ film }: { film: Film }) {
         <Poster
           title={film.title}
           year={film.year}
+          src={film.poster}
           color={film.accent}
           href={`/films/${film.id}` as Route}
           sizes="(min-width: 640px) 180px, 45vw"
+          transitionName={`poster-${film.id}`}
         />
       </Lean>
       {/* The Your taste score will sit at the start of this line, before the Everyone score. */}
