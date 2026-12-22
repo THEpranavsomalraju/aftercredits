@@ -65,7 +65,7 @@ Do not reopen these without asking Pranav.
 | Votes on reviews | "Helpful," not "Like" |
 | Front page | Led by films that people you follow love. Do not center it on films where scores differ |
 | Return hooks | No streaks and no forced weekly events. People come back when they watch a film |
-| Money | Later. A paid tier for extras, possibly light ads. Logging, scores, and forums stay free |
+| Money | Later. A paid tier for extras. No third-party ads, ever. Logging, scores, and forums stay free |
 
 ### Rejected ideas
 
@@ -450,5 +450,5 @@ On Reddit, read each community's promotion rules and ask the moderators before p
 | People stay on Letterboxd | Make import and logging fast, and add export so they can use both |
 | Joke reviews return as long filler | Helpful votes first, then the AI check in version two |
 | Abuse in reviews or forums | Report, block, and removal exist before the beta |
-| Film data costs money after launch | Confirm the TMDB license before ads or a paid tier |
+| Film data costs money after launch | Confirm the TMDB license before a paid tier. Its free use is non-commercial only |
 | Four people, too much scope | Version one only. New ideas go in `docs/LATER.md` |
