@@ -102,9 +102,10 @@ function LogRow({ log, film }: LogEntry) {
         {details && <p className="text-sm text-soft">{details}</p>}
       </div>
       <p className="max-sm:col-start-2 max-sm:row-start-2">
-        <Stars rating={log.rating} />
+        {/* Only a film they did not finish can be without a rating. */}
+        {log.rating === undefined ? <span className="text-sm text-soft">Did not finish</span> : <Stars rating={log.rating} />}
       </p>
-      <p className="text-sm text-soft max-sm:col-start-3 max-sm:row-start-2 max-sm:text-right">{logStatus(log.text)}</p>
+      <p className="text-sm text-soft max-sm:col-start-3 max-sm:row-start-2 max-sm:text-right">{logStatus(log)}</p>
       <time
         dateTime={log.watchedOn}
         className="text-right text-sm whitespace-nowrap text-soft tabular-nums max-sm:col-start-3 max-sm:row-start-1"
