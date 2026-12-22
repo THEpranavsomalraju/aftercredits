@@ -376,3 +376,13 @@ describe("the demo log", () => {
     expect(story?.topFilms[0].id).toBe("orbit");
   });
 });
+
+describe("private logs on the card", () => {
+  it("counts a private log but keeps its poster off the card", () => {
+    const films = ["a", "b", "c", "d"].map((id) => ({ id, title: id, director: "x", year: 2000, runtime: 100, genre: "Drama", synopsis: "", accent: "#888888", everyoneScore: 3, ratingCount: 10 }));
+    const logs = films.map((film, index) => ({ id: `l${index}`, filmId: film.id, rating: 5, text: "", watchedOn: `2025-01-0${index + 1}`, onlyMe: film.id === "a" }));
+    const story = buildTasteStory(logs as never, films as never);
+    expect(story?.filmCount).toBe(4);
+    expect(story?.topFilms.map((film) => film.title)).not.toContain("a");
+  });
+});

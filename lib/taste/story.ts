@@ -140,7 +140,8 @@ type Viewing = { log: Log; film: Film };
  * finished fewer than TASTE_STORY_MIN_FILMS films: there is no story yet.
  *
  * Films they did not finish are left out of every number except their own count.
- * Logs kept private still count, because the story is the person's own.
+ * Logs kept private still count in the numbers, because the story is the person's own,
+ * but their posters are left off the card.
  */
 export function buildTasteStory(logs: Log[], films: Film[], name: string | null = null): TasteStory | null {
   const viewings = finishedViewings(logs, films);
@@ -167,7 +168,8 @@ export function buildTasteStory(logs: Log[], films: Film[], name: string | null 
     didNotFinishCount: unfinishedIds.size,
     style,
     topGenre,
-    topFilms: bestFirst(watched).slice(0, TASTE_CARD_POSTERS).map(storyFilm),
+    // The card is made to be shared, so a film from a private log never shows on it as a poster.
+    topFilms: bestFirst(watched.filter((viewing) => !viewing.log.onlyMe)).slice(0, TASTE_CARD_POSTERS).map(storyFilm),
   };
 }
 
