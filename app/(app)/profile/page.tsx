@@ -2,6 +2,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { Button } from "@/components/button";
+import { DownloadData } from "@/components/download-data";
 import { ListsSection } from "@/components/lists-section";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { LogFilmButton } from "@/components/log-film";
@@ -9,6 +10,7 @@ import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
 import { WantToWatchSection } from "@/components/want-to-watch-section";
 import { PlayMyTaste } from "@/components/taste-story";
+import { getMyLogsToExport } from "@/lib/export/source";
 import { formatCount, formatDay, formatMonth } from "@/lib/format";
 import { logStatus, watchDetailsLine } from "@/lib/logs/log";
 import type { LogEntry } from "@/lib/profile/months";
@@ -29,6 +31,26 @@ export default function ProfilePage() {
       <section className="mt-14 max-w-[760px]">
         <h2 className="text-xl leading-tight font-semibold">Scores</h2>
         <HideScoresSwitch />
+      </section>
+
+      <section aria-labelledby="your-data" className="mt-14 max-w-[760px]">
+        <h2 id="your-data" className="text-xl leading-tight font-semibold">
+          Your data
+        </h2>
+        <p className="mt-2 max-w-[52ch] text-soft">
+          Everything you have put in, as one zip of files other tools can read: your log and reviews, Want to watch,
+          and your lists. Private logs are in it too, because it is yours.
+        </p>
+        {/* The button waits for the logs, so a press always gets all of them. */}
+        <Suspense
+          fallback={
+            <Button variant="quiet" disabled className="mt-4">
+              Download everything
+            </Button>
+          }
+        >
+          <DownloadMyData />
+        </Suspense>
       </section>
 
       <form action="/auth/sign-out" method="post" className="mt-14">
@@ -81,6 +103,10 @@ async function ProfileBody() {
       </section>
     </>
   );
+}
+
+async function DownloadMyData() {
+  return <DownloadData logs={await getMyLogsToExport()} />;
 }
 
 /** "1 film" or "412 films". */

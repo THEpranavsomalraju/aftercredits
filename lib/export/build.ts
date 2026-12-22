@@ -1,0 +1,284 @@
+import {
+  APP_NAME,
+  EXPORT_FILE_TITLE_MAX_CHARS,
+  EXPORT_FORMAT_VERSION,
+  EXPORT_JSON_NAME,
+  RATING_MAX,
+  RATING_MIN,
+  type FilmCut,
+  type HowWatched,
+} from "@/lib/config";
+import type { Film, Log } from "@/lib/films/types";
+import type { FilmList } from "@/lib/lists/model";
+import { watchDetailsLine } from "@/lib/logs/log";
+import type { SavedFilm } from "@/lib/saved/model";
+import { toCsv } from "./csv";
+
+// Builds the files in "Download everything". Every function here is a plain function
+// of what it is given: nothing reads the clock, the browser or the network.
+
+/** One log with the film's details beside it, so a file can be written without looking anything up. */
+export type ExportLog = {
+  id: string;
+  filmId: string;
+  /** "" when we no longer have the film. Such a log is kept in the JSON file and left out of logs.csv. */
+  title: string;
+  year?: number;
+  directors: string[];
+  tmdbId?: number;
+  /** The day they watched it, as year-month-day. */
+  watchedOn: string;
+  rating?: number;
+  text: string;
+  howWatched?: HowWatched;
+  cut?: FilmCut;
+  /** The three written details. Who they saw it with is included: the download is the owner's own. */
+  versionNote?: string;
+  where?: string;
+  watchedWith?: string;
+  didNotFinish: boolean;
+  onlyMe: boolean;
+  spoilers: boolean;
+};
+
+/** Everything a person has put in, and the moment they asked for it. */
+export type ExportData = {
+  logs: ExportLog[];
+  wantToWatch: SavedFilm[];
+  lists: FilmList[];
+  /** A full date and time: "2026-12-22T19:30:00.000Z". */
+  exportedAt: string;
+};
+
+/**
+ * A person's logs as the download keeps them, newest first. Every log is kept,
+ * private ones too, because the download is the owner's own.
+ */
+export function toExportLogs(logs: (Log & { spoilers?: boolean })[], films: Film[]): ExportLog[] {
+  return [...logs]
+    .sort((a, b) => b.watchedOn.localeCompare(a.watchedOn))
+    .map((log) => {
+      const film = films.find((one) => one.id === log.filmId);
+      const directors = film?.directors?.map((person) => person.name) ?? (film?.director ? [film.director] : []);
+      return {
+        id: log.id,
+        filmId: log.filmId,
+        title: film?.title ?? "",
+        year: film?.year,
+        directors,
+        tmdbId: film?.tmdbId,
+        watchedOn: log.watchedOn,
+        rating: log.rating,
+        text: log.text,
+        howWatched: log.howWatched,
+        cut: log.cut,
+        versionNote: log.versionNote,
+        where: log.where,
+        watchedWith: log.watchedWith,
+        didNotFinish: Boolean(log.didNotFinish),
+        onlyMe: Boolean(log.onlyMe),
+        spoilers: Boolean(log.spoilers) && log.text.trim() !== "",
+      };
+    });
+}
+
+/**
+ * The columns Letterboxd's CSV importer reads, by its own names.
+ * We have no tags, so that column is always empty. It is there so the layout is complete.
+ */
+export const LOGS_CSV_HEADER = [
+  "tmdbID",
+  "Title",
+  "Year",
+  "Directors",
+  "Rating",
+  "WatchedDate",
+  "Rewatch",
+  "Tags",
+  "Review",
+] as const;
+
+/**
+ * The log as CSV, one row per log, newest first as given. A log counts as a
+ * rewatch when the same film has an earlier log. How it was watched, the cut,
+ * and the three choices do not fit this layout: the JSON file has them.
+ */
+export function logsCsv(logs: ExportLog[]): string {
+  const rows = logs
+    .filter((log) => log.title !== "")
+    .map((log) => [
+      log.tmdbId,
+      log.title,
+      log.year,
+      log.directors.join(", "),
+      log.rating,
+      log.watchedOn,
+      logs.some((other) => other.filmId === log.filmId && other.watchedOn < log.watchedOn),
+      "",
+      log.text,
+    ]);
+  return toCsv(LOGS_CSV_HEADER, rows);
+}
+
+const DAY_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A film title as part of a file name: only a to z, 0 to 9 and dashes survive.
+ * "Amélie: Part 2" becomes "amelie-part-2". A title with none of those becomes "film".
+ */
+export function fileSlug(title: string): string {
+  const slug = title
+    .normalize("NFKD")
+    // Drops the accents that the line above split from their letters.
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, EXPORT_FILE_TITLE_MAX_CHARS)
+    .replace(/^-+|-+$/g, "");
+  return slug === "" ? "film" : slug;
+}
+
+/**
+ * One plain-text file for every log with something written, long or short:
+ * "reviews/2025-12-19-orbit.txt". A few lines about the log come first, then
+ * a blank line, then the words exactly as written.
+ */
+export function reviewFiles(logs: ExportLog[]): Record<string, string> {
+  const files: Record<string, string> = {};
+
+  for (const log of logs) {
+    if (log.text.trim() === "") continue;
+
+    const day = DAY_SHAPE.test(log.watchedOn) ? log.watchedOn : "undated";
+    const name = `reviews/${day}-${fileSlug(log.title)}`;
+    // Two logs of one film on one day get "-2", "-3" and so on.
+    let path = `${name}.txt`;
+    for (let copy = 2; path in files; copy++) path = `${name}-${copy}.txt`;
+
+    const about = [
+      log.year === undefined ? log.title : `${log.title} (${log.year})`,
+      log.directors.length > 0 ? `Directed by ${log.directors.join(", ")}` : "",
+      `Watched ${log.watchedOn}`,
+      log.rating === undefined ? "" : `Rating: ${log.rating} out of ${RATING_MAX}`,
+      watchDetailsLine(log),
+      log.didNotFinish ? "Did not finish" : "",
+      log.onlyMe ? "Only you can see this" : "",
+      log.spoilers ? "Gives away the plot" : "",
+    ];
+    files[path] = `${about.filter(Boolean).join("\n")}\n\n${log.text}\n`;
+  }
+  return files;
+}
+
+export const WANT_TO_WATCH_CSV_HEADER = ["tmdbID", "Title", "Year", "ReleaseDate", "RuntimeMinutes", "SavedAt"] as const;
+
+/** "Want to watch" as CSV, one row per film, in the order given. */
+export function wantToWatchCsv(films: SavedFilm[]): string {
+  return toCsv(
+    WANT_TO_WATCH_CSV_HEADER,
+    films.map((film) => [film.tmdbId, film.title, film.year, film.releaseDate, film.runtime, film.savedAt]),
+  );
+}
+
+export const LISTS_CSV_HEADER = [
+  "List",
+  "ListDescription",
+  "Ranked",
+  "Position",
+  "tmdbID",
+  "Title",
+  "Year",
+  "Note",
+  "AddedAt",
+] as const;
+
+/**
+ * The person's own lists as CSV: one row per film per list, in the list's order.
+ * Position counts from 1. A list with no films has no rows here. The JSON file still has it.
+ */
+export function listsCsv(lists: FilmList[]): string {
+  const rows = lists.flatMap((list) =>
+    list.entries.map((entry, index) => [
+      list.name,
+      list.description,
+      list.ranked,
+      index + 1,
+      entry.film.tmdbId,
+      entry.film.title,
+      entry.film.year,
+      entry.note,
+      entry.addedAt,
+    ]),
+  );
+  return toCsv(LISTS_CSV_HEADER, rows);
+}
+
+/** Everything in one JSON file, including what the CSV files cannot hold. */
+export function exportJson(data: ExportData): string {
+  const everything = {
+    app: APP_NAME,
+    formatVersion: EXPORT_FORMAT_VERSION,
+    exportedAt: data.exportedAt,
+    logs: data.logs,
+    wantToWatch: data.wantToWatch,
+    lists: data.lists,
+  };
+  return `${JSON.stringify(everything, null, 2)}\n`;
+}
+
+/** The short note that says what each file is. */
+export function readmeText(exportedAt: string): string {
+  return `${APP_NAME}: your data
+Downloaded ${exportedAt}
+
+This folder holds everything you have put into ${APP_NAME}.
+
+logs.csv
+  Every film you logged, one row each, newest first. The columns are the ones
+  Letterboxd's CSV importer reads: tmdbID, Title, Year, Directors, Rating
+  (${RATING_MIN} to ${RATING_MAX}), WatchedDate (year-month-day), Rewatch, Tags and Review.
+  A film counts as a rewatch when you logged it before. Tags is always empty.
+
+reviews/
+  One plain text file for each log you wrote something on, long or short.
+  The first lines say which film, when, and your rating. Your words follow.
+
+want-to-watch.csv
+  The films you saved to watch later.
+
+lists.csv
+  Your own lists, one row per film per list, with its position and your note.
+
+${EXPORT_JSON_NAME}
+  Everything above in one file, plus what the CSV files cannot hold: how you
+  watched a film, which cut, did not finish, only you can see this, and gives
+  away the plot.
+
+Things to know
+
+- Logs you marked "Only you can see this" and your private notes are in these
+  files, because this download is yours. Take them out of logs.csv before you
+  hand it to another site, or they may be shown there.
+- Want to watch and your lists are read from the browser you downloaded this in.
+  For now that is the only place they are kept.
+- In the CSV files, text that starts with =, +, - or @ has a single quote put in
+  front, so a spreadsheet shows it and does not run it as a formula.
+  ${EXPORT_JSON_NAME} and the review files have your words exactly as written.
+`;
+}
+
+/**
+ * Every file in the download, as its path inside the zip and its text.
+ * No path uses anything a person typed: a review file is named by its day and
+ * the film's title cut down to plain letters, digits and dashes.
+ */
+export function buildExportFiles(data: ExportData): Record<string, string> {
+  return {
+    "README.txt": readmeText(data.exportedAt),
+    "logs.csv": logsCsv(data.logs),
+    "want-to-watch.csv": wantToWatchCsv(data.wantToWatch),
+    "lists.csv": listsCsv(data.lists),
+    [EXPORT_JSON_NAME]: exportJson(data),
+    ...reviewFiles(data.logs),
+  };
+}
