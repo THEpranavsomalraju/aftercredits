@@ -157,6 +157,20 @@ export const ACCENT_MIN_SATURATION = 0.45;
 /** The most films a crew member's screen shows for one role. The newest are kept. */
 export const CREW_FILMS_SHOWN = 60;
 
+/** The most films a crew member's screen shows as not released yet, for one role. The soonest are kept. */
+export const CREW_UPCOMING_SHOWN = 12;
+
+/** The most films a person can keep under "Want to watch". It keeps the browser's storage small. */
+export const SAVED_FILMS_MAX = 500;
+
+/** The longest film title kept with a saved film. Real titles are far shorter. */
+export const SAVED_TITLE_MAX_CHARS = 300;
+
+/**
+ * "Pick one for tonight" asks how much time there is. The short choice reuses RUNTIME_SHORT_UNDER_MINUTES.
+ * The middle choice takes films up to this many minutes. Keep it a whole number of hours, because the label says hours.
+ */
+export const TONIGHT_UP_TO_MINUTES = 120;
 /** A person needs this many finished films before their taste story can play. */
 export const TASTE_STORY_MIN_FILMS = 3;
 

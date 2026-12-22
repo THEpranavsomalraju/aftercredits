@@ -6,6 +6,7 @@ import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
+import { WantToWatchSection } from "@/components/want-to-watch-section";
 import { PlayMyTaste } from "@/components/taste-story";
 import { formatCount, formatDay, formatMonth } from "@/lib/format";
 import { logStatus, watchDetailsLine } from "@/lib/logs/log";
@@ -47,6 +48,8 @@ async function ProfileBody() {
         {plural(profile.filmCount, "film")} logged, {formatCount(profile.followingCount)}&nbsp;following
       </p>
       <PlayMyTaste story={await getMyTasteStory()} />
+
+      <WantToWatchSection />
 
       <section className="mt-10 max-w-[760px]">
         <h2 className="text-xl leading-tight font-semibold">Your log</h2>

@@ -17,6 +17,7 @@ import { findFilmsToLog, saveLog, type SaveLogResult } from "@/lib/logs/actions"
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
 import { chosenDetailsLine, marksSpoilers, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
 import { starFillPercent } from "@/lib/ratings";
+import { forgetSavedFilm } from "@/lib/saved/store";
 
 // How long to wait after the last keystroke before searching, in milliseconds.
 const TYPING_PAUSE = 250;
@@ -135,6 +136,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
       });
       if (!result.ok) return setProblem(result.message);
       clearDraft();
+      forgetSavedFilm(film.id);
       setSaved(result);
     });
   }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CREW_FILMS_SHOWN } from "@/lib/config";
-import { fetchTmdbPerson, filmsInRole, toTmdbPerson } from "./person";
+import { fetchTmdbPerson, filmsInRole, toTmdbPerson, upcomingInRole } from "./person";
 
 const today = "2020-06-15";
 
@@ -72,7 +72,36 @@ describe("filmsInRole", () => {
   });
 });
 
+describe("upcomingInRole", () => {
+  it("keeps the films that are not out yet, soonest first, with the undated ones last", () => {
+    const credits = [
+      credit(1, "Director", "2020-06-15"),
+      credit(2, "Director", ""),
+      credit(3, "Director", "2022-03-01"),
+      credit(4, "Director", "2020-06-16"),
+      credit(5, "Editor", "2021-01-01"),
+    ];
+    expect(upcomingInRole(credits, "director", today)).toEqual([
+      { tmdbId: 4, title: "Film 4", releaseDate: "2020-06-16", posterPath: "/poster-4.jpg" },
+      { tmdbId: 3, title: "Film 3", releaseDate: "2022-03-01", posterPath: "/poster-3.jpg" },
+      { tmdbId: 2, title: "Film 2", releaseDate: null, posterPath: "/poster-2.jpg" },
+    ]);
+  });
+
+  it("lists a film once when the person has two of the role's jobs on it", () => {
+    const credits = [credit(1, "Screenplay", "2030-01-01"), credit(1, "Story", "2030-01-01")];
+    expect(idsOf(upcomingInRole(credits, "writing", today))).toEqual([1]);
+  });
+});
+
 describe("toTmdbPerson", () => {
+  it("keeps a role's films that are not out yet apart from the count", () => {
+    const crew = [credit(1, "Editor"), credit(2, "Editor", "2030-01-01")];
+    const { editing } = toTmdbPerson({ id: 151, name: "Bo Cutter", movie_credits: { crew } }, today).roles;
+    expect(editing.total).toBe(1);
+    expect(idsOf(editing.upcoming)).toEqual([2]);
+  });
+
   it("sorts the person's films into the five roles", () => {
     const answer = {
       id: 151,
@@ -84,7 +113,7 @@ describe("toTmdbPerson", () => {
     expect(person).toMatchObject({ tmdbId: 151, name: "Ann Lens" });
     expect(idsOf(person.roles.cinematography.films)).toEqual([1]);
     expect(idsOf(person.roles.director.films)).toEqual([2]);
-    expect(person.roles.editing).toEqual({ films: [], total: 0 });
+    expect(person.roles.editing).toEqual({ films: [], total: 0, upcoming: [] });
   });
 
   it("keeps only the newest films up to the cap, and still counts them all", () => {

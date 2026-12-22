@@ -11,6 +11,7 @@ import { Lean } from "@/components/lean";
 import { LogFilmButton } from "@/components/log-film";
 import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
+import { WantToWatchButton } from "@/components/want-to-watch-button";
 import { Runtime } from "@/components/runtime";
 import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import { creditRows, showsWikidata } from "@/lib/films/credits";
@@ -18,6 +19,7 @@ import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { formatCount, formatScore } from "@/lib/format";
 import { toPickedFilm } from "@/lib/logs/log";
+import { filmToSave } from "@/lib/saved/model";
 
 export async function generateMetadata({ params }: PageProps<"/films/[id]">): Promise<Metadata> {
   const film = await getFilm((await params).id);
@@ -74,10 +76,11 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
                 film.director
               )}
             </p>
-            <div className="mt-5">
+            <div className="mt-5 flex flex-wrap gap-3">
               <LogFilmButton film={toPickedFilm(film)} variant="accent">
                 Log this film
               </LogFilmButton>
+              <WantToWatchButton film={filmToSave(film)} />
             </div>
           </div>
         </div>

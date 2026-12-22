@@ -17,6 +17,15 @@ export type CrewFilm = {
   filmId?: string;
 };
 
+/** One film on the crew screen that is not out yet. We have no page for these. */
+export type CrewUpcomingFilm = {
+  tmdbId: number;
+  title: string;
+  /** The day it comes out, as year-month-day. Missing when TMDB has no date yet. */
+  releaseDate?: string;
+  poster?: string;
+};
+
 /** Everything the crew screen shows. */
 export type CrewPage = {
   personId: number;
@@ -29,6 +38,8 @@ export type CrewPage = {
   films: CrewFilm[];
   /** How many films they have in this role, which can be more than the films shown. */
   total: number;
+  /** Their films in this role that are not out yet, soonest first. */
+  upcoming: CrewUpcomingFilm[];
 };
 
 /**
@@ -68,6 +79,12 @@ export function toCrewPage(person: TmdbPerson, asked: CrewRole | undefined, cata
       filmId: catalogue.find((ours) => ours.tmdbId === film.tmdbId)?.id,
     })),
     total: person.roles[role].total,
+    upcoming: person.roles[role].upcoming.map((film) => ({
+      tmdbId: film.tmdbId,
+      title: film.title,
+      releaseDate: film.releaseDate ?? undefined,
+      poster: film.posterPath ? tmdbImageUrl(film.posterPath, TMDB_POSTER_SIZE) : undefined,
+    })),
   };
 }
 

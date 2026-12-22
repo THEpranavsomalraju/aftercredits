@@ -202,3 +202,20 @@ body {
     transform: translateY(8px);
   }
 }
+
+/*
+ * The small round button on a poster (components/poster-corner.tsx). Where a
+ * pointer can hover, it stays hidden until the pointer is over the poster or the
+ * keyboard reaches it. A marked one, the tick on a saved film, always shows.
+ * On touch screens none of this applies, so the button always shows.
+ */
+@media (hover: hover) {
+  .poster-corner:not([data-marked]) {
+    opacity: 0;
+  }
+
+  .poster-spot:hover .poster-corner,
+  .poster-corner:focus-visible {
+    opacity: 1;
+  }
+}

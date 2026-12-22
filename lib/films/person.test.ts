@@ -7,20 +7,25 @@ import type { Film } from "./types";
 // Outside Next.js there is no cache to set a lifetime on.
 vi.mock("next/cache", () => ({ cacheLife: () => {} }));
 
-const noFilms = { films: [], total: 0 };
+const noFilms = { films: [], total: 0, upcoming: [] };
 
 // A made-up person with two films as cinematographer and one as director.
 const person: TmdbPerson = {
   tmdbId: 151,
   name: "Ann Lens",
   roles: {
-    director: { films: [{ tmdbId: 30, title: "Her Own Film", year: 2010, posterPath: null }], total: 1 },
+    director: {
+      films: [{ tmdbId: 30, title: "Her Own Film", year: 2010, posterPath: null }],
+      total: 1,
+      upcoming: [{ tmdbId: 40, title: "Her Next Film", releaseDate: "2031-05-02", posterPath: "/next.jpg" }],
+    },
     cinematography: {
       films: [
         { tmdbId: 20, title: "Newer Film", year: 2017, posterPath: "/newer.jpg" },
         { tmdbId: 10, title: "Older Film", year: 1994, posterPath: "/older.jpg" },
       ],
       total: 2,
+      upcoming: [],
     },
     editing: noFilms,
     music: noFilms,
@@ -54,6 +59,13 @@ describe("toCrewPage", () => {
       { tmdbId: 20, title: "Newer Film", year: 2017, poster: "https://image.tmdb.org/t/p/w500/newer.jpg", filmId: undefined },
       { tmdbId: 10, title: "Older Film", year: 1994, poster: "https://image.tmdb.org/t/p/w500/older.jpg", filmId: "ours" },
     ]);
+  });
+
+  it("lists the films that are not out yet, with the day each one comes out", () => {
+    expect(toCrewPage(person, "director", catalogue)?.upcoming).toEqual([
+      { tmdbId: 40, title: "Her Next Film", releaseDate: "2031-05-02", poster: "https://image.tmdb.org/t/p/w500/next.jpg" },
+    ]);
+    expect(toCrewPage(person, "cinematography", catalogue)?.upcoming).toEqual([]);
   });
 
   it("gives null for a person with no films in any role", () => {
