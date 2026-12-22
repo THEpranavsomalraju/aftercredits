@@ -23,3 +23,8 @@ export const DEFAULT_ACCENT = "#f78fb3";
 
 /** The shortest password a person can sign up with. */
 export const PASSWORD_MIN_CHARS = 8;
+
+/** Letterboxd import limits. They protect the server from huge or hostile files. */
+export const IMPORT_MAX_ZIP_BYTES = 20 * 1024 * 1024;
+export const IMPORT_MAX_UNZIPPED_BYTES = 60 * 1024 * 1024;
+export const IMPORT_MAX_ROWS_PER_FILE = 100_000;
