@@ -147,6 +147,7 @@ Match `design/demo.html` for layout and motion.
 ### Log a film
 1. Search and pick a film
 2. Rate it, with an optional review. Prompt: "What was the film going for? Did it get there? Name a scene that shows it."
+   Two optional details sit behind "Add details": how you watched it (in a cinema, on 35mm, on 70mm, at home, on disc) and which cut (theatrical, director's cut, extended, restoration). "Your log" shows them under the film's credit.
 3. Live counter: how many characters until the review can be published
 4. Reveal: the user's rating next to both scores, with the dot sliding into place
 

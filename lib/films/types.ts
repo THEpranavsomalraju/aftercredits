@@ -1,3 +1,5 @@
+import type { FilmCut, HowWatched } from "@/lib/config";
+
 /** A film as the pages show it. */
 export type Film = {
   id: string;
@@ -69,4 +71,8 @@ export type Log = {
   watchedOn: string;
   /** Empty when they only rated. Shorter than a full review, it is a private note. */
   text: string;
+  /** How they watched it, when they said. One of the HOW_WATCHED ids in lib/config.ts. */
+  howWatched?: HowWatched;
+  /** Which cut they watched, when they said. One of the FILM_CUTS ids in lib/config.ts. */
+  cut?: FilmCut;
 };
