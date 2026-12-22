@@ -1,0 +1,440 @@
+# Aftercredits: project brief and build plan
+
+Aftercredits is a working name. Keep it in one config value so the team can change it later.
+
+This file describes the product. `design/demo.html` shows the look and motion. If they disagree, this file wins on behavior and the demo wins on visuals.
+
+---
+
+## 0. How to read this file
+
+This is the original product brief. Use it for what the app is, how it should behave, and how it should look. It is a guide, and the team changes it as we learn.
+
+What has changed since it was written:
+
+- **The beta is about reviews first.** The first release is logging, rating, and reviews that give reasons. Taste matching and the Your taste score roll out after the beta has users. See `docs/SPRINTS.md`.
+- **The Letterboxd import stays in the beta**, because imported ratings are the data that matching needs later.
+- **The numbers in section 5 are not final.** The Everyone score needs 3 reviewed ratings during the beta (the brief says 10). Matching thresholds get set from real beta data.
+- **The taste story starts with four slides** built from a person's own films. The hottest take and closest match slides come with matching.
+- **Tickets, owners, and dates** live in GitHub issues and `docs/SPRINTS.md`, and the old lists were removed from this file.
+
+Rules that still hold:
+
+- Do not add features that are not in this file. Put ideas in `docs/LATER.md`.
+- Never commit secrets. Use `.env.local` and keep `.env.example` current.
+- Do not scrape Letterboxd. All Letterboxd data comes from a file the user uploads.
+- The demo's invented films, people, and scores are seed data only. Never ship them as real content.
+- Items marked **Verify** came from memory. Check them against current docs before relying on them.
+
+---
+
+## 1. The product
+
+A place to log, rate, and review films, for people who care about film and are tired of joke reviews and skewed ratings.
+
+**Pitch:** Two scores for every film. What everyone thinks, and what people like you think.
+
+**Who it is for:** people who log most of what they watch and want better conversation about film.
+
+**Platform:** a website, designed for phones first. A native iOS app comes later if people keep using the site. Android follows iOS.
+
+**Access:** invite-only at launch.
+
+### What makes it different
+
+1. **Two scores.** "Everyone" and "Your taste" sit side by side on every film.
+2. **Real reviews.** A review needs at least 200 characters to be published. Ratings without a published review do not count toward the Everyone score.
+3. **Taste matching.** Users import their Letterboxd history, and the site finds people who rate like them.
+
+---
+
+## 2. Decisions already made
+
+Do not reopen these without asking Pranav.
+
+| Topic | Decision |
+|---|---|
+| Rating scale | 0.5 to 5 stars in half steps, so Letterboxd ratings carry over exactly |
+| Review minimum | 200 characters. Shorter text saves as a private note |
+| Rating speed | Logging a rating takes seconds. The review is optional and can come later |
+| Scores while browsing | Always visible |
+| Scores while rating | Hidden in the rating window, then revealed after saving |
+| Social model | Follow people. No small matched group chats |
+| Film discussion | Separate from reviews. Casual posts and jokes go there and never affect scores |
+| Taste forums | Created by the app when a taste group is big enough. Users are invited, never added automatically |
+| Votes on reviews | "Helpful," not "Like" |
+| Front page | Led by films that people you follow love. Do not center it on films where scores differ |
+| Return hooks | No streaks and no forced weekly events. People come back when they watch a film |
+| Money | Later. A paid tier for extras, possibly light ads. Logging, scores, and forums stay free |
+
+### Rejected ideas
+
+Approved or verified raters, weekly matches, small group chats, swiping through groups, and always-on live chatrooms.
+
+### Open questions for Pranav
+
+| Question | Default until he decides |
+|---|---|
+| Final name | Aftercredits |
+| Must new users send 1 or 2 invites to get in? | No. Show the taste card first, then offer 2 invites that can be skipped |
+| Are imported Letterboxd reviews published? | No. Import them as private, then let the user publish any that meet the 200 character minimum |
+| Do imported ratings feed the Your taste score? | Yes. They feed matching and Your taste, never the Everyone score |
+
+---
+
+## 3. Scope
+
+### Version one
+
+A person can:
+
+1. Join with an invite code
+2. Upload a Letterboxd export
+3. See, play, and share a taste card
+4. See people with similar taste and follow them
+5. Search for a film, log it, rate it, and write a review
+6. See both scores on a film page
+7. See a front page built from people they follow
+8. Report content, block a person, and delete their account
+
+### Version two
+
+- Discussion tab on each film page
+- Taste forums
+- Notifications: a reply to you, or a person you follow reviewing a film you have seen
+- AI check on reviews: does the review give a reason tied to the film? It never judges the opinion
+- Export of diary data in Letterboxd's import format
+
+The demo shows the Discussion tab. Build the tab layout in version one, but hide Discussion behind a feature flag.
+
+### Later
+
+- iOS app in Swift and SwiftUI, on the same API
+- 30-second video reviews, visible to friends only, attached to a written review and never replacing one
+- Android app in Kotlin
+- Paid tier with deeper stats and a yearly recap
+
+---
+
+## 4. Screens
+
+Match `design/demo.html` for layout and motion.
+
+### Join
+- Fields: invite code, sign-in, Letterboxd export (`.zip`)
+- Heading: "Bring your films with you"
+- The user can skip the import and rate 10 films by hand
+- After import: show the count, play the taste story, then offer "Find people"
+
+### Home
+1. Poster carousel, "Loved by people you follow." Films rated 4 or higher by people the user follows, ranked by number of those people, then by Helpful votes. The page color follows the centered film. With no follows, show "Loved this week."
+2. "Friends just watched"
+3. "Because you loved [film]"
+4. "Being talked about" (version two)
+5. Reviews from people the user follows, cut to four lines with a link to the full review
+
+### Films
+- Poster grid with both scores under each poster
+- Search by title or director. Sort by Your taste, Everyone, Most debated, Newest. Filter by genre
+
+### Film page
+- Backdrop, poster, title, year, director, "I watched this" button
+- Synopsis, genre, runtime, both scores with counts, and the score line
+- Rating chart for each score
+- Reviews sorted by taste match, then by Helpful votes. The user's own review sits on top
+- "More like this"
+
+### Log a film
+1. Search and pick a film
+2. Rate it, with an optional review. Prompt: "What was the film going for? Did it get there? Name a scene that shows it."
+3. Live counter: how many characters until the review can be published
+4. Reveal: the user's rating next to both scores, with the dot sliding into place
+
+### People
+- Match percent, a short reason, five films in common, Follow button
+
+### Profile
+- Counts, shelf, taste card, diary with month and day, "Play my taste," "Copy compare link"
+
+### Taste story
+Six full-screen slides, tap to move, hold to pause, arrow keys on desktop:
+films watched, viewing style, top genre, hottest take, closest match, final card.
+
+The hottest take is the film where the user's rating is furthest from the Everyone score.
+
+### Compare link
+A public page showing how two people's tastes line up. The visitor imports or signs in with an invite to see their own result. Show only what the sender chose to share.
+
+### States every screen needs
+Loading, empty, error, and signed out. An empty screen says what to do next.
+
+---
+
+## 5. Rules for scores and matching
+
+Keep every number below in one config file. They are starting guesses to tune with real data.
+
+### Everyone score
+- Average of ratings that have a published review of 200 characters or more
+- One rating per person per film. An edit replaces the old one
+- Imported ratings are excluded until the person publishes a review
+- Show a score only when at least 10 ratings count. Below that, show "Not enough reviews yet"
+
+### Taste similarity between two people
+
+1. Find films both people rated. Require at least 10.
+2. Center each person's ratings: subtract their own average rating. This handles people who rate everything high or low.
+3. Compute the Pearson correlation `r` on those centered ratings.
+4. Shrink it when there is little overlap: `similarity = r * n / (n + 20)`, where `n` is the number of shared films.
+5. A close match has similarity of 0.5 or higher.
+6. Display: `match percent = round(similarity * 100)`. Hide negative values.
+
+Example: two people share 30 films with `r = 0.8`. Similarity is `0.8 * 30 / 50 = 0.48`. The same `r` with 180 shared films gives `0.8 * 180 / 200 = 0.72`.
+
+This formula rarely gives numbers as high as the 94% in the demo. Decide on a display curve after testing with real exports.
+
+### Your taste score
+- `sum(similarity * rating) / sum(similarity)` across the user's close matches who rated the film
+- Requires at least 5 close matches. Below that, show "Not enough people with your taste yet"
+- Imported ratings count here
+
+### When to compute
+- Recompute a user's matches after an import and in a nightly job
+- Store the top 200 matches per user
+- Read scores from stored results. Never compute them during a page load
+
+### Test this before building on it
+The MovieLens experiment ticket checks whether the idea works on MovieLens, a public ratings dataset. Hide 20% of ratings, predict them with the film average and with the taste score, and compare the average error.
+
+- Taste score error at least 5% lower: go ahead
+- Less than 5% lower: stop and tell Pranav, because the main feature needs a rethink
+
+**Verify** the MovieLens license before any use beyond research.
+
+---
+
+## 6. Data
+
+### Letterboxd import
+
+**Verify** the format against a real export before writing the parser. Expected contents of the zip:
+
+| File | Expected columns |
+|---|---|
+| `ratings.csv` | Date, Name, Year, Letterboxd URI, Rating |
+| `watched.csv` | Date, Name, Year, Letterboxd URI |
+| `diary.csv` | Date, Name, Year, Letterboxd URI, Rating, Rewatch, Tags, Watched Date |
+| `reviews.csv` | Date, Name, Year, Letterboxd URI, Rating, Rewatch, Review, Tags, Watched Date |
+
+Rules:
+
+- The export has no TMDB ID, so match films by title and year. Accept a year that is off by one
+- Save unmatched films in a list the user can fix by hand
+- Importing twice must not create duplicates
+- A rating made on our site always beats an imported one
+- Reject files over 20 MB, limit unzipped size, ignore unexpected files, and never extract to a path taken from the zip
+- Run imports as a background job with visible progress
+- Delete the uploaded file after a successful import
+- Commit only made-up fixture files. Never commit a real person's export
+
+### TMDB
+
+- Source for titles, years, directors, genres, runtimes, synopses, posters, and backdrops
+- Cache film data in our database. Do not call TMDB on every page view
+- Show the TMDB attribution their terms require
+- The API is free for non-commercial use. Ads or a paid tier need a commercial license, reported at $149 a month. **Verify** before turning on either one
+
+### Film accent color
+
+Each film page takes its color from the poster. When a film is added:
+
+1. Shrink the poster and group its pixels by color
+2. Skip black, white, and gray
+3. Pick the strongest color left, weighing how vivid it is and how much area it covers
+4. Brighten it until it has 4.5:1 contrast against `#191919`
+5. Save it as `accent_hex`. Fall back to `#f78fb3` if no color qualifies
+
+### Main tables
+
+| Table | Key columns |
+|---|---|
+| `profiles` | id, username (unique), display_name, avatar_url, created_at |
+| `invites` | code (unique), created_by, used_by, used_at, expires_at |
+| `films` | id, tmdb_id (unique), title, year, runtime, synopsis, poster_path, backdrop_path, accent_hex |
+| `people_credits` | film_id, name, role |
+| `film_genres` | film_id, genre |
+| `ratings` | user_id, film_id, value, source (`site` or `import`), updated_at. Unique on user and film |
+| `diary_entries` | id, user_id, film_id, watched_on, rewatch |
+| `reviews` | id, user_id, film_id, body, status (`private`, `published`, `removed`), published_at. Unique on user and film |
+| `helpful_votes` | review_id, user_id. Unique together |
+| `follows` | follower_id, followee_id. Unique together |
+| `blocks` | blocker_id, blocked_id |
+| `reports` | id, reporter_id, target_type, target_id, reason, status |
+| `taste_matches` | user_id, match_id, similarity, shared_count, computed_at |
+| `film_scores` | film_id, everyone_avg, everyone_count, histogram |
+| `user_film_scores` | user_id, film_id, taste_avg, taste_count |
+| `imports` | id, user_id, status, total, matched, unmatched, error |
+
+Version two adds `forums`, `threads`, `posts`, and `forum_members`.
+
+Database constraints, not only app code, must enforce: rating between 0.5 and 5 in half steps, a published review of at least 200 characters after trimming, and no following yourself.
+
+---
+
+## 7. Design
+
+Clean and minimal, close to Notion in feel. Posters carry the color and everything else stays quiet. The site should feel alive through motion that answers what a person does.
+
+### Tokens
+
+| Token | Value | Use |
+|---|---|---|
+| Background | `#191919` | Page |
+| Raised | `#252525` | Inputs, bars, hover |
+| Line | `#343434` | Dividers |
+| Text | `#f1f1ef` | Main text |
+| Soft text | `#a3a3a0` | Secondary text |
+| Everyone | `#c8c8c5` | Always gray, on every page |
+| Accent | film color, default `#f78fb3` | Your taste score, stars, match percent, main button |
+
+- Font: Hanken Grotesk for all site text
+- Poster corners 5px, buttons 6px, dialogs 12px
+- Film pages tint the background with about 6% of the accent
+- "Log a film" stays white on every page
+
+### Motion
+- Poster leans toward the cursor on hover
+- Poster grows into the film page on click (View Transitions, with a plain fallback)
+- Page color fades when the film changes
+- Dots slide and numbers count up on the score reveal
+- Turn all of it off when the user prefers reduced motion
+
+The demo's moving posters are hand-drawn. Real posters are still images, so do not try to animate them.
+
+### Writing
+- Short, plain sentences in sentence case
+- A button names what happens: "Log a film," "Read reviews"
+- No slogans inside the app
+
+### Do not copy Letterboxd
+No use of their name as branding, their logo, their dots, their green, orange, and blue colors, their page layouts, or their feature names such as "Four Favorites" and "Patron." Saying "Import from Letterboxd" is fine as a plain description.
+
+### Accessibility
+Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contrast, labels on icon buttons, and alt text on posters.
+
+---
+
+## 8. Tech
+
+| Part | Choice |
+|---|---|
+| App | Next.js (App Router), React, TypeScript in strict mode |
+| Styling | Tailwind CSS, with the tokens above as CSS variables |
+| Database | Postgres on Supabase |
+| Auth | Supabase Auth: Google and email link |
+| Schema and queries | Drizzle ORM with SQL migrations |
+| Validation | Zod on every input |
+| Jobs | Start with a jobs table and a scheduled worker |
+| Tests | Vitest for logic, Playwright for main flows |
+| Hosting | Vercel for the app, Supabase for data |
+| Errors and analytics | Sentry and PostHog |
+| Matching experiment | Python notebook in `research/` |
+
+Use current stable versions and pin them. **Verify** free-tier limits and commercial-use terms before launch.
+
+### API
+
+Keep scoring and matching on the server so the iOS app can reuse them. Start with JSON routes under `/api/v1`:
+
+| Method and route | Purpose |
+|---|---|
+| `POST /invites/redeem` | Use an invite code |
+| `POST /imports`, `GET /imports/:id` | Start an import, check progress |
+| `GET /films`, `GET /films/:id` | Search, film page |
+| `PUT /films/:id/log` | Save rating, date, and review |
+| `DELETE /films/:id/log` | Remove a log |
+| `GET /films/:id/reviews` | Reviews, sorted by match |
+| `PUT` and `DELETE /reviews/:id/helpful` | Helpful vote |
+| `GET /home` | Front page |
+| `GET /people/matches` | People with your taste |
+| `PUT` and `DELETE /people/:id/follow` | Follow |
+| `PUT` and `DELETE /people/:id/block` | Block |
+| `GET /me/taste` | Taste card and story data |
+| `POST /reports` | Report content |
+| `GET /me/export`, `DELETE /me` | Data export, account deletion |
+
+### Security and privacy
+
+- Check permissions on the server for every request, and turn on row-level security in Supabase
+- Private notes are visible only to their author, including through the API
+- Limit the rate of sign-in, invite, import, review, and report requests
+- Render reviews as text, never as HTML
+- Never expose which private users make up a taste score. Show counts only
+- Blocked people cannot see or interact with each other, and do not appear as matches
+- Never sell taste data. Say so at sign-up
+- Require users to be at least 13, and publish a privacy policy and terms before the beta
+
+---
+
+## 9. Repo, team, and tickets
+
+The first draft of this brief had a repo layout, a team table, a timeline, and a ticket list here. The team replaced them:
+
+- How we work, branch names, and pull requests: `CONTRIBUTING.md`
+- Sprint goals and dates: `docs/SPRINTS.md`
+- Tickets: GitHub issues, grouped by sprint milestone
+
+Sections 10 and 11 were removed for the same reason.
+
+---
+
+## 12. Definition of done
+
+- Meets every acceptance criterion on the ticket
+- Works at 360px wide and on desktop
+- Has loading, empty, and error states
+- Has tests for logic, and permission checks on the server
+- Reviewed by one teammate
+- Checked on the preview link
+
+---
+
+## 13. What we measure
+
+| Question | Event or number |
+|---|---|
+| Does the import work? | Imports started, finished, and percent of films matched |
+| Do people like their matches? | Percent who follow at least 3 people on day one |
+| Do they share? | Taste cards played, compare links copied and opened |
+| Do they come back? | Of people who log one film, the percent who log a second within 30 days |
+| Do they write? | Percent of logs with a published review |
+
+Start the iOS app when about 40% of people log a second film within 30 days and users ask for an app on their own. The 40% is a starting guess.
+
+---
+
+## 14. Launch and growth
+
+1. **First 30:** message people who write long, thoughtful Letterboxd reviews with few likes. Mention the specific review. No copy-paste messages.
+2. **First 300:** focus on one niche, such as horror, so ratings overlap and the taste score works sooner.
+3. **First 3,000:** post the build story on TikTok and share taste cards. Aim for the weeks before the Oscars.
+
+On Reddit, read each community's promotion rules and ask the moderators before posting a link.
+
+**Timing:** The New York Times announced a deal to buy Letterboxd in December 2026, expected to close in early 2027. Some users have said they are worried about ads and paywalls.
+
+**Similar products to study:** Letterboxd, Criticker, Flick, MoviePal, LikeMinds, MatchLetter, Refract. Several already offer Letterboxd import or taste matching. The edge here is the mix of two scores, required reviews, and discussion kept apart.
+
+---
+
+## 15. Biggest risks
+
+| Risk | What we do |
+|---|---|
+| The taste score is no better than an average | Run the MovieLens experiment before building on it |
+| Too few ratings for scores to show | Start in one niche and show clear "not enough" states |
+| People stay on Letterboxd | Make import and logging fast, and add export so they can use both |
+| Joke reviews return as long filler | Helpful votes first, then the AI check in version two |
+| Abuse in reviews or forums | Report, block, and removal exist before the beta |
+| Film data costs money after launch | Confirm the TMDB license before ads or a paid tier |
+| Four people, too much scope | Version one only. New ideas go in `docs/LATER.md` |

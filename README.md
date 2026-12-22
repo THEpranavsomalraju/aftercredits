@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Aftercredits
 
-## Getting Started
+A place to log, rate, and review films, for people who want reviews that give reasons.
 
-First, run the development server:
+Aftercredits is a working name.
 
-```bash
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 or newer and git.
+
+```
+git clone https://github.com/THEpranavsomalraju/aftercredits.git
+cd aftercredits
+npm install
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. You should see the app name on a dark page.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Commands
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the app |
+| `npm run check` | Run every check that GitHub runs: types, lint, tests, build |
+| `npm run test:watch` | Re-run tests as you edit |
 
-## Learn More
+## Start here
 
-To learn more about Next.js, take a look at the following resources:
+1. See what we are building: open `design/demo.html` in your browser and click around.
+2. Read [how we work](CONTRIBUTING.md).
+3. Read the [sprint plan](docs/SPRINTS.md), then pick a ticket from the current sprint's milestone under Issues.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The full product brief is in [docs/PROJECT.md](docs/PROJECT.md).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Built with
 
-## Deploy on Vercel
+Next.js, React, TypeScript, Tailwind CSS, and Vitest. Supabase (database and sign-in) and Drizzle arrive in sprint 0.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Film data will come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.

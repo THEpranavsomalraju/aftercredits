@@ -1,0 +1,25 @@
+name: Ticket
+description: A piece of work for a sprint
+body:
+  - type: textarea
+    attributes:
+      label: Goal
+      description: One or two sentences. What can a person do when this is finished?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Done when
+      description: A checklist a reviewer can test.
+      value: "- [ ] "
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Depends on
+      description: Issue numbers that must be finished first, such as #4
+  - type: dropdown
+    attributes:
+      label: Size
+      description: S is a few hours, M is a day or two, L is most of a week. Split anything bigger.
+      options: [S, M, L]
