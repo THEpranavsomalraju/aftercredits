@@ -1,21 +1,22 @@
 import { isLiveSite } from "@/lib/env";
-import { demoFilms } from "@/lib/demo/films";
 import { demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
 import { genresOf, queryFilms, type FilmQuery, type FilmResults } from "./query";
 import { moreLikeThis, reviewsOf } from "./detail";
+import { getDevFilms } from "./dev";
 import type { Film, Person, Review } from "./types";
 
 /**
  * Where pages get their films.
  *
- * For now this is the demo's made-up films, on laptops and preview links only.
- * The live site gets an empty list, because made-up films must never ship as
- * real content. The Films API (#15) replaces the inside of this file, and the
+ * For now this is the development films (real ones from TMDB when there is a
+ * token, the demo's made-up ones when there is not), on laptops and preview
+ * links only. The live site gets an empty list, because made-up films and
+ * scores must never ship as real content. The Films API (#15) replaces the inside of this file, and the
  * pages that call it stay the same.
  */
 async function allFilms(): Promise<Film[]> {
-  return isLiveSite() ? [] : demoFilms;
+  return isLiveSite() ? [] : getDevFilms();
 }
 
 export async function listFilms(query: FilmQuery): Promise<FilmResults & { genres: string[] }> {

@@ -10,3 +10,4 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Paid tier with deeper stats and a yearly recap
 - Sign in with Apple. Dropped from sprint 0 to keep sign-in to one provider. It needs a paid Apple Developer account, and so does the iOS app
 - Sign in with Letterboxd, which would also let us import without a file. Only possible if Letterboxd approves our API application (#59)
+- Store TMDB films in the database once #4 lands, replacing the development starter set. Until then real films only show on laptops and preview links that have a TMDB token

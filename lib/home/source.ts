@@ -1,7 +1,7 @@
-import { demoFilms } from "@/lib/demo/films";
 import { demoFollowing, demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
 import { isLiveSite } from "@/lib/env";
+import { getDevFilms } from "@/lib/films/dev";
 import type { Person } from "@/lib/films/types";
 import { buildHomeFeed, type HomeFeed } from "./feed";
 
@@ -14,5 +14,5 @@ import { buildHomeFeed, type HomeFeed } from "./feed";
  */
 export async function getHomeFeed(): Promise<HomeFeed & { people: Person[] }> {
   if (isLiveSite()) return { ...buildHomeFeed([], [], []), people: [] };
-  return { ...buildHomeFeed(demoFilms, demoReviews, demoFollowing), people: demoPeople };
+  return { ...buildHomeFeed(await getDevFilms(), demoReviews, demoFollowing), people: demoPeople };
 }

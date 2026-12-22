@@ -120,8 +120,13 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
         )}
       </div>
 
-      <p className="mx-auto mt-14 w-full max-w-[1120px] px-4 text-sm text-soft">
-        Film details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+      {/* TMDB's terms ask for their logo next to this notice. */}
+      <p className="mx-auto mt-14 flex w-full max-w-[1120px] flex-wrap items-center gap-x-3 gap-y-2 px-4 text-sm text-soft">
+        <Image src="/tmdb.svg" alt="TMDB" width={77} height={10} className="shrink-0" />
+        <span>
+          Film details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by
+          TMDB.
+        </span>
       </p>
     </main>
   );
