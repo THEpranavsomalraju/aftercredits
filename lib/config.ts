@@ -20,3 +20,6 @@ export const EVERYONE_MIN_RATINGS = 3;
 
 /** Fallback accent when a poster has no usable color. */
 export const DEFAULT_ACCENT = "#f78fb3";
+
+/** The shortest password a person can sign up with. */
+export const PASSWORD_MIN_CHARS = 8;

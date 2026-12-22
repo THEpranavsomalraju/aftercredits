@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { EmailSignInForm } from "@/components/email-sign-in-form";
 import { SignInButton } from "@/components/sign-in-button";
 import { APP_NAME } from "@/lib/config";
+import { supabaseConfigured } from "@/lib/supabase/env";
 
 export const metadata: Metadata = { title: `Join ${APP_NAME}` };
 
@@ -18,9 +20,17 @@ export default function JoinPage() {
         <p className="mt-4 text-soft">Log, rate, and review films with people who give reasons.</p>
       </div>
 
-      {/* The button reads the page address, which is only known per request. */}
+      {/* Both read the page address, which is only known per request. */}
       <Suspense fallback={<div className="min-h-20" />}>
         <SignInButton />
+        {supabaseConfigured && (
+          <>
+            <p className="flex items-center gap-3 text-sm text-soft before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+              or use your email
+            </p>
+            <EmailSignInForm />
+          </>
+        )}
       </Suspense>
 
       <p className="text-sm text-soft">
