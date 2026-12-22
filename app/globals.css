@@ -115,6 +115,20 @@ body {
   }
 }
 
+/* A poster growing from the Films grid into its film page. See transitionName in components/poster.tsx. */
+::view-transition-group(.poster-grow) {
+  animation-duration: 0.3s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /*
  * Posters lean toward the pointer. components/lean.tsx sets --lean-x and
  * --lean-y, each from -0.5 to 0.5. Only for devices that hover, and only

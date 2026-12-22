@@ -7,6 +7,7 @@ import type { Route } from "next";
 import { Avatar } from "@/components/avatar";
 import { buttonClass } from "@/components/button";
 import { EveryoneScore } from "@/components/everyone-score";
+import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
 import type { Person } from "@/lib/films/types";
 import { lovedByLine, type LovedFilm } from "@/lib/home/feed";
@@ -116,26 +117,14 @@ export function LovedCarousel({ heading, items, people }: LovedCarouselProps) {
     return () => document.removeEventListener("keydown", onKey);
   }, [goTo]);
 
-  // The whole page takes the color of the centered film. Put it back when leaving the page.
-  const accent = items[current]?.film.accent;
-  useEffect(() => {
-    if (!accent) return;
-    document.body.style.setProperty("--accent", accent);
-    document.body.classList.add("tint");
-  }, [accent]);
-  useEffect(() => {
-    return () => {
-      document.body.style.removeProperty("--accent");
-      document.body.classList.remove("tint");
-    };
-  }, []);
-
   const { film, lovedBy } = items[current];
   const colorOf = (name: string) => people.find((person) => person.name === name)?.color;
   const filmPage = `/films/${film.id}` as Route;
 
   return (
     <section aria-roledescription="carousel" aria-label={heading} className="pt-4">
+      {/* The whole page takes the color of the centered film. */}
+      <PageTint color={film.accent} />
       <h1 className="text-center text-[clamp(24px,3.4vw,32px)] leading-tight font-bold tracking-tight text-balance">
         {heading}
       </h1>

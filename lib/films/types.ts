@@ -8,6 +8,10 @@ export type Film = {
   runtime: number;
   genre: string;
   synopsis: string;
+  /** The poster image address. Without one, the poster is a colored block with the title on it. */
+  poster?: string;
+  /** A wide still from the film, shown behind the top of its page. */
+  backdrop?: string;
   /** The color taken from the poster. Film pages use it as their accent. */
   accent: string;
   /** The average of everyone's reviewed ratings. */

@@ -1,32 +1,175 @@
+import type { Metadata, Route } from "next";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getFilm } from "@/lib/films/source";
+import { FilmReview } from "@/components/film-review";
+import { FilmSections } from "@/components/film-sections";
+import { Lean } from "@/components/lean";
+import { PageTint } from "@/components/page-tint";
+import { Poster } from "@/components/poster";
+import { EVERYONE_MIN_RATINGS } from "@/lib/config";
+import { getFilm, getFilmPage } from "@/lib/films/source";
+import type { Film } from "@/lib/films/types";
+import { formatCount, formatScore } from "@/lib/format";
 
-// Placeholder film page, so links to films lead somewhere. The real page is ticket #17.
+export async function generateMetadata({ params }: PageProps<"/films/[id]">): Promise<Metadata> {
+  const film = await getFilm((await params).id);
+  return { title: film ? `${film.title} (${film.year})` : "Film not found" };
+}
+
+// The film page: what the film is, what people scored it, and what they wrote.
 export default function FilmPage({ params }: PageProps<"/films/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-[1120px] px-4 pt-7">
-      {/* Which film this is depends on the address, which is only known per request. */}
-      <Suspense fallback={<div className="h-10 w-64 rounded-button bg-raised" />}>
-        <FilmSummary params={params} />
-      </Suspense>
+    // Which film this is depends on the address, which is only known per request.
+    <Suspense fallback={<FilmLoading />}>
+      <FilmDetail params={params} />
+    </Suspense>
+  );
+}
+
+const heroClass =
+  "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
+  "gap-[clamp(18px,4vw,44px)] px-4 pt-[clamp(28px,7vw,88px)]";
+
+async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) {
+  const { id } = await params;
+  const page = await getFilmPage(id);
+  if (!page) notFound();
+
+  const { film, reviews, people, moreLikeThis } = page;
+  const colorOf = (name: string) => people.find((person) => person.name === name)?.color;
+
+  return (
+    <main className="pb-16">
+      <PageTint color={film.accent} />
+
+      <div className="relative isolate">
+        {film.backdrop && <Backdrop src={film.backdrop} />}
+        <div className={heroClass}>
+          <Poster
+            title={film.title}
+            year={film.year}
+            src={film.poster}
+            color={film.accent}
+            sizes="(min-width: 1024px) 236px, 23vw"
+            transitionName={`poster-${film.id}`}
+            decorative
+          />
+          <div>
+            <h1 className="text-[clamp(30px,5.4vw,56px)] leading-[1.05] font-bold tracking-tight text-balance">
+              {film.title}
+            </h1>
+            <p className="mt-2.5 text-soft">
+              {film.year}, directed by {film.director}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto mt-10 grid w-full max-w-[1120px] gap-x-12 gap-y-10 px-4 min-[820px]:grid-cols-[minmax(0,1fr)_260px]">
+        <div>
+          <p className="max-w-[62ch] text-[17px] text-pretty">{film.synopsis}</p>
+          <p className="mt-2 text-sm text-soft">
+            {film.genre}, {film.runtime}&nbsp;minutes
+          </p>
+
+          <Scores film={film} />
+
+          <FilmSections
+            reviews={
+              reviews.length > 0 ? (
+                reviews.map((review) => (
+                  <FilmReview key={review.id} review={review} authorColor={colorOf(review.author)} />
+                ))
+              ) : (
+                <p className="max-w-[46ch] py-[22px] text-soft">
+                  No reviews yet. The first one will show here as soon as someone writes it.
+                </p>
+              )
+            }
+          />
+        </div>
+
+        {moreLikeThis.length > 0 && (
+          <aside>
+            <h2 className="text-xl leading-tight font-semibold">More like this</h2>
+            <ul className="mt-3.5 grid max-w-[420px] grid-cols-3 gap-2.5">
+              {moreLikeThis.map((other) => (
+                <li key={other.id}>
+                  <Lean>
+                    <Poster
+                      title={other.title}
+                      year={other.year}
+                      src={other.poster}
+                      color={other.accent}
+                      href={`/films/${other.id}` as Route}
+                      sizes="140px"
+                    />
+                  </Lean>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
+
+      <p className="mx-auto mt-14 w-full max-w-[1120px] px-4 text-sm text-soft">
+        Film details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+      </p>
     </main>
   );
 }
 
-async function FilmSummary({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const film = await getFilm(id);
-  if (!film) notFound();
+/** The wide still behind the top of the page. It fades into the page so the text stays readable. */
+function Backdrop({ src }: { src: string }) {
+  return (
+    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[min(520px,100%)] overflow-hidden">
+      <Image src={src} alt="" fill priority sizes="100vw" className="object-cover opacity-60" />
+      <div className="absolute inset-0 bg-linear-to-b from-bg/40 via-bg/70 to-bg" />
+    </div>
+  );
+}
+
+const scoreClass = "block text-[clamp(38px,6vw,58px)] leading-none font-semibold tracking-[-0.03em] tabular-nums";
+
+/** The two scores, side by side. Everyone is always gray. Your taste takes the film's color once it exists. */
+function Scores({ film }: { film: Film }) {
+  const enoughRatings = film.ratingCount >= EVERYONE_MIN_RATINGS;
 
   return (
-    <>
-      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">{film.title}</h1>
-      <p className="mt-2 text-soft">
-        {film.year}, directed by {film.director}
-      </p>
-      <p className="mt-4 max-w-[56ch]">{film.synopsis}</p>
-      <p className="mt-6 text-sm text-soft">The full film page is on its way.</p>
-    </>
+    <dl className="mt-6 flex flex-wrap gap-x-[clamp(24px,5vw,52px)] gap-y-5">
+      <div>
+        <dt className="text-sm text-soft">Everyone</dt>
+        {enoughRatings ? (
+          <dd className="mt-1.5">
+            <span className={`${scoreClass} text-everyone`}>{formatScore(film.everyoneScore)}</span>
+            <span className="mt-1.5 block text-sm text-soft tabular-nums">
+              from {formatCount(film.ratingCount)}&nbsp;ratings
+            </span>
+          </dd>
+        ) : (
+          <dd className="mt-1.5 max-w-[16ch] text-xl leading-tight text-soft">Not enough reviews yet</dd>
+        )}
+      </div>
+      <div>
+        <dt className="text-sm text-soft">Your taste</dt>
+        <dd className="mt-1.5 max-w-[16ch] text-xl leading-tight text-soft">Unlocks as more people join</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** Gray boxes in the same places as the real page, so nothing jumps when it arrives. */
+function FilmLoading() {
+  return (
+    <main aria-busy="true" aria-label="Loading the film" className="pb-16">
+      <div className={heroClass}>
+        <div className="aspect-[2/3] rounded-poster bg-raised" />
+        <div>
+          <div className="h-[clamp(32px,5.6vw,58px)] w-[min(420px,80%)] rounded-button bg-raised" />
+          <div className="mt-3 h-5 w-48 max-w-[60%] rounded-button bg-raised" />
+        </div>
+      </div>
+    </main>
   );
 }
