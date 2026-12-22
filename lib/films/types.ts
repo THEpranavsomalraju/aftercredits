@@ -1,10 +1,15 @@
 import type { FilmCut, HowWatched } from "@/lib/config";
+import type { CrewMember } from "./crew";
 
 /** A film as the pages show it. */
 export type Film = {
   id: string;
   title: string;
   director: string;
+  /** The directors one by one, so each name can open that person's films. Only real films from TMDB have this. */
+  directors?: CrewMember[];
+  /** TMDB's id for the film. Only real films from TMDB have this. */
+  tmdbId?: number;
   year: number;
   /** Runtime in minutes. */
   runtime: number;
@@ -29,10 +34,10 @@ export type Film = {
  * A list is empty, and a text is "", when TMDB has nothing for it.
  */
 export type FilmDetails = {
-  cinematography: string[];
-  editing: string[];
-  music: string[];
-  writing: string[];
+  cinematography: CrewMember[];
+  editing: CrewMember[];
+  music: CrewMember[];
+  writing: CrewMember[];
   /** The top-billed cast, first billed first. */
   cast: string[];
   /** The countries that produced it, by their English names. */

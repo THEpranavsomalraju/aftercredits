@@ -14,10 +14,11 @@ const real: TmdbFilm = {
   genre: "Science Fiction",
   synopsis: "What happens in it.",
   director: "A Real Director",
+  directors: [{ id: 7, name: "A Real Director" }],
   posterPath: "/poster.jpg",
   backdropPath: "/backdrop.jpg",
   details: {
-    cinematography: ["A Real Camera Person"],
+    cinematography: [{ id: 8, name: "A Real Camera Person" }],
     editing: [],
     music: [],
     writing: [],
@@ -56,6 +57,13 @@ describe("overlayFilm", () => {
     expect(overlayFilm(demo, real, "#abcdef").details).toEqual(real.details);
   });
 
+  it("keeps the TMDB id and the directors as people, so the crew screen can link both ways", () => {
+    expect(overlayFilm(demo, real, "#abcdef")).toMatchObject({
+      tmdbId: 101,
+      directors: [{ id: 7, name: "A Real Director" }],
+    });
+  });
+
   it("keeps the demo film's id, score, and rating count, so reviews and logs still match", () => {
     const film = overlayFilm(demo, real, "#abcdef");
     expect(film.id).toBe(demo.id);
@@ -90,7 +98,7 @@ describe("loadStarterFilms", () => {
         genres: [{ name: "Drama" }],
         poster_path: `/${tmdbId}.jpg`,
         backdrop_path: null,
-        credits: { crew: [{ job: "Director", name: "Director" }] },
+        credits: { crew: [{ id: 7, job: "Director", name: "Director" }] },
       });
     });
 
