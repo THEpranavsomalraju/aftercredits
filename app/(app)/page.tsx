@@ -48,7 +48,7 @@ async function HomeFeed() {
             <div className="grid auto-cols-[clamp(124px,17vw,168px)] grid-flow-col gap-3.5 overflow-x-auto px-0.5 pt-0.5 pb-3.5 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin]">
               {feed.justWatched.map(({ review, film }) => (
                 <div key={review.id} style={{ "--accent": film.accent } as CSSProperties}>
-                  <Poster title={film.title} year={film.year} color={film.accent} href={`/films/${film.id}` as Route} />
+                  <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} sizes="(max-width: 640px) 40vw, 180px" href={`/films/${film.id}` as Route} />
                   <p className="mt-2 flex items-center gap-2 overflow-hidden text-sm whitespace-nowrap">
                     <Avatar name={review.author} color={colorOf(review.author)} size="small" />
                     <span className="truncate">{review.author}</span>

@@ -19,7 +19,7 @@ export function ReviewPreview({ review, film }: FilmReview) {
       // Stars take the film's own color.
       style={{ "--accent": film.accent } as CSSProperties}
     >
-      <Poster title={film.title} year={film.year} color={film.accent} href={filmPage} />
+      <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} sizes="120px" href={filmPage} />
       <div>
         <h3 className="font-semibold">
           <Link href={filmPage} className="hover:underline">
