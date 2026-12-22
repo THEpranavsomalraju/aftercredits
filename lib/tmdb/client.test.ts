@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchTmdbFilm, tmdbImageUrl, toTmdbFilm } from "./client";
+import { FILM_CAST_SHOWN, FILM_CREW_PER_ROLE } from "@/lib/config";
+import { crewWith, fetchTmdbFilm, languageName, tmdbImageUrl, toTmdbFilm } from "./client";
 
 // A TMDB film answer, cut down to the parts we read. The film is made up.
 const answer = {
@@ -36,6 +37,16 @@ describe("toTmdbFilm", () => {
       director: "Ines Valdarno",
       posterPath: "/poster.jpg",
       backdropPath: "/backdrop.jpg",
+      details: {
+        cinematography: [],
+        editing: [],
+        music: [],
+        writing: [],
+        cast: [],
+        countries: [],
+        language: "",
+        originalTitle: "",
+      },
     });
   });
 
@@ -55,6 +66,114 @@ describe("toTmdbFilm", () => {
   it("throws when the answer is not a film", () => {
     expect(() => toTmdbFilm({ success: false, status_message: "Invalid id" })).toThrow();
     expect(() => toTmdbFilm({ ...answer, release_date: "" })).toThrow();
+  });
+});
+
+// Enough made-up people to go past any cap: "Person 1", "Person 2", ...
+function people(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => `Person ${index + 1}`);
+}
+
+describe("toTmdbFilm details", () => {
+  const detailsOf = (extra: object) => toTmdbFilm({ ...answer, ...extra }).details;
+
+  it("picks the crew for each role by their job", () => {
+    const crew = [
+      { job: "Director", name: "Ines Valdarno" },
+      { job: "Director of Photography", name: "Ann Lens" },
+      { job: "Second Unit Director of Photography", name: "Not Her" },
+      { job: "Editor", name: "Bo Cutter" },
+      { job: "Assistant Editor", name: "Not Him" },
+      { job: "Original Music Composer", name: "Cy Note" },
+      { job: "Screenplay", name: "Ed Page" },
+    ];
+    expect(detailsOf({ credits: { crew } })).toMatchObject({
+      cinematography: ["Ann Lens"],
+      editing: ["Bo Cutter"],
+      music: ["Cy Note"],
+      writing: ["Ed Page"],
+    });
+  });
+
+  it("lists screenplay writers before story writers, and a person who did both only once", () => {
+    const crew = [
+      { job: "Story", name: "Flo Idea" },
+      { job: "Story", name: "Ed Page" },
+      { job: "Writer", name: "Gus Draft" },
+      { job: "Screenplay", name: "Ed Page" },
+    ];
+    expect(detailsOf({ credits: { crew } }).writing).toEqual(["Ed Page", "Gus Draft", "Flo Idea"]);
+  });
+
+  it("uses a plain Music credit only when no composer is credited", () => {
+    const music = { job: "Music", name: "Old Score" };
+    const composer = { job: "Original Music Composer", name: "Cy Note" };
+    expect(detailsOf({ credits: { crew: [music] } }).music).toEqual(["Old Score"]);
+    expect(detailsOf({ credits: { crew: [music, composer] } }).music).toEqual(["Cy Note"]);
+  });
+
+  it("keeps no more names per role than the cap", () => {
+    const crew = people(FILM_CREW_PER_ROLE + 2).map((name) => ({ job: "Editor", name }));
+    expect(detailsOf({ credits: { crew } }).editing).toEqual(people(FILM_CREW_PER_ROLE));
+  });
+
+  it("takes the top-billed cast by billing order, up to the cap", () => {
+    const names = people(FILM_CAST_SHOWN + 2);
+    // Last billed first, to show the order number decides and not the position in the list.
+    const cast = names.map((name, order) => ({ name, order })).reverse();
+    expect(detailsOf({ credits: { crew: [], cast } }).cast).toEqual(people(FILM_CAST_SHOWN));
+  });
+
+  it("gives the countries by name and the language as an English name", () => {
+    const from = {
+      production_countries: [
+        { iso_3166_1: "FR", name: "France" },
+        { iso_3166_1: "BE", name: "Belgium" },
+      ],
+      original_language: "fr",
+    };
+    expect(detailsOf(from)).toMatchObject({ countries: ["France", "Belgium"], language: "French" });
+  });
+
+  it("keeps the original title only when it differs from the title we show", () => {
+    expect(detailsOf({ original_title: "Une orbite tranquille" }).originalTitle).toBe("Une orbite tranquille");
+    expect(detailsOf({ original_title: "A Quiet Orbit" }).originalTitle).toBe("");
+  });
+
+  it("leaves everything empty when TMDB sends none of it", () => {
+    expect(detailsOf({})).toEqual({
+      cinematography: [],
+      editing: [],
+      music: [],
+      writing: [],
+      cast: [],
+      countries: [],
+      language: "",
+      originalTitle: "",
+    });
+  });
+});
+
+describe("crewWith", () => {
+  it("matches the whole job name, not part of it", () => {
+    const crew = [
+      { job: "Sound Effects Editor", name: "Not Them" },
+      { job: "Editor", name: "Bo Cutter" },
+    ];
+    expect(crewWith(crew, ["Editor"])).toEqual(["Bo Cutter"]);
+  });
+});
+
+describe("languageName", () => {
+  it("turns a language code into its English name", () => {
+    expect(languageName("ja")).toBe("Japanese");
+    expect(languageName("en")).toBe("English");
+  });
+
+  it("gives nothing for a code that is not a language", () => {
+    // "xx" is what TMDB sends for a film with no language.
+    expect(languageName("xx")).toBe("");
+    expect(languageName("")).toBe("");
   });
 });
 

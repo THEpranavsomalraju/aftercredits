@@ -10,7 +10,8 @@ import { posterAccent } from "./poster-color";
  *
  * The id, score, and rating count stay the demo's, so reviews, logs, and
  * addresses keep working. Where TMDB has nothing (no director, no runtime),
- * the demo's value stays too. A null accent keeps the demo's color.
+ * the demo's value stays too. A null accent keeps the demo's color. The
+ * details (crew, cast, country) are only ever the real film's.
  */
 export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null): Film {
   return {
@@ -24,6 +25,7 @@ export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null): 
     poster: real.posterPath ? tmdbImageUrl(real.posterPath, TMDB_POSTER_SIZE) : undefined,
     backdrop: real.backdropPath ? tmdbImageUrl(real.backdropPath, TMDB_BACKDROP_SIZE) : undefined,
     accent: accent ?? demo.accent,
+    details: real.details,
   };
 }
 
