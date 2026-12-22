@@ -9,6 +9,7 @@ export const demoReviews: Review[] = [
     rating: 5,
     text:
       "Valdarno spends the first hour teaching you the station’s routine: the same corridor, the same three checks, the same dead radio. It feels slow until the routine breaks, and then one light in the wrong place is enough to scare you. The forty minutes without dialogue work because you already know what normal looks like. My one complaint is the flashback to her daughter, which explains a grief the performance had already made clear.",
+    spoilers: true,
     helpfulCount: 214,
   },
   {
@@ -36,6 +37,7 @@ export const demoReviews: Review[] = [
     rating: 4.5,
     text:
       "Oyelaran tells the family history through chores. The sisters fold sheets in perfect sync while arguing, which shows you a whole childhood of shared work and unshared feelings. The guest in room six could have been a gimmick, but he is written as someone they both need for different reasons. The pink light fades scene by scene as the week runs out, so the ending feels prepared instead of sudden.",
+    spoilers: true,
     helpfulCount: 188,
   },
   {

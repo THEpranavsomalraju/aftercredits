@@ -7,6 +7,7 @@ import { Backdrop } from "@/components/backdrop";
 import { buttonClass } from "@/components/button";
 import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
+import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
 import { getReviewPage } from "@/lib/films/source";
 import { formatCount } from "@/lib/format";
@@ -64,10 +65,12 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
             <Stars rating={review.rating} />
           </p>
 
-          {/* Review text is always rendered as text, never as HTML. Line breaks the writer typed are kept. */}
-          <p className="mt-6 max-w-[65ch] font-read text-[clamp(18px,2.2vw,21px)] leading-[1.65] text-pretty whitespace-pre-line [overflow-wrap:anywhere]">
-            {review.text}
-          </p>
+          {/* Line breaks the writer typed are kept. */}
+          <ReviewText
+            review={review}
+            className="mt-6 max-w-[65ch] font-read text-[clamp(18px,2.2vw,21px)] leading-[1.65] text-pretty whitespace-pre-line [overflow-wrap:anywhere]"
+            coverClassName="mt-4"
+          />
 
           <p className="mt-6 text-sm text-soft tabular-nums">
             {formatCount(review.helpfulCount)}&nbsp;found this helpful

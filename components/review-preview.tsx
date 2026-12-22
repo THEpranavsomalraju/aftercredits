@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Route } from "next";
 import { Poster } from "@/components/poster";
+import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
 import { formatCount } from "@/lib/format";
 import type { FilmReview } from "@/lib/home/feed";
@@ -30,10 +31,10 @@ export function ReviewPreview({ review, film }: FilmReview) {
           <b>{review.author}</b>
           <Stars rating={review.rating} />
         </p>
-        {/* Review text is always rendered as text, never as HTML. */}
-        <p className="mt-1.5 mb-1.5 line-clamp-4 max-w-[65ch] font-read text-[17px] leading-[1.6] text-pretty [overflow-wrap:anywhere]">
-          {review.text}
-        </p>
+        <ReviewText
+          review={review}
+          className="mt-1.5 mb-1.5 line-clamp-4 max-w-[65ch] font-read text-[17px] leading-[1.6] text-pretty [overflow-wrap:anywhere]"
+        />
         <p className="flex flex-wrap items-center gap-x-[18px] text-sm">
           <Link href={`/reviews/${review.id}` as Route} className="flex min-h-11 items-center underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink">
             Read full review
