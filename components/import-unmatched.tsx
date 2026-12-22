@@ -8,7 +8,6 @@ import { Stars } from "@/components/star-rating";
 import { SEARCH_MAX_CHARS } from "@/lib/config";
 import { searchFilmsToFix } from "@/lib/import/actions";
 import type { MatchedFilm } from "@/lib/import/match";
-import type { ImportedFilm } from "@/lib/letterboxd/parse";
 
 /** What the person decided about a film that was not found: the film it really is, or to leave it out. */
 export type Fix = MatchedFilm | "skipped";
@@ -17,14 +16,19 @@ const textButton =
   "min-h-11 cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink sm:min-h-9";
 
 type UnmatchedFilmProps = {
-  film: ImportedFilm;
+  /** The film as the export names it. `rating` is null when the person did not rate it. */
+  film: { title: string; year: number | null; rating: number | null };
+  /** Where the film comes from when it is not one the person logged, in place of its rating: "Saved for later". */
+  from?: string;
   /** Undefined while the person has not decided. */
   fix: Fix | undefined;
   onFix: (fix: Fix | undefined) => void;
+  /** The word on the button that leaves the film out. */
+  skipLabel?: string;
 };
 
 /** One film from the export that TMDB did not have under that title and year, with a search to find it by hand. */
-export function UnmatchedFilm({ film, fix, onFix }: UnmatchedFilmProps) {
+export function UnmatchedFilm({ film, from, fix, onFix, skipLabel = "Skip" }: UnmatchedFilmProps) {
   const [searching, setSearching] = useState(false);
   const name = film.year === null ? film.title : `${film.title} (${film.year})`;
 
@@ -37,7 +41,7 @@ export function UnmatchedFilm({ film, fix, onFix }: UnmatchedFilmProps) {
             {fix === "skipped" && "Skipped. It will not be kept."}
             {fix && fix !== "skipped" && `Matched to ${nameOf(fix)}.`}
             {!fix && film.rating !== null && <Stars rating={film.rating} />}
-            {!fix && film.rating === null && "Not rated"}
+            {!fix && film.rating === null && (from ?? "Not rated")}
           </p>
         </div>
 
@@ -61,8 +65,8 @@ export function UnmatchedFilm({ film, fix, onFix }: UnmatchedFilmProps) {
                   Find it
                 </Button>
               )}
-              <button type="button" className={textButton} aria-label={`Skip ${name}`} onClick={() => onFix("skipped")}>
-                Skip
+              <button type="button" className={textButton} aria-label={`${skipLabel} ${name}`} onClick={() => onFix("skipped")}>
+                {skipLabel}
               </button>
             </>
           )}

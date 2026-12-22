@@ -40,8 +40,8 @@ export class ImportError extends Error {}
 
 // The only files we read. They sit at the top level of the zip. Folders such
 // as deleted/ hold entries the person removed, so we must not read those.
-const FILES = ["watched.csv", "ratings.csv", "diary.csv", "reviews.csv"] as const;
-type FileName = (typeof FILES)[number];
+export const FILES = ["watched.csv", "ratings.csv", "diary.csv", "reviews.csv"] as const;
+export type FileName = (typeof FILES)[number];
 
 /**
  * Reads a Letterboxd export zip and returns plain data.
@@ -64,7 +64,14 @@ export function parseLetterboxdExport(zip: Uint8Array): ParsedExport {
       "That zip is not a Letterboxd export. It should contain ratings.csv or diary.csv.",
     );
   }
+  return parseExportFiles(texts);
+}
 
+/**
+ * Reads the text of an export's files, however they arrived: out of the zip, or
+ * as loose files when the browser had already unzipped the download.
+ */
+export function parseExportFiles(texts: ReadonlyMap<FileName, string>): ParsedExport {
   const warnings: string[] = [];
   const films = new Map<string, ImportedFilm>();
   const diary = new Map<string, ImportedDiaryEntry>();
@@ -182,7 +189,7 @@ function readCsvFiles(zip: Uint8Array): Map<FileName, string> {
 
 /** The rows of one file, or an empty list when the file is missing or unusable. */
 function rows(
-  texts: Map<FileName, string>,
+  texts: ReadonlyMap<FileName, string>,
   file: FileName,
   warnings: string[],
 ): Record<string, string>[] {

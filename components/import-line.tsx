@@ -4,26 +4,35 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatFilmCount } from "@/lib/format";
 import { useImportedFilms } from "@/lib/import/use-import";
+import { countsInWords, stillToFind } from "@/lib/import/words";
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
 /**
  * The quiet line on the profile about a Letterboxd import. Before one, it is the
- * way in. After one, it says how many films were brought over, and can undo the last import.
+ * way in. After one, it says how many films were brought over, can undo the last
+ * import, and points at the films that are still to find.
  */
 export function ImportLine() {
-  const { kept, latest, ready, undo } = useImportedFilms();
-  // Undoing removes films, so it asks once before it does.
+  const { kept, aside, latest, ready, undo } = useImportedFilms();
+  // Undoing removes things, so it asks once before it does.
   const [asking, setAsking] = useState(false);
 
-  // The kept films live in the browser, so the server and the first moment in the browser draw the plain link.
+  const toFind = ready && aside.length > 0 && (
+    <Link href="/import" className={quietLink}>
+      {stillToFind(aside.length)}
+    </Link>
+  );
+
+  // What was brought lives in the browser, so the server and the first moment in the browser draw the plain link.
   if (!ready || !latest) {
     return (
-      <p className="mt-2 text-sm text-soft">
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
         <Link href="/import" className={quietLink}>
           Bring your films from Letterboxd
         </Link>
+        {toFind}
       </p>
     );
   }
@@ -32,10 +41,7 @@ export function ImportLine() {
     <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
       {asking ? (
         <>
-          <span role="status">
-            {/* A second import only adds films, so the last one can hold fewer than the total. */}
-            Remove the {formatFilmCount(latest.count)} from your last import?
-          </span>
+          <span role="status">Remove the {countsInWords(latest)} your last import added?</span>
           <button
             type="button"
             className={`${quietLink} min-h-11 sm:min-h-9`}
@@ -52,7 +58,11 @@ export function ImportLine() {
         </>
       ) : (
         <>
-          <span>{formatFilmCount(kept.length)} brought from Letterboxd, kept on this device for now.</span>
+          <span>
+            {kept.length > 0 ? `${formatFilmCount(kept.length)} brought from Letterboxd` : "Your Letterboxd export is brought over"}, kept on this
+            device for now.
+          </span>
+          {toFind}
           <button type="button" className={`${quietLink} min-h-11 sm:min-h-9`} onClick={() => setAsking(true)}>
             Undo this import
           </button>

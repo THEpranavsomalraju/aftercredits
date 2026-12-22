@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { keepFilms } from "./model";
-import { createImportStore, IMPORT_KEY, isKeptOnDevice, NOTHING_KEPT } from "./store";
+import { createImportStore, createTrailStore, IMPORT_KEY, isKeptOnDevice, NO_TRAIL, NOTHING_KEPT, TRAIL_KEY } from "./store";
 
 // Every film here is made up.
 const kept = keepFilms([], [{ tmdbId: 1, title: "A Quiet Orbit", year: 2019, rating: 4.5 }], "first", "2026-12-22T10:00:00.000Z").kept;
@@ -52,5 +52,29 @@ describe("the import store", () => {
     store.write(kept);
     expect(store.read()).toEqual(kept);
     expect(isKeptOnDevice()).toBe(false);
+  });
+});
+
+describe("the trail store", () => {
+  it("reads an empty trail when nothing was ever imported", () => {
+    browser();
+    expect(createTrailStore().read()).toBe(NO_TRAIL);
+  });
+
+  it("writes under its own versioned key and reads the same trail back", () => {
+    const items = browser();
+    const store = createTrailStore();
+    const trail = {
+      aside: [{ id: "halogen|2022", importId: "first", title: "Halogen", year: 2022, logged: true, wanted: false, lists: [] }],
+      imports: [{ importId: "first", at: "2026-12-22T10:00:00.000Z", savedFilmIds: [], lists: [], before: [] }],
+    };
+    store.write(trail);
+    expect(JSON.parse(items.get("import-trail:v1") ?? "")).toEqual(trail);
+    expect(store.read()).toEqual(trail);
+  });
+
+  it("reads kept text that is damaged as an empty trail", () => {
+    browser({ [TRAIL_KEY]: "{not json" });
+    expect(createTrailStore().read()).toEqual({ aside: [], imports: [] });
   });
 });
