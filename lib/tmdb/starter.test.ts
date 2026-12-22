@@ -17,6 +17,7 @@ const real: TmdbFilm = {
   directors: [{ id: 7, name: "A Real Director" }],
   posterPath: "/poster.jpg",
   backdropPath: "/backdrop.jpg",
+  wikidataId: "Q101",
   details: {
     cinematography: [{ id: 8, name: "A Real Camera Person" }],
     editing: [],
@@ -29,7 +30,10 @@ const real: TmdbFilm = {
   },
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("starterTmdbIds", () => {
   it("pairs every demo film with a different real film", () => {
@@ -55,6 +59,16 @@ describe("overlayFilm", () => {
 
   it("takes the crew, cast, and country details from TMDB", () => {
     expect(overlayFilm(demo, real, "#abcdef").details).toEqual(real.details);
+  });
+
+  it("adds the aspect ratio and color that Wikidata has, and leaves out the ones it does not", () => {
+    const both = overlayFilm(demo, real, null, { aspectRatio: "2.39:1", colour: "Colour" });
+    expect(both.details).toEqual({ ...real.details, aspectRatio: "2.39:1", colour: "Colour" });
+
+    const one = overlayFilm(demo, real, null, { aspectRatio: "", colour: "Black and white" });
+    expect(one.details).toEqual({ ...real.details, colour: "Black and white" });
+
+    expect(overlayFilm(demo, real, null, { aspectRatio: "", colour: "" }).details).toEqual(real.details);
   });
 
   it("keeps the TMDB id and the directors as people, so the crew screen can link both ways", () => {
@@ -85,32 +99,79 @@ describe("overlayFilm", () => {
 });
 
 describe("loadStarterFilms", () => {
-  // Answers every TMDB film request with a made-up film named after the id asked for.
-  const answerEveryFilm = () =>
-    vi.fn(async (url: string) => {
-      const tmdbId = Number(new URL(url).pathname.split("/").pop());
-      return Response.json({
-        id: tmdbId,
-        title: `Film ${tmdbId}`,
-        release_date: "2001-01-01",
-        runtime: 100,
-        overview: "Overview.",
-        genres: [{ name: "Drama" }],
-        poster_path: `/${tmdbId}.jpg`,
-        backdrop_path: null,
-        credits: { crew: [{ id: 7, job: "Director", name: "Director" }] },
-      });
+  /** A made-up TMDB film named after its id. Its Wikidata id is "Q" and the same number. */
+  const tmdbAnswer = (url: URL) => {
+    const tmdbId = Number(url.pathname.split("/").pop());
+    return Response.json({
+      id: tmdbId,
+      title: `Film ${tmdbId}`,
+      release_date: "2001-01-01",
+      runtime: 100,
+      overview: "Overview.",
+      genres: [{ name: "Drama" }],
+      poster_path: `/${tmdbId}.jpg`,
+      backdrop_path: null,
+      credits: { crew: [{ id: 7, job: "Director", name: "Director" }] },
+      external_ids: { wikidata_id: `Q${tmdbId}` },
+    });
+  };
+
+  /** Answers every TMDB film request, and answers Wikidata with whatever "wikidata" gives. */
+  const answerWith = (wikidata: (url: URL) => Response) =>
+    vi.fn(async (address: string) => {
+      const url = new URL(address);
+      return url.hostname === "www.wikidata.org" ? wikidata(url) : tmdbAnswer(url);
+    });
+
+  const firstDemo = demoFilms[0];
+  const firstWikidataId = `Q${starterTmdbIds[firstDemo.id]}`;
+
+  /** Wikidata saying the first film is black and white, and nothing about the others. */
+  const blackAndWhiteFirstFilm = () =>
+    Response.json({
+      entities: {
+        [firstWikidataId]: {
+          claims: { P462: [{ rank: "normal", mainsnak: { datavalue: { value: { id: "Q838368" } } } }] },
+        },
+      },
     });
 
   it("returns every demo film as its real film, in the same order", async () => {
-    vi.stubGlobal("fetch", answerEveryFilm());
+    vi.stubGlobal("fetch", answerWith(blackAndWhiteFirstFilm));
 
-    const films = await loadStarterFilms("test-token", async () => "#123456");
+    const { films } = await loadStarterFilms("test-token", async () => "#123456");
 
     expect(films.map((film) => film.id)).toEqual(demoFilms.map((film) => film.id));
-    expect(films[0].title).toBe(`Film ${starterTmdbIds[demoFilms[0].id]}`);
-    expect(films[0].poster).toBe(`https://image.tmdb.org/t/p/w500/${starterTmdbIds[demoFilms[0].id]}.jpg`);
+    expect(films[0].title).toBe(`Film ${starterTmdbIds[firstDemo.id]}`);
+    expect(films[0].poster).toBe(`https://image.tmdb.org/t/p/w500/${starterTmdbIds[firstDemo.id]}.jpg`);
     expect(films.every((film) => film.accent === "#123456")).toBe(true);
+  });
+
+  it("asks Wikidata about every film in one request, and adds what it says", async () => {
+    const fetchMock = answerWith(blackAndWhiteFirstFilm);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { films, complete } = await loadStarterFilms("test-token", async () => null);
+
+    const wikidataCalls = fetchMock.mock.calls.filter(([address]) => address.includes("wikidata.org"));
+    expect(wikidataCalls).toHaveLength(1);
+    expect(new URL(wikidataCalls[0][0]).searchParams.get("ids")?.split("|")).toHaveLength(demoFilms.length);
+
+    expect(complete).toBe(true);
+    expect(films[0].details?.colour).toBe("Black and white");
+    expect(films[0].details?.aspectRatio).toBeUndefined();
+    expect(films[1].details?.colour).toBeUndefined();
+  });
+
+  it("still returns the real films, marked as not complete, when Wikidata fails", async () => {
+    vi.stubGlobal("fetch", answerWith(() => new Response("Too many requests", { status: 429 })));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const { films, complete } = await loadStarterFilms("test-token", async () => null);
+
+    expect(complete).toBe(false);
+    expect(films[0].title).toBe(`Film ${starterTmdbIds[firstDemo.id]}`);
+    expect(films[0].details?.colour).toBeUndefined();
   });
 
   it("throws when any film fails, so nobody sees a mix of real and made-up films", async () => {

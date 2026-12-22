@@ -14,6 +14,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Hide scores until you have watched the film, as an opt-in setting. Needs saved settings (#58)
 - Free personal stats with crew breakdowns: most-watched cinematographers, countries, decades. Needs real logs (#21)
 - Pick something from your watchlist for tonight, filtered by runtime. Needs a watchlist
-- Aspect ratio from Wikidata (public domain, joined on TMDB's wikidata id). Coverage is patchy; TMDB has no technical details
+- Give Wikidata a contact address in `WIKIDATA_USER_AGENT`, such as a team mailbox or the site's address. Without one it allows about 10 requests a minute, with one about 200. Matters once films are stored in the database (#4) and fetched one by one
+- Say which aspect ratio is which when a film has several (IMAX scenes, a flashback), from Wikidata's "applies to part" notes
 - Each crew name on a film page links to that person's other films (TMDB person movie credits, filtered by job)
 - Filter the Films page by country, language and runtime, once #89 adds that data

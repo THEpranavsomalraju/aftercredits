@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creditRows } from "./credits";
+import { creditRows, showsWikidata } from "./credits";
 import type { FilmDetails } from "./types";
 
 const ann = { id: 1, name: "Ann Lens" };
@@ -18,6 +18,8 @@ const details: FilmDetails = {
   countries: ["France"],
   language: "French",
   originalTitle: "Une orbite tranquille",
+  aspectRatio: "1.37:1, 1.85:1",
+  colour: "Black and white",
 };
 
 const nothing: FilmDetails = {
@@ -42,6 +44,8 @@ describe("creditRows", () => {
       { label: "Country", value: "France" },
       { label: "Language", value: "French" },
       { label: "Original title", value: "Une orbite tranquille" },
+      { label: "Aspect ratio", value: "1.37:1, 1.85:1" },
+      { label: "Picture", value: "Black and white" },
     ]);
   });
 
@@ -64,5 +68,24 @@ describe("creditRows", () => {
   it("gives no rows for a film with no details, such as a demo film", () => {
     expect(creditRows(undefined)).toEqual([]);
     expect(creditRows(nothing)).toEqual([]);
+  });
+
+  it("shows only the Wikidata row it has something for", () => {
+    expect(creditRows({ ...nothing, colour: "Colour" })).toEqual([{ label: "Picture", value: "Colour" }]);
+    expect(creditRows({ ...nothing, aspectRatio: "2.39:1" })).toEqual([{ label: "Aspect ratio", value: "2.39:1" }]);
+    expect(creditRows({ ...nothing, aspectRatio: "", colour: "" })).toEqual([]);
+  });
+});
+
+describe("showsWikidata", () => {
+  it("is true when either Wikidata row shows", () => {
+    expect(showsWikidata({ ...nothing, aspectRatio: "2.39:1" })).toBe(true);
+    expect(showsWikidata({ ...nothing, colour: "Colour" })).toBe(true);
+  });
+
+  it("is false for a film with neither, and for a film with no details", () => {
+    expect(showsWikidata(nothing)).toBe(false);
+    expect(showsWikidata({ ...nothing, aspectRatio: "", colour: "" })).toBe(false);
+    expect(showsWikidata(undefined)).toBe(false);
   });
 });
