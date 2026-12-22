@@ -19,6 +19,8 @@ export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null): 
     title: real.title,
     year: real.year,
     director: real.director || demo.director,
+    directors: real.directors,
+    tmdbId: real.tmdbId,
     runtime: real.runtime || demo.runtime,
     genre: real.genre || demo.genre,
     synopsis: real.synopsis || demo.synopsis,

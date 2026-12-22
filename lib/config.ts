@@ -137,3 +137,6 @@ export const ACCENT_SAMPLE_HEIGHT = 48;
 
 /** An accent is made at least this vivid (0 to 1), so a muted poster still gives a real color. */
 export const ACCENT_MIN_SATURATION = 0.45;
+
+/** The most films a crew member's screen shows for one role. The newest are kept. */
+export const CREW_FILMS_SHOWN = 60;

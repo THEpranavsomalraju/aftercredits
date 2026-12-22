@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Backdrop } from "@/components/backdrop";
+import { CrewNames } from "@/components/crew-names";
 import { FilmReviews } from "@/components/film-reviews";
 import { FilmSections } from "@/components/film-sections";
 import { Lean } from "@/components/lean";
@@ -63,7 +64,13 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               {film.title}
             </h1>
             <p className="mt-2.5 text-soft">
-              {film.year}, directed by {film.director}
+              {film.year}, directed by{" "}
+              {/* A demo film has only the director's name, with no person to open. */}
+              {film.directors && film.directors.length > 0 ? (
+                <CrewNames people={film.directors} role="director" separator=" and " />
+              ) : (
+                film.director
+              )}
             </p>
             <div className="mt-5">
               <LogFilmButton film={toPickedFilm(film)} variant="accent">
@@ -144,7 +151,9 @@ function Credits({ film }: { film: Film }) {
         // On a wide screen the div steps aside, so every label and value lines up on the one grid.
         <div key={row.label} className="min-[480px]:contents">
           <dt className="text-sm text-soft min-[480px]:leading-6">{row.label}</dt>
-          <dd className="text-pretty">{row.value}</dd>
+          <dd className="text-pretty">
+            {row.crew ? <CrewNames people={row.crew.people} role={row.crew.role} /> : row.value}
+          </dd>
         </div>
       ))}
     </dl>

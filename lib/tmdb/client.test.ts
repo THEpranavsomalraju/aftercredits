@@ -17,8 +17,8 @@ const answer = {
   backdrop_path: "/backdrop.jpg",
   credits: {
     crew: [
-      { job: "Producer", name: "Someone Else" },
-      { job: "Director", name: "Ines Valdarno" },
+      { id: 90, job: "Producer", name: "Someone Else" },
+      { id: 10, job: "Director", name: "Ines Valdarno" },
     ],
   },
 };
@@ -35,6 +35,7 @@ describe("toTmdbFilm", () => {
       genre: "Science Fiction",
       synopsis: "The last engineer on a repair station keeps answering calls.",
       director: "Ines Valdarno",
+      directors: [{ id: 10, name: "Ines Valdarno" }],
       posterPath: "/poster.jpg",
       backdropPath: "/backdrop.jpg",
       details: {
@@ -52,10 +53,15 @@ describe("toTmdbFilm", () => {
 
   it("joins two directors", () => {
     const crew = [
-      { job: "Director", name: "Ann" },
-      { job: "Director", name: "Bo" },
+      { id: 11, job: "Director", name: "Ann" },
+      { id: 12, job: "Director", name: "Bo" },
     ];
-    expect(toTmdbFilm({ ...answer, credits: { crew } }).director).toBe("Ann and Bo");
+    const film = toTmdbFilm({ ...answer, credits: { crew } });
+    expect(film.director).toBe("Ann and Bo");
+    expect(film.directors).toEqual([
+      { id: 11, name: "Ann" },
+      { id: 12, name: "Bo" },
+    ]);
   });
 
   it("copes with a film that has no images, runtime, genre, or director", () => {
@@ -76,45 +82,46 @@ function people(count: number): string[] {
 
 describe("toTmdbFilm details", () => {
   const detailsOf = (extra: object) => toTmdbFilm({ ...answer, ...extra }).details;
+  const namesOf = (crew: { name: string }[]) => crew.map((person) => person.name);
 
   it("picks the crew for each role by their job", () => {
     const crew = [
-      { job: "Director", name: "Ines Valdarno" },
-      { job: "Director of Photography", name: "Ann Lens" },
-      { job: "Second Unit Director of Photography", name: "Not Her" },
-      { job: "Editor", name: "Bo Cutter" },
-      { job: "Assistant Editor", name: "Not Him" },
-      { job: "Original Music Composer", name: "Cy Note" },
-      { job: "Screenplay", name: "Ed Page" },
+      { id: 10, job: "Director", name: "Ines Valdarno" },
+      { id: 1, job: "Director of Photography", name: "Ann Lens" },
+      { id: 91, job: "Second Unit Director of Photography", name: "Not Her" },
+      { id: 2, job: "Editor", name: "Bo Cutter" },
+      { id: 92, job: "Assistant Editor", name: "Not Him" },
+      { id: 3, job: "Original Music Composer", name: "Cy Note" },
+      { id: 5, job: "Screenplay", name: "Ed Page" },
     ];
     expect(detailsOf({ credits: { crew } })).toMatchObject({
-      cinematography: ["Ann Lens"],
-      editing: ["Bo Cutter"],
-      music: ["Cy Note"],
-      writing: ["Ed Page"],
+      cinematography: [{ id: 1, name: "Ann Lens" }],
+      editing: [{ id: 2, name: "Bo Cutter" }],
+      music: [{ id: 3, name: "Cy Note" }],
+      writing: [{ id: 5, name: "Ed Page" }],
     });
   });
 
   it("lists screenplay writers before story writers, and a person who did both only once", () => {
     const crew = [
-      { job: "Story", name: "Flo Idea" },
-      { job: "Story", name: "Ed Page" },
-      { job: "Writer", name: "Gus Draft" },
-      { job: "Screenplay", name: "Ed Page" },
+      { id: 6, job: "Story", name: "Flo Idea" },
+      { id: 5, job: "Story", name: "Ed Page" },
+      { id: 7, job: "Writer", name: "Gus Draft" },
+      { id: 5, job: "Screenplay", name: "Ed Page" },
     ];
-    expect(detailsOf({ credits: { crew } }).writing).toEqual(["Ed Page", "Gus Draft", "Flo Idea"]);
+    expect(namesOf(detailsOf({ credits: { crew } }).writing)).toEqual(["Ed Page", "Gus Draft", "Flo Idea"]);
   });
 
   it("uses a plain Music credit only when no composer is credited", () => {
-    const music = { job: "Music", name: "Old Score" };
-    const composer = { job: "Original Music Composer", name: "Cy Note" };
-    expect(detailsOf({ credits: { crew: [music] } }).music).toEqual(["Old Score"]);
-    expect(detailsOf({ credits: { crew: [music, composer] } }).music).toEqual(["Cy Note"]);
+    const music = { id: 8, job: "Music", name: "Old Score" };
+    const composer = { id: 3, job: "Original Music Composer", name: "Cy Note" };
+    expect(namesOf(detailsOf({ credits: { crew: [music] } }).music)).toEqual(["Old Score"]);
+    expect(namesOf(detailsOf({ credits: { crew: [music, composer] } }).music)).toEqual(["Cy Note"]);
   });
 
   it("keeps no more names per role than the cap", () => {
-    const crew = people(FILM_CREW_PER_ROLE + 2).map((name) => ({ job: "Editor", name }));
-    expect(detailsOf({ credits: { crew } }).editing).toEqual(people(FILM_CREW_PER_ROLE));
+    const crew = people(FILM_CREW_PER_ROLE + 2).map((name, id) => ({ id, job: "Editor", name }));
+    expect(namesOf(detailsOf({ credits: { crew } }).editing)).toEqual(people(FILM_CREW_PER_ROLE));
   });
 
   it("takes the top-billed cast by billing order, up to the cap", () => {
@@ -157,10 +164,18 @@ describe("toTmdbFilm details", () => {
 describe("crewWith", () => {
   it("matches the whole job name, not part of it", () => {
     const crew = [
-      { job: "Sound Effects Editor", name: "Not Them" },
-      { job: "Editor", name: "Bo Cutter" },
+      { id: 93, job: "Sound Effects Editor", name: "Not Them" },
+      { id: 2, job: "Editor", name: "Bo Cutter" },
     ];
-    expect(crewWith(crew, ["Editor"])).toEqual(["Bo Cutter"]);
+    expect(crewWith(crew, ["Editor"])).toEqual([{ id: 2, name: "Bo Cutter" }]);
+  });
+
+  it("tells two people with the same name apart by their id", () => {
+    const crew = [
+      { id: 1, job: "Editor", name: "Sam Lee" },
+      { id: 2, job: "Editor", name: "Sam Lee" },
+    ];
+    expect(crewWith(crew, ["Editor"])).toHaveLength(2);
   });
 });
 
