@@ -56,6 +56,9 @@ export const HOME_REVIEWS_SHOWN = 4;
 /** The most reviews one person can have on the home page, so no single account fills it. */
 export const HOME_REVIEWS_PER_PERSON = 2;
 
+/** How many of a person's recent films the People page shows beside their name. */
+export const PEOPLE_RECENT_FILMS = 4;
+
 /** Discussion threads are version two. Everything about them stays hidden while this is false. */
 export const DISCUSSION_ENABLED = false;
 
