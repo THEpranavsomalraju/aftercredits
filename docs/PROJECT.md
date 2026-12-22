@@ -383,7 +383,7 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 
 - Check permissions on the server for every request, and turn on row-level security in Supabase
 - Private notes are visible only to their author, including through the API
-- A log marked "Only you can see this" is visible only to its author, including through the API, and never counts toward the Everyone score
+- A log marked "Only you can see this" is visible only to its author, including through the API, and never counts toward the Everyone score. It still counts toward its author's own Your taste score, but its rating and review are never shown to anyone else
 - Limit the rate of sign-in, invite, import, review, and report requests
 - Render reviews as text, never as HTML
 - Never expose which private users make up a taste score. Show counts only
