@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRuntime, runtimeInWords } from "@/lib/format";
+import { formatFullDate, formatRuntime, runtimeInWords } from "@/lib/format";
 
 describe("formatRuntime", () => {
   it("shows hours and minutes", () => {
@@ -35,5 +35,12 @@ describe("runtimeInWords", () => {
 
   it("says nothing for an unknown runtime of 0", () => {
     expect(runtimeInWords(0)).toBe("");
+  });
+});
+
+describe("formatFullDate", () => {
+  it("writes the day, the month by name, and the year", () => {
+    expect(formatFullDate("1954-08-25")).toBe("25 August 1954");
+    expect(formatFullDate("2014-01-06")).toBe("6 January 2014");
   });
 });

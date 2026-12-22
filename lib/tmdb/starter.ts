@@ -2,7 +2,7 @@ import { TMDB_BACKDROP_SIZE, TMDB_POSTER_SIZE } from "@/lib/config";
 import { demoFilms } from "@/lib/demo/films";
 import { starterTmdbIds } from "@/lib/demo/starter";
 import type { Film } from "@/lib/films/types";
-import { fetchPictureFacts, type PictureFacts } from "@/lib/wikidata/film";
+import { fetchFilmFacts, type FilmFacts } from "@/lib/wikidata/film";
 import { fetchTmdbFilm, tmdbImageUrl, type TmdbFilm } from "./client";
 import { posterAccent } from "./poster-color";
 
@@ -13,12 +13,15 @@ import { posterAccent } from "./poster-color";
  * addresses keep working. Where TMDB has nothing (no director, no runtime),
  * the demo's value stays too. A null accent keeps the demo's color. The
  * details (crew, cast, country) are only ever the real film's. The picture
- * facts are Wikidata's, and a film it has nothing for goes without them.
+ * facts, awards and registry year are Wikidata's, and a film it has nothing
+ * for goes without them.
  */
-export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null, picture?: PictureFacts): Film {
+export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null, facts?: FilmFacts): Film {
   const details = { ...real.details };
-  if (picture?.aspectRatio) details.aspectRatio = picture.aspectRatio;
-  if (picture?.colour) details.colour = picture.colour;
+  if (facts?.aspectRatio) details.aspectRatio = facts.aspectRatio;
+  if (facts?.colour) details.colour = facts.colour;
+  if (facts?.awards) details.awards = facts.awards;
+  if (facts?.registryYear !== undefined) details.registryYear = facts.registryYear;
 
   return {
     ...demo,
@@ -40,7 +43,7 @@ export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null, p
 /** The starter films, and whether everything about them could be loaded. */
 export type StarterFilms = {
   films: Film[];
-  /** False when Wikidata did not answer, so the films are real but have no aspect ratio or color. */
+  /** False when Wikidata did not answer, so the films are real but have no aspect ratio, color or awards. */
   complete: boolean;
 };
 
@@ -69,10 +72,10 @@ export async function loadStarterFilms(
 
   // Every film's facts in one request, because Wikidata allows only a few requests a minute.
   const wikidataIds = loaded.flatMap((one) => (one.real?.wikidataId ? [one.real.wikidataId] : []));
-  const pictures = await fetchPictureFacts(wikidataIds);
+  const facts = await fetchFilmFacts(wikidataIds);
 
   const films = loaded.map(({ demo, real, accent }) =>
-    real ? overlayFilm(demo, real, accent, pictures?.get(real.wikidataId)) : demo,
+    real ? overlayFilm(demo, real, accent, facts?.get(real.wikidataId)) : demo,
   );
-  return { films, complete: pictures !== null };
+  return { films, complete: facts !== null };
 }

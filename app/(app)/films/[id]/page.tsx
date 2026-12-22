@@ -14,7 +14,8 @@ import { Poster } from "@/components/poster";
 import { WantToWatchButton } from "@/components/want-to-watch-button";
 import { Runtime } from "@/components/runtime";
 import { EVERYONE_MIN_RATINGS } from "@/lib/config";
-import { creditRows, showsWikidata } from "@/lib/films/credits";
+import { creditRows } from "@/lib/films/credits";
+import { recognitionRows, wikidataSentence } from "@/lib/films/recognition";
 import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { formatCount, formatScore } from "@/lib/format";
@@ -103,6 +104,8 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
 
           <Credits film={film} />
 
+          <Recognition film={film} />
+
           <FilmSections
             reviews={
               reviews.length > 0 ? (
@@ -144,12 +147,16 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
         <Image src="/tmdb.svg" alt="TMDB" width={77} height={10} className="shrink-0" />
         <span>
           Film details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by
-          TMDB.{showsWikidata(film.details) && " The aspect ratio and colour come from Wikidata."}
+          TMDB. {wikidataSentence(film.details)}
         </span>
       </p>
     </main>
   );
 }
+
+// The grid the credits and the recognition share, so their labels and values line up.
+const creditsClass =
+  "grid max-w-[62ch] gap-y-2.5 min-[480px]:grid-cols-[8.5rem_minmax(0,1fr)] min-[480px]:gap-x-4 min-[480px]:gap-y-1.5";
 
 /** Who made the film and where it is from, one quiet line each. Nothing at all for a film with no details. */
 function Credits({ film }: { film: Film }) {
@@ -157,13 +164,51 @@ function Credits({ film }: { film: Film }) {
   if (rows.length === 0) return null;
 
   return (
-    <dl className="mt-8 grid max-w-[62ch] gap-y-2.5 min-[480px]:grid-cols-[8.5rem_minmax(0,1fr)] min-[480px]:gap-x-4 min-[480px]:gap-y-1.5">
+    <dl className={`mt-8 ${creditsClass}`}>
       {rows.map((row) => (
         // On a wide screen the div steps aside, so every label and value lines up on the one grid.
         <div key={row.label} className="min-[480px]:contents">
           <dt className="text-sm text-soft min-[480px]:leading-6">{row.label}</dt>
           <dd className="text-pretty">
             {row.crew ? <CrewNames people={row.crew.people} role={row.crew.role} /> : row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * How the film was received: its festival premiere, its awards and the National Film Registry.
+ * It looks like the credits and sits a little apart from them. Nothing at all for a film with none of these.
+ */
+function Recognition({ film }: { film: Film }) {
+  const rows = recognitionRows(film.details);
+  if (rows.length === 0) return null;
+
+  return (
+    <dl className={`mt-5 ${creditsClass}`}>
+      {rows.map((row) => (
+        <div key={row.label} className="min-[480px]:contents">
+          <dt className="text-sm text-soft min-[480px]:leading-6">{row.label}</dt>
+          <dd className="text-pretty">
+            {row.lines.map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+            {row.nominated && (
+              <span className="block text-sm text-soft min-[480px]:leading-6">
+                Nominated:{" "}
+                {row.nominated.map((award, index) => (
+                  // Each award keeps to itself, so a line breaks between two awards and not inside a name.
+                  <span key={award} className="inline-block">
+                    {award}
+                    {index < row.nominated!.length - 1 && ";\u00a0"}
+                  </span>
+                ))}
+              </span>
+            )}
           </dd>
         </div>
       ))}

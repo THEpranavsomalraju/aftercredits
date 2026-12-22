@@ -223,3 +223,9 @@ export const WIKIDATA_USER_AGENT = "film-details-fetch/1.0";
 
 /** The most aspect ratios a film page lists for one film. A few films use several. */
 export const FILM_ASPECT_RATIOS_SHOWN = 4;
+
+/** The most awards a film page lists for one film, wins first. The rest are counted: "and 6 more nominations". */
+export const FILM_AWARDS_SHOWN = 8;
+
+/** The longest festival name we show as TMDB wrote it, in characters. A longer note is a sentence, not a name. */
+export const FILM_PREMIERE_NOTE_MAX_LENGTH = 60;
