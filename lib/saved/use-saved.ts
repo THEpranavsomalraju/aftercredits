@@ -9,10 +9,10 @@ const never = () => () => {};
 
 /**
  * True once the page is running in the browser. On the server, and for the
- * first moment in the browser, the list is not known yet. A screen should then
+ * first moment in the browser, what the browser keeps is not known yet. A screen should then
  * show neither "saved" nor "not saved", so nothing flashes the wrong way.
  */
-function useInBrowser(): boolean {
+export function useInBrowser(): boolean {
   return useSyncExternalStore(
     never,
     () => true,

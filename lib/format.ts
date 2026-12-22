@@ -8,6 +8,11 @@ export function formatCount(count: number): string {
   return count.toLocaleString("en-US");
 }
 
+/** How many films, in words: "1 film" or "1,204 films". The space does not break, so the two stay on one line. */
+export function formatFilmCount(count: number): string {
+  return `${formatCount(count)}\u00a0${count === 1 ? "film" : "films"}`;
+}
+
 const monthAndDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** A day without its year: "2025-12-19" becomes "Dec 19". */

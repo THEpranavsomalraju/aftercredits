@@ -45,11 +45,13 @@ export const savedFilmSchema = z.object({
 
 export type SavedFilm = z.infer<typeof savedFilmSchema>;
 
-/** A film that can be saved: everything about it except the moment of saving. */
-export type FilmToSave = Omit<SavedFilm, "savedAt">;
+/** A film that can be saved: everything about it except the moment of saving. A person's own lists keep films this way too. */
+export const filmToSaveSchema = savedFilmSchema.omit({ savedAt: true });
 
-/** What is needed to find a film on the list. */
-type FilmRef = Pick<SavedFilm, "filmId" | "tmdbId">;
+export type FilmToSave = z.infer<typeof filmToSaveSchema>;
+
+/** What is needed to find a film on a list. */
+export type FilmRef = Pick<SavedFilm, "filmId" | "tmdbId">;
 
 /** The id a film gets when we have no page for it. */
 export function idWithoutPage(tmdbId: number): string {
@@ -71,7 +73,7 @@ export function filmToSave(film: Film): FilmToSave {
 }
 
 // The same film can be saved from its own page (by our id) and from a crew screen (by TMDB's id).
-function isSameFilm(a: FilmRef, b: FilmRef): boolean {
+export function isSameFilm(a: FilmRef, b: FilmRef): boolean {
   return a.filmId === b.filmId || (a.tmdbId !== undefined && a.tmdbId === b.tmdbId);
 }
 

@@ -2,6 +2,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { Button } from "@/components/button";
+import { ListsSection } from "@/components/lists-section";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
@@ -35,6 +36,7 @@ export default function ProfilePage() {
           Sign out
         </Button>
       </form>
+      <p className="mt-4 text-sm text-soft"><Link href="/promises" className="underline decoration-line underline-offset-4 hover:text-ink">What you can count on</Link></p>
     </main>
   );
 }
@@ -50,6 +52,7 @@ async function ProfileBody() {
       <PlayMyTaste story={await getMyTasteStory()} />
 
       <WantToWatchSection />
+      <ListsSection />
 
       <section className="mt-10 max-w-[760px]">
         <h2 className="text-xl leading-tight font-semibold">Your log</h2>

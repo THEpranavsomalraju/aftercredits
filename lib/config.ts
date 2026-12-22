@@ -167,6 +167,23 @@ export const SAVED_FILMS_MAX = 500;
 export const SAVED_TITLE_MAX_CHARS = 300;
 
 /**
+ * A person's own lists. They live in the browser until the database exists (#4),
+ * so these also keep its storage small.
+ */
+/** The most lists one person can make. */
+export const LISTS_MAX = 20;
+/** The most films one list can hold. */
+export const LIST_FILMS_MAX = 250;
+/** The longest name a list can have. */
+export const LIST_NAME_MAX_CHARS = 80;
+/** The longest description a list can have. */
+export const LIST_DESCRIPTION_MAX_CHARS = 500;
+/** The longest note on one film in a list. */
+export const LIST_NOTE_MAX_CHARS = 280;
+/** How many of a list's first posters make the small stack on the profile. */
+export const LIST_STACK_POSTERS = 4;
+
+/**
  * "Pick one for tonight" asks how much time there is. The short choice reuses RUNTIME_SHORT_UNDER_MINUTES.
  * The middle choice takes films up to this many minutes. Keep it a whole number of hours, because the label says hours.
  */

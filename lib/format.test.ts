@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatFullDate, formatRuntime, runtimeInWords } from "@/lib/format";
+import {
+  formatFilmCount,
+  formatFullDate,
+  formatRuntime,
+  runtimeInWords,
+} from "@/lib/format";
 
 describe("formatRuntime", () => {
   it("shows hours and minutes", () => {
@@ -42,5 +47,13 @@ describe("formatFullDate", () => {
   it("writes the day, the month by name, and the year", () => {
     expect(formatFullDate("1954-08-25")).toBe("25 August 1954");
     expect(formatFullDate("2014-01-06")).toBe("6 January 2014");
+  });
+});
+
+describe("formatFilmCount", () => {
+  it("says one film, and any other number of films", () => {
+    expect(formatFilmCount(1)).toBe("1\u00a0film");
+    expect(formatFilmCount(0)).toBe("0\u00a0films");
+    expect(formatFilmCount(1204)).toBe("1,204\u00a0films");
   });
 });

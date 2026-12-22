@@ -5,6 +5,8 @@ type PosterCornerProps = Omit<ComponentProps<"button">, "children" | "className"
   label: string;
   /** A filled white disc that always shows, as the mark of a saved film. */
   marked?: boolean;
+  /** Set this on the second button of a poster, and it sits under the first. */
+  second?: boolean;
   /** The icon. */
   children: ReactNode;
 };
@@ -18,14 +20,17 @@ type PosterCornerProps = Omit<ComponentProps<"button">, "children" | "className"
  * screen, where nothing can hover, it always shows. The .poster-corner rule in
  * app/globals.css does that.
  */
-export function PosterCorner({ label, marked = false, children, ...props }: PosterCornerProps) {
+export function PosterCorner({ label, marked = false, second = false, children, ...props }: PosterCornerProps) {
   return (
     <button
       type="button"
       aria-label={label}
       data-marked={marked || undefined}
       // The button is a full touch target. The disc inside it is the part that is drawn.
-      className="poster-corner group/corner absolute top-0 right-0 grid size-11 cursor-pointer place-items-center transition-opacity duration-150 ease-out disabled:cursor-default"
+      className={`poster-corner group/corner absolute right-0 grid size-11 cursor-pointer place-items-center transition-opacity duration-150 ease-out disabled:cursor-default ${
+        // The two discs end up 8px apart, the same as the first is from the poster's edges.
+        second ? "top-9" : "top-0"
+      }`}
       {...props}
     >
       <span

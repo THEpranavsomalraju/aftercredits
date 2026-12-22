@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AddToListCorner } from "@/components/add-to-list";
 import { Lean } from "@/components/lean";
 import { Poster } from "@/components/poster";
 import { WantToWatchCorner } from "@/components/want-to-watch-button";
@@ -101,7 +102,7 @@ async function CrewDetail({ params, searchParams }: PageProps<"/crew/[id]">) {
   );
 }
 
-/** What the "Want to watch" list keeps for a film on this screen, whether or not we have a page for it. */
+/** What "Want to watch" and a list keep for a film on this screen, whether or not we have a page for it. */
 function toSave(film: CrewFilm | CrewUpcomingFilm): FilmToSave {
   const filmId = "filmId" in film ? film.filmId : undefined;
   return {
@@ -115,7 +116,7 @@ function toSave(film: CrewFilm | CrewUpcomingFilm): FilmToSave {
   };
 }
 
-/** One film on the wall. A film we have opens its page. Any other film is dimmed and goes nowhere. Both can be saved. */
+/** One film on the wall. A film we have opens its page. Any other film is dimmed and goes nowhere. Both can be saved, and put in a list. */
 function CrewFilmCard({ film }: { film: CrewFilm }) {
   const caption = (
     <>
@@ -133,6 +134,7 @@ function CrewFilmCard({ film }: { film: CrewFilm }) {
             <Poster title={film.title} year={film.year} src={film.poster} sizes="(min-width: 640px) 180px, 45vw" decorative />
           </div>
           <WantToWatchCorner film={toSave(film)} />
+          <AddToListCorner film={toSave(film)} />
         </div>
         <p className="mt-2 text-sm leading-snug">{caption}</p>
       </li>
@@ -152,6 +154,7 @@ function CrewFilmCard({ film }: { film: CrewFilm }) {
           />
         </Lean>
         <WantToWatchCorner film={toSave(film)} />
+        <AddToListCorner film={toSave(film)} />
       </div>
       <p className="mt-2 text-sm leading-snug">{caption}</p>
     </li>
@@ -168,6 +171,7 @@ function UpcomingFilmCard({ film }: { film: CrewUpcomingFilm }) {
           <Poster title={film.title} src={film.poster} sizes="(min-width: 640px) 180px, 45vw" decorative />
         </div>
         <WantToWatchCorner film={toSave(film)} />
+        <AddToListCorner film={toSave(film)} />
       </div>
       <p className="mt-2 text-sm leading-snug">
         <span className="block [overflow-wrap:anywhere]">{film.title}</span>

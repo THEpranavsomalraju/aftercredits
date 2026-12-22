@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { EmailSignInForm } from "@/components/email-sign-in-form";
 import { SignInButton } from "@/components/sign-in-button";
@@ -7,7 +8,7 @@ import { supabaseConfigured } from "@/lib/supabase/env";
 
 export const metadata: Metadata = { title: `Join ${APP_NAME}` };
 
-// The only page a signed-out visitor can see. The invite code and the
+// The page a signed-out visitor lands on. The invite code and the
 // Letterboxd upload are added to this screen in their own tickets.
 export default function JoinPage() {
   return (
@@ -34,7 +35,10 @@ export default function JoinPage() {
       </Suspense>
 
       <p className="text-sm text-soft">
-        We never sell your taste data. You must be 13 or older to join.
+        We never sell your taste data. You must be 13 or older to join.{" "}
+        <Link href="/promises" className="underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink">
+          What you can count on
+        </Link>
       </p>
     </main>
   );
