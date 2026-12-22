@@ -16,6 +16,18 @@ npm run dev
 
 Open http://localhost:3000. You should see the app name on a dark page.
 
+## Keys and accounts
+
+`.env.example` already holds the two public values for the development database, so the `cp` step above is all you need to run the app.
+
+| Service | What it is for | How you get in |
+|---|---|---|
+| Supabase, `halation-dev` | Database and sign-in for laptops and preview links | Ask Pranav for an invite to the Supabase organization |
+| Supabase, `halation-prod` | Database and sign-in for the live site | Same invite. Its keys live in Vercel only |
+| Vercel, `halation` | Hosts the live site and a preview link for each pull request | Nothing to do. Links appear on your pull request |
+
+To look a key up yourself: Supabase dashboard, pick the project, then Project Settings, API Keys. Only the URL and the publishable key may be committed. A secret key goes in your own `.env.local` and nowhere else.
+
 ## Commands
 
 | Command | What it does |
