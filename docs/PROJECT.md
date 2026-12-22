@@ -154,7 +154,7 @@ Match `design/demo.html` for layout and motion.
 - Match percent, a short reason, five films in common, Follow button
 
 ### Profile
-- Counts, shelf, taste card, diary with month and day, "Play my taste," "Copy compare link"
+- Counts, shelf, taste card, "Your log" grouped by month, "Play my taste," "Copy compare link"
 
 ### Taste story
 Six full-screen slides, tap to move, hold to pause, arrow keys on desktop:
@@ -318,6 +318,16 @@ The demo's moving posters are hand-drawn. Real posters are still images, so do n
 
 ### Do not copy Letterboxd
 No use of their name as branding, their logo, their dots, their green, orange, and blue colors, their page layouts, or their feature names such as "Four Favorites" and "Patron." Saying "Import from Letterboxd" is fine as a plain description.
+
+What people recognise as theirs at a glance, so none of it appears here:
+
+- A feature called "Diary" with calendar-style rows. Ours is "Your log": text rows grouped by month.
+- A row of four favorite posters at the top of a profile.
+- A dark blue-gray page with green stars and green buttons.
+- The words "Diary," "Members," "Journal," "Patron," and "I watched."
+- A log form that combines a rewatch tick, half stars, and a separate heart.
+
+Words used across the whole category are fine: "Films," "Reviews," "Log," "Lists."
 
 ### Accessibility
 Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contrast, labels on icon buttons, and alt text on posters.

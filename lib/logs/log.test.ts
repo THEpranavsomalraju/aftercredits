@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REVIEW_MAX_CHARS, REVIEW_MIN_CHARS } from "@/lib/config";
-import { isFullReview, logSchema, reviewHint } from "./log";
+import { logSchema, logStatus, reviewHint } from "./log";
 
 describe("logSchema", () => {
   it("accepts a half-star rating with no review", () => {
@@ -23,14 +23,6 @@ describe("logSchema", () => {
   });
 });
 
-describe("isFullReview", () => {
-  it("needs the minimum length after trimming", () => {
-    expect(isFullReview("a".repeat(REVIEW_MIN_CHARS))).toBe(true);
-    expect(isFullReview("a".repeat(REVIEW_MIN_CHARS - 1))).toBe(false);
-    expect(isFullReview(" ".repeat(REVIEW_MIN_CHARS + 50))).toBe(false);
-  });
-});
-
 describe("reviewHint", () => {
   it("says the review is optional when the box is empty", () => {
     expect(reviewHint("   ")).toMatch(/^Optional/);
@@ -43,5 +35,13 @@ describe("reviewHint", () => {
 
   it("says when the review is ready", () => {
     expect(reviewHint("a".repeat(REVIEW_MIN_CHARS))).toMatch(/^Ready to publish/);
+  });
+});
+
+describe("logStatus", () => {
+  it("names the three kinds of log", () => {
+    expect(logStatus("a".repeat(REVIEW_MIN_CHARS))).toBe("Reviewed");
+    expect(logStatus("Loved the ending.")).toBe("Private note");
+    expect(logStatus("  ")).toBe("No review yet");
   });
 });

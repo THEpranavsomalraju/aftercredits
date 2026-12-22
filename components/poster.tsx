@@ -27,7 +27,7 @@ type PosterProps = {
 // The ::after layer draws a faint light edge on top of the picture, so a dark
 // poster still has an outline against the dark page. No drop shadow.
 const frame =
-  "relative block aspect-[2/3] overflow-hidden rounded-poster bg-raised " +
+  "@container relative block aspect-[2/3] overflow-hidden rounded-poster bg-raised " +
   "after:pointer-events-none after:absolute after:inset-0 after:rounded-poster after:inset-ring after:inset-ring-ink/10";
 
 /** A film poster in the 2:3 shape. Its width comes from whatever it is placed in. */
@@ -52,7 +52,8 @@ function posterElement({ title, year, src, color, href, sizes, decorative }: Pos
       // The film's color, deepened toward the page background so a wall of posters stays calm.
       style={color ? { background: `color-mix(in oklch, ${color} 46%, var(--bg))` } : undefined}
     >
-      {title}
+      {/* A very small poster has no room for the title, so it is only the color. */}
+      <span className="@max-[83px]:hidden">{title}</span>
     </span>
   );
 

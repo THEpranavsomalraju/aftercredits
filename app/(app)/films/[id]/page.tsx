@@ -66,7 +66,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
             </p>
             <div className="mt-5">
               <LogFilmButton film={toPickedFilm(film)} variant="accent">
-                I watched this
+                Log this film
               </LogFilmButton>
             </div>
           </div>

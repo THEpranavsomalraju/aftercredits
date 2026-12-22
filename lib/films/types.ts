@@ -38,3 +38,14 @@ export type Review = {
   /** How many people marked the review as helpful. */
   helpfulCount: number;
 };
+
+/** One entry in a person's log: a film they watched, their rating, and what they wrote, if anything. */
+export type Log = {
+  id: string;
+  filmId: string;
+  rating: number;
+  /** The day they watched it, as year-month-day: "2025-12-19". */
+  watchedOn: string;
+  /** Empty when they only rated. Shorter than a full review, it is a private note. */
+  text: string;
+};

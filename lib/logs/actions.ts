@@ -5,7 +5,8 @@ import { isSignedIn } from "@/lib/auth/session";
 import { EVERYONE_MIN_RATINGS, LOG_PICK_COUNT, SEARCH_MAX_CHARS } from "@/lib/config";
 import { isLiveSite } from "@/lib/env";
 import { getFilm, listFilms } from "@/lib/films/source";
-import { isFullReview, logSchema, toPickedFilm, type PickedFilm } from "./log";
+import { canPublish } from "@/lib/reviews";
+import { logSchema, toPickedFilm, type PickedFilm } from "./log";
 
 const searchSchema = z.string().trim().max(SEARCH_MAX_CHARS);
 
@@ -47,6 +48,6 @@ export async function saveLog(input: unknown): Promise<SaveLogResult> {
     ok: true,
     everyoneScore: film.ratingCount >= EVERYONE_MIN_RATINGS ? film.everyoneScore : null,
     ratingCount: film.ratingCount,
-    counted: isFullReview(parsed.data.text),
+    counted: canPublish(parsed.data.text),
   };
 }
