@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { Button } from "@/components/button";
 import { LogFilmButton } from "@/components/log-film";
+import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
 import { formatCount, formatDay, formatMonth } from "@/lib/format";
 import { logStatus } from "@/lib/logs/log";
@@ -73,16 +74,19 @@ function plural(count: number, word: string): string {
 }
 
 /**
- * One logged film, set like a line in a cinema programme: the title and its
- * credit, then the rating, what was written, and the day.
+ * One logged film, set like a line in a cinema programme: a small poster, the
+ * title and its credit, then the rating, what was written, and the day.
  */
 function LogRow({ log, film }: LogEntry) {
   return (
     <li
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 gap-y-1 border-b border-line py-3.5 sm:grid-cols-[minmax(0,1fr)_auto_96px_52px]"
+      className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-line py-3 sm:grid-cols-[44px_minmax(0,1fr)_auto_96px_52px] sm:gap-x-5"
       // Stars take the film's own color.
       style={{ "--accent": film.accent } as CSSProperties}
     >
+      <div className="max-sm:row-span-2">
+        <Poster title={film.title} src={film.poster} color={film.accent} sizes="44px" decorative />
+      </div>
       <div>
         <h4 className="leading-snug font-semibold">
           <Link href={`/films/${film.id}` as Route} className="hover:underline">
@@ -93,13 +97,13 @@ function LogRow({ log, film }: LogEntry) {
           {film.director}, {film.year}
         </p>
       </div>
-      <p className="max-sm:row-start-2">
+      <p className="max-sm:col-start-2 max-sm:row-start-2">
         <Stars rating={log.rating} />
       </p>
-      <p className="text-sm text-soft max-sm:col-start-2 max-sm:row-start-2 max-sm:text-right">{logStatus(log.text)}</p>
+      <p className="text-sm text-soft max-sm:col-start-3 max-sm:row-start-2 max-sm:text-right">{logStatus(log.text)}</p>
       <time
         dateTime={log.watchedOn}
-        className="text-right text-sm whitespace-nowrap text-soft tabular-nums max-sm:col-start-2 max-sm:row-start-1"
+        className="text-right text-sm whitespace-nowrap text-soft tabular-nums max-sm:col-start-3 max-sm:row-start-1"
       >
         {formatDay(log.watchedOn)}
       </time>

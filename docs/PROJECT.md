@@ -321,7 +321,7 @@ No use of their name as branding, their logo, their dots, their green, orange, a
 
 What people recognise as theirs at a glance, so none of it appears here:
 
-- A feature called "Diary" with calendar-style rows. Ours is "Your log": text rows grouped by month.
+- A feature called "Diary" with calendar-style rows. Ours is "Your log": rows grouped by month, each with a small poster, the title and its credit.
 - A row of four favorite posters at the top of a profile.
 - A dark blue-gray page with green stars and green buttons.
 - The words "Diary," "Members," "Journal," "Patron," and "I watched."

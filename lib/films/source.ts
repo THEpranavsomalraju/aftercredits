@@ -48,3 +48,27 @@ export async function getFilmPage(id: string): Promise<FilmPage | null> {
   const people = demoPeople.filter((person) => reviews.some((review) => review.author === person.name));
   return { film, reviews, people, moreLikeThis: moreLikeThis(films, film) };
 }
+
+export type ReviewPage = {
+  review: Review;
+  film: Film;
+  /** The person who wrote it, when we know them. */
+  author: Person | null;
+  /** How many reviews the film has, this one included. */
+  filmReviewCount: number;
+};
+
+/** One review with its film, or null when there is no review with that id. */
+export async function getReviewPage(id: string): Promise<ReviewPage | null> {
+  const films = await allFilms();
+  const review = demoReviews.find((one) => one.id === id);
+  const film = review && films.find((one) => one.id === review.filmId);
+  if (!review || !film) return null;
+
+  return {
+    review,
+    film,
+    author: demoPeople.find((person) => person.name === review.author) ?? null,
+    filmReviewCount: reviewsOf(demoReviews, film.id).length,
+  };
+}
