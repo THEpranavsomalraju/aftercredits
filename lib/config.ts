@@ -10,6 +10,12 @@ export const REVIEW_MIN_CHARS = 200;
 /** The longest review a person can save. */
 export const REVIEW_MAX_CHARS = 10_000;
 
+/**
+ * A review with this many characters (after trimming) or more counts as a "longer" review.
+ * A film page can show only these. Twice the minimum: about a full paragraph.
+ */
+export const REVIEW_LONGER_CHARS = 400;
+
 /** Ratings run from 0.5 to 5 in half steps, the same as Letterboxd. */
 export const RATING_MIN = 0.5;
 export const RATING_MAX = 5;
