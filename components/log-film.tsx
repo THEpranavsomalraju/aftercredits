@@ -108,7 +108,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
     });
   }
 
-  const title = saved ? "Saved to your diary" : film ? film.title : "What did you watch?";
+  const title = saved ? "Saved to your log" : film ? film.title : "What did you watch?";
 
   return (
     <Dialog open={open} onClose={onClose} title={title}>

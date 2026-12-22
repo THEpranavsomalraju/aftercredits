@@ -1,19 +1,121 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
+import { Suspense, type CSSProperties } from "react";
 import { Button } from "@/components/button";
+import { LogFilmButton } from "@/components/log-film";
+import { Stars } from "@/components/star-rating";
+import { formatCount, formatDay, formatMonth } from "@/lib/format";
+import { logStatus } from "@/lib/logs/log";
+import type { LogEntry } from "@/lib/profile/months";
+import { getMyProfile } from "@/lib/profile/source";
 
 export const metadata: Metadata = { title: "Profile" };
 
-// Placeholder. The real page is built in its own ticket.
+// Your own profile: how much you have logged, and every film in your log.
 export default function ProfilePage() {
   return (
-    <main className="mx-auto w-full max-w-[1120px] px-4 pt-7">
-      <h1 className="text-4xl font-bold tracking-tight">Profile</h1>
-      <p className="mt-2 text-soft">Nothing here yet. Your diary will live here.</p>
-      <form action="/auth/sign-out" method="post" className="mt-6">
+    <main className="mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16">
+      <h1 className="text-4xl leading-tight font-bold tracking-tight">Your profile</h1>
+      <Suspense fallback={<ProfileLoading />}>
+        <ProfileBody />
+      </Suspense>
+
+      <form action="/auth/sign-out" method="post" className="mt-14">
         <Button type="submit" variant="quiet">
           Sign out
         </Button>
       </form>
     </main>
+  );
+}
+
+async function ProfileBody() {
+  const profile = await getMyProfile();
+
+  return (
+    <>
+      <p className="mt-2.5 text-soft tabular-nums">
+        {plural(profile.filmCount, "film")} logged, {formatCount(profile.followingCount)}&nbsp;following
+      </p>
+
+      <section className="mt-10 max-w-[760px]">
+        <h2 className="text-xl leading-tight font-semibold">Your log</h2>
+
+        {profile.months.length === 0 ? (
+          <>
+            <p className="mt-2 max-w-[46ch] text-soft">
+              Nothing logged yet. Log the last film you watched, and it starts here.
+            </p>
+            <div className="mt-4">
+              <LogFilmButton>Log a film</LogFilmButton>
+            </div>
+          </>
+        ) : (
+          profile.months.map(({ month, entries }) => (
+            <section key={month} aria-label={formatMonth(month)}>
+              <h3 className="mt-7 border-b border-line pb-2 text-sm text-soft">{formatMonth(month)}</h3>
+              <ul>
+                {entries.map((entry) => (
+                  <LogRow key={entry.log.id} {...entry} />
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
+      </section>
+    </>
+  );
+}
+
+/** "1 film" or "412 films". */
+function plural(count: number, word: string): string {
+  return `${formatCount(count)}\u00a0${word}${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * One logged film, set like a line in a cinema programme: the title and its
+ * credit, then the rating, what was written, and the day.
+ */
+function LogRow({ log, film }: LogEntry) {
+  return (
+    <li
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 gap-y-1 border-b border-line py-3.5 sm:grid-cols-[minmax(0,1fr)_auto_96px_52px]"
+      // Stars take the film's own color.
+      style={{ "--accent": film.accent } as CSSProperties}
+    >
+      <div>
+        <h4 className="leading-snug font-semibold">
+          <Link href={`/films/${film.id}` as Route} className="hover:underline">
+            {film.title}
+          </Link>
+        </h4>
+        <p className="text-sm text-soft">
+          {film.director}, {film.year}
+        </p>
+      </div>
+      <p className="max-sm:row-start-2">
+        <Stars rating={log.rating} />
+      </p>
+      <p className="text-sm text-soft max-sm:col-start-2 max-sm:row-start-2 max-sm:text-right">{logStatus(log.text)}</p>
+      <time
+        dateTime={log.watchedOn}
+        className="text-right text-sm whitespace-nowrap text-soft tabular-nums max-sm:col-start-2 max-sm:row-start-1"
+      >
+        {formatDay(log.watchedOn)}
+      </time>
+    </li>
+  );
+}
+
+/** Gray boxes in the same places as the real page, so nothing jumps when it arrives. */
+function ProfileLoading() {
+  return (
+    <div aria-busy="true" aria-label="Loading your profile">
+      <div className="mt-3 h-5 w-56 max-w-[70%] rounded-button bg-raised" />
+      <div className="mt-10 h-6 w-24 rounded-button bg-raised" />
+      {[0, 1, 2, 3].map((row) => (
+        <div key={row} className="mt-2.5 h-[60px] max-w-[760px] rounded-button bg-raised" />
+      ))}
+    </div>
   );
 }
