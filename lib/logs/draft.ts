@@ -20,6 +20,9 @@ const draftSchema = z.object({
   // A draft saved before these two existed has neither, and reads as not chosen.
   howWatched: howWatchedSchema.nullable().default(null),
   cut: cutSchema.nullable().default(null),
+  // The same goes for these two: an older draft reads as a finished film that is not private.
+  didNotFinish: z.boolean().default(false),
+  onlyMe: z.boolean().default(false),
 });
 
 export type LogDraft = {
@@ -29,6 +32,10 @@ export type LogDraft = {
   /** Null until the person picks one. */
   howWatched: HowWatched | null;
   cut: FilmCut | null;
+  /** They stopped watching before the end. */
+  didNotFinish: boolean;
+  /** The whole log is kept to them. */
+  onlyMe: boolean;
 };
 
 /** The saved draft, or null when there is none or it cannot be read. */

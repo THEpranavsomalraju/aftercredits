@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { Button, buttonClass, type ButtonVariant } from "@/components/button";
+import { CheckRow } from "@/components/check-row";
 import { ChoiceChips } from "@/components/choice-chips";
 import { CountUp } from "@/components/count-up";
 import { Dialog } from "@/components/dialog";
@@ -14,7 +15,7 @@ import { FILM_CUTS, HOW_WATCHED, REVIEW_MAX_CHARS, SEARCH_MAX_CHARS } from "@/li
 import { formatScore } from "@/lib/format";
 import { findFilmsToLog, saveLog, type SaveLogResult } from "@/lib/logs/actions";
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
-import { reviewHint, watchDetailsLine, type PickedFilm } from "@/lib/logs/log";
+import { chosenDetailsLine, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
 import { starFillPercent } from "@/lib/ratings";
 
 // How long to wait after the last keystroke before searching, in milliseconds.
@@ -77,7 +78,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   const [start] = useState(() => {
     const draft = readDraft();
     if (!givenFilm || draft?.film.id === givenFilm.id) return draft;
-    return { film: givenFilm, rating: null, text: "", howWatched: null, cut: null };
+    return { film: givenFilm, rating: null, text: "", howWatched: null, cut: null, didNotFinish: false, onlyMe: false };
   });
 
   const [film, setFilm] = useState<PickedFilm | null>(start?.film ?? null);
@@ -85,15 +86,20 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   const [text, setText] = useState(start?.text ?? "");
   const [howWatched, setHowWatched] = useState(start?.howWatched ?? null);
   const [cut, setCut] = useState(start?.cut ?? null);
-  // The two optional details stay folded away until asked for, unless the draft already has one.
-  const [detailsOpen, setDetailsOpen] = useState(Boolean(start?.howWatched || start?.cut));
+  const [didNotFinish, setDidNotFinish] = useState(start?.didNotFinish ?? false);
+  const [onlyMe, setOnlyMe] = useState(start?.onlyMe ?? false);
+  const choices: LogChoices = { didNotFinish, onlyMe };
+  // The optional details stay folded away until asked for, unless the draft already has one.
+  const [detailsOpen, setDetailsOpen] = useState(
+    Boolean(start?.howWatched || start?.cut || start?.didNotFinish || start?.onlyMe),
+  );
   const [saved, setSaved] = useState<Saved | null>(null);
   const [problem, setProblem] = useState("");
   const [saving, startSaving] = useTransition();
 
   /** Keeps the unfinished log in the browser, with whatever just changed. */
   function keepDraft(changes: Partial<LogDraft>) {
-    const draft = { film, rating, text, howWatched, cut, ...changes };
+    const draft = { film, rating, text, howWatched, cut, didNotFinish, onlyMe, ...changes };
     if (draft.film) writeDraft({ ...draft, film: draft.film });
   }
 
@@ -109,16 +115,19 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   }
 
   function save() {
-    if (!film || rating === null) return;
+    // A rating is needed, except for a film they did not finish.
+    if (!film || (rating === null && !didNotFinish)) return;
     setProblem("");
     startSaving(async () => {
-      // A detail that was not chosen is left out.
+      // A rating or a detail that was not chosen is left out.
       const result = await saveLog({
         filmId: film.id,
-        rating,
+        rating: rating ?? undefined,
         text,
         howWatched: howWatched ?? undefined,
         cut: cut ?? undefined,
+        didNotFinish,
+        onlyMe,
       });
       if (!result.ok) return setProblem(result.message);
       clearDraft();
@@ -127,7 +136,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   }
 
   // The chosen details as one line, shown beside the fold when it is closed.
-  const chosenDetails = watchDetailsLine({ howWatched, cut });
+  const chosenDetails = chosenDetailsLine({ howWatched, cut, didNotFinish, onlyMe });
   const title = saved ? "Saved to your log" : film ? film.title : "What did you watch?";
 
   return (
@@ -158,10 +167,29 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
               )}
             </div>
             <div>
-              <b className="block">Your rating</b>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <b>
+                  Your rating
+                  {/* The stars stay, but a film they did not finish can be saved without them. */}
+                  {didNotFinish && <span className="font-normal text-soft"> (optional)</span>}
+                </b>
+                {didNotFinish && rating !== null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRating(null);
+                      keepDraft({ rating: null });
+                    }}
+                    className="cursor-pointer text-sm text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink max-sm:min-h-11"
+                  >
+                    Clear rating
+                  </button>
+                )}
+              </div>
               <StarRatingInput
                 name="rating"
                 value={rating}
+                label={didNotFinish ? "Your rating (optional)" : "Your rating"}
                 onChange={(next) => {
                   setRating(next);
                   keepDraft({ rating: next });
@@ -182,7 +210,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                 />
               </label>
               <p id="log-review-hint" className="mt-1.5 text-sm text-soft tabular-nums">
-                {reviewHint(text)}
+                {reviewHint(text, choices)}
               </p>
 
               {/* One quiet line until opened, so a quick rating stays quick. */}
@@ -217,12 +245,32 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                     keepDraft({ cut: next });
                   }}
                 />
+                <div>
+                  <CheckRow
+                    label="Did not finish"
+                    explanation="No rating needed. It will not count toward any score."
+                    checked={didNotFinish}
+                    onChange={(next) => {
+                      setDidNotFinish(next);
+                      keepDraft({ didNotFinish: next });
+                    }}
+                  />
+                  <CheckRow
+                    label="Only you can see this"
+                    explanation="The film, date, rating and note stay private."
+                    checked={onlyMe}
+                    onChange={(next) => {
+                      setOnlyMe(next);
+                      keepDraft({ onlyMe: next });
+                    }}
+                  />
+                </div>
               </div>
 
               <p role="alert" className="mt-3 text-sm empty:hidden">
                 {problem}
               </p>
-              <Button type="submit" variant="accent" disabled={rating === null || saving} className="mt-3.5">
+              <Button type="submit" variant="accent" disabled={(rating === null && !didNotFinish) || saving} className="mt-3.5">
                 {saving ? "Saving" : "Save"}
               </Button>
               <p className="mt-3 text-sm text-soft">Scores stay hidden until you rate.</p>
@@ -230,7 +278,11 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
           </form>
         )}
 
-        {film && saved && rating !== null && <Reveal film={film} rating={rating} saved={saved} onClose={onClose} />}
+        {film && saved && rating !== null && (
+          <Reveal film={film} rating={rating} saved={saved} choices={choices} onClose={onClose} />
+        )}
+        {/* Without a rating there is nothing to set beside the Everyone score. */}
+        {film && saved && rating === null && <SavedWithoutRating film={film} choices={choices} onClose={onClose} />}
       </div>
     </Dialog>
   );
@@ -316,7 +368,19 @@ function PickStep({ onPick }: { onPick: (film: PickedFilm) => void }) {
 const numberClass = "block text-[clamp(38px,6vw,58px)] leading-none font-semibold tracking-[-0.03em] tabular-nums";
 
 /** Step three: the person's rating next to the Everyone score, shown only now that they have rated. */
-function Reveal({ film, rating, saved, onClose }: { film: PickedFilm; rating: number; saved: Saved; onClose: () => void }) {
+function Reveal({
+  film,
+  rating,
+  saved,
+  choices,
+  onClose,
+}: {
+  film: PickedFilm;
+  rating: number;
+  saved: Saved;
+  choices: LogChoices;
+  onClose: () => void;
+}) {
   return (
     <div ref={focusStep} className={`mt-2 ${stepGrid}`}>
       <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} decorative />
@@ -354,17 +418,29 @@ function Reveal({ film, rating, saved, onClose }: { film: PickedFilm; rating: nu
           />
         </div>
 
-        <p className="mt-5 text-sm text-soft">
-          {saved.counted
-            ? "Your rating counts toward the Everyone score."
-            : "Write a full review any time and your rating joins the Everyone score."}
-        </p>
+        <p className="mt-5 text-sm text-soft">{savedLine(choices, saved.counted)}</p>
         <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-4`}>
           Read reviews
         </Link>
         <p className="sr-only">
           You rated {film.title} {formatScore(rating)} out of 5.
         </p>
+      </div>
+    </div>
+  );
+}
+
+/** The last step for a film they did not finish and did not rate: a short word that it is saved, and no scores. */
+function SavedWithoutRating({ film, choices, onClose }: { film: PickedFilm; choices: LogChoices; onClose: () => void }) {
+  return (
+    <div ref={focusStep} className={`mt-2 ${stepGrid}`}>
+      <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} decorative />
+      <div>
+        <p className="mt-1 text-xl leading-tight font-semibold">Did not finish</p>
+        <p className="mt-2 text-sm text-soft">{savedLine(choices, false)}</p>
+        <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-4`}>
+          Read reviews
+        </Link>
       </div>
     </div>
   );
