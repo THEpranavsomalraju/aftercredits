@@ -2,10 +2,15 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { proxy } from "./proxy";
 
-// The part of the sign-in gate that hides the admin routes. Supabase is made up: `signedInAs` is whose session
-// the request carries. The rest of the gate is tested in the browser, by "npm run test:account".
+// The sign-in gate: who is sent where, and the admin routes it hides. Supabase and the database are made up:
+// `signedInAs` is whose session the request carries, and `named` is whether the database says they have a username.
+// The gate is also tested in the browser, by "npm run test:account".
 
-const test = vi.hoisted(() => ({ signedInAs: null as string | null }));
+const test = vi.hoisted(() => ({
+  signedInAs: null as string | null,
+  named: true as boolean | "no database" | "database down",
+  asked: 0,
+}));
 
 vi.mock("@/lib/supabase/env", () => ({ supabaseConfigured: true, supabaseUrl: "https://project.invalid", supabaseKey: "key" }));
 vi.mock("@supabase/ssr", () => ({
@@ -14,16 +19,35 @@ vi.mock("@supabase/ssr", () => ({
   }),
 }));
 
+vi.mock("@/lib/db", () => ({ databaseConfigured: () => test.named !== "no database", logDatabaseFailure: () => {} }));
+vi.mock("@/lib/profile/saved", () => ({
+  hasUsername: async () => {
+    test.asked++;
+    if (typeof test.named === "string") throw new Error("The database did not answer.");
+    return test.named;
+  },
+}));
+
 const MARA = "22222222-2222-4222-8222-222222222222";
 const ADA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-const ask = (path: string, method = "GET") => proxy(new NextRequest(`http://localhost${path}`, { method }));
+const ask = (path: string, method = "GET", cookie?: string) =>
+  proxy(new NextRequest(`http://localhost${path}`, { method, headers: cookie ? { cookie } : undefined }));
 /** Where the gate hands the request on to, when it is not the address that was asked for. */
 const sentTo = (response: Response) => response.headers.get("x-middleware-rewrite");
 const NOWHERE = "http://localhost/_no-such-route";
 
+/** Where the gate sends the person, as a path on our own site. Null when it sends them nowhere. */
+function redirectedTo(response: Response): string | null {
+  const location = response.headers.get("location");
+  if (!location) return null;
+  expect(response.status).toBe(307);
+  expect(new URL(location).origin).toBe("http://localhost");
+  return new URL(location).pathname + new URL(location).search;
+}
+
 beforeEach(() => {
-  test.signedInAs = MARA;
+  Object.assign(test, { signedInAs: MARA, named: true, asked: 0 });
   vi.stubEnv("ADMIN_USER_IDS", ADA);
 });
 
@@ -89,6 +113,101 @@ describe("the admin routes, at the gate", () => {
       const response = await ask(address);
       expect(response.status, address).toBe(200);
       expect(sentTo(response), address).toBeNull();
+    }
+  });
+});
+
+describe("a person who is not signed in, at the gate", () => {
+  beforeEach(() => {
+    test.signedInAs = null;
+  });
+
+  it("is sent to the join page from every page that needs an account, which remembers where they were going", async () => {
+    expect(redirectedTo(await ask("/"))).toBe("/join");
+    expect(redirectedTo(await ask("/profile"))).toBe("/join?next=%2Fprofile");
+    expect(redirectedTo(await ask("/films?sort=newest"))).toBe("/join?next=%2Ffilms%3Fsort%3Dnewest");
+    expect(redirectedTo(await ask("/welcome?next=%2Ffilms"))).toBe("/join?next=%2Fwelcome%3Fnext%3D%252Ffilms");
+    expect(test.asked).toBe(0);
+  });
+
+  it("opens the pages anyone may open", async () => {
+    for (const address of ["/join", "/try", "/promises", "/auth/callback", "/auth/sign-out"]) {
+      const response = await ask(address);
+      expect(response.status, address).toBe(200);
+      expect(redirectedTo(response), address).toBeNull();
+    }
+  });
+});
+
+describe("the welcome step, at the gate", () => {
+  const cookieOf = (response: Response) => response.headers.get("set-cookie") ?? "";
+
+  it("sends a signed-in person with no username to the welcome step, keeping the page they were going to", async () => {
+    test.named = false;
+    expect(redirectedTo(await ask("/"))).toBe("/welcome");
+    expect(redirectedTo(await ask("/profile"))).toBe("/welcome?next=%2Fprofile");
+    expect(redirectedTo(await ask("/films?sort=newest", "HEAD"))).toBe("/welcome?next=%2Ffilms%3Fsort%3Dnewest");
+  });
+
+  it("leaves them at the welcome step, and at every page anyone may open", async () => {
+    test.named = false;
+    for (const address of ["/welcome", "/welcome?next=%2Ffilms", "/promises", "/auth/sign-out"]) {
+      const response = await ask(address);
+      expect(response.status, address).toBe(200);
+      expect(redirectedTo(response), address).toBeNull();
+      expect(cookieOf(response), address).toBe("");
+    }
+  });
+
+  it("never holds up what a page sends: an API route, a server action, or anything that is not a request to open a page", async () => {
+    test.named = false;
+    for (const [address, method] of [["/api/v1/me/profile", "GET"], ["/api/v1/me/profile/skip", "POST"], ["/welcome", "POST"], ["/", "POST"]]) {
+      const response = await ask(address, method);
+      expect(response.status, address).toBe(200);
+      expect(redirectedTo(response), address).toBeNull();
+    }
+    expect(test.asked).toBe(0);
+  });
+
+  it("sends a signed-in person who has a username on from the welcome step, and from the join page", async () => {
+    expect(redirectedTo(await ask("/welcome"))).toBe("/");
+    expect(redirectedTo(await ask("/welcome?next=%2Ffilms%3Fsort%3Dnewest"))).toBe("/films?sort=newest");
+    // Never to another website, and never back to the welcome step.
+    expect(redirectedTo(await ask("/welcome?next=%2F%2Fexample.com"))).toBe("/");
+    expect(redirectedTo(await ask("/welcome?next=%2Fwelcome"))).toBe("/");
+    expect(redirectedTo(await ask("/join"))).toBe("/");
+    expect(redirectedTo(await ask("/try"))).toBe("/import");
+  });
+
+  it("asks the database once for a person who has a username, and remembers the answer in a cookie that names them", async () => {
+    const first = await ask("/films");
+    expect(first.status).toBe(200);
+    expect(cookieOf(first)).toMatch(new RegExp(`^has-username=${MARA}; .*HttpOnly`));
+    expect(test.asked).toBe(1);
+
+    const cookie = `has-username=${MARA}`;
+    const second = await ask("/films", "GET", cookie);
+    expect(second.status).toBe(200);
+    expect(cookieOf(second)).toBe("");
+    expect(redirectedTo(await ask("/welcome", "GET", cookie))).toBe("/");
+    expect(test.asked).toBe(1);
+  });
+
+  it("does not believe a cookie that names someone else", async () => {
+    test.named = false;
+    expect(redirectedTo(await ask("/", "GET", `has-username=${ADA}`))).toBe("/welcome");
+    expect(test.asked).toBe(1);
+  });
+
+  it("moves nobody when there is no database, or it does not answer", async () => {
+    for (const named of ["no database", "database down"] as const) {
+      test.named = named;
+      for (const address of ["/", "/profile", "/welcome"]) {
+        const response = await ask(address);
+        expect(response.status, `${named} ${address}`).toBe(200);
+        expect(redirectedTo(response), `${named} ${address}`).toBeNull();
+        expect(cookieOf(response), `${named} ${address}`).toBe("");
+      }
     }
   });
 });
