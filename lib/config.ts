@@ -127,6 +127,13 @@ export const EVERYONE_LOW_MAX_RATING = 1;
 export const HIDE_SCORES_COOKIE = "hide-scores";
 export const HIDE_SCORES_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
+/**
+ * The cookie that remembers this browser's signed-in person has a username, and how long the browser keeps it, in
+ * seconds. With it the sign-in gate (proxy.ts) asks the database once, not before every page.
+ */
+export const HAS_USERNAME_COOKIE = "has-username";
+export const HAS_USERNAME_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+
 /** Fallback accent when a poster has no usable color. */
 export const DEFAULT_ACCENT = "#f78fb3";
 

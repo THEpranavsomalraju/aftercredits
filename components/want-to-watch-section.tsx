@@ -30,15 +30,22 @@ const quietLink =
  * underneath, by release date, and move up on their own once that day arrives.
  */
 export function WantToWatchSection() {
-  const { films, ready, remove } = useSavedFilms();
+  const { films, ready, failed, retry, remove } = useSavedFilms();
+  // Why the account did not take a film off, when it did not. The film is back on the list by then.
+  const [problem, setProblem] = useState<string | null>(null);
   const today = useToday();
   const [order, setOrder] = useState<SavedOrder>("saved");
   const [picking, setPicking] = useState(false);
   // Counts how many times the pick window has been opened. Each opening starts fresh.
   const [opening, setOpening] = useState(0);
 
-  // The list lives in the browser, so the server and the first moment in the browser draw only the heading.
+  // The list is read in the browser, from the account or from the browser itself, so until then only the heading is drawn.
   const known = ready && today !== null;
+
+  function takeOff(film: SavedFilm) {
+    setProblem(null);
+    void remove(film).then(setProblem);
+  }
   const { released, upcoming } = splitByRelease(orderSaved(films, order), today ?? "");
 
   return (
@@ -53,6 +60,22 @@ export function WantToWatchSection() {
           </p>
         )}
       </div>
+
+      {/* Never drawn as an empty list: the person may have hundreds of films saved. */}
+      {failed && (
+        <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-soft">Want to watch didn’t load.</p>
+          <Button variant="quiet" onClick={retry}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {problem && (
+        <p role="alert" className="mt-2 text-sm text-soft">
+          {problem}
+        </p>
+      )}
 
       {known && films.length === 0 && (
         <p className="mt-2 max-w-[52ch] text-soft">
@@ -96,7 +119,7 @@ export function WantToWatchSection() {
           </div>
           <ul className={`${gridClass} mt-3`}>
             {released.map((film) => (
-              <SavedCard key={film.filmId} film={film} onRemove={() => remove(film)}>
+              <SavedCard key={film.filmId} film={film} onRemove={() => takeOff(film)}>
                 {details(film)}
               </SavedCard>
             ))}
@@ -111,7 +134,7 @@ export function WantToWatchSection() {
           </h3>
           <ul className={`${gridClass} mt-3.5`}>
             {upcoming.map((film) => (
-              <SavedCard key={film.filmId} film={film} onRemove={() => remove(film)} showTitle>
+              <SavedCard key={film.filmId} film={film} onRemove={() => takeOff(film)} showTitle>
                 {film.releaseDate ? formatReleaseDate(film.releaseDate) : "Date to be announced"}
               </SavedCard>
             ))}
