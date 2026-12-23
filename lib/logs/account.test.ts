@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
+import {
+  LOG_BATCH_IMPORTS_MAX,
+  LOG_BATCH_MAX,
+  LOG_BATCH_MAX_CHARS,
+  LOG_LIMITED_WAIT_MAX_MS,
+  LOG_SAVE_RETRY_WAIT_MS,
+  LOG_SAVE_TRIES,
+  LOG_STORED_TEXT_MAX_CHARS,
+} from "@/lib/config";
 import { accountKeeper, ID_USED, NO_ANSWER, toBatches } from "./account";
 import type { LogChanges } from "./changes";
 import type { MyLog } from "./mine";
@@ -348,5 +356,73 @@ describe("an import the account does not take all of", () => {
     expect(setAside).toBe(0);
     expect(batches.map((batch) => batch.add.length)).toEqual([LOG_BATCH_IMPORTS_MAX, 2]);
     for (const batch of batches) expect(logBatchSchema.safeParse(batch).success).toBe(true);
+  });
+});
+
+describe("when the server says to wait (429)", () => {
+  const TOO_MANY = "That’s too many in a short time. Try again in 3 seconds.";
+  /** The server's answer to a person over a rate limit, with how many seconds to wait. */
+  const wait = (seconds: number | null, error = TOO_MANY) =>
+    Response.json({ error }, { status: 429, headers: seconds === null ? {} : { "Retry-After": String(seconds) } });
+  const echo = async (_route: string, init: RequestInit) =>
+    Response.json({ saved: JSON.parse(init.body as string).add.map((one: { id: string }) => log(Number(one.id.slice(-12)))), removed: [], notSaved: [] });
+  const tooLong = LOG_LIMITED_WAIT_MAX_MS / 1000 + 1;
+
+  it("waits as long as it was told, and sends the same log again", async () => {
+    server.mockResolvedValueOnce(wait(3)).mockResolvedValueOnce(Response.json({ log: log(1) }, { status: 201 }));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: true, log: log(1) });
+    expect(waits).toEqual([3000]);
+    expect([sentBody(0).id, sentBody(1).id]).toEqual([id(1), id(1)]);
+  });
+
+  it("gives the server's line, and does not wait, when the wait is long", async () => {
+    const line = "That’s too many in a short time. Try again in 12 minutes.";
+    server.mockResolvedValueOnce(wait(tooLong, line));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: line });
+    expect(server).toHaveBeenCalledTimes(1);
+    expect(waits).toEqual([]);
+  });
+
+  it("gives the server's line when it is told to wait every time", async () => {
+    server.mockImplementation(async () => wait(3));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: TOO_MANY });
+    expect(server).toHaveBeenCalledTimes(LOG_SAVE_TRIES);
+    expect(waits).toEqual(Array(LOG_SAVE_TRIES - 1).fill(3000));
+  });
+
+  it("gives the server's line when the answer does not say how long", async () => {
+    server.mockResolvedValueOnce(wait(null));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: TOO_MANY });
+    expect(waits).toEqual([]);
+  });
+
+  it("waits and sends the same batch again, so an import loses nothing to a short wait", async () => {
+    const added = Array.from({ length: LOG_BATCH_MAX * 2 }, (_, n) => log(n + 1));
+    server.mockImplementationOnce(echo).mockResolvedValueOnce(wait(3)).mockImplementation(echo);
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(outcome).toMatchObject({ notSaved: 0, tryAgain: false, someoneElse: false });
+    expect(outcome.saved).toHaveLength(LOG_BATCH_MAX * 2);
+    expect(server).toHaveBeenCalledTimes(3);
+    expect(sentBody(2)).toEqual(sentBody(1));
+    expect(waits).toEqual([3000]);
+  });
+
+  it("stops at a long wait, sends no more, and says importing again later may help", async () => {
+    const added = Array.from({ length: LOG_BATCH_MAX * 3 }, (_, n) => log(n + 1));
+    server.mockImplementationOnce(echo).mockResolvedValue(wait(tooLong));
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(server).toHaveBeenCalledTimes(2);
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX * 2, tryAgain: true, someoneElse: false });
+    expect(outcome.saved).toHaveLength(LOG_BATCH_MAX);
+    expect(waits).toEqual([]);
+  });
+
+  it("stops the same way when it is told to wait every time", async () => {
+    server.mockImplementation(async () => wait(3));
+    const outcome = await keeper.save(TESS, changes({ added: [log(1)] }));
+    expect(server).toHaveBeenCalledTimes(LOG_SAVE_TRIES);
+    expect(outcome).toMatchObject({ saved: [], notSaved: 1, tryAgain: true });
   });
 });

@@ -1,4 +1,4 @@
-import { LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES } from "@/lib/config";
+import { LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_LIMITED_WAIT_MAX_MS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES } from "@/lib/config";
 import type { LogChanges } from "./changes";
 import type { MyLog } from "./mine";
 import {
@@ -61,7 +61,10 @@ export type AccountKeeper = {
   save: (person: string, changes: LogChanges) => Promise<SavedChanges>;
 };
 
-type Answer = { answered: false } | { answered: true; ok: boolean; status: number; body: unknown };
+type Answer =
+  | { answered: false }
+  /** `waitMs` is how long a 429 said to wait before sending again (its Retry-After). Null when it did not say. */
+  | { answered: true; ok: boolean; status: number; body: unknown; waitMs: number | null };
 
 /** Sends one request. Never throws: a lost connection, or an answer that is not JSON, is no answer. */
 async function ask(method: "GET" | "POST" | "PATCH", route: string, sent: { person?: string; body?: unknown } = {}): Promise<Answer> {
@@ -74,7 +77,9 @@ async function ask(method: "GET" | "POST" | "PATCH", route: string, sent: { pers
       },
       ...(sent.body !== undefined && { body: JSON.stringify(sent.body) }),
     });
-    return { answered: true, ok: response.ok, status: response.status, body: await response.json() };
+    const seconds = Number(response.headers.get("Retry-After") ?? "");
+    const waitMs = response.status === 429 && Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
+    return { answered: true, ok: response.ok, status: response.status, body: await response.json(), waitMs };
   } catch {
     return { answered: false };
   }
@@ -90,6 +95,15 @@ function refusal(body: unknown): string | null {
 const notThem = (status: number, reason: string | null) => status === 401 || (status === 409 && reason === SIGNED_IN_AS_SOMEONE_ELSE);
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * How long to wait before sending again, when the server said "wait" (a 429 from a rate limit, lib/limits) and the
+ * wait is short enough to sit through. Null for any other answer, and for a wait the person should be told about.
+ */
+function shortWait(answer: Answer): number | null {
+  if (!answer.answered || answer.waitMs === null) return null;
+  return answer.waitMs <= LOG_LIMITED_WAIT_MAX_MS ? answer.waitMs : null;
+}
 
 type WholeLog = { keptIn: "account"; person: string; logs: MyLog[]; total: number };
 
@@ -132,10 +146,13 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
         // 503 is a film that did not load in time (filmUnavailable in lib/logs/answers.ts). It may load on the next
         // try, so the log is sent again. After the last try the person gets the server's own line.
         const mayLoadYet = answer.status === 503 && tries < LOG_SAVE_TRIES;
-        if (reason !== null && !mayLoadYet) return { ok: false, reason, ...(notThem(answer.status, reason) && { someoneElse: true }) };
+        // 429 is a rate limit. After a short wait the log is sent again. A long one is the person's to know about,
+        // and the server's line says how long.
+        const mayWait = shortWait(answer) !== null && tries < LOG_SAVE_TRIES;
+        if (reason !== null && !mayLoadYet && !mayWait) return { ok: false, reason, ...(notThem(answer.status, reason) && { someoneElse: true }) };
       }
       if (tries >= LOG_SAVE_TRIES) return { ok: false, reason: NO_ANSWER };
-      await wait(LOG_SAVE_RETRY_WAIT_MS);
+      await wait(shortWait(answer) ?? LOG_SAVE_RETRY_WAIT_MS);
     }
   }
 
@@ -168,9 +185,15 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
       // One request at a time, so the server never has two writes to one person's log to put in order.
       for (const [sent, batch] of batches.entries()) {
         const size = batch.add.length + batch.change.length + batch.remove.length;
-        const answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
-        if (!answer.answered) {
-          // The site cannot be reached, so the rest is not sent either. Sending it all again may work.
+        let answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
+        // 429 is a rate limit: nothing was saved, and the same request is good again after the wait.
+        for (let tries = 1, ms = shortWait(answer); ms !== null && tries < LOG_SAVE_TRIES; tries++, ms = shortWait(answer)) {
+          await wait(ms);
+          answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
+        }
+        if (!answer.answered || answer.status === 429) {
+          // The site cannot be reached, or says to wait longer than this will. Either way the rest would get the same answer.
+          // So the rest is not sent, and nothing is counted as refused for good: sending it all again later may work.
           outcome.notSaved += batches.slice(sent).reduce((sum, one) => sum + one.add.length + one.change.length + one.remove.length, 0);
           outcome.tryAgain = true;
           return outcome;

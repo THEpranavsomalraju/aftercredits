@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { check, refuse, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLogs, DATE_NEEDED, logNotFound, refuseChangedAccount, tooMuchText } from "@/lib/logs/answers";
 import { RATING_NEEDED } from "@/lib/logs/log";
 import { changeLog, removeLog } from "@/lib/logs/saved";
@@ -14,6 +15,10 @@ export async function PATCH(request: Request, { params }: Context) {
   // 1. Who is asking? Signed out gets a 401.
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  // Are they over the limit for writes? A 429 that says when to try again.
+  const over = await refuseOverLimit("logs-write", user.id);
+  if (over) return over;
 
   // 2. Is this browser still showing the log of the person who is signed in?
   const changedAccount = refuseChangedAccount(request, user.id);
@@ -40,6 +45,9 @@ export async function PATCH(request: Request, { params }: Context) {
 export async function DELETE(request: Request, { params }: Context) {
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  const over = await refuseOverLimit("logs-write", user.id);
+  if (over) return over;
 
   const changedAccount = refuseChangedAccount(request, user.id);
   if (changedAccount) return changedAccount;
