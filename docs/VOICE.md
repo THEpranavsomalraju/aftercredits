@@ -13,7 +13,7 @@ Spare by default. A dry line now and then, in a few named places. Trust before c
 5. **Plain on anything you press.** A button names what happens.
 6. **Talk like a person.** Contractions (didn't, can't, you'll). No "we", "sorry", "please", "oops", no exclamation marks, no "so that…" explanations, no three-part lists for rhythm, no "not just X but Y".
 7. **Film words only where they are the real name of the thing** (double bill, programme, print, rewatch). Swap in the ordinary word. If nothing is lost, it was costume.
-8. **Dry, never perky, and rare.** A dry line is allowed in: a first-time empty state, the not-found page, a milestone, the taste story, and the log window's placeholders. At most one on a screen. It has to survive being read fifty times. If unsure, keep a straight face.
+8. **Dry, never perky, and rare.** A dry line is allowed in: a first-time empty state, the not-found page, a milestone, the taste story, the log window's placeholders, and the line about a call once the film is logged (the log window after saving, and the film page). At most one on a screen. It has to survive being read fifty times. If unsure, keep a straight face.
 9. **Flat and exact** for errors, sign-in, privacy, import, export, deletion and anything about data. An error says what to do next.
 10. **Big lines imply who this is for. They never say it.** No slogans about cinephiles or "people who care". Show it by what is promised and how it is said.
 
@@ -62,6 +62,7 @@ Where each fact is said:
 |---|---|
 | What leaves the browser when a file is chosen | Above the file button, on the history page and on the import screen |
 | Where a person's log is kept | The import's result, and "Not built yet" on the promises page |
+| What happens to a log a browser kept before accounts | The card on the profile and the import screen, and the promises page |
 | Taste data is never sold, and the age to join | The join page |
 | Everything else that is promised | The promises page |
 

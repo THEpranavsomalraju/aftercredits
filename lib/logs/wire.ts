@@ -21,16 +21,8 @@ import { myLogSchema, tidyTags } from "./mine";
 // Who the log belongs to is in none of these. The server takes that from the sign-in and from nowhere else,
 // and a body that names a person has the name dropped (or, where a body is strict, is refused).
 
-/**
- * GET /me/logs says who the server took the person to be, and every write sends that id back in this header.
- * When it is not who is signed in now, the write is refused. Without it, a tab that still shows one person's log
- * would write that log into another person's account after they sign in from a second tab.
- * It is a check before the write and nothing more. Who the write is for always comes from the sign-in.
- */
-export const SIGNED_IN_AS_HEADER = "X-Signed-In-As";
-
-/** The line a write is refused with when the header names someone other than the person signed in now. */
-export const SIGNED_IN_AS_SOMEONE_ELSE = "You’re signed in as someone else in this browser now. Reload the page.";
+// The guard against a changed account is the same for everything a person keeps, so it lives in lib/api.
+export { SIGNED_IN_AS_HEADER, SIGNED_IN_AS_SOMEONE_ELSE } from "@/lib/api/signed-in-as";
 
 const MS_IN_A_DAY = 24 * 60 * 60 * 1000;
 
@@ -111,6 +103,14 @@ export const batchAddSchema = z
   .transform((log) => ({ ...log, spoilers: marksSpoilers(log) }));
 
 export type BatchAdd = z.infer<typeof batchAddSchema>;
+
+/**
+ * The moment a log says it was made, but never later than the clock it is kept by. The server keeps a batch's
+ * logs this way (lib/logs/saved.ts), and the move asks the same to tell what the account would hold (lib/logs/move.ts).
+ */
+export function notInTheFuture(loggedAt: string, now: Date): string {
+  return Date.parse(loggedAt) > now.getTime() ? now.toISOString() : loggedAt;
+}
 
 /** One short written detail in a change: words set it, and null or nothing but spaces takes it away. */
 function changedDetail([name, max]: readonly [string, number]) {

@@ -1,6 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { RANDOM_USERNAME_MAX_TRIES } from "@/lib/config";
+import { RANDOM_USERNAME_MAX_TRIES, RATE_LIMITS } from "@/lib/config";
 import { addAccount, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { countAgain } from "@/lib/limits";
+import { fillLimit } from "@/lib/limits/test-limits";
 import { LINK_REASONS } from "@/lib/profile/link";
 import * as random from "@/lib/profile/random-username";
 import { USERNAME_REASONS } from "@/lib/profile/username";
@@ -58,6 +60,9 @@ beforeAll(async () => {
 beforeEach(async () => {
   Object.assign(test, { database, configured: true, signedInAs: TESS });
   await sql("delete from profiles");
+  // Every test starts with nothing counted toward a rate limit, and with the counts being kept.
+  await sql("delete from rate_limits");
+  countAgain();
 });
 
 afterEach(() => {
@@ -83,7 +88,8 @@ describe("every route", () => {
         error: "The site didn’t answer. Nothing was changed. Try again.",
       });
     }
-    expect(log).toHaveBeenCalledTimes(3);
+    // One line for each of the three, and two for the rate limit, which could not count the first and then stopped trying.
+    expect(log).toHaveBeenCalledTimes(3 + 2);
   });
 
   it("says the browser keeps the profile where there is no database, and never says a write was saved", async () => {
@@ -192,6 +198,17 @@ describe("skip", () => {
     expect(await (await skip()).json()).toEqual({ keptIn: "account", profile: tess });
   });
 
+  it("gives the username to the person who is signed in, and leaves another person who has none without one", async () => {
+    await as(MARA, GET);
+    const response = await as(TESS, skip);
+    expect(response.status).toBe(200);
+    const { profile } = await response.json();
+    expect(await usernames()).toEqual([
+      { id: TESS, username: profile.username },
+      { id: MARA, username: null },
+    ]);
+  });
+
   it("rolls again, with a number, when the name is taken", async () => {
     await as(MARA, () => send({ ...mara, username: "grainy_projector" }));
     const roll = vi.spyOn(random, "randomUsername").mockReturnValueOnce("grainy_projector").mockReturnValueOnce("grainy_projector_42");
@@ -206,5 +223,46 @@ describe("skip", () => {
     const roll = vi.spyOn(random, "randomUsername").mockReturnValue("grainy_projector");
     expect((await as(TESS, skip)).status).toBe(503);
     expect(roll).toHaveBeenCalledTimes(RANDOM_USERNAME_MAX_TRIES);
+  });
+});
+
+describe("rate limits", () => {
+  async function expectTooMany(response: Response, stretchSeconds: number): Promise<void> {
+    expect(response.status).toBe(429);
+    const wait = Number(response.headers.get("Retry-After"));
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(stretchSeconds);
+    expect(await response.json()).toEqual({ error: expect.stringMatching(/^That’s too many in a short time\. Try again in \d+ minutes?\.$/) });
+  }
+
+  it("stops saving a profile and skipping at one limit, and writes nothing", async () => {
+    await fillLimit(database, "profile-write", TESS);
+    await expectTooMany(await send(tess), RATE_LIMITS["profile-write"].seconds);
+    await expectTooMany(await skip(), RATE_LIMITS["profile-write"].seconds);
+    expect(await usernames()).toEqual([]);
+
+    // Another person is not held back, and reading has a limit of its own.
+    expect((await as(MARA, () => send(mara))).status).toBe(200);
+    expect((await as(TESS, GET)).status).toBe(200);
+  });
+
+  it("lets through as many saves as the rule says, and stops the next", async () => {
+    await fillLimit(database, "profile-write", TESS, 2);
+    expect((await send(tess)).status).toBe(200);
+    expect((await skip()).status).toBe(200);
+    await expectTooMany(await send(tess), RATE_LIMITS["profile-write"].seconds);
+  });
+
+  it("stops reading at its limit", async () => {
+    await fillLimit(database, "me-read", TESS);
+    await expectTooMany(await GET(), RATE_LIMITS["me-read"].seconds);
+  });
+
+  it("limits nothing on a copy of the site with no database", async () => {
+    await fillLimit(database, "me-read", TESS);
+    await fillLimit(database, "profile-write", TESS);
+    test.configured = false;
+    expect(await (await GET()).json()).toEqual({ keptIn: "browser" });
+    expect((await send(tess)).status).toBe(503);
   });
 });

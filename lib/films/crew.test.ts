@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { crewAddress, crewIdSchema, crewJobSchema, crewRoleLine, pickCrewRole } from "./crew";
+import { crewAddress, crewIdSchema, crewJobSchema, crewRoleLine, initialsOf, pickCrewRole } from "./crew";
 
-const none = { director: 0, cinematography: 0, editing: 0, music: 0, writing: 0 };
+const none = { director: 0, cinematography: 0, editing: 0, music: 0, writing: 0, acting: 0 };
 
 describe("pickCrewRole", () => {
   it("keeps the role asked for when the person has films in it", () => {
@@ -22,6 +22,33 @@ describe("pickCrewRole", () => {
 
   it("gives null for a person with no films in any role", () => {
     expect(pickCrewRole("director", none)).toBeNull();
+  });
+
+  it("shows acting when it is asked for, or is what the person has the most films in", () => {
+    expect(pickCrewRole("acting", { ...none, director: 40, acting: 3 })).toBe("acting");
+    expect(pickCrewRole(undefined, { ...none, director: 4, acting: 60 })).toBe("acting");
+  });
+
+  it("takes a crew role over acting on a tie", () => {
+    expect(pickCrewRole(undefined, { ...none, writing: 4, acting: 4 })).toBe("writing");
+  });
+});
+
+describe("initialsOf", () => {
+  it("takes the first letter of the first and last names", () => {
+    expect(initialsOf("Marlon Brando")).toBe("MB");
+    expect(initialsOf("Richard S. Castellano")).toBe("RC");
+    expect(initialsOf("  robert   de niro ")).toBe("RN");
+  });
+
+  it("gives one letter for a single name, and nothing for no name", () => {
+    expect(initialsOf("Cher")).toBe("C");
+    expect(initialsOf("  ")).toBe("");
+  });
+
+  it("keeps a letter that is more than one unit of text whole", () => {
+    expect(initialsOf("Élodie Österberg")).toBe("ÉÖ");
+    expect(initialsOf("𝒜da 𝒵ed")).toBe("𝒜𝒵");
   });
 });
 

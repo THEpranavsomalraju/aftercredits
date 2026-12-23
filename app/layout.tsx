@@ -18,6 +18,8 @@ export const viewport: Viewport = {
 const newsreader = Newsreader({
   variable: "--font-newsreader",
   subsets: ["latin"],
+  // The italic is for a director's name on a film page.
+  style: ["normal", "italic"],
 });
 
 export const metadata: Metadata = {

@@ -231,6 +231,13 @@ export const LOGS_TOTAL_CHARS_MAX = 10_000_000;
 export const LOG_BATCH_IMPORTS_MAX = 5;
 
 /**
+ * How long the profile's line about where things are kept waits to learn whether this browser holds logs from
+ * before accounts kept them, so the card about them can arrive with the line and move nothing. Counting them takes a
+ * few milliseconds. A browser that does not answer in this time gets the line without the card, and the card when it does.
+ */
+export const LEFT_HERE_COUNT_WAIT_MS = 1_500;
+
+/**
  * The earliest moment a log may say it was made. No log was made before there were films, and the first film
  * that survives is from 1888. It keeps out years the database cannot hold (year 0) and years that do not read
  * back as themselves.
@@ -255,6 +262,15 @@ export const ADMIN_REPORTS_PAGE_SIZE = 50;
 /** How many times the browser sends one new log before it says the log was not saved, and how long it waits between tries. */
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;
+
+/**
+ * When the server asks the browser to slow down as one log is saved from the log window (429 with Retry-After),
+ * the browser waits and sends it again by itself only when the wait is this short, in milliseconds, and only this
+ * many times. A person is watching the window, so it is far shorter than what a batch sits through
+ * (LOG_BATCH_WAIT_MAX_MS). Past it the window shows the server's line, which says when to try again.
+ */
+export const LOG_SAVE_WAIT_MAX_MS = 15_000;
+export const LOG_SAVE_WAITS_MAX = 1;
 
 /**
  * How many times the browser sends a log of a batch whose film did not load in time ("film-unavailable"): once
@@ -433,7 +449,7 @@ export const MORE_LIKE_THIS_COUNT = 6;
 /** The most names a film page lists for one crew role (cinematography, editing, music, writing). */
 export const FILM_CREW_PER_ROLE = 3;
 
-/** How many top-billed cast names a film page lists. */
+/** How many of the top-billed cast a film page shows. */
 export const FILM_CAST_SHOWN = 5;
 
 /** How many films the log window offers at once while a person searches. */
@@ -473,6 +489,34 @@ export const LOG_VERSION_NOTE_MAX_CHARS = 80;
 export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";
 
+/**
+ * The still at the top of a film page. It is asked for at TMDB's full size, and Next.js makes each screen a copy
+ * of the width it needs. The fixed size above was half the width of a large screen, so the still was soft there.
+ */
+export const TMDB_STILL_SIZE = "original";
+/** The narrowest still worth showing across a page, in pixels. A narrower one is soft on a common large screen. */
+export const STILL_MIN_WIDTH = 1920;
+/**
+ * When a film has no still that wide, its default picture stands in if it is at least this wide.
+ * A narrower one is left out and the page has a plain top, because stretched across a screen it is a blur.
+ */
+export const STILL_FALLBACK_MIN_WIDTH = 1280;
+/** The size of a made-up demo film's picture, in pixels. Real films carry the size TMDB gives. */
+export const DEMO_STILL_SIZE = { width: 1280, height: 720 };
+/**
+ * How TMDB's votes on a still are weighed. A still starts with this many made-up votes at this average, so
+ * one with a high average from a handful of votes does not beat one that many people liked.
+ */
+export const STILL_PRIOR_VOTES = 10;
+export const STILL_PRIOR_AVERAGE = 5;
+
+/**
+ * TMDB's size for a photo of a person. It offers "w45", "w185", "h632" and "original", and every photo is a 2:3 portrait.
+ * This one is 632 pixels tall, so 421 wide: enough for a photo drawn up to 140 pixels wide on the densest screens.
+ * Nothing is drawn larger, so "original" is never asked for.
+ */
+export const TMDB_PHOTO_SIZE = "h632";
+
 /** The small poster we read a film's accent color from. Tiny, because only its main color matters. */
 export const TMDB_SWATCH_SIZE = "w92";
 
@@ -503,6 +547,8 @@ export const FILMS_BROWSE_CACHE = { revalidate: 6 * HOUR, expire: 7 * DAY };
 export const FILMS_SEARCH_CACHE = { revalidate: DAY, expire: 7 * DAY };
 /** The films TMDB recommends beside one film, and the films it calls similar. */
 export const MORE_LIKE_THIS_CACHE = { revalidate: DAY, expire: 7 * DAY };
+/** The stills TMDB has for one film. People add them and vote on them slowly. */
+export const FILM_STILL_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 /** The genres, countries and languages the filters offer. */
 export const FILM_CHOICES_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 
@@ -575,17 +621,42 @@ export const ACCENT_SAMPLE_HEIGHT = 48;
 /** An accent is made at least this vivid (0 to 1), so a muted poster still gives a real color. */
 export const ACCENT_MIN_SATURATION = 0.45;
 
-/** The most films a crew member's screen shows for one role. The newest are kept. */
+/** The most films a person's screen shows for one role. The newest are kept, or the best known of the films they acted in. */
 export const CREW_FILMS_SHOWN = 60;
+
+/**
+ * How much of a person's biography their screen shows before "More", in characters. It is cut at the last end of a
+ * sentence inside this, so what is shown is usually a little shorter.
+ */
+export const PERSON_BIO_SHOWN_CHARS = 280;
+
+/**
+ * A biography is shown only when at least this share of its letters (0 to 1) are in the Latin alphabet. TMDB is asked
+ * for the English one, and sometimes the text it keeps under English is in another script.
+ */
+export const PERSON_BIO_LATIN_SHARE = 0.8;
 
 /** The most films a crew member's screen shows as not released yet, for one role. The soonest are kept. */
 export const CREW_UPCOMING_SHOWN = 12;
 
-/** The most films a person can keep under "Want to watch". It keeps the browser's storage small. */
+/** The most films a person can keep under "Want to watch". In the account the server holds the limit, and in a browser it keeps the storage small. */
 export const SAVED_FILMS_MAX = 500;
+
+/**
+ * The most films one request may add to or take off "Want to watch". An import and the move from a browser send
+ * their films this many at a time. The same as LOG_BATCH_MAX, because it is how many films we do not have yet
+ * can be fetched from TMDB inside FILMS_FOR_LOGS_BUDGET_MS.
+ */
+export const SAVED_BATCH_MAX = 50;
 
 /** The longest film title kept with a saved film. Real titles are far shorter. */
 export const SAVED_TITLE_MAX_CHARS = 300;
+
+/**
+ * The most people one person can follow. Far above what a person reads, and it bounds the list every review order
+ * and feed is built from.
+ */
+export const FOLLOWS_MAX = 2_000;
 
 /**
  * A person's own lists. They live in the browser until the database exists (#4),
@@ -601,6 +672,11 @@ export const LIST_NAME_MAX_CHARS = 80;
 export const LIST_DESCRIPTION_MAX_CHARS = 500;
 /** The longest note on one film in a list. */
 export const LIST_NOTE_MAX_CHARS = 280;
+/**
+ * How many lists one answer of GET /api/v1/me/lists carries, each with all its films. Twenty full lists with
+ * notes are about 3.5 MB, close to the 4.5 MB the host allows one answer, so they come a few at a time.
+ */
+export const LISTS_API_PAGE_SIZE = 5;
 /** How many of a list's first posters make the small stack on the profile. */
 export const LIST_STACK_POSTERS = 4;
 
@@ -724,6 +800,13 @@ export const RECORD_SURPRISE_MIN_STARS = 1;
 export const RECORD_SURPRISES_SHOWN = 8;
 export const RECORD_CALLS_SHOWN = 10;
 
+/**
+ * How a call landed, by its distance in stars from the rating given. Up to the first it was close,
+ * and from the second on it was far out. The line for a close call says "Half a star", so it is true only at 0.5.
+ */
+export const CALL_CLOSE_STARS = 0.5;
+export const CALL_FAR_STARS = 2;
+
 /** How long the log window waits to learn what the site had guessed before it shows the saved log anyway, in milliseconds. */
 export const RECORD_WAIT_MS = 2000;
 
@@ -834,6 +917,135 @@ export const DATABASE_QUERY_SECONDS = 8;
 
 /** How many seconds to wait after a failed connection. Short, so the site works again soon after the database does. */
 export const DATABASE_RECONNECT_SECONDS = 0.5;
+
+/**
+ * Rate limits (lib/limits): how many times one person may do a thing in a stretch of seconds. A person is counted
+ * by their account, and a visitor who is not signed in by their network address. The counts are kept in the
+ * database, because the copies of the server share nothing else.
+ *
+ * A stretch starts with the first request and ends `seconds` later, when the count starts again. So a burst can be
+ * twice `max` across the end of one stretch and the start of the next, and every number here is sized with that in mind.
+ * Each one is far above what a person does by hand, and low enough that one account or one address cannot use up
+ * what the whole site shares: TMDB answers about 40 questions a second for all of us.
+ *
+ * A new limit is one line here and one line in its route. See "Rate limits" in CONTRIBUTING.md.
+ */
+export const RATE_LIMITS = {
+  /**
+   * Signing in or creating an account with an email, and coming back from Google or a confirmation link, by network
+   * address. Supabase has its own limits on passwords and emails, so this only stops a flood from one address.
+   * An address can be a whole campus, so it is not tight.
+   */
+  "sign-in": { max: 60, seconds: 10 * 60 },
+  /** Reading your own logs and profile. A full log is LOGS_MAX / LOGS_API_PAGE_SIZE = 40 pages, read up to twice per page load. */
+  "me-read": { max: 600, seconds: 60 },
+  /**
+   * Reading other people's reviews: a page of a film's, or one by its id. A count of its own, so reading reviews
+   * never uses up what reading your own log needs. Two a second is more than a person turns pages, and at
+   * REVIEWS_PAGE_SIZE reviews a page it keeps one account from copying the site's reviews out quickly.
+   */
+  "reviews-read": { max: 120, seconds: 60 },
+  /**
+   * Reading what another person shows: one list by its id, a page of a person's public lists, and their
+   * favourites. A count of its own, so reading other people never uses up what reading your own account needs.
+   * Two a second is more than a person opens profiles and lists, and it keeps one account from trying list ids
+   * or usernames quickly to see which exist.
+   */
+  "people-read": { max: 120, seconds: 60 },
+  /**
+   * Reporting a review or a person. Reporting is rare, and a person can only have REPORTS_OPEN_MAX reports open,
+   * so this is that many and half again in an hour: enough to fill the list and send some of them twice, and
+   * few enough that the route cannot be asked over and over to find out what it answers.
+   */
+  "reports-write": { max: REPORTS_OPEN_MAX + REPORTS_OPEN_MAX / 2, seconds: HOUR },
+  /**
+   * Everything under /api/v1/admin, as one count for each admin, taken only once the route knows the person is
+   * an admin. An admin working through a page of ADMIN_REPORTS_PAGE_SIZE reports makes two or three requests
+   * for each, so this is far more than a person does. It is here to stop a script that runs away or an admin's
+   * sign-in in the wrong hands, not to slow an admin down.
+   */
+  "admin": { max: 300, seconds: 60 },
+  /** Adding, changing or removing one log, and checking one on a copy with no database. One a second, kept up for a minute. */
+  "logs-write": { max: 60, seconds: 60 },
+  /**
+   * Batch requests: an import, its undo, and moving a browser's logs to the account. A full log is
+   * LOGS_MAX / LOG_BATCH_MAX = 400 requests. This lets a person import a full log, undo it and import it again
+   * within the hour. An import of 5,000 logs is 100 requests.
+   */
+  "logs-batch": { max: 3 * Math.ceil(LOGS_MAX / LOG_BATCH_MAX), seconds: HOUR },
+  /**
+   * Saving one film to Want to watch, or taking one off. Two a second, kept up for a minute: a person going down a
+   * crew member's films and saving many of them stays well under it.
+   */
+  "saved-write": { max: 120, seconds: 60 },
+  /**
+   * Want to watch in batches: an import, its undo, and moving a browser's list to the account. A full list is
+   * SAVED_FILMS_MAX / SAVED_BATCH_MAX = 10 requests, so this lets a person do each of those twice within the hour.
+   * The films a batch would fetch from TMDB are counted toward "films-fetch" as well.
+   */
+  "saved-batch": { max: 6 * Math.ceil(SAVED_FILMS_MAX / SAVED_BATCH_MAX), seconds: HOUR },
+  /**
+   * Following and unfollowing. One a second, kept up for a minute. Following is done by hand, one person at a
+   * time, and this keeps a script from following and unfollowing the whole site to see what the route answers.
+   */
+  "follows-write": { max: 60, seconds: 60 },
+  /**
+   * Making, changing and deleting a list, and setting a list's films. Every move of a film in a list is one
+   * request that carries the whole list, so this is two a second, kept up for a minute: more than a person
+   * reordering by hand, and an import of LISTS_MAX lists is two requests for each.
+   */
+  "lists-write": { max: 120, seconds: 60 },
+  /**
+   * Setting favourites. Every film added, removed or moved is one request that carries the whole row. One a
+   * second, kept up for a minute, is more than a person arranging FAVOURITES_MAX posters by hand.
+   */
+  "favourites-write": { max: 60, seconds: 60 },
+  /**
+   * Films the site fetches from TMDB because a log, a film saved to Want to watch, a film put in a list or a favourite names one we do not have (lib/films/quick.ts). Counted in films,
+   * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
+   * so nobody importing a real history reaches it, and a film we already have costs nothing. At the limit one
+   * account asks TMDB under six questions a second, averaged over the hour.
+   */
+  "films-fetch": { max: LOGS_MAX, seconds: HOUR },
+  /**
+   * The Everyone score the log window shows after a save (everyoneAfterSaving in lib/logs/actions.ts). It is asked
+   * once for each log saved, so it has the same number as saving one.
+   */
+  "score-after-save": { max: 60, seconds: 60 },
+  /** Saving a profile, and "Do this later" on the welcome step. Each can take a username somebody else then cannot have. */
+  "profile-write": { max: 20, seconds: 10 * 60 },
+  /**
+   * Film searches, in the log window, a film picker and an import's unmatched films. A person typing pauses
+   * SEARCH_TYPING_PAUSE_MS before each one, and a new search is up to SEARCH_DIRECTORS_MAX + 2 questions to TMDB,
+   * so at the limit one person asks TMDB under seven questions a second.
+   */
+  search: { max: 100, seconds: 60 },
+  /**
+   * Films matched to TMDB for an import, counted in films. Each is one or two questions to TMDB. Twice LOGS_MAX
+   * lets a person match the largest history twice in an hour.
+   */
+  "import-match": { max: 2 * LOGS_MAX, seconds: HOUR },
+  /**
+   * The taste read's lookup, the one a visitor without an account may make, by network address. One request is
+   * one file chosen and up to TASTE_READ_LOOKUP_MAX searches of TMDB.
+   */
+  "taste-read": { max: 30, seconds: 10 * 60 },
+  /**
+   * What films usually get, for the site's guess, counted in films. One request is up to GUESS_RATINGS_READ films,
+   * and it is asked again only when the person's ratings change.
+   */
+  "usual-ratings": { max: 30 * GUESS_RATINGS_READ, seconds: 10 * 60 },
+} as const;
+
+/**
+ * When the database cannot keep count, a copy of the server stops asking it for this many seconds, so a database
+ * that is down does not also make every request wait for it. Until then nothing is limited on that copy.
+ */
+export const RATE_LIMIT_PAUSE_SECONDS = 30;
+
+/** Counts that have ended are deleted on about one request in this many, at most this many rows at a time. */
+export const RATE_LIMIT_SWEEP_ONE_IN = 100;
+export const RATE_LIMIT_SWEEP_ROWS = 1_000;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";

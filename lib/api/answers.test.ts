@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { answerWith, check, refuse, sentBody } from "./answers";
+import { answerWith, check, refuse, sentBody, tooMany } from "./answers";
 
 const test = vi.hoisted(() => ({ configured: true }));
 vi.mock("@/lib/db", async (original) => ({
@@ -72,5 +72,20 @@ describe("answerWith", () => {
     expect(answer.status).toBe(503);
     expect(await answer.text()).toBe('{"error":"The site didn’t answer. Nothing was changed. Try again."}');
     expect(log).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("tooMany", () => {
+  it("is a 429 in the shape of every refusal, that says when to try again in the header and in words", async () => {
+    const answer = tooMany(90);
+    expect(answer.status).toBe(429);
+    expect(answer.headers.get("Retry-After")).toBe("90");
+    expect(await answer.json()).toEqual({ error: "That’s too many in a short time. Try again in 2 minutes." });
+  });
+
+  it("never says to try again in no time at all", async () => {
+    const answer = tooMany(0);
+    expect(answer.headers.get("Retry-After")).toBe("1");
+    expect(await answer.json()).toEqual({ error: "That’s too many in a short time. Try again in 1 second." });
   });
 });

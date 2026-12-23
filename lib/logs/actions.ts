@@ -1,10 +1,12 @@
 "use server";
 
-import { isSignedIn } from "@/lib/auth/session";
+import { tooManyLine } from "@/lib/api/answers";
+import { whoIsAsking } from "@/lib/auth/session";
 import { toOneDecimal, usualRatingOf } from "@/lib/calls/guess";
 import { isLiveSite } from "@/lib/env";
 import { getFilm } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
+import { overLimit } from "@/lib/limits";
 import { countsTowardEveryone, logSchema } from "./log";
 import { toCheckedLog, type CheckedLog } from "./mine";
 import { tmdbIdSchema } from "./wire";
@@ -45,10 +47,15 @@ export type CheckLogResult =
  * The film is saved in our database, where there is one (getFilm).
  */
 export async function checkLog(input: unknown): Promise<CheckLogResult> {
-  if (!(await isSignedIn())) return { ok: false, message: "Sign in again to save this." };
+  const asker = await whoIsAsking();
+  if (!asker.signedIn) return { ok: false, message: "Sign in again to save this." };
 
   const parsed = logSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  // The same limit as POST /api/v1/me/logs, which does this work where logs are kept in the account.
+  const wait = await overLimit("logs-write", asker.id);
+  if (wait !== null) return { ok: false, message: tooManyLine(wait) };
 
   // A failure is answered, not thrown, so what the person wrote stays in the window for another try.
   const film = await getFilm(parsed.data.filmId).catch(() => "unavailable" as const);
@@ -98,9 +105,13 @@ function everyoneShown(film: Film): EveryoneShown {
  * not be looked up.
  */
 export async function everyoneAfterSaving(tmdbId: unknown): Promise<EveryoneShown> {
-  if (!(await isSignedIn())) return NO_EVERYONE;
+  const asker = await whoIsAsking();
+  if (!asker.signedIn) return NO_EVERYONE;
   const parsed = tmdbIdSchema.safeParse(tmdbId);
   if (!parsed.success) return NO_EVERYONE;
+
+  // Any film can be asked about, and one we do not have is fetched from TMDB. Over the limit there is no number.
+  if ((await overLimit("score-after-save", asker.id)) !== null) return NO_EVERYONE;
 
   const film = await getFilm(`tmdb-${parsed.data}`).catch(() => null);
   return film ? everyoneShown(film) : NO_EVERYONE;
