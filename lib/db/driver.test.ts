@@ -4,6 +4,7 @@ import {
   DATABASE_RECONNECT_SECONDS,
   EVERYONE_FALLBACK_MEAN,
   EVERYONE_START_RATINGS,
+  FAVOURITES_MAX,
   FILMS_FOR_LOGS_BUDGET_MS,
   FILM_REFRESH_AFTER_DAYS,
   FOLLOWS_MAX,
@@ -16,6 +17,7 @@ import {
   RATER_MIN_WEIGHT,
   SAVED_FILMS_MAX,
 } from "@/lib/config";
+import { listFavourites, setFavourites } from "@/lib/favourites/database";
 import { openFilm } from "@/lib/films/database";
 import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
@@ -764,6 +766,46 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       expect(removed).toHaveLength(1);
       const [{ rows }] = await getDatabase().$client`select count(*)::int as rows from list_films where list_id = ${list.id}`;
       expect(rows).toBe(0);
+    });
+  });
+
+  describe("favourites", () => {
+    /** Stands in for TMDB. It has every film, and nothing here reaches the real one. */
+    const tmdb = testTmdb();
+    const tmdbIdsOf = async (userId: string) => (await listFavourites(userId)).map((film) => film.tmdbId);
+
+    beforeAll(async () => {
+      await getDatabase().$client`insert into films (tmdb_id, title) select 840000 + n, 'Loved ' || n from generate_series(1, 30) n`;
+      vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+      vi.stubGlobal("fetch", tmdb.fetch);
+    });
+    afterAll(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("keeps the same favourites once when the same write arrives many times at the same moment", async () => {
+      // No profile row yet, so the first of them also has to make it.
+      const tess = await person();
+      const films = Array.from({ length: FAVOURITES_MAX }, (_, i) => 840001 + i);
+      const answers = await Promise.all(Array.from({ length: 8 }, () => setFavourites(tess, films)));
+      for (const answer of answers) expect(answer.favourites.map((film) => film.tmdbId)).toEqual(films);
+      expect(await tmdbIdsOf(tess)).toEqual(films);
+    });
+
+    it("leaves one of the two rows, never a mix, when two writes arrive at the same moment", async () => {
+      const tess = await person();
+      const first = Array.from({ length: FAVOURITES_MAX }, (_, i) => 840001 + i);
+      // The other way round, without some of the films and with some new ones.
+      const second = Array.from({ length: FAVOURITES_MAX - 2 }, (_, i) => 840020 - i);
+      await setFavourites(tess, first.slice(0, 5));
+
+      for (let round = 0; round < 5; round++) {
+        await Promise.all([setFavourites(tess, first), setFavourites(tess, second)]);
+        const order = await tmdbIdsOf(tess);
+        expect([first, second]).toContainEqual(order);
+        const places = await getDatabase().$client`select position from favourites where user_id = ${tess} order by position`;
+        expect(places.map((place) => place.position)).toEqual(order.map((_, position) => position));
+      }
     });
   });
 
