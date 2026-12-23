@@ -305,11 +305,19 @@ export const LIST_NOTE_MAX_CHARS = 280;
 export const LIST_STACK_POSTERS = 4;
 
 /**
+ * Favourites: the films a person puts at the top of their profile, in their own order.
+ * Any number from one up to this many. No reason is asked for.
+ */
+export const FAVOURITES_MAX = 12;
+
+/**
  * Double bills: two films a person programmes together, with one line on why.
  * A profile holds only a few, so they stay a selection and not a collection.
  */
 /** The most double bills one profile holds. */
-export const DOUBLE_BILLS_MAX = 6;
+export const DOUBLE_BILLS_MAX = 12;
+/** How many double bills the profile shows before "Show all". */
+export const DOUBLE_BILLS_SHOWN = 6;
 /** The longest line on why two films belong together. One sentence, not a review. */
 export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
 
@@ -350,6 +358,13 @@ export const TASTE_TOUGH_MAX_AVERAGE_RATING = 2.75;
 export const TASTE_GENEROUS_MIN_AVERAGE_RATING = 4;
 /** Ratings spread this wide or wider (their standard deviation, in stars) make "strong feelings" the style. */
 export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
+
+/**
+ * How much the Your taste score doubts a film or a person with few ratings. It counts as this many extra ratings
+ * that are exactly average, so one 5-star rating does not make a film look perfect.
+ * A starting guess. On MovieLens, 3 to 5 all came within 0.4% of the best value. Pick it on real imports (#47).
+ */
+export const TASTE_SCORE_DOUBT = 5;
 
 /** How long a taste story slide stays before the next one, in milliseconds. */
 export const TASTE_SLIDE_MS = 6000;
@@ -431,6 +446,12 @@ export const USERNAME_MIN_CHARS = 3;
 export const USERNAME_MAX_CHARS = 20;
 export const DISPLAY_NAME_MAX_CHARS = 40;
 export const PROFILE_ABOUT_MAX_CHARS = 120;
+/** The two optional extras on a profile: a link to the person's writing, and their pronouns. */
+export const PROFILE_LINK_MAX_CHARS = 200;
+export const PROFILE_PRONOUNS_MAX_CHARS = 30;
+
+/** How many of a person's newest logs sit near the top of their profile, above the long lists. */
+export const PROFILE_RECENT_LOGS = 4;
 
 /**
  * A random username is two words, such as "grainy_projector". When that is taken it gets a number between

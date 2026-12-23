@@ -34,7 +34,7 @@ const EXAMPLE_USERNAME = "grainy_projector";
 export function WelcomeScreen() {
   const router = useRouter();
   const next = afterWelcomePath(useSearchParams().get("next")) as Route;
-  const { status, details, keptIn, save, skip, retry, readBrowserCopy } = useMyProfile();
+  const { status, details, keptIn, save, skip, retry } = useMyProfile();
   // True once the person sends the form or skips on this visit, so the profile it makes is not read as one they came with.
   const [submitted, setSubmitted] = useState(false);
   // Set when the form is saved and no file is held: the person is asked about their films.
@@ -125,8 +125,6 @@ export function WelcomeScreen() {
       </div>
 
       <ProfileForm
-        // A person who set up a profile here before profiles were saved in the account does not type it again.
-        start={readBrowserCopy()}
         action="Continue"
         offerRandom
         busy={skipping}

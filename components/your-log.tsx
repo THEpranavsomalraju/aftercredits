@@ -15,6 +15,7 @@ import { byMonth, LOG_ORDERS, logDecades, shownLogs, type LogOrder } from "@/lib
 import type { LogSurroundings } from "@/lib/logs/source";
 import { useLogsAround } from "@/lib/logs/use-logs-around";
 import { creditLine, shownFilm, type Catalogue } from "@/lib/logs/view";
+import { useMyProfile } from "@/lib/profile/use-profile";
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
@@ -37,6 +38,10 @@ export function YourLog({ around }: { around: LogSurroundings }) {
   const [order, setOrder] = useState<LogOrder>("watched");
   const [chosenDecade, setChosenDecade] = useState<number | null>(null);
   const [pages, setPages] = useState(1);
+  // "Show my counts" in "Edit profile". Off, the log never says how many films or logs there are.
+  // Nothing is counted until the choice has been read, so a hidden count never shows for a moment first.
+  const profile = useMyProfile();
+  const showCounts = profile.status === "ready" && profile.details?.showCounts !== false;
 
   const decades = useMemo(() => logDecades(logs), [logs]);
   const rewatches = useMemo(() => rewatchIds(logs), [logs]);
@@ -51,7 +56,7 @@ export function YourLog({ around }: { around: LogSurroundings }) {
         <h2 id="your-log" className="text-xl leading-tight font-semibold">
           Your log
         </h2>
-        {ready && logs.length > 0 && (
+        {ready && logs.length > 0 && showCounts && (
           <p className="text-sm text-soft tabular-nums">
             {decade === null
               ? films === logs.length
@@ -145,9 +150,11 @@ export function YourLog({ around }: { around: LogSurroundings }) {
 
           {shown.logs.length < shown.total && (
             <div className="mt-8 flex flex-col items-center gap-3">
-              <p className="text-sm text-soft tabular-nums">
-                Showing {formatCount(shown.logs.length)} of {formatCount(shown.total)}
-              </p>
+              {showCounts && (
+                <p className="text-sm text-soft tabular-nums">
+                  Showing {formatCount(shown.logs.length)} of {formatCount(shown.total)}
+                </p>
+              )}
               <Button variant="quiet" onClick={() => setPages(pages + 1)}>
                 Show more
               </Button>

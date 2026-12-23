@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProfileStore, PROFILE_KEY } from "./store";
 
-const mara = { username: "mara", displayName: "Mara Okafor", about: "Slow films, long takes." };
+const typed = { username: "mara", displayName: "Mara Okafor", about: "Slow films, long takes." };
+// What is kept: the three extras are filled in when nothing was said about them.
+const mara = { ...typed, link: "", pronouns: "", showCounts: true };
 
 /** Stands in for the browser's storage, holding what was kept before the page opened. */
 function browser(kept: Record<string, string> = {}) {
@@ -49,3 +51,8 @@ describe("the profile store", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
+
+  it("reads a profile kept before the extras existed, with no link, no pronouns and the counts showing", () => {
+    browser({ [PROFILE_KEY]: JSON.stringify(typed) });
+    expect(createProfileStore().read()).toEqual(mara);
+  });

@@ -14,6 +14,7 @@
     "db:migrate": "cd db && go run .",
     "db:types": "node db/pull-types.mjs",
     "db:test": "cd db && go test -count=1 ./...",
+    "seed": "cd db && go run ./seed",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "dependencies": {
