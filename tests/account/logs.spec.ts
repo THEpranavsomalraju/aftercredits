@@ -273,8 +273,8 @@ test("a save the server refuses keeps the form as it was, says so, and can be tr
 });
 
 test("the details line is saved as written, sorted by the server, and what was moved by hand is kept", async ({ page }) => {
-  const film = await addFilm(910021, "Salt Road");
-  await join(page, "marit@example.com", film);
+  const film = await addFilm(910021, "Glass Harbour");
+  await join(page, "zdenka@example.com", film);
 
   await page.getByRole("button", { name: "Log this film" }).click();
   const window = page.getByRole("dialog");
