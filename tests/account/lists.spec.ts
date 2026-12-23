@@ -10,8 +10,8 @@ test.afterAll(() => sql.end());
 
 const LISTS_ROUTE = "**/api/v1/me/lists**";
 
-// Sign-ins are counted by the network address they come from ("sign-in" in RATE_LIMITS), and every spec in this
-// folder comes from one address. This spec's come from a made-up address of its own, so the folder does not run out.
+// Sign-ins are counted by the network address they come from ("sign-in" in RATE_LIMITS), so every spec in this
+// folder comes from a made-up address of its own. A second browser a test opens needs the same header.
 const FROM_ELSEWHERE = { "x-real-ip": "203.0.113.35" };
 test.use({ extraHTTPHeaders: FROM_ELSEWHERE });
 

@@ -5,7 +5,7 @@ import { logsKeptInAccount } from "@/lib/logs/source";
 
 export const metadata: Metadata = {
   title: `What you can count on: ${APP_NAME}`,
-  description: `What ${APP_NAME} promises about ads, price, private logs and your data, and what isn’t built yet.`,
+  description: `What ${APP_NAME} promises about ads, price, private logs and your data.`,
 };
 
 // Change this by hand whenever the text below changes.
@@ -94,6 +94,13 @@ const PROMISES: Commitment[] = [
 /** On a copy with accounts and a database. A statement that says it all. Want to watch is kept where the log is: createMySaved in lib/saved/store.ts. */
 const LOG_IN_ACCOUNT: Commitment = { statement: "Your log and Want to watch are kept in your account." };
 
+/** On that copy, what deleting an account does. True of lib/auth/delete-account.ts and the "on delete" rules in db/migrations. */
+const ACCOUNT_CAN_BE_DELETED: Commitment = {
+  statement: "You can delete your account.",
+  meaning:
+    "Do it from your profile, once you have a username. Your profile, log, reviews, imports, follows and blocks are deleted, with any Want to watch, lists and favourites your account holds. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
+};
+
 /**
  * On that copy, where the lists are kept and who reads them. True of createMyLists in lib/lists/store.ts and of
  * addList in lib/lists/database.ts: every list is made `only_me`, and no screen changes that.
@@ -118,6 +125,7 @@ const LOG_IN_BROWSER: Commitment = {
     "Planned. Today your log, Want to watch and lists are kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
 };
 
+/** On that copy an account is only a sign-in, and nothing there can delete it. */
 const DELETE_ACCOUNT: Commitment = {
   statement: "Delete your account.",
   meaning: "Planned. There’s no way to do it on the site today.",
@@ -127,9 +135,10 @@ const DELETE_ACCOUNT: Commitment = {
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
   const promises = inAccount
-    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER]
+    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
     : PROMISES;
-  const notBuiltYet = inAccount ? [DELETE_ACCOUNT] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
+  // With accounts and a database, everything this page once called planned is built, so that part is left out.
+  const notBuiltYet = inAccount ? [] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 
   return (
     <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 py-11">
@@ -140,13 +149,19 @@ export default function PromisesPage() {
       </p>
 
       <h1 className="mt-10 text-4xl leading-tight font-bold tracking-tight text-balance">What you can count on</h1>
-      <p className="mt-4 text-soft">Each line here is true today, or a rule already set. What isn&rsquo;t built yet says so.</p>
+      <p className="mt-4 text-soft">
+        Each line here is true today, or a rule already set.{notBuiltYet.length > 0 && " What isn’t built yet says so."}
+      </p>
 
       <PromiseList promises={promises} />
 
-      <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
-      <p className="mt-2 text-soft">None of these exist today.</p>
-      <PromiseList promises={notBuiltYet} />
+      {notBuiltYet.length > 0 && (
+        <>
+          <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
+          <p className="mt-2 text-soft">None of these exist today.</p>
+          <PromiseList promises={notBuiltYet} />
+        </>
+      )}
 
       <h2 className="mt-14 text-xl leading-tight font-semibold">Who makes it</h2>
       <p className="mt-2 text-soft">{APP_NAME} is made by four students.</p>

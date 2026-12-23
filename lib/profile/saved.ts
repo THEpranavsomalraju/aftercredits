@@ -46,6 +46,15 @@ export async function openProfile(userId: string): Promise<ProfileDetails | null
 }
 
 /**
+ * True when the person has a username. A person with no row yet has none. Unlike openProfile this makes no row,
+ * because the sign-in gate (proxy.ts) asks it before a page is drawn.
+ */
+export async function hasUsername(userId: string): Promise<boolean> {
+  const [row] = await getDatabase().select({ username: profiles.username }).from(profiles).where(eq(profiles.id, userId));
+  return row !== undefined && row.username !== null;
+}
+
+/**
  * Makes the person's row when it is missing. Everything a person owns points at it, so a write for someone who
  * has not opened a page yet calls this first, inside its own transaction.
  */
