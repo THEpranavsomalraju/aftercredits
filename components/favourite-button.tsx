@@ -22,8 +22,8 @@ export function FavouriteButton({ film }: FavouriteButtonProps) {
     <Button
       variant={picked ? "outlined" : "quiet"}
       aria-pressed={picked}
-      // One name whatever the state, because "pressed" already says whether it is a favourite.
-      aria-label={full ? undefined : "Favourite"}
+      // The words are hidden until the favourites have been read, so until then a screen reader gets the plain name.
+      aria-label={ready ? undefined : "Add to favourites"}
       disabled={full}
       onClick={() => (picked ? remove(film) : add(film))}
       // As wide as the buttons beside it, so nothing shifts when the words change.
