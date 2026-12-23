@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { FAVOURITES_MAX } from "../../lib/config";
 
 // Runs axe, an accessibility checker, on the main screens. It catches what a
 // machine can see: text with too little contrast, buttons and fields without a
@@ -56,5 +57,41 @@ test("the log window has no serious accessibility findings", async ({ page }) =>
   await page.getByRole("button", { name: "Add details" }).click();
   // A chosen chip is drawn in the film's color, the look most likely to lose contrast.
   await page.getByRole("button", { name: "At home" }).click();
+  expect(await seriousFindings(page)).toEqual([]);
+});
+
+test("favourites being arranged, and the edit profile window, have no serious accessibility findings", async ({ page }) => {
+  // A profile is kept in the browser, so one is put there before the page loads. The person is made up.
+  await page.addInitScript(() => {
+    localStorage.setItem("profile:v1", JSON.stringify({ username: "mara", displayName: "Mara Okafor", about: "Slow films." }));
+  });
+  await page.goto("/profile");
+  const addAFilm = page.getByRole("button", { name: "Add a film" });
+  // Signed out, there is no profile to check.
+  test.skip((await page.getByRole("heading", { name: "Favourites" }).count()) === 0, "Favourites need a signed-in page.");
+
+  // The button works once the page's scripts have loaded, so press until the window is there.
+  const films = page.getByRole("dialog", { name: "Add to favourites" }).getByRole("list").getByRole("button");
+  await expect(async () => {
+    if (!(await films.first().isVisible())) await addAFilm.click();
+    await expect(films.first()).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await films.nth(0).click();
+  await films.nth(1).click();
+  await expect(page.getByText(`2 of ${FAVOURITES_MAX} favourites.`)).toBeVisible();
+  expect(await seriousFindings(page)).toEqual([]);
+  await page.getByRole("button", { name: "Done" }).click();
+
+  await page.getByRole("button", { name: "Arrange" }).click();
+  await expect(page.getByRole("button", { name: /^Remove .+ from your favourites$/ })).toHaveCount(2);
+  expect(await seriousFindings(page)).toEqual([]);
+  await page.getByRole("button", { name: "Done" }).click();
+
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  const link = page.getByLabel("Link, if you want one");
+  await link.fill("http://mara.example");
+  await link.blur();
+  // The reason a link is refused is drawn in the main text color, the same as a refused username.
+  await expect(page.getByText("Use a link that starts with https://")).toBeVisible();
   expect(await seriousFindings(page)).toEqual([]);
 });

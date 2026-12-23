@@ -30,6 +30,11 @@ export function logDecades(logs: MyLog[]): number[] {
     .reverse();
 }
 
+/** The newest few logs, for the short row near the top of the profile. */
+export function newestLogs(logs: MyLog[], count: number): MyLog[] {
+  return orderLogs(logs, "watched").slice(0, Math.max(0, count));
+}
+
 export type LogView = {
   order: LogOrder;
   /** A decade's first year, to show only films released in it, or null for every film. */

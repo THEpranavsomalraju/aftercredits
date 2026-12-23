@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LOG_PAGE_SIZE } from "@/lib/config";
 import type { LogFilm, MyLog } from "./mine";
-import { byMonth, LOG_ORDERS, logDecades, orderLogs, shownLogs } from "./shown";
+import { byMonth, LOG_ORDERS, logDecades, newestLogs, orderLogs, shownLogs } from "./shown";
 
 // Every film and log here is made up.
 const NOW = "2026-12-22T10:00:00.000Z";
@@ -37,6 +37,18 @@ describe("orderLogs", () => {
     const before = ids(logs);
     expect(orderLogs(logs, "watched")).not.toBe(logs);
     expect(ids(logs)).toEqual(before);
+  });
+});
+
+describe("newestLogs", () => {
+  it("gives the newest few by watch date", () => {
+    expect(ids(newestLogs(logs, 3))).toEqual(["unrated", "spring", "winter"]);
+  });
+
+  it("gives every log when there are fewer than asked for, and none when none are asked for", () => {
+    expect(ids(newestLogs(logs, 99))).toEqual(["unrated", "spring", "winter", "autumn", "undated"]);
+    expect(newestLogs(logs, 0)).toEqual([]);
+    expect(newestLogs([], 4)).toEqual([]);
   });
 });
 

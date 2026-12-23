@@ -1,9 +1,12 @@
 import { z } from "zod";
-import { DISPLAY_NAME_MAX_CHARS, PROFILE_ABOUT_MAX_CHARS } from "@/lib/config";
+import { DISPLAY_NAME_MAX_CHARS, PROFILE_ABOUT_MAX_CHARS, PROFILE_PRONOUNS_MAX_CHARS } from "@/lib/config";
+import { profileLinkSchema } from "./link";
 import { usernameSchema } from "./username";
 
 // Who a person is on the site: a username, the name shown beside what they write, and one
-// optional line about them. Plain functions only. Where it is kept is lib/profile/store.ts.
+// optional line about them. Three more things are theirs to add or leave out: a link to their
+// writing, their pronouns, and whether their counts show.
+// Plain functions only. Where it is kept is lib/profile/store.ts.
 
 /** Text as it is kept on one line: line breaks and runs of spaces become one space, none at either end. */
 const oneLine = z.string().transform((text) => text.replace(/\s+/g, " ").trim());
@@ -21,7 +24,20 @@ export const profileDetailsSchema = z.object({
   about: oneLine.pipe(
     z.string().max(PROFILE_ABOUT_MAX_CHARS, `Keep the line about you to ${PROFILE_ABOUT_MAX_CHARS} characters or fewer.`),
   ),
+  // The three below may be left out altogether: the welcome step does not ask for them,
+  // and a profile kept before they existed does not have them.
+  /** A link to the person's writing, as a full https address. Empty when they gave none. See lib/profile/link.ts. */
+  link: profileLinkSchema.default(""),
+  /** The person's pronouns, in their own words. Empty when they gave none. */
+  pronouns: oneLine
+    .pipe(z.string().max(PROFILE_PRONOUNS_MAX_CHARS, `Keep your pronouns to ${PROFILE_PRONOUNS_MAX_CHARS} characters or fewer.`))
+    .default(""),
+  /** False when the person has chosen to hide how many films they have logged and how many people they follow. */
+  showCounts: z.boolean().default(true),
 });
+
+/** What the forms send: the three extras may be missing. */
+export type TypedProfileDetails = z.input<typeof profileDetailsSchema>;
 
 export type ProfileDetails = z.infer<typeof profileDetailsSchema>;
 

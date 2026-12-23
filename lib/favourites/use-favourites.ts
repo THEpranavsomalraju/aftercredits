@@ -1,0 +1,42 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import type { FilmRef } from "@/lib/saved/model";
+import { useInBrowser } from "@/lib/saved/use-saved";
+import {
+  addFavourite,
+  hasEveryFavourite,
+  isFavourite,
+  moveFavourite,
+  moveFavouriteBy,
+  removeFavourite,
+  type Favourite,
+} from "./model";
+import { favouritesStore, NO_FAVOURITES, type FavouritesStore } from "./store";
+
+/** A person's favourites, kept in step across every component and every tab. */
+export function useFavourites(store: FavouritesStore = favouritesStore) {
+  const favourites = useSyncExternalStore(store.subscribe, store.read, () => NO_FAVOURITES);
+  const ready = useInBrowser();
+
+  /** Runs one of the model's functions on the favourites as they are now, and keeps the result if anything changed. */
+  function change(apply: (favourites: Favourite[]) => Favourite[]) {
+    const before = store.read();
+    const after = apply(before);
+    if (after !== before) store.write(after);
+  }
+
+  return {
+    favourites,
+    /** False until the favourites have been read. */
+    ready,
+    isFavourite: (film: FilmRef) => isFavourite(favourites, film),
+    isFull: hasEveryFavourite(favourites),
+    add: (film: Favourite) => change((all) => addFavourite(all, film)),
+    remove: (film: FilmRef) => change((all) => removeFavourite(all, film)),
+    /** Moves a film to a position, counting from 0. */
+    move: (film: FilmRef, position: number) => change((all) => moveFavourite(all, film, position)),
+    /** Moves a film one place earlier (-1) or later (1). */
+    moveBy: (film: FilmRef, places: -1 | 1) => change((all) => moveFavouriteBy(all, film, places)),
+  };
+}

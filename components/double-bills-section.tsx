@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/button";
 import { BillPair } from "@/components/double-bill-pair";
 import { EditBillWindow, ProgrammeWindow } from "@/components/double-bill-window";
-import { DOUBLE_BILLS_MAX } from "@/lib/config";
+import { DOUBLE_BILLS_MAX, DOUBLE_BILLS_SHOWN } from "@/lib/config";
 import { hasEveryBill, nearestPlace, type DoubleBill, type Point } from "@/lib/double-bills/model";
 import { useDoubleBills } from "@/lib/double-bills/use-double-bills";
 import { formatCount } from "@/lib/format";
@@ -53,7 +53,7 @@ function nameOf(bill: DoubleBill): string {
 
 /**
  * The person's double bills, on their profile: pairs of films they would show
- * together, each with one line on why. A bill can be moved with its "Move
+ * together, each with one line on why. The first few show, and the rest open with "Show all". A bill can be moved with its "Move
  * earlier" and "Move later" buttons, or dragged by its handle with a mouse or a
  * finger. Every change is read out to a screen reader.
  */
@@ -71,6 +71,9 @@ export function DoubleBillsSection() {
   // What just happened, read out to a screen reader.
   const [said, setSaid] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
+  // A profile shows the first few bills. The rest wait behind "Show all".
+  const [showingAll, setShowingAll] = useState(false);
+  const shown = showingAll ? bills : bills.slice(0, DOUBLE_BILLS_SHOWN);
 
   const sectionRef = useRef<HTMLElement>(null);
   const dragStart = useRef<DragStart | null>(null);
@@ -102,6 +105,8 @@ export function DoubleBillsSection() {
     const to = from + places;
     moveBy(bill.id, places);
     announceMove(bill, to);
+    // A bill moved past the last one shown would vanish from under the keyboard, so the rest are shown.
+    if (to >= DOUBLE_BILLS_SHOWN) setShowingAll(true);
     // At either end the button just pressed turns off, so focus goes to the other one.
     const control = to === 0 ? "later" : to === count - 1 ? "earlier" : places === -1 ? "earlier" : "later";
     focusNext.current = { billId: bill.id, control };
@@ -213,7 +218,7 @@ export function DoubleBillsSection() {
       {ready && count === 0 && (
         <>
           <p className="mt-2 max-w-[52ch] text-soft">
-            A double bill is two films you would show together, with one line on why they belong side by side.
+            A double bill is two films you would show together, with one line on what links them.
           </p>
           <Button variant="quiet" data-programme onClick={openProgramme} className="mt-4">
             Programme a double bill
@@ -225,7 +230,7 @@ export function DoubleBillsSection() {
         <ul
           className={`mt-4 grid gap-x-10 gap-y-8 min-[640px]:grid-cols-2 min-[980px]:grid-cols-3 ${dragging ? "select-none" : ""}`}
         >
-          {bills.map((bill, at) => {
+          {shown.map((bill, at) => {
             const carried = drag?.billId === bill.id;
             const landsHere = drag !== null && drag.to === at && drag.to !== drag.from;
             return (
@@ -316,8 +321,19 @@ export function DoubleBillsSection() {
         </ul>
       )}
 
+      {ready && count > DOUBLE_BILLS_SHOWN && (
+        <button
+          type="button"
+          aria-expanded={showingAll}
+          onClick={() => setShowingAll(!showingAll)}
+          className={`${textControl} mt-4`}
+        >
+          {showingAll ? `Show the first ${formatCount(DOUBLE_BILLS_SHOWN)}` : `Show all ${formatCount(count)}`}
+        </button>
+      )}
+
       {ready && full && (
-        <p className="mt-4 max-w-[52ch] text-sm text-soft">
+        <p className="mt-2 max-w-[52ch] text-sm text-soft">
           That is every double bill a profile holds. Remove one to programme another.
         </p>
       )}
@@ -335,6 +351,7 @@ export function DoubleBillsSection() {
           onAdded={(billId, first, second) => {
             setSaid(`${first.title} and ${second.title} added to your double bills.`);
             // The new bill is last, which can be far from the button, so focus goes to it.
+            setShowingAll(true);
             focusNext.current = { billId, control: "edit" };
           }}
         />
