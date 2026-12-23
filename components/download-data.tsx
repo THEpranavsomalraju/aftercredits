@@ -15,7 +15,7 @@ import { savedStore } from "@/lib/saved/store";
  * The "Download everything" button on the profile. It builds the zip in the
  * browser and hands it over as a download, so nothing is sent anywhere.
  * The person's logs, "Want to watch" and the lists are read from the stores at the moment of the press. When the
- * logs or "Want to watch" could not be read, nothing is downloaded and the line below the button says so. On a laptop or a preview link, a person with
+ * logs, "Want to watch" or the lists could not be read, nothing is downloaded and the line below the button says so. On a laptop or a preview link, a person with
  * no log of their own gets the stand-in log, the same one the profile shows them.
  */
 export function DownloadData({ around }: { around: LogSurroundings }) {
@@ -33,6 +33,11 @@ export function DownloadData({ around }: { around: LogSurroundings }) {
       // The same for Want to watch. A list that could not be read is never downloaded as an empty one.
       if (savedStore.status() === "failed") savedStore.retry();
       await savedStore.ready();
+      // And for the lists. A download without them would look complete and not be.
+      if (listsStore.status() === "failed") listsStore.retry();
+      await listsStore.ready();
+      // All three were read for one person. Any other mix is not one person's data.
+      if (!(await logStore.stillTheirs())) return setOutcome("failed");
       const own = logStore.read();
       const now = new Date();
       const name = exportZipName(now);
@@ -43,6 +48,7 @@ export function DownloadData({ around }: { around: LogSurroundings }) {
         exportedAt: now.toISOString(),
         logsKeptIn: logStore.keptIn() ?? "browser",
         wantToWatchKeptIn: savedStore.keptIn() ?? "browser",
+        listsKeptIn: listsStore.keptIn() ?? "browser",
       });
       const zip = new Blob([zipFiles(files, now) as BlobPart], { type: "application/zip" });
 
