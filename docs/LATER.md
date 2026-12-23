@@ -172,3 +172,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Set the batch route's own time limit on Vercel (`maxDuration`) from a number in `lib/config.ts`. Next.js wants that number written in the route file itself, so for now `FILMS_FOR_LOGS_BUDGET_MS` is kept well under the shortest limit Vercel gives (#198)
 - Complete the films an import saved in a hurry without waiting for somebody to open each one, a few at a time after the import is done. Until then a log's line has the default colour (#198)
 - Taste joins the "More like this" ranking: put the films this person is likely to rate highest first. For now the row is in TMDB's order, the same for everyone (#209)
+- Tell a writer that an admin removed their review, on their own log. For now the words stay on their pages with no sign that nobody else can read them (#35)
+- A review that was removed can be logged again as a new log with the same words. Suspending the writer is the answer to that, and it needs a column first (#35)
+- Give a film's score cache a tag, so a change an admin makes that does move a score (suspending a person, when that exists) shows at once and not after a minute
+- Show an admin the film a reported review is about, and how many open reports the same review or person has
