@@ -151,6 +151,18 @@ export type Review = {
   rewatch?: boolean;
 };
 
+/**
+ * A review as the film page and the review page draw it: one of the demo's, or one read from the database.
+ * A review from the database has no rating when its writer did not finish the film and chose not to rate it,
+ * and no watch day when the file it came in did not say.
+ */
+export type ShownReview = Omit<Review, "rating" | "watchedOn"> & {
+  rating?: number;
+  watchedOn?: string;
+  /** True when the writer stopped watching before the end. */
+  didNotFinish?: boolean;
+};
+
 /** One entry in a person's log: a film they watched, their rating, and what they wrote, if anything. */
 export type Log = {
   id: string;
