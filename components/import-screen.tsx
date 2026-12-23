@@ -6,6 +6,7 @@ import { Button, buttonClass } from "@/components/button";
 import { ImportAside } from "@/components/import-aside";
 import { ImportDropTarget } from "@/components/import-drop-target";
 import { ImportStatsView } from "@/components/import-stats";
+import { LogsLeftHere } from "@/components/logs-left-here";
 import { UnmatchedFilm, type Fix } from "@/components/import-unmatched";
 import { IMPORT_MATCH_CHUNK_SIZE, IMPORT_UNMATCHED_CSV_NAME } from "@/lib/config";
 import { saveFile } from "@/lib/export/save-file";
@@ -411,6 +412,8 @@ export function ImportScreen() {
       )}
 
       {dragging && <ImportDropTarget />}
+      {/* Last on the screen, so nothing moves when it arrives. */}
+      <LogsLeftHere className="mt-10" />
     </main>
   );
 }

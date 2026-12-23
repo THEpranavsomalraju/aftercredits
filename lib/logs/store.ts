@@ -255,10 +255,13 @@ export function createLogStore(keeper: LogKeeper, older: OlderLogs = NO_OLDER_LO
 // long history with its reviews can be larger than that (the sizes measured are in the pull
 // request for #151). IndexedDB has room, and keeps the logs as they are without turning them into text.
 
-const DATABASE = "my-logs";
-const STORE = "logs";
+export const LOGS_DATABASE = "my-logs";
+export const LOGS_STORE = "logs";
 /** Every log is kept as one list under one key, so a change is one write. */
-const KEY = "all";
+export const LOGS_KEY = "all";
+const DATABASE = LOGS_DATABASE;
+const STORE = LOGS_STORE;
+const KEY = LOGS_KEY;
 /** The name the tabs of this site tell each other about a save on. */
 const CHANNEL = "my-logs";
 
@@ -374,9 +377,11 @@ const NEEDS_REAL_FILM = "This copy’s made-up films can’t be saved to an acco
  * The person's own logs, wherever they are kept. The server says where: in the account, or in this browser on a
  * copy of the site with no database. On a laptop with no sign-in keys there is nobody to ask, and the browser keeps them.
  *
- * WHERE THE ACCOUNT KEEPS THEM, NOTHING THIS BROWSER STORED BEFORE IS OPENED: not its IndexedDB and not the films an
- * old import left. A browser's log is one list for whoever used it, so it may be another person's. That is why
- * the browser's store is only made, by `inBrowser`, once the server has said the browser keeps the log.
+ * WHERE THE ACCOUNT KEEPS THEM, THIS STORE OPENS NOTHING THE BROWSER STORED BEFORE: not its IndexedDB and not the
+ * films an old import left. A browser's log is one list for whoever used it, so it may be another person's. That is
+ * why the browser's store is only made, by `inBrowser`, once the server has said the browser keeps the log.
+ * What a browser still holds from before is counted, and moved only when the person says it is theirs, by
+ * lib/logs/left-here.ts and lib/logs/mover.ts. No screen draws it.
  *
  * In the account:
  * - A change shows at once and is sent after. When the server takes it, the saved rows replace the ones shown.
