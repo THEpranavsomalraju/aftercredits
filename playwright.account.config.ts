@@ -6,6 +6,9 @@ import { defineConfig, devices } from "@playwright/test";
 const AUTH_PORT = "3101";
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error("Run these with: npm run test:account");
+/** The one admin of this copy of the site. tests/account/reports.spec.ts signs in as them. Both are made up. */
+const ADMIN_EMAIL = "odile@example.com";
+const ADMIN_ID = "0d11e000-0000-4000-8000-00000000ad31";
 
 export default defineConfig({
   testDir: "tests/account",
@@ -17,7 +20,7 @@ export default defineConfig({
     {
       command: "node tests/account/fake-auth.mts",
       url: `http://127.0.0.1:${AUTH_PORT}`,
-      env: { AUTH_PORT, TEST_DATABASE_URL: databaseUrl },
+      env: { AUTH_PORT, TEST_DATABASE_URL: databaseUrl, ADMIN_EMAIL, ADMIN_ID },
     },
     {
       command: "npm run build && npm run start -- --port 3100",
@@ -27,6 +30,7 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${AUTH_PORT}`,
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "made-up",
         DATABASE_URL: databaseUrl,
+        ADMIN_USER_IDS: ADMIN_ID,
       },
     },
   ],
