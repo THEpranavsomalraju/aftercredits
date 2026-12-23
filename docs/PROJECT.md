@@ -381,10 +381,7 @@ Each film page takes its color from the poster. When a film is added:
 | `films` | id, tmdb_id (unique, empty for made-up films), title, original_title, year, release_date, runtime, synopsis, language, countries, poster_path, backdrop_path, accent_hex, facts (aspect ratio, colour, premiere, awards, registry year, TMDB’s public average), updated_at |
 | `people_credits` | film_id, role, position, name, tmdb_person_id (empty for cast). Unique on film, role and position |
 | `film_genres` | film_id, genre, position. The app shows the first genre |
-| `ratings` | user_id, film_id, value, source (`site` or `import`), updated_at. The one public rating: unique on user and film |
-| `diary_entries` | id, user_id, film_id, watched_on, rewatch, how_watched, cut, version_note, place, watched_with (only the author sees it), did_not_finish, only_me, rating, note, created_at. One row per viewing |
-| `reviews` | id, user_id, film_id, body, status (`private`, `published`, `removed`), spoilers, published_at. Unique on user and film |
-| `helpful_votes` | review_id, user_id, created_at. Unique together. Nothing reads it: it is to become the table for the two appreciations (`docs/LATER.md`) |
+| `logs` | id (the browser chooses it), user_id, film_id, watched_on (empty when a file gives no day), rewatch, rating (may be empty), review (`''` when nothing was written, kept trimmed), review_private, spoilers, review_removed_at (set when an admin takes the words down), how_watched, cut, version_note, place, watched_with (only the author sees it), did_not_finish, only_me, tags, import_id (empty for a log made in the log window), created_at (when the log says it was made), received_at (when our server got it), updated_at. One row per viewing, so a film watched twice has two rows, each with its own rating and review |
 | `follows` | follower_id, followee_id, created_at. Unique together |
 | `blocks` | blocker_id, blocked_id, created_at. Unique together |
 | `reports` | id, reporter_id, target_type (`review`, `person`), target_id, reason, status (`open`, `closed`), created_at |
@@ -395,7 +392,7 @@ Each film page takes its color from the poster. When a film is added:
 
 `taste_matches`, `film_scores` and `user_film_scores` do not exist yet. The tickets that need them add them.
 
-A diary entry keeps its own rating and note so that a log marked "Only you can see this" never changes the person's public row in `ratings` or `reviews`.
+A log is one row: a viewing with its rating, its review and its privacy. A review has no id of its own; it is its log's. A review is public when the log is not `only_me`, the review is not `review_private`, it has not been removed, and it has words. There is no table of ratings: which of a person's ratings of a film counts is worked out from their logs when it is read (#21, #192).
 
 Deleting an account deletes the person's rows. Two things stay without their name: reports they made, and invite codes, so a used code stays used.
 

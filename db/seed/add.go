@@ -7,12 +7,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Every insert here ends in "on conflict ... do nothing", and nothing updates or deletes.
+// Every insert here adds a row only when it is not there yet, and nothing updates or deletes.
 // halation-dev is shared, so a row that is already there may be a real person's, or one a teammate changed on purpose.
 
 // result counts the rows that were added.
 type result struct {
-	films, people, ratings, reviews int
+	films, people, logs int
 	// The made-up people whose username a real person has.
 	leftOut []string
 }
@@ -54,12 +54,11 @@ func addDemo(ctx context.Context, tx pgx.Tx, data demo) (result, error) {
 		if !isHere {
 			continue
 		}
-		ratings, reviews, err := addReview(ctx, tx, r, author, filmUUIDs[r.FilmID])
+		added, err := addLog(ctx, tx, r, author, filmUUIDs[r.FilmID])
 		if err != nil {
 			return result{}, fmt.Errorf("the review of %s by %s: %w", r.FilmID, r.Author, err)
 		}
-		done.ratings += ratings
-		done.reviews += reviews
+		done.logs += added
 	}
 	return done, nil
 }
@@ -134,20 +133,13 @@ func addPerson(ctx context.Context, tx pgx.Tx, p person) (int, error) {
 		p.UUID, p.Name)
 }
 
-// addReview adds a published review and the rating that belongs to it.
-func addReview(ctx context.Context, tx pgx.Tx, r review, author, film string) (ratings, reviews int, err error) {
-	ratings, err = insert(ctx, tx, `
-		insert into ratings (user_id, film_id, value, source)
-		values ($1, $2, $3, 'site')
-		on conflict (user_id, film_id) do nothing`,
-		author, film, r.Rating)
-	if err != nil {
-		return 0, 0, err
-	}
-	reviews, err = insert(ctx, tx, `
-		insert into reviews (user_id, film_id, body, status, spoilers, published_at)
-		values ($1, $2, $3, 'published', $4, now())
-		on conflict (user_id, film_id) do nothing`,
-		author, film, r.Text, r.Spoilers)
-	return ratings, reviews, err
+// addLog adds a log with a rating and a review that everyone can read, on the day the demo says it was watched.
+// The demo gives a person one review of a film, so a log of that film by that person means this one is already
+// there, or that a teammate put another in its place.
+func addLog(ctx context.Context, tx pgx.Tx, r review, author, film string) (int, error) {
+	return insert(ctx, tx, `
+		insert into logs (user_id, film_id, watched_on, rating, review, spoilers, how_watched, cut, version_note, place, rewatch)
+		select $1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, $11
+		where not exists (select 1 from logs where user_id = $1 and film_id = $2)`,
+		author, film, r.WatchedOn, r.Rating, r.Text, r.Spoilers, r.HowWatched, r.Cut, r.VersionNote, r.Where, r.Rewatch)
 }

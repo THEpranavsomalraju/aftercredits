@@ -61,13 +61,13 @@ A few numbers from `lib/config.ts`, such as the rating steps, are also written i
 
 ## Fill the database
 
-`npm run seed` puts the demo's 12 films, 6 people and their reviews in a database, so there is something to look at. All of it is made up, so it only runs on a Supabase on your own computer or on `halation-dev`. It refuses every other address, the live site's included.
+`npm run seed` puts the demo's 12 films, 6 people and their logs in a database, so there is something to look at. All of it is made up, so it only runs on a Supabase on your own computer or on `halation-dev`. It refuses every other address, the live site's included.
 
 1. Run the migrations first, as in [Change the database](#change-the-database). The seed uses the same `DATABASE_URL`, and needs Go too.
 2. Tell the group chat, because all four of us share `halation-dev`.
 3. Run `npm run seed`. It names the database, then what it added.
 
-It only adds. Running it again leaves every row that is already there as it is. When a real person has the username of a made-up one, that made-up person and their reviews are left out. Nobody can sign in as a made-up person.
+It only adds. Running it again leaves every row that is already there as it is. When a real person has the username of a made-up one, that made-up person and their logs are left out. Nobody can sign in as a made-up person.
 
 The data is a copy of `lib/demo`, in `db/seed/demo.json`. Change both together: `npm run check` fails when they differ.
 

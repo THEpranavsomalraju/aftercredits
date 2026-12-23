@@ -88,7 +88,7 @@ func everything(t *testing.T, conn *pgx.Conn) map[string][]string {
 	t.Helper()
 	rows := map[string][]string{}
 	for _, table := range []string{
-		"auth.users", "auth.identities", "profiles", "films", "people_credits", "film_genres", "ratings", "reviews", "diary_entries",
+		"auth.users", "auth.identities", "profiles", "films", "people_credits", "film_genres", "logs", "imports",
 	} {
 		rows[table] = testdb.List[string](t, conn, `select r::text from `+table+` r order by 1`)
 	}
@@ -113,7 +113,7 @@ func TestEverythingArrives(t *testing.T) {
 	data := mustReadDemo(t)
 
 	out := mustSeed(t, url)
-	if !strings.Contains(out, "Added: 12 films, 6 people, 18 ratings, 18 reviews.") {
+	if !strings.Contains(out, "Added: 12 films, 6 people, 18 logs.") {
 		t.Errorf("it should say what it added, got:\n%s", out)
 	}
 
@@ -134,7 +134,7 @@ func TestEverythingArrives(t *testing.T) {
 		t.Errorf("got the films\n%s\nwant\n%s", strings.Join(gotFilms, "\n"), strings.Join(films, "\n"))
 	}
 
-	// Each review on the right film, by the right person, next to the right rating.
+	// Each review on the right film, by the right person, with the right rating, as a log that everyone can read.
 	titles := map[string]string{}
 	for _, f := range data.Films {
 		titles[f.ID] = f.Title
@@ -142,13 +142,17 @@ func TestEverythingArrives(t *testing.T) {
 	for _, r := range data.Reviews {
 		if !testdb.One[bool](t, conn, `
 			select exists (
-				select 1 from reviews
-				join films on films.id = reviews.film_id
-				join profiles on profiles.id = reviews.user_id
-				join ratings on ratings.film_id = films.id and ratings.user_id = profiles.id
-				where title = $1 and username = $2 and value = $3 and body = $4 and spoilers = $5
-					and status = 'published' and published_at is not null and source = 'site'
-			)`, titles[r.FilmID], r.Author, r.Rating, r.Text, r.Spoilers) {
+				select 1 from logs
+				join films on films.id = logs.film_id
+				join profiles on profiles.id = logs.user_id
+				where title = $1 and username = $2 and rating = $3 and review = $4 and spoilers = $5
+					and watched_on = $6::date and rewatch = $7
+					and how_watched is not distinct from $8 and cut is not distinct from $9
+					and version_note is not distinct from $10 and place is not distinct from $11
+					and not only_me and not review_private and review_removed_at is null and import_id is null
+					and watched_with is null and not did_not_finish and tags = '{}'
+			)`, titles[r.FilmID], r.Author, r.Rating, r.Text, r.Spoilers,
+			r.WatchedOn, r.Rewatch, r.HowWatched, r.Cut, r.VersionNote, r.Where) {
 			t.Errorf("the review of %s by %s is missing or wrong", titles[r.FilmID], r.Author)
 		}
 	}
@@ -173,14 +177,19 @@ func TestOtherPeoplesRowsStay(t *testing.T) {
 	url, conn := migratedDatabase(t)
 	mustSeed(t, url)
 
-	// Someone real rates and reviews a made-up film, and a teammate changes a few of the seed's own rows.
+	// Someone real logs a made-up film twice, once from a file, and a teammate changes a few of the seed's own rows.
 	person := addRealPerson(t, conn, "maya")
 	film := mustReadDemo(t).Films[0].UUID
-	testdb.MustExec(t, conn, `insert into ratings (user_id, film_id, value, source) values ($1, $2, 1, 'site')`, person, film)
-	testdb.MustExec(t, conn, `insert into reviews (user_id, film_id, body) values ($1, $2, 'Only for me')`, person, film)
-	testdb.MustExec(t, conn, `insert into diary_entries (user_id, film_id) values ($1, $2)`, person, film)
+	testdb.MustExec(t, conn, `insert into logs (user_id, film_id, rating, review, review_private) values ($1, $2, 1, 'Only for me', true)`, person, film)
+	testdb.MustExec(t, conn, `
+		with added as (insert into imports (user_id) values ($1) returning id)
+		insert into logs (user_id, film_id, import_id) select $1, $2, id from added`, person, film)
 	testdb.MustExec(t, conn, `update films set title = 'Renamed' where id = $1`, film)
-	testdb.MustExec(t, conn, `update reviews set status = 'removed' where film_id = $1 and user_id <> $2`, film, person)
+	testdb.MustExec(t, conn, `update logs set review_removed_at = now() where film_id = $1 and user_id <> $2`, film, person)
+	// A teammate logs the film again as one of the made-up people. The seed adds no third log for them.
+	testdb.MustExec(t, conn, `
+		insert into logs (user_id, film_id, rating)
+		select user_id, film_id, 2 from logs where film_id = $1 and user_id <> $2 limit 1`, film, person)
 	before := everything(t, conn)
 
 	mustSeed(t, url)
@@ -195,7 +204,7 @@ func TestUsernameOfARealPerson(t *testing.T) {
 	person := addRealPerson(t, conn, "marlowe")
 	profile := testdb.One[string](t, conn, `select p::text from profiles p`)
 
-	for _, want := range []string{"Added: 12 films, 5 people, 15 ratings, 15 reviews.", "Nothing to add"} {
+	for _, want := range []string{"Added: 12 films, 5 people, 15 logs.", "Nothing to add"} {
 		out := mustSeed(t, url)
 		if !strings.Contains(out, "Left out: marlowe") || !strings.Contains(out, want) {
 			t.Errorf("it should say that marlowe was left out, and %q, got:\n%s", want, out)
@@ -205,8 +214,8 @@ func TestUsernameOfARealPerson(t *testing.T) {
 	if after := testdb.One[string](t, conn, `select p::text from profiles p where id = $1`, person); after != profile {
 		t.Errorf("the real profile changed from %s to %s", profile, after)
 	}
-	if n := testdb.One[int](t, conn, `select count(*) from reviews where user_id = $1`, person); n != 0 {
-		t.Errorf("the real person got %d made-up reviews", n)
+	if n := testdb.One[int](t, conn, `select count(*) from logs where user_id = $1`, person); n != 0 {
+		t.Errorf("the real person got %d made-up logs", n)
 	}
 	if n := testdb.One[int](t, conn, `select count(*) from auth.users`); n != 6 {
 		t.Errorf("there should be 1 real account and 5 made-up ones, got %d", n)
@@ -217,7 +226,7 @@ func TestAllOrNothing(t *testing.T) {
 	url, conn := migratedDatabase(t)
 	data := mustReadDemo(t)
 	last := data.Reviews[len(data.Reviews)-1]
-	testdb.MustExec(t, conn, `alter table reviews add check (body not like '`+last.Text[:20]+`%')`)
+	testdb.MustExec(t, conn, `alter table logs add check (review not like '`+last.Text[:20]+`%')`)
 	before := everything(t, conn)
 
 	var out strings.Builder

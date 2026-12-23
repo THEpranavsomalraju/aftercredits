@@ -1,4 +1,4 @@
-// This program puts the demo's made-up films, people and reviews in a database, so there is something to look at.
+// This program puts the demo's made-up films, people and their logs in a database, so there is something to look at.
 // Start it with "npm run seed" from the repo root.
 //
 // It only adds. A row that is already there stays as it is, so running it twice is safe.
@@ -78,11 +78,11 @@ func seed(ctx context.Context, url string, out io.Writer) error {
 
 func report(out io.Writer, done result) {
 	for _, name := range done.leftOut {
-		fmt.Fprintf(out, "Left out: %s and their reviews. Someone else already has that username here.\n", name)
+		fmt.Fprintf(out, "Left out: %s and their logs. Someone else already has that username here.\n", name)
 	}
-	if done.films+done.people+done.ratings+done.reviews == 0 {
+	if done.films+done.people+done.logs == 0 {
 		fmt.Fprintln(out, "Nothing to add. The demo's data is already there.")
 		return
 	}
-	fmt.Fprintf(out, "Added: %d films, %d people, %d ratings, %d reviews.\n", done.films, done.people, done.ratings, done.reviews)
+	fmt.Fprintf(out, "Added: %d films, %d people, %d logs.\n", done.films, done.people, done.logs)
 }
