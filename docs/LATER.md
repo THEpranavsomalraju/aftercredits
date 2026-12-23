@@ -117,6 +117,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Keep the site's guess when a film is rated in another browser. The record is kept by the browser the rating was made in, and a guess the server could not be asked for is not kept (#178)
 - The log window waits up to `RECORD_WAIT_MS` to learn the site's guess before it shows a saved log. Give it the guess from the film page when the log was opened there (#178)
 - Show a person's record to other people, and compare two people's records (#178)
+- Calls feed recommendations: a call says how much a person expects to like a film they have not seen, which is a signal no rating gives. Use open calls, and how far settled calls were from the rating, when the site suggests films (#211)
 - The site's guess on posters in lists, search results and Want to watch (#178)
 - The whole record on a page of its own. The profile shows up to `RECORD_SURPRISES_SHOWN` surprises and the newest `RECORD_CALLS_SHOWN` calls (#178)
 - How the site's misses change over time, and by genre or decade, once a record is long enough to say (#178)

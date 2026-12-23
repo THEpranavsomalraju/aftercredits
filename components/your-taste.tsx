@@ -4,7 +4,19 @@ import { useMemo, useRef, useState } from "react";
 import { CoveredScore } from "@/components/hide-scores";
 import { StarRatingInput } from "@/components/star-rating";
 import { guessLine, leftOutLine, noGuessLine, type SiteGuess, type UsualRating } from "@/lib/calls/guess";
-import { accuracyLine, accuracyOf, findEntry, isCall, isRecordFull, isSettled, keptLine, type Entry, type FrozenGuess } from "@/lib/calls/model";
+import {
+  accuracyLine,
+  accuracyOf,
+  CALL_IS,
+  CALL_IS_CHECKED,
+  findEntry,
+  isCall,
+  isRecordFull,
+  isSettled,
+  keptLine,
+  type Entry,
+  type FrozenGuess,
+} from "@/lib/calls/model";
 import { useRecord } from "@/lib/calls/use-record";
 import { useSiteGuess } from "@/lib/calls/use-site-guess";
 import { APP_NAME, RECORD_MAX, TASTE_SCORE_SHOWN } from "@/lib/config";
@@ -23,11 +35,18 @@ const lineClass = `${lineShape} text-soft`;
 const quietButton =
   "tap-room cursor-pointer rounded-xs text-sm text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
-// As tall as the entry is with a guess, its line and "Call it" under it, so the credits below
-// do not move when it arrives. The number's height follows the screen, as numberClass does.
-const roomWithGuess = "min-h-[calc(clamp(38px,6vw,58px)+6.75rem)] min-w-0";
-// Without the guess the entry is its label and "Call it".
-const roomWithoutGuess = "min-h-[3.625rem] min-w-0";
+// As tall as the entry is with a guess, its line, the line on what a call is and "Call it" under it, so the
+// credits below do not move when it arrives. The number's height follows the screen, as numberClass does.
+const roomWithGuess = "min-h-[calc(clamp(38px,6vw,58px)+11.0625rem)]";
+// Without the guess the entry is its label, the line on what a call is, and "Call it".
+const roomWithoutGuess = "min-h-[6.5rem]";
+// The entry is this wide before it arrives and after, whatever it holds. An empty box with no width would sit
+// beside the Everyone score on a phone and then drop under it when the words came, pushing the page down.
+const widthWithGuess = "w-[17.5rem] max-w-full min-w-0";
+const widthWithoutGuess = "w-[17rem] max-w-full min-w-0";
+// The line on what a call is. It keeps the height of two lines, which it takes at this width, so the
+// button under it stays put when the line changes after a call.
+const callLineClass = "block min-h-10 max-w-[30ch] text-sm text-pretty text-soft";
 
 /** The little of the film an entry keeps, so the record can draw its row. The same as a log keeps. */
 function toRecordFilm(film: PickedFilm): LogFilm {
@@ -81,7 +100,8 @@ export function YourTaste({ film, usual, standIn, withGuess = TASTE_SCORE_SHOWN 
   const found = findEntry(entries, filmRef);
   // Without the guess, an entry that is only a kept guess has nothing to show, the same as no entry.
   const entry = withGuess || (found && isCall(found)) ? found : undefined;
-  const roomClass = withGuess ? roomWithGuess : roomWithoutGuess;
+  const widthClass = withGuess ? widthWithGuess : widthWithoutGuess;
+  const roomClass = `${withGuess ? roomWithGuess : roomWithoutGuess} ${widthClass}`;
   // A rated film gets no guess. A film with a call shows its frozen one, and the guess as it
   // stands now is still kept ready, so taking the call back shows it at once.
   // With no logs to read, nothing is worked out and the server is not asked.
@@ -108,7 +128,7 @@ export function YourTaste({ film, usual, standIn, withGuess = TASTE_SCORE_SHOWN 
   }
 
   return (
-    <div className={rated ? "min-w-0" : roomClass}>
+    <div className={rated ? widthClass : roomClass}>
       <dt className="text-sm text-soft">{withGuess ? "Your taste" : "Your call"}</dt>
       <dd className="mt-1.5">
         {withGuess &&
@@ -120,8 +140,11 @@ export function YourTaste({ film, usual, standIn, withGuess = TASTE_SCORE_SHOWN 
 
         {entry && isSettled(entry) && <p className={`${lineShape} ${withGuess ? "" : "mt-0"}`}>{keptLine(entry, withGuess)}</p>}
 
+        {/* What a call is, before one is made, and what happens to it, after. Gone once the film is rated. */}
+        {(canCall || open) && <p className={`${callLineClass} ${withGuess ? "mt-3" : ""}`}>{open ? CALL_IS_CHECKED : CALL_IS}</p>}
+
         {canCall && !calling && (
-          <p className={withGuess ? "mt-2" : ""}>
+          <p className="mt-2">
             {isRecordFull(entries) ? (
               <span className="text-sm text-soft">Your record is full at {formatCount(RECORD_MAX)} calls.</span>
             ) : (
@@ -143,7 +166,7 @@ export function YourTaste({ film, usual, standIn, withGuess = TASTE_SCORE_SHOWN 
 
         {/* The stars stay in one place from before a call to after it, so the keyboard keeps its place. */}
         {((canCall && calling) || open) && (
-          <div ref={stars} className={withGuess ? "mt-3" : "mt-2"}>
+          <div ref={stars} className="mt-2">
             {/* Under the guess the stars say whose they are. Without it the entry's own name already does. */}
             {withGuess && <p className="mb-1.5 text-sm text-soft">Your call</p>}
             <StarRatingInput

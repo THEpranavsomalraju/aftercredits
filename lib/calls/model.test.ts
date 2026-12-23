@@ -10,6 +10,8 @@ import {
   findEntry,
   isRecordFull,
   isSettled,
+  CALL_IS,
+  CALL_IS_CHECKED,
   keptLine,
   missOf,
   newlyRatedHere,
@@ -17,6 +19,7 @@ import {
   parseRecord,
   placeCall,
   recordGuess,
+  recordOpening,
   resultLine,
   settleCall,
   settleFromLogs,
@@ -415,6 +418,22 @@ describe("with the Your taste score hidden", () => {
   it("has nothing to say of a guess kept with no call", () => {
     expect(keptLine(kept("a", 4.3, 4), false)).toBe("");
     expect(resultLine(kept("a", 4.3, 4), false)).toBe("");
+  });
+});
+
+describe("what a call is", () => {
+  it("is said in one line by the button, and in one line after a call on what happens next", () => {
+    expect(CALL_IS).toBe("The rating you expect to give, before you watch.");
+    expect(CALL_IS_CHECKED).toBe("Checked against your rating when you log the film.");
+  });
+
+  it("opens the record with the same explanation, with the Your taste score hidden or shown", () => {
+    expect(recordOpening(false)).toBe("A call is the rating you expect to give a film, before you watch. Yours are kept here, beside what you gave.");
+    expect(recordOpening(true)).toBe(
+      "Halation’s guesses of your ratings are kept here, beside what you gave. A call is the rating you expect to give a film, before you watch.",
+    );
+    // Without the site's side, nothing is said of a guess.
+    expect(recordOpening(false)).not.toMatch(/guess|Halation/);
   });
 });
 

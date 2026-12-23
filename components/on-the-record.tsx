@@ -12,6 +12,7 @@ import {
   closerLine,
   closerOf,
   isSettled,
+  recordOpening,
   surprisesOf,
   type Answered,
   type Call,
@@ -52,17 +53,8 @@ export function OnTheRecord({ around, withSite = TASTE_SCORE_SHOWN }: { around: 
         On the record
       </h2>
 
-      {/*
-        The record lives in the browser, so the server and the first moment in the browser do not know it.
-        The line for an empty record is set out unseen until they do, so what is below does not move when it shows.
-      */}
-      {(!ready || empty) && (
-        <p aria-hidden={!ready} className={`mt-2 max-w-[52ch] text-soft ${ready ? "" : "invisible"}`}>
-          {withSite
-            ? `${APP_NAME}’s guesses of your ratings are kept here, beside what you gave.`
-            : "Your calls are kept here, beside what you gave."}
-        </p>
-      )}
+      {/* The record opens by saying what it holds. It is the same for a full record and an empty one, so nothing moves when the record is read. */}
+      <p className="mt-2 max-w-[52ch] text-soft">{recordOpening(withSite)}</p>
 
       {ready && !empty && (
         <>

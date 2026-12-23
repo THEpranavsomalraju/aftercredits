@@ -324,6 +324,23 @@ export function closerCountLine(calls: Pick<Calls, "site" | "you" | "ties">): st
   return `Closer: ${APP_NAME} ${calls.site}, you ${calls.you}, ${calls.ties} ${calls.ties === 1 ? "tie" : "ties"}`;
 }
 
+/** What a call is, on a film's own page, where "Your call" or "Call it" stands beside it. */
+export const CALL_IS = "The rating you expect to give, before you watch.";
+
+/** What happens to a call once it is made, in the same place. */
+export const CALL_IS_CHECKED = "Checked against your rating when you log the film.";
+
+/**
+ * How the record opens: what a call is, said once more because a person may come here before any film page,
+ * and what is kept. With the site's side shown it says that its guesses are kept here too.
+ */
+export function recordOpening(withSite: boolean = TASTE_SCORE_SHOWN): string {
+  const callIs = "A call is the rating you expect to give a film, before you watch.";
+  return withSite
+    ? `${APP_NAME}’s guesses of your ratings are kept here, beside what you gave. ${callIs}`
+    : `${callIs} Yours are kept here, beside what you gave.`;
+}
+
 /** Who was closer, as a sentence. */
 export function closerLine(closer: Closer): string {
   return closer === "tie" ? "A tie." : closer === "site" ? `${APP_NAME} was closer.` : "You were closer.";
