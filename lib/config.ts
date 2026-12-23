@@ -357,9 +357,10 @@ export const FILM_PREMIERE_NOTE_MAX_LENGTH = 60;
 
 /**
  * "Download everything" on the profile: the zip a person gets, and the files inside it.
- * The names are fixed here. No name inside the zip is ever taken from what a person typed.
+ * The names are fixed here, except that the zip's own name ends with the day of the download.
+ * No name inside the zip is ever taken from what a person typed.
  */
-export const EXPORT_ZIP_NAME = "halation-data.zip";
+export const EXPORT_ZIP_PREFIX = "halation-data";
 export const EXPORT_JSON_NAME = "halation.json";
 /** The number written in the JSON file. Raise it if the file's shape ever changes in a way old readers would trip on. */
 export const EXPORT_FORMAT_VERSION = 1;

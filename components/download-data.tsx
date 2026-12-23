@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/button";
-import { EXPORT_ZIP_NAME } from "@/lib/config";
-import { buildExportFiles, type ExportLog } from "@/lib/export/build";
+import { buildExportFiles, exportZipName, type ExportLog } from "@/lib/export/build";
 import { zipFiles } from "@/lib/export/zip";
 import { listsStore } from "@/lib/lists/store";
 import { savedStore } from "@/lib/saved/store";
@@ -16,10 +15,13 @@ import { savedStore } from "@/lib/saved/store";
  */
 export function DownloadData({ logs }: { logs: ExportLog[] }) {
   const [outcome, setOutcome] = useState<"started" | "failed" | null>(null);
+  // Kept from the press, so the line below still names the right file after midnight.
+  const [fileName, setFileName] = useState("");
 
   function download() {
     try {
       const now = new Date();
+      const name = exportZipName(now);
       const files = buildExportFiles({
         logs,
         wantToWatch: savedStore.read(),
@@ -32,13 +34,14 @@ export function DownloadData({ logs }: { logs: ExportLog[] }) {
       const address = URL.createObjectURL(zip);
       const link = document.createElement("a");
       link.href = address;
-      link.download = EXPORT_ZIP_NAME;
+      link.download = name;
       document.body.append(link);
       link.click();
       link.remove();
       // The browser has the file by the time the press returns. Letting go a little later is the safe side.
       setTimeout(() => URL.revokeObjectURL(address), 1000);
 
+      setFileName(name);
       setOutcome("started");
     } catch {
       setOutcome("failed");
@@ -52,7 +55,7 @@ export function DownloadData({ logs }: { logs: ExportLog[] }) {
       </Button>
       {outcome === "started" && (
         <p role="status" className="mt-3 text-sm text-soft">
-          Your download has started. Look for {EXPORT_ZIP_NAME}.
+          Your download has started. Look for {fileName}.
         </p>
       )}
       {outcome === "failed" && (

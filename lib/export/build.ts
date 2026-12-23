@@ -3,6 +3,7 @@ import {
   EXPORT_FILE_TITLE_MAX_CHARS,
   EXPORT_FORMAT_VERSION,
   EXPORT_JSON_NAME,
+  EXPORT_ZIP_PREFIX,
   RATING_MAX,
   RATING_MIN,
   type FilmCut,
@@ -11,7 +12,7 @@ import {
 import type { Film, Log } from "@/lib/films/types";
 import type { FilmList } from "@/lib/lists/model";
 import { watchDetailsLine } from "@/lib/logs/log";
-import type { SavedFilm } from "@/lib/saved/model";
+import { localDay, type SavedFilm } from "@/lib/saved/model";
 import { toCsv } from "./csv";
 
 // Builds the files in "Download everything". Every function here is a plain function
@@ -265,6 +266,11 @@ Things to know
   front, so a spreadsheet shows it and does not run it as a formula.
   ${EXPORT_JSON_NAME} and the review files have your words exactly as written.
 `;
+}
+
+/** The zip's own name, with the day on the person's calendar: "halation-data-2026-12-22.zip". */
+export function exportZipName(now: Date): string {
+  return `${EXPORT_ZIP_PREFIX}-${localDay(now)}.zip`;
 }
 
 /**
