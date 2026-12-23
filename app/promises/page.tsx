@@ -29,9 +29,14 @@ const PROMISES: Commitment[] = [
   {
     statement: "A private log stays private.",
     meaning:
-      "Mark a log “Only you can see this” and its rating and review are never shown to anyone else, and never count toward the Everyone score." +
+      "Mark a log “Only you can see this” and its rating and review are never shown to anyone else. The rating still counts toward the film’s Everyone score, as one number with no name on it." +
       // True only while the site makes that score. The sentence comes back with it.
       (TASTE_SCORE_SHOWN ? " It counts toward your own Your taste score and nobody else’s." : ""),
+  },
+  {
+    statement: "Ratings that don’t look like good faith count for less.",
+    meaning:
+      "In the Everyone score only. Your rating always shows on your own pages as you gave it. How it’s worked out isn’t published.",
   },
   {
     statement: "Your Letterboxd history only comes from a file you choose.",

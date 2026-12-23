@@ -1,21 +1,32 @@
 import { demoLogs } from "@/lib/demo/logs";
 import { demoFollowing, demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
+import { databaseConfigured } from "@/lib/db";
 import { isLiveSite } from "@/lib/env";
 import type { Film } from "@/lib/films/types";
 import { countsTowardEveryone } from "@/lib/logs/log";
 import type { FollowedRating, ScoreBreakdown } from "./breakdown";
 import { demoPartOf, demoRatingCounts } from "./demo";
+import { savedEveryone } from "./saved";
 
 /**
  * The ratings behind one film's Everyone score, for the panel the film page opens.
  *
- * This is the one place those numbers come from. For now they are DEMO DATA, on laptops and preview links only:
- * the demo's own reviews and the viewer's demo log are real entries, and the rest of each chart is made up
- * from the film's score and its number of ratings (see ./demo.ts). The live site gets null, and the score
- * there is not a button. The Everyone score work (#23) stores the real chart and fills this function in.
+ * This is the one place those numbers come from. Where there is a database they are the film's real ratings: the
+ * ones in its score, each person once (lib/scores/saved.ts). The viewer's own rating is marked by the browser, from
+ * their own log, and nobody is followed yet, so both are left out here. Null for a film nobody has rated.
+ *
+ * Without a database they are DEMO DATA, on laptops and preview links only: the demo's own reviews and the viewer's
+ * demo log are real entries, and the rest of each chart is made up from the film's score and its number of
+ * ratings (see ./demo.ts). The live site never gets those, and a score with no chart is not a button.
  */
 export async function getScoreBreakdown(film: Film): Promise<ScoreBreakdown | null> {
+  if (databaseConfigured() && film.tmdbId !== undefined) {
+    const saved = await savedEveryone(film.tmdbId);
+    if (!saved || saved.ratings === 0) return null;
+    const { spread, didNotFinish, watchedAgain, startsFrom } = saved;
+    return { ratings: spread, didNotFinish, watchedAgain, following: [], startsFrom };
+  }
   if (isLiveSite()) return null;
   // Nobody has rated the film here, so there is no spread of ratings to look at, and none is made up.
   if (film.ratingCount === 0) return null;
