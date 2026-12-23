@@ -11,15 +11,18 @@ import {
   LOG_STORED_TEXT_MAX_CHARS,
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
+  REVIEWS_PAGE_SIZE,
   RATER_MIN_WEIGHT,
   SAVED_FILMS_MAX,
 } from "@/lib/config";
 import { openFilm } from "@/lib/films/database";
 import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
-import { logBatchSchema, newLogSchema } from "@/lib/logs/wire";
+import { logBatchSchema, newLogSchema, type NewLog } from "@/lib/logs/wire";
 import { follow, listFollowing, unfollow } from "@/lib/people/follows";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
+import { countPublicReviews, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
+import { cursorSchema } from "@/lib/reviews/wire";
 import { addSavedFilm, listSavedFilms, removeSavedFilm } from "@/lib/saved/database";
 import { savedFilmSchema } from "@/lib/saved/model";
 import { readEveryone, readSiteMean } from "@/lib/scores/saved";
@@ -437,6 +440,97 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       expect(outcomes.filter((outcome) => outcome === "full")).toHaveLength(4);
       expect(await logCount(tess)).toBe(LOGS_MAX);
     });
+
+    // Other people's reviews (lib/reviews/saved.ts), with the driver and the Postgres the live site has.
+    // Tess writes and Mara reads. A film of their own, so no other test's logs are among its reviews.
+    describe("other people's reviews", () => {
+      const FILM = 4242;
+      let names = 0;
+      /** A new person with a username, which a writer needs before anyone else can read them. */
+      async function writer(): Promise<string> {
+        const who = await person();
+        await saveProfile(who, { ...mara, username: `writer_${++names}`, displayName: "Writer" });
+        return who;
+      }
+      const review = (n: number, more: Record<string, unknown> = {}) =>
+        newLogSchema.parse({ id: id(n), tmdbId: FILM, watchedOn: "2026-12-20", rating: 4, text: `Review number ${n}.`, ...more });
+      /** Saves a log, and fails the test when it was not saved, so no check below passes on a log that is not there. */
+      const write = async (who: string, log: NewLog) => expect(await addLog(who, log)).toMatchObject({ made: true });
+      const idsFor = async (reader: string) => (await publicReviewsOf(FILM, reader)).reviews.map((one) => one.id);
+
+      beforeAll(async () => {
+        await getDatabase().$client`insert into films (tmdb_id, title) values (${FILM}, 'Mirror')`;
+      });
+
+      it("gives a public review to another person, and keeps every private kind from them by list and by id", async () => {
+        const [tess, olga, mara] = [await writer(), await writer(), await writer()];
+        const nameless = await person();
+        await write(tess, review(9000));
+        await write(tess, review(9001, { onlyMe: true }));
+        await write(tess, review(9002, { unpublished: true }));
+        await write(tess, review(9003));
+        await getDatabase().$client`update logs set review_removed_at = now() where id = ${id(9003)}`;
+        await write(tess, review(9004, { text: "" }));
+        await write(nameless, review(9005));
+        await write(olga, review(9006));
+        await getDatabase().$client`insert into blocks (blocker_id, blocked_id) values (${olga}, ${mara})`;
+        const blockedByMara = await writer();
+        await write(blockedByMara, review(9007));
+        await getDatabase().$client`insert into blocks (blocker_id, blocked_id) values (${mara}, ${blockedByMara})`;
+
+        expect(await idsFor(mara)).toEqual([id(9000)]);
+        expect(await countPublicReviews(FILM, mara)).toBe(1);
+        expect(await reviewFor(id(9000), mara)).toMatchObject({ mine: false, review: { id: id(9000), filmId: `tmdb-${FILM}`, rating: 4, text: "Review number 9000." } });
+        for (const kept of [9001, 9002, 9003, 9004, 9005, 9006, 9007]) expect(await reviewFor(id(kept), mara), String(kept)).toBeNull();
+        // A review that was never written is the same answer.
+        expect(await reviewFor(id(9099), mara)).toBeNull();
+
+        // Each is there for its writer, by its id.
+        for (const own of [9000, 9001, 9002, 9003, 9004]) expect(await reviewFor(id(own), tess), String(own)).toMatchObject({ mine: true, review: { id: id(own) } });
+        expect(await reviewFor(id(9005), nameless)).toMatchObject({ mine: true });
+        // And someone neither of them blocked reads both.
+        expect((await idsFor(tess)).sort()).toEqual([id(9000), id(9006), id(9007)]);
+      });
+
+      it("never gives who they watched with, their tags or the import, and does not say rewatch because of a private earlier log", async () => {
+        const [tess, mara] = [await writer(), await writer()];
+        await write(tess, review(9010, { watchedOn: "2026-01-05", onlyMe: true, text: "" }));
+        await saveBatch(tess, logBatchSchema.parse({ add: [{ ...review(9011, { watchedWith: "Ingrid from work" }), tags: ["secret-tag"], importId: id(9019) }] }));
+
+        const answers = JSON.stringify([await publicReviewsOf(FILM, mara), await reviewFor(id(9011), mara), await reviewFor(id(9011), tess)]);
+        expect(answers).toContain("Review number 9011.");
+        for (const secret of ["Ingrid", "secret-tag", id(9019), tess]) expect(answers).not.toContain(secret);
+        expect((await reviewFor(id(9011), mara))?.review.rewatch).toBe(false);
+
+        // The same earlier log, once it is not private, makes it a rewatch.
+        await getDatabase().$client`update logs set only_me = false where id = ${id(9010)}`;
+        expect((await reviewFor(id(9011), mara))?.review.rewatch).toBe(true);
+      });
+
+      it("holds every review once over three pages, when all were made in one statement at one moment", async () => {
+        const [tess, mara] = [await writer(), await writer()];
+        await openProfile(tess);
+        const [{ id: film }] = await getDatabase().$client`insert into films (tmdb_id, title) values (4243, 'Nostalghia') returning id`;
+        const count = 2 * REVIEWS_PAGE_SIZE + 3;
+        // One insert, so every row has the very same created_at, down to the millionth of a second.
+        await getDatabase().$client`
+          insert into logs (user_id, film_id, watched_on, rating, review)
+          select ${tess}, ${film}, case when n % 4 = 0 then null else date '2026-12-10' + (n % 3) end, 4, 'Review ' || n
+          from generate_series(1, ${count}) as n`;
+
+        const ids: string[] = [];
+        const sizes: number[] = [];
+        let cursor: string | null = null;
+        do {
+          const page = await publicReviewsOf(4243, mara, cursor === null ? undefined : cursorSchema.parse(cursor));
+          sizes.push(page.reviews.length);
+          ids.push(...page.reviews.map((one) => one.id));
+          cursor = page.next;
+        } while (cursor !== null);
+        expect(sizes).toEqual([REVIEWS_PAGE_SIZE, REVIEWS_PAGE_SIZE, 3]);
+        expect(new Set(ids).size).toBe(count);
+      });
+    });
   });
 
   describe("Want to watch", () => {
@@ -447,7 +541,7 @@ describe.skipIf(!address)("the driver the live site uses", () => {
     beforeAll(async () => {
       await getDatabase().$client`
         insert into films (tmdb_id, title, year, runtime, release_date, poster_path, accent_hex)
-        values (3001, 'Mirror', 1975, 107, '1975-03-07', '/mirror.jpg', '#a1b2c3'), (3002, 'Nostalghia', 1983, null, null, null, null)`;
+        values (800001, 'Mirror', 1975, 107, '1975-03-07', '/mirror.jpg', '#a1b2c3'), (800002, 'Nostalghia', 1983, null, null, null, null)`;
       vi.stubEnv("TMDB_READ_TOKEN", "test-token");
       vi.stubGlobal("fetch", tmdb.fetch);
     });
@@ -457,12 +551,12 @@ describe.skipIf(!address)("the driver the live site uses", () => {
 
     it("saves a film and reads it back, in the shape the screens draw", async () => {
       const tess = await person();
-      const added = await addSavedFilm(tess, { tmdbId: 3001, savedAt: "2026-11-02T19:30:00.000Z" });
+      const added = await addSavedFilm(tess, { tmdbId: 800001, savedAt: "2026-11-02T19:30:00.000Z" });
       expect(added).toEqual({
         made: true,
         film: {
-          filmId: "tmdb-3001",
-          tmdbId: 3001,
+          filmId: "tmdb-800001",
+          tmdbId: 800001,
           savedAt: "2026-11-02T19:30:00.000Z",
           title: "Mirror",
           inCatalogue: true,
@@ -474,21 +568,21 @@ describe.skipIf(!address)("the driver the live site uses", () => {
           accent: "#a1b2c3",
         },
       });
-      await addSavedFilm(tess, { tmdbId: 3002 });
+      await addSavedFilm(tess, { tmdbId: 800002 });
       const films = await listSavedFilms(tess);
-      expect(films.map((film) => film.tmdbId)).toEqual([3002, 3001]);
+      expect(films.map((film) => film.tmdbId)).toEqual([800002, 800001]);
       for (const film of films) expect(savedFilmSchema.parse(film)).toEqual(film);
       expect(Math.abs(Date.parse(films[0].savedAt) - Date.now())).toBeLessThan(60_000);
 
-      expect(await removeSavedFilm(tess, 3001)).toBe(3001);
-      expect(await removeSavedFilm(tess, 3001)).toBeNull();
+      expect(await removeSavedFilm(tess, 800001)).toBe(800001);
+      expect(await removeSavedFilm(tess, 800001)).toBeNull();
       expect(await savedCount(tess)).toBe(1);
     });
 
     it("saves a film once when the same save arrives many times at the same moment", async () => {
       // No profile row yet, so the first of them also has to make it.
       const tess = await person();
-      const outcomes = await Promise.all(Array.from({ length: 8 }, () => addSavedFilm(tess, { tmdbId: 3001 })));
+      const outcomes = await Promise.all(Array.from({ length: 8 }, () => addSavedFilm(tess, { tmdbId: 800001 })));
       expect(outcomes.filter((outcome) => typeof outcome === "object" && outcome.made)).toHaveLength(1);
       expect(outcomes.filter((outcome) => typeof outcome === "object" && !outcome.made)).toHaveLength(7);
       expect(await savedCount(tess)).toBe(1);
@@ -496,9 +590,9 @@ describe.skipIf(!address)("the driver the live site uses", () => {
 
     it("saves a film we do not have yet once, when several people save it at the same moment", async () => {
       const people = await Promise.all(Array.from({ length: 5 }, person));
-      const outcomes = await Promise.all(people.map((id) => addSavedFilm(id, { tmdbId: 3500 })));
+      const outcomes = await Promise.all(people.map((id) => addSavedFilm(id, { tmdbId: 800500 })));
       expect(outcomes.every((outcome) => typeof outcome === "object" && outcome.made)).toBe(true);
-      const [{ rows }] = await getDatabase().$client`select count(*)::int as rows from films where tmdb_id = 3500`;
+      const [{ rows }] = await getDatabase().$client`select count(*)::int as rows from films where tmdb_id = 800500`;
       expect(rows).toBe(1);
     });
 
@@ -506,12 +600,12 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       const tess = await person();
       await openProfile(tess);
       await getDatabase().$client`
-        insert into films (tmdb_id, title) select 4000 + n, 'Filler ' || n from generate_series(1, ${SAVED_FILMS_MAX + 4}) n`;
+        insert into films (tmdb_id, title) select 810000 + n, 'Filler ' || n from generate_series(1, ${SAVED_FILMS_MAX + 4}) n`;
       await getDatabase().$client`
-        insert into saved_films (user_id, film_id) select ${tess}, id from films where tmdb_id between 4001 and ${4000 + SAVED_FILMS_MAX - 2}`;
+        insert into saved_films (user_id, film_id) select ${tess}, id from films where tmdb_id between 810001 and ${810000 + SAVED_FILMS_MAX - 2}`;
 
       const outcomes = await Promise.all(
-        Array.from({ length: 6 }, (_, i) => addSavedFilm(tess, { tmdbId: 4000 + SAVED_FILMS_MAX - 1 + i })),
+        Array.from({ length: 6 }, (_, i) => addSavedFilm(tess, { tmdbId: 810000 + SAVED_FILMS_MAX - 1 + i })),
       );
       expect(outcomes.filter((outcome) => outcome === "full")).toHaveLength(4);
       expect(await savedCount(tess)).toBe(SAVED_FILMS_MAX);
@@ -519,9 +613,9 @@ describe.skipIf(!address)("the driver the live site uses", () => {
 
     it("lets a save and a removal of one film arrive together and end as one or the other", async () => {
       const tess = await person();
-      await addSavedFilm(tess, { tmdbId: 3001 });
-      const [added, removed] = await Promise.all([addSavedFilm(tess, { tmdbId: 3001 }), removeSavedFilm(tess, 3001)]);
-      expect(removed).toBe(3001);
+      await addSavedFilm(tess, { tmdbId: 800001 });
+      const [added, removed] = await Promise.all([addSavedFilm(tess, { tmdbId: 800001 }), removeSavedFilm(tess, 800001)]);
+      expect(removed).toBe(800001);
       // Whichever went first, the answer says what the database then held.
       const made = typeof added === "object" && added.made;
       expect(await savedCount(tess)).toBe(made ? 1 : 0);
