@@ -232,9 +232,10 @@ export function watchDetailsLine(details: WatchDetails): string {
 /**
  * How a film was seen, as anyone but the log's author may read it, for the line beside a review:
  * "On 70mm, director’s cut; Prism Cinema; Rewatch". Who they saw it with is never in it, whatever is passed.
+ * A film the writer did not finish says so at the end.
  */
-export function seenLine(log: WatchDetails & { rewatch?: boolean }): string {
-  return [watchDetailsLine(detailsForOthers(log)), log.rewatch ? "Rewatch" : ""].filter(Boolean).join("; ");
+export function seenLine(log: WatchDetails & { rewatch?: boolean; didNotFinish?: boolean }): string {
+  return [watchDetailsLine(detailsForOthers(log)), log.rewatch ? "Rewatch" : "", log.didNotFinish ? "Did not finish" : ""].filter(Boolean).join("; ");
 }
 
 /**
