@@ -44,7 +44,7 @@ export async function submitEmailForm(_previous: EmailFormState, formData: FormD
   if (error) {
     // Supabase limits how many confirmation emails it sends per hour.
     if (error.code === "over_email_send_rate_limit") {
-      return { message: "Too many sign-ups right now, and your email wasn’t sent. Try again in an hour." };
+      return { message: "Too many sign-ups right now, and your email wasn’t sent. Try again later." };
     }
     return { message: "That account wasn’t created. Try again, or sign in if you have one." };
   }

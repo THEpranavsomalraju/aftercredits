@@ -7,6 +7,9 @@ import type { KeepSummary } from "./whole";
 /** The kinds of file the import reads, said before one is chosen on the import screen and the history page. */
 export const FILES_TAKEN = `Choose your Letterboxd export, your IMDb ratings, a ${APP_NAME} download or any CSV with a column of titles.`;
 
+/** Some browsers unzip a download on their own, and a file button cannot take a folder. Said beside FILES_TAKEN. */
+export const UNZIPPED_HINT = "If your browser unzipped the export, drop the folder on this page.";
+
 /** "1 film", "1,204 films". */
 function count(n: number, one: string, many = `${one}s`): string {
   return `${formatCount(n)} ${n === 1 ? one : many}`;

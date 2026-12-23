@@ -23,7 +23,7 @@ import { unmatchedCsv } from "@/lib/import/unmatched-csv";
 import { useFileDrop } from "@/lib/import/use-file-drop";
 import { useImport } from "@/lib/import/use-import";
 import type { KeepSummary } from "@/lib/import/whole";
-import { FILES_TAKEN, countsInWords, nothingLeftOut, reviewsInWords, summaryInWords } from "@/lib/import/words";
+import { FILES_TAKEN, UNZIPPED_HINT, countsInWords, nothingLeftOut, reviewsInWords, summaryInWords } from "@/lib/import/words";
 import { filmKey, type NamedFilm } from "@/lib/letterboxd/extras";
 import { ImportError } from "@/lib/letterboxd/parse";
 import { canPublish } from "@/lib/reviews";
@@ -264,6 +264,7 @@ export function ImportScreen() {
           {!loaded && (
             <div className="mt-2.5 grid max-w-[60ch] gap-2 text-soft">
               <p>{FILES_TAKEN}</p>
+              <p>{UNZIPPED_HINT}</p>
               <p>
                 The file is read in this browser. Only film titles, years and IMDb ids are sent, to find each film. Nothing is
                 kept until you say so.

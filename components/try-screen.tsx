@@ -6,7 +6,7 @@ import { buttonClass } from "@/components/button";
 import { ImportDropTarget } from "@/components/import-drop-target";
 import { ImportStatsView } from "@/components/import-stats";
 import { APP_NAME, IMPORT_HELD_MAX_AGE_MS, TASTE_READ_LOOKUP_MAX } from "@/lib/config";
-import { FILES_TAKEN } from "@/lib/import/words";
+import { FILES_TAKEN, UNZIPPED_HINT } from "@/lib/import/words";
 import { clearHeld, clearStaleHeld, holdFile, type HoldResult } from "@/lib/import/held-store";
 import { readPicked } from "@/lib/import/sources/detect";
 import type { ChosenFile } from "@/lib/import/sources/types";
@@ -121,6 +121,7 @@ export function TryScreen() {
       {!loaded && (
         <div className="mt-4 grid max-w-[60ch] gap-2 text-soft">
           <p>{FILES_TAKEN} No account needed.</p>
+          <p>{UNZIPPED_HINT}</p>
           <p>{WHAT_IS_SENT}</p>
         </div>
       )}

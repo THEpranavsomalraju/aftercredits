@@ -98,8 +98,8 @@ function FilmsStep({ details, next }: { details: ProfileDetails; next: Route }) 
     <main className={pageClass}>
       <div>
         <p className="text-xl font-bold tracking-tight">{APP_NAME}</p>
-        <h1 className="mt-6 text-4xl leading-none font-bold tracking-tight text-balance">
-          Your films
+        <h1 className="mt-6 text-4xl leading-none font-bold tracking-tight text-balance wrap-anywhere">
+          Welcome, {details.displayName}
         </h1>
         <p role="status" className="mt-4 text-soft">
           You&rsquo;re @{details.username}. If you kept a log somewhere else, import it.
