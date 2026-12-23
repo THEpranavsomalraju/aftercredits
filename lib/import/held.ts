@@ -3,7 +3,7 @@ import { IMPORT_HELD_MAX_AGE_MS, IMPORT_HELD_MAX_BYTES, IMPORT_MAX_ROWS_PER_FILE
 import { parseLists } from "@/lib/lists/model";
 import { isValidRating } from "@/lib/reviews";
 import { parseSaved } from "@/lib/saved/model";
-import { logDetailsSchema } from "./sources/details";
+import { logToAddSchema } from "@/lib/logs/mine";
 import { IMDB_ID } from "./sources/imdb";
 import type { ChosenFile } from "./sources/types";
 
@@ -17,7 +17,7 @@ import type { ChosenFile } from "./sources/types";
 // can change it, so it is checked again in full when it is read back and never trusted.
 
 /** Raise this when the held shape changes in a way an older copy cannot be read as. An older copy is then thrown away. */
-const HELD_VERSION = 1;
+const HELD_VERSION = 2;
 
 const text = z.string();
 const year = z.number().int().nullable();
@@ -37,14 +37,18 @@ const sourceFilm = namedFilm.extend({
   rating,
   review: text.nullable(),
   imdbId: text.regex(IMDB_ID).optional(),
+  undatedReview: text.nullable().optional(),
   known: knownFilm.optional(),
-  log: logDetailsSchema.optional(),
+  // Our own download's logs, each checked the way a stored log is.
+  entries: rows(logToAddSchema.omit({ film: true })).optional(),
 });
 
 const diaryEntry = namedFilm.extend({
   watchedOn: text.regex(/^\d{4}-\d{2}-\d{2}$/),
   rewatch: z.boolean(),
   rating,
+  review: text.nullable().optional(),
+  tags: z.array(text).optional(),
 });
 
 const importedList = z.object({

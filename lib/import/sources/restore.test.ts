@@ -102,26 +102,28 @@ describe("takeBackRestored", () => {
 });
 
 describe("finishRestore, with keepWhole and undoWhole", () => {
-  const nothing: Everything = { kept: [], saved: [], lists: [], trail: { aside: [], imports: [] } };
+  const nothing: Everything = { logs: [], saved: [], lists: [], trail: { aside: [], imports: [] } };
   const orbit = { tmdbId: 101, title: "Orbit", year: 2019 };
-  const films: SourceFilm[] = [{ title: "Orbit", year: 2019, rating: 4, review: null, known: orbit, log: { where: "The Rex", onlyMe: true } }];
+  const entries = [{ id: "log-1", loggedAt: THEN, watchedOn: "2026-03-01", rating: 4, text: "", where: "The Rex", onlyMe: true as const }];
+  const films: SourceFilm[] = [{ title: "Orbit", year: 2019, rating: 4, review: null, known: orbit, entries }];
   const whole = { films, diary: [], warnings: [], wanted: [], lists: [] };
   const extras = { wantToWatch: [savedFilm("motel")], lists: [filmList("noir", [entry("dust", "The ending.")])] };
 
   function restore(before: Everything, importId: string, now: string, withExtras = extras) {
     const choice = { whole, chosen: [orbit], skipped: new Set<number>() };
     const kept = keepWhole(before, choice, importId, now, () => "unused");
-    return finishRestore(kept, { films, chosen: choice.chosen, extras: withExtras }, importId, now);
+    return finishRestore(kept, { extras: withExtras }, importId, now);
   }
 
-  it("keeps the films with their log details, puts the rest back as it was, and counts it all", () => {
+  it("brings each log back as the log it was, puts the rest back as it was, and counts it all", () => {
     const { after, summary } = restore(nothing, "a", NOW);
 
-    expect(after.kept).toEqual([{ ...orbit, rating: 4, log: { where: "The Rex", onlyMe: true }, importId: "a", importedAt: NOW }]);
+    // The log keeps its own id and the moment it was first made. Only the import is new.
+    expect(after.logs).toEqual([{ ...entries[0], film: { filmId: "tmdb-101", ...orbit }, importId: "a" }]);
     // The moment each was first saved or added comes back with it.
     expect(after.saved).toEqual(extras.wantToWatch);
     expect(after.lists).toEqual(extras.lists);
-    expect(summary).toMatchObject({ films: { added: 1 }, want: { added: 1 }, lists: { added: 1 } });
+    expect(summary).toMatchObject({ films: { added: 1, logs: 1 }, want: { added: 1 }, lists: { added: 1 } });
     expect(latestWholeImport(after)).toEqual({ importId: "a", films: 1, want: 1, lists: 1 });
   });
 
@@ -129,7 +131,8 @@ describe("finishRestore, with keepWhole and undoWhole", () => {
     const once = restore(nothing, "a", NOW).after;
     const { after, summary } = restore(once, "b", "2026-12-23T10:00:00.000Z");
     expect(after).toEqual(once);
-    expect(summary).toMatchObject({ films: { added: 0, alreadyKept: 1 }, want: { added: 0, alreadySaved: 1 }, lists: { added: 0, alreadyHere: 1 } });
+    expect(after.logs).toBe(once.logs);
+    expect(summary).toMatchObject({ films: { added: 0, logs: 0, alreadyKept: 1 }, want: { added: 0, alreadySaved: 1 }, lists: { added: 0, alreadyHere: 1 } });
   });
 
   it("is undone exactly, and what the person had or added themself stays", () => {
@@ -138,7 +141,7 @@ describe("finishRestore, with keepWhole and undoWhole", () => {
     const added = { ...after, saved: [...after.saved, savedFilm("later", { savedAt: NOW })] };
 
     const undone = undoWhole(added, "a");
-    expect(undone.kept).toEqual([]);
+    expect(undone.logs).toEqual([]);
     expect(undone.saved).toEqual([savedFilm("mine"), savedFilm("later", { savedAt: NOW })]);
     expect(undone.lists).toEqual(mine.lists);
     expect(undone.trail.imports).toEqual([]);
@@ -146,7 +149,7 @@ describe("finishRestore, with keepWhole and undoWhole", () => {
 
   it("leaves a record to undo by even when the download had no films to keep", () => {
     const kept = keepWhole(nothing, { whole: { ...whole, films: [] }, chosen: [], skipped: new Set() }, "a", NOW, () => "unused");
-    const { after } = finishRestore(kept, { films: [], chosen: [], extras }, "a", NOW);
+    const { after } = finishRestore(kept, { extras }, "a", NOW);
     expect(latestWholeImport(after)).toEqual({ importId: "a", films: 0, want: 1, lists: 1 });
     expect(undoWhole(after, "a")).toMatchObject({ saved: [], lists: [] });
   });

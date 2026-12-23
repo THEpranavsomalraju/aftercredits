@@ -1,0 +1,64 @@
+import { LOG_PAGE_SIZE } from "@/lib/config";
+import { countByDecade, decadeOf } from "@/lib/import/stats";
+import { newestFirst, type MyLog } from "./mine";
+
+// Which logs "Your log" shows, and in what order. A long history is shown a page at a time.
+// Plain functions of the logs, so they work the same when the logs come from the database (#21).
+
+/** The ways the log can be ordered. The id is kept in the page, and the label is what people read. */
+export const LOG_ORDERS = [
+  { id: "watched", label: "Watch date" },
+  { id: "rating", label: "Rating" },
+] as const;
+
+export type LogOrder = (typeof LOG_ORDERS)[number]["id"];
+
+/**
+ * A copy of the logs in one order: newest watch date first, or highest rating first.
+ * A log without a watch date or a rating goes last. Logs that tie on rating go newest first.
+ */
+export function orderLogs(logs: MyLog[], order: LogOrder): MyLog[] {
+  if (order === "rating") return [...logs].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || newestFirst(a, b));
+  return [...logs].sort(newestFirst);
+}
+
+/** The release decades that have at least one logged film, newest first: [2020, 2010, 1990]. */
+export function logDecades(logs: MyLog[]): number[] {
+  return countByDecade(logs.map((log) => log.film.year ?? null))
+    .filter(({ count }) => count > 0)
+    .map(({ decade }) => decade)
+    .reverse();
+}
+
+export type LogView = {
+  order: LogOrder;
+  /** A decade's first year, to show only films released in it, or null for every film. */
+  decade: number | null;
+  /** How many pages to show. Each "Show more" adds one. */
+  pages: number;
+};
+
+/**
+ * The logs to draw, and how many there are in all once narrowed.
+ * A film with no year is in no decade, so its logs only show when no decade is chosen.
+ */
+export function shownLogs(logs: MyLog[], view: LogView): { logs: MyLog[]; total: number } {
+  const narrowed =
+    view.decade === null ? logs : logs.filter((log) => log.film.year !== undefined && decadeOf(log.film.year) === view.decade);
+  return { logs: orderLogs(narrowed, view.order).slice(0, view.pages * LOG_PAGE_SIZE), total: narrowed.length };
+}
+
+/** One month of a log. `month` is year-month, "2025-12", or "" for the logs with no watch date. */
+export type LogMonth = { month: string; logs: MyLog[] };
+
+/** Logs that are already newest first, split where the month changes. The logs with no watch date come last, together. */
+export function byMonth(logs: MyLog[]): LogMonth[] {
+  const months: LogMonth[] = [];
+  for (const log of logs) {
+    const month = log.watchedOn?.slice(0, 7) ?? "";
+    const last = months.at(-1);
+    if (last?.month === month) last.logs.push(log);
+    else months.push({ month, logs: [log] });
+  }
+  return months;
+}

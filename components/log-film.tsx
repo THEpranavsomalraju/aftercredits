@@ -25,6 +25,9 @@ import { findFilmsToLog, saveLog, type SaveLogResult } from "@/lib/logs/actions"
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
 import { chosenDetailsLine, marksSpoilers, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
 import { starFillPercent } from "@/lib/ratings";
+import { addLog, isLogFull, type MyLog } from "@/lib/logs/mine";
+import { logStore } from "@/lib/logs/store";
+import { localDay } from "@/lib/saved/model";
 import { forgetSavedFilm } from "@/lib/saved/store";
 
 // How long to wait after the last keystroke before searching, in milliseconds.
@@ -77,6 +80,9 @@ const stepGrid =
   "grid gap-x-5 gap-y-4 min-[480px]:grid-cols-[clamp(88px,26%,150px)_minmax(0,1fr)] max-[479px]:[&>:first-child]:w-[88px]";
 
 type Saved = Extract<SaveLogResult, { ok: true }>;
+
+/** What the last step says where logs cannot be scored yet (see `scored` in lib/logs/actions.ts). */
+const NOT_SCORED_YET = "Your log is kept on this device for now, so it does not count toward any score yet.";
 
 /**
  * The log window, in three steps: pick a film, rate it (a review is optional),
@@ -171,6 +177,29 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
         spoilers: givesAwayPlot,
       });
       if (!result.ok) return setProblem(result.message);
+
+      // The log goes into the person's own log, as the server checked it (lib/logs/store.ts).
+      await logStore.ready();
+      const logs = logStore.read();
+      if (isLogFull(logs)) return setProblem("Your log is full for now, so this could not be saved.");
+      const now = new Date();
+      const log: MyLog = {
+        ...result.log,
+        id: crypto.randomUUID(),
+        film: {
+          filmId: film.id,
+          title: film.title,
+          year: film.year,
+          accent: film.accent,
+          ...(film.tmdbId !== undefined && { tmdbId: film.tmdbId }),
+          ...(film.director && { director: film.director }),
+          ...(film.poster && { poster: film.poster }),
+        },
+        // The day on the person's own calendar, not the server's.
+        watchedOn: localDay(now),
+        loggedAt: now.toISOString(),
+      };
+      logStore.write(addLog(logs, log));
       clearDraft();
       forgetSavedFilm(film.id);
       setSaved(result);
@@ -381,7 +410,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
           <Reveal film={film} rating={rating} saved={saved} choices={choices} onClose={onClose} />
         )}
         {/* Without a rating there is nothing to set beside the Everyone score. */}
-        {film && saved && rating === null && <SavedWithoutRating film={film} choices={choices} onClose={onClose} />}
+        {film && saved && rating === null && <SavedWithoutRating film={film} choices={choices} saved={saved} onClose={onClose} />}
       </div>
     </Dialog>
   );
@@ -551,7 +580,7 @@ function Reveal({
           />
         </div>
 
-        <p className="mt-5 text-sm text-soft">{savedLine(choices, saved.counted)}</p>
+        <p className="mt-5 text-sm text-soft">{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
         <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-4`}>
           Read reviews
         </Link>
@@ -564,13 +593,13 @@ function Reveal({
 }
 
 /** The last step for a film they did not finish and did not rate: a short word that it is saved, and no scores. */
-function SavedWithoutRating({ film, choices, onClose }: { film: PickedFilm; choices: LogChoices; onClose: () => void }) {
+function SavedWithoutRating({ film, choices, saved, onClose }: { film: PickedFilm; choices: LogChoices; saved: Saved; onClose: () => void }) {
   return (
     <div ref={focusStep} className={`mt-2 ${stepGrid}`}>
       <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} decorative />
       <div>
         <p className="mt-1 text-xl leading-tight font-semibold">Did not finish</p>
-        <p className="mt-2 text-sm text-soft">{savedLine(choices, false)}</p>
+        <p className="mt-2 text-sm text-soft">{saved.scored ? savedLine(choices, false) : NOT_SCORED_YET}</p>
         <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-4`}>
           Read reviews
         </Link>

@@ -10,6 +10,7 @@ import { FilmSections } from "@/components/film-sections";
 import { CoveredScore } from "@/components/hide-scores";
 import { Lean } from "@/components/lean";
 import { LogFilmButton } from "@/components/log-film";
+import { MyLogsOnFilm } from "@/components/my-logs-on-film";
 import { PageTint } from "@/components/page-tint";
 import { PairedWithLine, PairThisFilmButton } from "@/components/pair-this-film";
 import { Poster } from "@/components/poster";
@@ -24,6 +25,8 @@ import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { formatCount, formatScore } from "@/lib/format";
 import { toPickedFilm } from "@/lib/logs/log";
+import { logsOfFilm } from "@/lib/logs/mine";
+import { getStandInLogs } from "@/lib/logs/source";
 import { filmToSave } from "@/lib/saved/model";
 import { getScoreBreakdown } from "@/lib/scores/source";
 
@@ -52,6 +55,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
   if (!page) notFound();
 
   const { film, reviews, people, moreLikeThis } = page;
+  const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
 
   return (
     <main className="pb-16">
@@ -91,6 +95,8 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               <AddToListButton film={filmToSave(film)} />
               <PairThisFilmButton film={filmToSave(film)} />
             </div>
+            {/* The person's own rating and logs of this film. Logging it again from here is a rewatch. */}
+            <MyLogsOnFilm film={filmRef} standIn={logsOfFilm(await getStandInLogs(), filmRef)} />
             <PairedWithLine film={filmToSave(film)} />
           </div>
         </div>
@@ -296,6 +302,7 @@ const scoreButtonClass =
 async function Scores({ film }: { film: Film }) {
   const enoughRatings = film.ratingCount >= EVERYONE_MIN_RATINGS;
   const breakdown = await getScoreBreakdown(film);
+  const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
   const score = <span className={`${scoreClass} text-everyone`}>{formatScore(film.everyoneScore)}</span>;
   const notEnough = "Not enough reviews yet";
 
@@ -311,6 +318,7 @@ async function Scores({ film }: { film: Film }) {
                 {breakdown ? (
                   <ScoreBreakdownButton
                     filmTitle={film.title}
+                    film={filmRef}
                     breakdown={breakdown}
                     label={`Everyone score ${formatScore(film.everyoneScore)}. See how the ratings spread`}
                     className={scoreButtonClass}
@@ -331,6 +339,7 @@ async function Scores({ film }: { film: Film }) {
             {breakdown ? (
               <ScoreBreakdownButton
                 filmTitle={film.title}
+                film={filmRef}
                 breakdown={breakdown}
                 label={`${notEnough}. See how many there are`}
                 className={`${scoreButtonClass} text-left underline-offset-4 hover:text-ink`}

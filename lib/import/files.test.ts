@@ -55,7 +55,7 @@ describe("expectedFile", () => {
 describe("unzipExport and readWholeExport", () => {
   it("reads the films, the saved-for-later file and the lists out of one zip", () => {
     const whole = readWholeExport(unzipExport(makeZip({ "ratings.csv": RATINGS, "watchlist.csv": SAVED, "lists/rewatch.csv": REWATCH })));
-    expect(whole.films).toEqual([{ title: "A Quiet Orbit", year: 2019, rating: 5, review: null }]);
+    expect(whole.films).toEqual([{ title: "A Quiet Orbit", year: 2019, rating: 5, review: null, undatedReview: null }]);
     expect(whole.wanted).toEqual([
       { title: "Halogen", year: 2022 },
       { title: "A Quiet Orbit", year: 2019 },

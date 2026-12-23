@@ -28,6 +28,9 @@ const ours = zipFiles(
         didNotFinish: false,
         onlyMe: true,
         spoilers: false,
+        rewatch: false,
+        tags: [],
+        unpublished: false,
       },
     ],
     wantToWatch: [],
@@ -78,7 +81,7 @@ describe("readChosenFile", () => {
   it("reads a Letterboxd export the way it always was", () => {
     const read = readChosenFile(letterboxd);
     expect(read.kind).toBe("letterboxd");
-    expect(read.whole.films).toEqual([{ title: "Orbit", year: 2019, rating: 4, review: null }]);
+    expect(read.whole.films).toEqual([{ title: "Orbit", year: 2019, rating: 4, review: null, undatedReview: null }]);
     expect(read.whole.wanted).toEqual([]);
     expect(read.about).toEqual(["This is an export from Letterboxd."]);
   });
@@ -87,7 +90,14 @@ describe("readChosenFile", () => {
     const read = readChosenFile(ours);
     expect(read.kind).toBe("halation");
     expect(read.whole.films).toEqual([
-      { title: "Orbit", year: 2019, rating: 4, review: "Slow and lovely.", known: { tmdbId: 101, title: "Orbit", year: 2019 }, log: { onlyMe: true } },
+      {
+        title: "Orbit",
+        year: 2019,
+        rating: 4,
+        review: "Slow and lovely.",
+        known: { tmdbId: 101, title: "Orbit", year: 2019 },
+        entries: [{ id: "a", watchedOn: "2026-03-01", rating: 4, text: "Slow and lovely.", onlyMe: true }],
+      },
     ]);
   });
 

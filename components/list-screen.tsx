@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { ListDetailsWindow } from "@/components/list-details-window";
@@ -10,6 +10,9 @@ import { ListFilms } from "@/components/list-films";
 import { formatCount, formatFilmCount } from "@/lib/format";
 import { findList, listIdSchema, watchedCount, type FilmList } from "@/lib/lists/model";
 import { useLists } from "@/lib/lists/use-lists";
+import type { LogSurroundings } from "@/lib/logs/source";
+import { useLogsAround } from "@/lib/logs/use-logs-around";
+import { loggedFilmIds } from "@/lib/logs/view";
 
 const pageClass = "mx-auto w-full max-w-[760px] px-4 pt-7 pb-16";
 const quietLink =
@@ -18,8 +21,8 @@ const quietLink =
 type ListScreenProps = {
   /** The id from the address. It can be anything, so it is checked before it is used. */
   listId: string;
-  /** The ids of the films the person has logged. */
-  loggedFilmIds: string[];
+  /** What the server knows around the person's logs: see getLogSurroundings. */
+  around: LogSurroundings;
 };
 
 /**
@@ -27,8 +30,12 @@ type ListScreenProps = {
  * screen draws gray boxes until they have been read, and a short explanation
  * when this browser has no list with this id.
  */
-export function ListScreen({ listId, loggedFilmIds }: ListScreenProps) {
-  const { lists, ready, remove } = useLists();
+export function ListScreen({ listId, around }: ListScreenProps) {
+  const { lists, ready: listsReady, remove } = useLists();
+  // Which films are watched comes from the person's own log, kept in the browser like the lists.
+  const { logs, ready: logsReady, catalogue } = useLogsAround(around);
+  const logged = useMemo(() => loggedFilmIds(logs, catalogue), [logs, catalogue]);
+  const ready = listsReady && logsReady;
   const router = useRouter();
   // Set once the person deletes the list, so the moment before the profile opens does not say the list is missing.
   const [deleted, setDeleted] = useState(false);
@@ -51,7 +58,7 @@ export function ListScreen({ listId, loggedFilmIds }: ListScreenProps) {
   return (
     <ListFound
       list={list}
-      loggedFilmIds={new Set(loggedFilmIds)}
+      loggedFilmIds={logged}
       onDelete={() => {
         setDeleted(true);
         remove(list.id);
