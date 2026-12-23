@@ -483,8 +483,10 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `POST /invites/redeem` | Use an invite code |
 | `POST /imports`, `GET /imports/:id` | Start an import, check progress |
 | `GET /films`, `GET /films/:id` | Search, film page |
-| `PUT /films/:id/log` | Save rating, date, and review |
-| `DELETE /films/:id/log` | Remove a log |
+| `GET /me/logs` | Your own logs, a page at a time (`?after=`), and whose log it is |
+| `POST /me/logs` | Add a log: film, date, rating, review and details. The browser chooses the id, so sending it twice saves it once |
+| `PATCH /me/logs/:id`, `DELETE /me/logs/:id` | Change or remove one of your own logs |
+| `POST /me/logs/batch` | Add, change and remove many of your own logs in one request. An import goes through here |
 | `GET /films/:id/reviews` | Reviews: people you follow, then closest taste, then newest. `?order=newest` for plain newest first |
 | `PUT` and `DELETE /reviews/:id/appreciations/:kind` | Say or take back "changed" or "noticed". Refused on your own review. Totals go to the writer only |
 | `GET /home` | Front page |

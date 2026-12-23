@@ -1,0 +1,48 @@
+import { check, sentBody } from "@/lib/api/answers";
+import { requireUser } from "@/lib/auth/session";
+import { databaseConfigured } from "@/lib/db";
+import { answerWithLogs, filmNotFound, idTaken, logFull, refuseChangedAccount } from "@/lib/logs/answers";
+import { addLog, listLogs } from "@/lib/logs/saved";
+import { logsPageSchema, newLogSchema, type LogAnswer, type LogsAnswer } from "@/lib/logs/wire";
+
+/**
+ * One page of the signed-in person's own logs, in order of id. `?after=` is the `next` of the page before.
+ * On a copy of the site with no database it says the browser keeps the log, and the browser then does.
+ */
+export async function GET(request: Request) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
+
+  if (!databaseConfigured()) return Response.json({ keptIn: "browser" } satisfies LogsAnswer);
+
+  const page = check(logsPageSchema, { after: new URL(request.url).searchParams.get("after") ?? undefined });
+  if (page instanceof Response) return page;
+
+  return answerWithLogs(async () => {
+    const answer: LogsAnswer = { keptIn: "account", person: user.id, ...(await listLogs(user.id, page.after)) };
+    return Response.json(answer);
+  });
+}
+
+/**
+ * Adds one log to the signed-in person's own log: 201 with the log as saved. The browser chooses the id, so when
+ * no answer comes back it can send the same log again: the second time is a 200 with the row that was there.
+ */
+export async function POST(request: Request) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
+
+  const changedAccount = refuseChangedAccount(request, user.id);
+  if (changedAccount) return changedAccount;
+
+  const log = check(newLogSchema, await sentBody(request));
+  if (log instanceof Response) return log;
+
+  return answerWithLogs(async () => {
+    const added = await addLog(user.id, log);
+    if (added === "film-not-found") return filmNotFound();
+    if (added === "full") return logFull();
+    if (added === "taken") return idTaken();
+    return Response.json({ log: added.log } satisfies LogAnswer, { status: added.made ? 201 : 200 });
+  });
+}

@@ -19,6 +19,14 @@ import { myLogSchema, tidyTags } from "./mine";
 // Who the log belongs to is in none of these. The server takes that from the sign-in and from nowhere else,
 // and a body that names a person has the name dropped (or, where a body is strict, is refused).
 
+/**
+ * GET /me/logs says who the server took the person to be, and every write sends that id back in this header.
+ * When it is not who is signed in now, the write is refused. Without it, a tab that still shows one person's log
+ * would write that log into another person's account after they sign in from a second tab.
+ * It is a check before the write and nothing more. Who the write is for always comes from the sign-in.
+ */
+export const SIGNED_IN_AS_HEADER = "X-Signed-In-As";
+
 const MS_IN_A_DAY = 24 * 60 * 60 * 1000;
 
 /** A day as year-month-day. Postgres has no year 0, so neither do we. */
@@ -44,7 +52,10 @@ const watchedOnSchema = z
   .refine((day) => day <= latestWatchDay(new Date()), "Pick a date that isn’t in the future.");
 
 /** An id the browser made. Lower case, because that is how the database gives it back. */
-const idSchema = z.uuid().toLowerCase();
+export const idSchema = z.uuid().toLowerCase();
+
+/** What GET /me/logs reads from its address: the id the last page gave as `next`. Left out for the first page. */
+export const logsPageSchema = z.object({ after: idSchema.optional() });
 
 const tmdbIdSchema = z.number().int().positive().max(TMDB_ID_MAX);
 
