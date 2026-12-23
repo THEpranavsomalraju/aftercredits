@@ -1,20 +1,23 @@
-import type { Metadata, Route } from "next";
-import Link from "next/link";
+import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Appreciations } from "@/components/appreciations";
 import { Avatar } from "@/components/avatar";
-import { Backdrop } from "@/components/backdrop";
 import { MyReview } from "@/components/my-review";
-import { buttonClass } from "@/components/button";
 import { PageTint } from "@/components/page-tint";
-import { Poster } from "@/components/poster";
+import { MoreReviews, ReviewLayout, ReviewLoading, reviewWordsClass } from "@/components/review-layout";
+import { ReviewPager } from "@/components/review-pager";
+import { FollowWriter, ReaderAndFilm, YouGaveIt } from "@/components/review-reader";
+import { ReviewResponses } from "@/components/review-responses";
 import { ReviewSeen } from "@/components/review-seen";
 import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
 import { getReviewPage } from "@/lib/films/source";
-import { getSaidAboutMine } from "@/lib/appreciations/source";
-import { formatCount } from "@/lib/format";
-import { getLogSurroundings } from "@/lib/logs/source";
+import { toPickedFilm } from "@/lib/logs/log";
+import { logsOfFilm } from "@/lib/logs/mine";
+import { getLogSurroundings, getStandInLogs } from "@/lib/logs/source";
+import { firstName } from "@/lib/responses/model";
+import { getThanksForMine } from "@/lib/responses/source";
+import { openingLine } from "@/lib/reviews";
+import { filmToSave } from "@/lib/saved/model";
 
 export async function generateMetadata({ params }: PageProps<"/reviews/[id]">): Promise<Metadata> {
   const page = await getReviewPage((await params).id);
@@ -22,7 +25,7 @@ export async function generateMetadata({ params }: PageProps<"/reviews/[id]">): 
   return { title: page ? `${page.review.author} on ${page.film.title}` : "Review" };
 }
 
-// One review on its own screen: the film it is about, who wrote it, and every word.
+// One review on its own screen: the film it is about, who wrote it, every word, and what a reader can say back.
 export default function ReviewPage({ params }: PageProps<"/reviews/[id]">) {
   return (
     // Which review this is depends on the address, which is only known per request.
@@ -32,76 +35,71 @@ export default function ReviewPage({ params }: PageProps<"/reviews/[id]">) {
   );
 }
 
-const columnClass = "mx-auto w-full max-w-[720px] px-4";
-
 async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params">) {
   const { id } = await params;
   const page = await getReviewPage(id);
   // Not a published review we know. The person's own logs live in their browser, so the browser looks there
   // for it, and says so when it is not there either.
-  if (!page) return <MyReview id={id} around={await getLogSurroundings()} said={(await getSaidAboutMine())[id]} />;
+  if (!page) return <MyReview id={id} around={await getLogSurroundings()} thanks={(await getThanksForMine())[id]} />;
 
-  const { review, film, author, filmReviewCount } = page;
-  const filmPage = `/films/${film.id}` as Route;
+  const { review, film, author, filmReviews, reader, moreFromWriter } = page;
+  const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
+  const standIn = logsOfFilm(await getStandInLogs(), filmRef);
 
   return (
-    <main className="pb-20">
+    <>
+      {/* The page keeps the quiet wash of the film's color. The poster is the only picture on it. */}
       <PageTint color={film.accent} />
 
-      <div className="relative isolate">
-        {film.backdrop && <Backdrop src={film.backdrop} />}
-
-        <article className={`${columnClass} pt-[clamp(32px,8vw,104px)]`}>
-          {/* The film this review is about. */}
-          <div className="grid grid-cols-[clamp(72px,14vw,104px)_minmax(0,1fr)] items-end gap-x-5">
-            <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} sizes="104px" href={filmPage} />
-            <p className="pb-1">
-              <Link href={filmPage} className="text-lg leading-snug font-semibold hover:underline">
-                {film.title}
-              </Link>
-              {/* Not gray: this line sits over the still, which can be bright. */}
-              <span className="block text-sm text-ink">
-                {film.year}, directed by {film.director}
-              </span>
-            </p>
-          </div>
-
-          <h1 className="mt-9 flex items-center gap-3 text-[clamp(26px,4.4vw,38px)] leading-tight font-bold tracking-tight">
-            <Avatar name={review.author} color={author?.color} size="large" />
-            <span>{review.author}</span>
+      <ReviewLayout
+        film={{ ...film, href: `/films/${film.id}` }}
+        underFilm={<ReaderAndFilm film={filmRef} standIn={standIn} toLog={toPickedFilm(film)} toSave={filmToSave(film)} />}
+      >
+        <div className="flex items-center gap-3.5">
+          <Avatar name={review.author} color={author?.color} size="large" />
+          <h1 className="mr-auto min-w-0 text-[clamp(26px,3vw,34px)] leading-[1.1] font-bold tracking-[-0.02em] wrap-anywhere">
+            <span className="sr-only">Review of {film.title} by </span>
+            {review.author}
           </h1>
-          <p className="mt-3 text-2xl">
+          <FollowWriter name={review.author} following={reader?.following.includes(review.author) ?? false} />
+        </div>
+
+        {/* Their rating, and the reader's beside it when the reader has one. */}
+        <p className="mt-[22px] flex flex-wrap items-center gap-x-[18px] gap-y-1.5">
+          <span className="flex text-2xl">
             <Stars rating={review.rating} />
-          </p>
-          <ReviewSeen review={review} className="mt-1.5" />
+          </span>
+          <YouGaveIt film={filmRef} standIn={standIn} />
+        </p>
+        <ReviewSeen review={review} className="mt-1.5" />
 
-          {/* Line breaks the writer typed are kept. */}
-          <ReviewText
-            review={review}
-            className="mt-6 max-w-[65ch] font-read text-[clamp(18px,2.2vw,21px)] leading-[1.65] text-pretty whitespace-pre-line [overflow-wrap:anywhere]"
-            coverClassName="mt-4"
-          />
+        {/* Line breaks the writer typed are kept. A covered review keeps what a reader can say back hidden with its words. */}
+        <ReviewText
+          key={review.id}
+          review={review}
+          className={reviewWordsClass}
+          coverClassName="mt-6"
+          after={<ReviewResponses review={review} place="page" className="mt-[30px]" />}
+        />
 
-          <Appreciations review={review} className="mt-4" />
+        <ReviewPager
+          film={{ id: film.id, title: film.title }}
+          current={review.id}
+          reader={reader}
+          // Only the opening words go to the browser, and never those of a review that gives away the plot.
+          reviews={filmReviews.map((one) => ({ id: one.id, author: one.author, rating: one.rating, opening: openingLine(one) }))}
+        />
 
-          <p className="mt-9 border-t border-line pt-6">
-            <Link href={filmPage} className={buttonClass("white")}>
-              {filmReviewCount > 1 ? `All ${formatCount(filmReviewCount)} reviews of ${film.title}` : `Go to ${film.title}`}
-            </Link>
-          </p>
-        </article>
-      </div>
-    </main>
-  );
-}
-
-/** Gray boxes in the same places as the real page, so nothing jumps when it arrives. */
-function ReviewLoading() {
-  return (
-    <main aria-busy="true" aria-label="Loading the review" className={`${columnClass} pt-[clamp(32px,8vw,104px)] pb-20`}>
-      <div className="aspect-[2/3] w-[clamp(72px,14vw,104px)] rounded-poster bg-raised" />
-      <div className="mt-9 h-10 w-52 max-w-[70%] rounded-button bg-raised" />
-      <div className="mt-6 h-60 rounded-button bg-raised" />
-    </main>
+        <MoreReviews
+          heading={`More from ${firstName(review.author)}`}
+          reviews={moreFromWriter.map(({ review: other, film: otherFilm }) => ({
+            id: other.id,
+            film: otherFilm,
+            rating: other.rating,
+            opening: openingLine(other),
+          }))}
+        />
+      </ReviewLayout>
+    </>
   );
 }

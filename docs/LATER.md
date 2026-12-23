@@ -74,7 +74,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Ratings by the year they were given, in the Everyone score panel. It needs real data (#155)
 - Set the numbers behind Agreed, Mixed and Divided again from real ratings. They were tuned on made-up charts (#155)
 - Give form fields an edge that stands out more. A field's fill and border are close to the page color (under 3:1), so its shape is faint. Needs a design decision (#42)
-- Decide how dark a film still should be behind the top of a film or review page. Text over it now passes 4.5:1 on our twelve films, but a brighter still could bring the gray lines under it (#42)
+- Decide how dark a film still should be behind the top of a film page. Text over it now passes 4.5:1 on our twelve films, but a brighter still could bring the gray lines under it (#42)
 - Make crew names and other links inside a sentence easier to tap on phones. They are one line of text tall, about 21px, and a link in a sentence cannot grow without moving the words (#42)
 - Decide the touch size for tablets. From 640px wide, chips and text buttons drop from 44px to 36px tall, which a tablet with a touch screen gets too (#42)
 - The accent button is a little under 4.5:1 while the pointer is over it, for some film colors, because hovering darkens it (#42)
@@ -124,7 +124,14 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Hand-picked reviews on a film page, chosen by a person and not by votes. Not part of #186
 - A limit on one writer's reach, so no single account leads many films' reviews. Not part of #186
 - Short reactions shown behind a toggle on a film page. Not part of #186
-- A table for the two appreciations (#186): log_id (a review's id is its log's), user_id, kind (`changed` or `noticed`), created_at, unique on all three, with a rule that nobody can add one to their own review. Totals are read by the review's writer only, and nothing may sort by them. The old `helpful_votes` table is gone (#21)
+- A table for thanks (#202, was the two appreciations of #186): log_id (a review's id is its log's), user_id, created_at, unique on the first two, with a rule that nobody can thank their own review. The names are read by the review's writer only, one review at a time, and nothing may sort by them. A thank kept in a browser from before must not be shown, copied or deleted without asking when it moves to the account. The old `helpful_votes` table is gone (#21)
+- Where "Not for me" lives once there are accounts (#202): a private table of reader and writer that only the reader's own requests can read, so it follows them between browsers and still never reaches the writer or a count
+- Edit review on a person's own review screen. The mock for #212 has the button, but nothing edits a log yet, so the screen has only the privacy control (#212)
+- Previous and next review on a person's own review screen. Their review lives in the browser, so the server does not know which film's reviews to send (#212, after #199)
+- A way to see and undo every "Not for me" in one place. Today it is undone on the review it was pressed on (#212)
+- "Not for me" on the People page and in "Friends just watched". Today it only moves that writer's reviews last on a film page, the review screen and the home page's reviews (#212)
+- Put the keyboard on the writer's name after the arrow keys open the next review, as the mock for #212 does (#212)
+- Match percent beside the writer on the review screen, once matching exists (#51)
 - People page: a section for critics, once there is a way to mark an account as one
 - People page: a way to find a person by name. There is none today, so someone with no match who is unfollowed leaves the page
 - Save follows (#31), so following someone on the People page survives a reload and changes the order of reviews

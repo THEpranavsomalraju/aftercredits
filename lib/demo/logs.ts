@@ -72,10 +72,10 @@ export const demoLogs: Log[] = [
 ];
 
 /**
- * What readers said about the demo person's two reviews, by log id. Made up, like the rest of
- * the demo. Only the writer ever sees these. See lib/appreciations/source.ts.
+ * Who thanked the demo person for their two reviews, by log id. Made up, like the rest of
+ * the demo. Only the writer ever sees these. See lib/responses/source.ts.
  */
-export const demoSaidAboutLogs: Record<string, { changed: number; noticed: number }> = {
-  l0: { changed: 2, noticed: 1 },
-  l2: { changed: 0, noticed: 1 },
+export const demoThanksForLogs: Record<string, string[]> = {
+  l0: ["marlowe", "ojas_k", "tessitura", "nitrate", "reelgrief", "dollyzoom"],
+  l2: ["tessitura"],
 };

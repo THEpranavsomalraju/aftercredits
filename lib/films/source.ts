@@ -3,7 +3,8 @@ import { isLiveSite } from "@/lib/env";
 import { demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
 import { openFilm } from "./database";
-import { moreLikeThis, reviewsOf } from "./detail";
+import { MORE_FROM_WRITER_COUNT } from "@/lib/config";
+import { moreFromWriter, moreLikeThis, reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
 import type { Reader } from "@/lib/people/reader";
 import { getReader } from "@/lib/people/source";
@@ -65,8 +66,12 @@ export type ReviewPage = {
   film: Film;
   /** The person who wrote it, when we know them. */
   author: Person | null;
-  /** How many reviews the film has, this one included. */
-  filmReviewCount: number;
+  /** Every review of the film, this one included, newest first. */
+  filmReviews: Review[];
+  /** Who the reader follows and whose taste is close to theirs, for the order of those reviews. Null when not known. */
+  reader: Reader | null;
+  /** A few more reviews by the same writer, each with its film, newest first. */
+  moreFromWriter: { review: Review; film: Film }[];
 };
 
 /** One review with its film, or null when there is no review with that id. */
@@ -80,6 +85,11 @@ export async function getReviewPage(id: string): Promise<ReviewPage | null> {
     review,
     film,
     author: demoPeople.find((person) => person.name === review.author) ?? null,
-    filmReviewCount: reviewsOf(demoReviews, film.id).length,
+    filmReviews: reviewsOf(demoReviews, film.id),
+    reader: await getReader(),
+    moreFromWriter: moreFromWriter(demoReviews, review, MORE_FROM_WRITER_COUNT).flatMap((other) => {
+      const otherFilm = films.find((one) => one.id === other.filmId);
+      return otherFilm ? [{ review: other, film: otherFilm }] : [];
+    }),
   };
 }

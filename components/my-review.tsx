@@ -2,75 +2,54 @@
 
 import Link from "next/link";
 import type { Route } from "next";
-import { WhatReadersSaid } from "@/components/appreciations";
 import { Button, buttonClass } from "@/components/button";
 import { PageTint } from "@/components/page-tint";
-import { Poster } from "@/components/poster";
+import { MoreReviews, ReviewLayout, ReviewLoading, reviewPartClass, reviewWordsClass, wordsLinkClass } from "@/components/review-layout";
+import { ThanksReceived } from "@/components/review-responses";
 import { Stars } from "@/components/star-rating";
-import type { SaidTotals } from "@/lib/appreciations/model";
+import { MORE_FROM_WRITER_COUNT } from "@/lib/config";
 import { formatFullDate } from "@/lib/format";
 import { watchDetailsLine } from "@/lib/logs/log";
-import { setPublished, type MyLog } from "@/lib/logs/mine";
+import { newestFirst, setPublished, type MyLog } from "@/lib/logs/mine";
 import type { LogSurroundings } from "@/lib/logs/source";
 import { useLogsAround } from "@/lib/logs/use-logs-around";
 import { shownFilm } from "@/lib/logs/view";
-
-const columnClass = "mx-auto w-full max-w-[720px] px-4";
+import { openingLine } from "@/lib/reviews";
 
 /**
  * What the person wrote on one of their own logs, on the review screen. It is drawn in the
  * browser because that is where their logs live (lib/logs/store.ts). Under the words it says
- * what readers said about them and who can read them, and lets the person publish the review or make it private again.
+ * who thanked them and who can read the words, and lets the person publish the review or make it
+ * private again. There is nothing to say back to your own review.
  *
  * The words are always drawn as text. A review brought from another place can hold markup,
  * and it is shown as the characters it is, never run.
  */
-export function MyReview({ id, around, said }: { id: string; around: LogSurroundings; said?: SaidTotals }) {
+export function MyReview({ id, around, thanks }: { id: string; around: LogSurroundings; thanks?: string[] }) {
   const { logs, own, ready, catalogue, change } = useLogsAround(around);
 
-  if (!ready) {
-    return (
-      <main aria-busy="true" aria-label="Loading the review" className={`${columnClass} pt-[clamp(32px,8vw,104px)] pb-20`}>
-        <div className="aspect-[2/3] w-[clamp(72px,14vw,104px)] rounded-poster bg-raised" />
-        <div className="mt-9 h-10 w-52 max-w-[70%] rounded-button bg-raised" />
-        <div className="mt-6 h-60 rounded-button bg-raised" />
-      </main>
-    );
-  }
+  if (!ready) return <ReviewLoading />;
 
   const log = logs.find((one) => one.id === id);
   if (!log || log.text.trim() === "") return <ReviewMissing />;
 
   const film = shownFilm(log.film, catalogue);
-  const credit = [film.year, film.director ? `directed by ${film.director}` : ""].filter(Boolean).join(", ");
   const details = watchDetailsLine(log);
+  // A few of the other things they wrote, newest first.
+  const more = logs
+    .filter((one) => one.id !== log.id && one.text.trim() !== "")
+    .sort(newestFirst)
+    .slice(0, MORE_FROM_WRITER_COUNT);
 
   return (
-    <main className="pb-20">
+    <>
       {film.accent && <PageTint color={film.accent} />}
 
-      <article className={`${columnClass} pt-[clamp(32px,8vw,104px)]`}>
-        {/* The film this review is about. */}
-        <div className="grid grid-cols-[clamp(72px,14vw,104px)_minmax(0,1fr)] items-end gap-x-5">
-          <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} sizes="104px" href={film.href as Route | undefined} />
-          <p className="pb-1">
-            {film.href ? (
-              <Link href={film.href as Route} className="text-lg leading-snug font-semibold hover:underline">
-                {film.title}
-              </Link>
-            ) : (
-              <span className="text-lg leading-snug font-semibold">{film.title}</span>
-            )}
-            {credit && <span className="block text-sm text-soft">{credit}</span>}
-          </p>
-        </div>
-
-        <h1 className="mt-9 text-[clamp(26px,4.4vw,38px)] leading-tight font-bold tracking-tight">
-          Your review
-        </h1>
-        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+      <ReviewLayout film={film}>
+        <h1 className="text-[clamp(26px,3vw,34px)] leading-[1.1] font-bold tracking-[-0.02em]">Your review</h1>
+        <p className="mt-[22px] flex flex-wrap items-center gap-x-[18px] gap-y-1.5">
           {log.rating !== undefined && (
-            <span className="text-2xl">
+            <span className="flex text-2xl">
               <Stars rating={log.rating} />
             </span>
           )}
@@ -80,28 +59,36 @@ export function MyReview({ id, around, said }: { id: string; around: LogSurround
             </time>
           )}
         </p>
-        {details && <p className="mt-1 text-sm wrap-anywhere text-soft">{details}</p>}
+        {details && <p className="mt-1.5 text-sm wrap-anywhere text-soft">{details}</p>}
         {log.tags && log.tags.length > 0 && <p className="mt-1 text-sm wrap-anywhere text-soft">Tags: {log.tags.join(", ")}</p>}
 
         {/* Line breaks the writer typed are kept. The words are text and nothing else. */}
-        <p className="mt-6 max-w-[65ch] font-read text-[clamp(18px,2.2vw,21px)] leading-[1.65] text-pretty whitespace-pre-line [overflow-wrap:anywhere]">
-          {log.text}
-        </p>
+        <p className={reviewWordsClass}>{log.text}</p>
 
-        {/* What readers said. Only the writer is on this screen. */}
-        <WhatReadersSaid totals={said} className="mt-6" />
+        {/* Who thanked them. Only the writer is on this screen. */}
+        <ThanksReceived names={thanks} place="page" className="mt-[30px]" />
 
         <WhoCanRead log={log} onChange={own ? (publish) => change((all) => setPublished(all, log.id, publish)) : undefined} />
 
         {film.href && (
-          <p className="mt-9 border-t border-line pt-6">
-            <Link href={film.href as Route} className={buttonClass("white")}>
-              Go to {film.title}
+          <p className={reviewPartClass}>
+            <Link href={film.href as Route} className={wordsLinkClass}>
+              All reviews of {film.title}
             </Link>
           </p>
         )}
-      </article>
-    </main>
+
+        <MoreReviews
+          heading="More of yours"
+          reviews={more.map((one) => ({
+            id: one.id,
+            film: shownFilm(one.film, catalogue),
+            rating: one.rating,
+            opening: openingLine({ text: one.text }),
+          }))}
+        />
+      </ReviewLayout>
+    </>
   );
 }
 
@@ -114,7 +101,7 @@ function WhoCanRead({ log, onChange }: { log: MyLog; onChange?: (publish: boolea
   const line = log.onlyMe ? "Private" : log.unpublished ? "Private review" : "Published";
 
   return (
-    <div className="mt-6 max-w-[65ch] text-sm text-soft">
+    <div className="mt-[18px] text-sm text-soft">
       <p role="status" className="tabular-nums">
         {line}
       </p>
