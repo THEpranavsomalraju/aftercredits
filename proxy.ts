@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isPublicPath } from "@/lib/auth/paths";
+import { signInFirst } from "@/lib/auth/sign-in-first";
 import { supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
 /**
@@ -67,7 +68,7 @@ export async function proxy(request: NextRequest) {
 /** API routes get a 401. Pages get sent to /join, remembering where they were going. */
 function blocked(request: NextRequest, response: NextResponse, next?: string) {
   if (request.nextUrl.pathname.startsWith("/api/")) {
-    return withCookies(NextResponse.json({ error: "Sign in first." }, { status: 401 }), response);
+    return withCookies(signInFirst(), response);
   }
   const url = new URL("/join", request.url);
   if (next && next !== "/") url.searchParams.set("next", next);
