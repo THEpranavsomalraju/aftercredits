@@ -1,16 +1,26 @@
 import { z } from "zod";
-import { CREW_FILMS_SHOWN, CREW_UPCOMING_SHOWN } from "@/lib/config";
+import { CREW_FILMS_SHOWN, CREW_UPCOMING_SHOWN, PERSON_BIO_LATIN_SHARE } from "@/lib/config";
 import { CREW_ROLES, type CrewRole, type PersonJob } from "@/lib/films/crew";
+import { isLatinText } from "@/lib/films/person-facts";
 import { JOBS_BY_ROLE, photoPathSchema, tmdbGet } from "./client";
 
 // One person from TMDB, with their photo and the films they worked on and acted in, for the person's screen.
 // Server only, like the rest of this folder.
+
+const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+const daySchema = z.string().regex(DATE_SHAPE).nullish().catch(null);
 
 // The parts of TMDB's person answer that we use. Anything else it sends is ignored.
 const personSchema = z.object({
   id: z.number(),
   name: z.string().min(1),
   profile_path: photoPathSchema,
+  // These four are extras, so a missing one, and one we cannot read, both count as TMDB not saying.
+  // The days are "1940-04-25". The biography is the English one, and "" when TMDB has none in English.
+  birthday: daySchema,
+  deathday: daySchema,
+  place_of_birth: z.string().nullish().catch(null),
+  biography: z.string().nullish().catch(null),
   movie_credits: z.object({
     // One entry per job, so a person who wrote and directed a film is in here twice for it.
     crew: z.array(
@@ -67,6 +77,8 @@ export type RoleFilms = {
   films: PersonFilm[];
   /** How many there are in all, which can be more than the films kept. */
   total: number;
+  /** The years of the earliest and the latest of them all, not only of the films kept. Missing when there are none. */
+  years?: { first: number; last: number };
   /** The films that are not out yet, soonest first, at most CREW_UPCOMING_SHOWN of them. */
   upcoming: UpcomingFilm[];
 };
@@ -77,11 +89,16 @@ export type TmdbPerson = {
   name: string;
   /** The path of their photo: "/abc.jpg". Null when TMDB has none. */
   photoPath: string | null;
+  /** The days they were born and died, as year-month-day. Null when TMDB does not say. */
+  born: string | null;
+  died: string | null;
+  /** Where they were born, as TMDB writes it: "New York City, New York, USA". "" when it does not say. */
+  birthplace: string;
+  /** TMDB's biography in English, as plain text. "" when it has none, or the one it has is not in the Latin alphabet. */
+  biography: string;
   /** Their films job by job. The films they acted in are the best known first, and every other job's are the newest first. */
   roles: Record<PersonJob, RoleFilms>;
 };
-
-const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Every released film a person did one role on, newest first, each film once.
@@ -166,6 +183,13 @@ export function filmsActedIn(cast: ActingCredit[], today: string): PersonFilm[] 
   return releasedIn(credits, ["Actor"], today).sort((a, b) => (votes.get(b.tmdbId) ?? 0) - (votes.get(a.tmdbId) ?? 0));
 }
 
+/** The years of the earliest and the latest of these films. Nothing at all when there are none. */
+function yearsOf(films: PersonFilm[]): { years?: { first: number; last: number } } {
+  if (films.length === 0) return {};
+  const all = films.map((film) => film.year);
+  return { years: { first: Math.min(...all), last: Math.max(...all) } };
+}
+
 /** Checks a TMDB person answer and picks out what we use. Throws when the answer is not the shape we expect. */
 export function toTmdbPerson(answer: unknown, today: string): TmdbPerson {
   const person = personSchema.parse(answer);
@@ -174,7 +198,7 @@ export function toTmdbPerson(answer: unknown, today: string): TmdbPerson {
   for (const role of CREW_ROLES) {
     const films = filmsInRole(person.movie_credits.crew, role, today);
     const upcoming = upcomingInRole(person.movie_credits.crew, role, today).slice(0, CREW_UPCOMING_SHOWN);
-    roles[role] = { films: films.slice(0, CREW_FILMS_SHOWN), total: films.length, upcoming };
+    roles[role] = { films: films.slice(0, CREW_FILMS_SHOWN), total: films.length, ...yearsOf(films), upcoming };
   }
 
   const cast = person.movie_credits.cast ?? [];
@@ -182,10 +206,21 @@ export function toTmdbPerson(answer: unknown, today: string): TmdbPerson {
   roles.acting = {
     films: acted.slice(0, CREW_FILMS_SHOWN),
     total: acted.length,
+    ...yearsOf(acted),
     upcoming: upcomingIn(actedIn(cast), ["Actor"], today).slice(0, CREW_UPCOMING_SHOWN),
   };
 
-  return { tmdbId: person.id, name: person.name, photoPath: person.profile_path ?? null, roles };
+  const biography = (person.biography ?? "").trim();
+  return {
+    tmdbId: person.id,
+    name: person.name,
+    photoPath: person.profile_path ?? null,
+    born: person.birthday ?? null,
+    died: person.deathday ?? null,
+    birthplace: (person.place_of_birth ?? "").trim(),
+    biography: isLatinText(biography, PERSON_BIO_LATIN_SHARE) ? biography : "",
+    roles,
+  };
 }
 
 /** Fetches one person, with their films, by their TMDB id. Throws when TMDB does not answer with a person. */

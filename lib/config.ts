@@ -580,6 +580,18 @@ export const ACCENT_MIN_SATURATION = 0.45;
 /** The most films a person's screen shows for one role. The newest are kept, or the best known of the films they acted in. */
 export const CREW_FILMS_SHOWN = 60;
 
+/**
+ * How much of a person's biography their screen shows before "More", in characters. It is cut at the last end of a
+ * sentence inside this, so what is shown is usually a little shorter.
+ */
+export const PERSON_BIO_SHOWN_CHARS = 280;
+
+/**
+ * A biography is shown only when at least this share of its letters (0 to 1) are in the Latin alphabet. TMDB is asked
+ * for the English one, and sometimes the text it keeps under English is in another script.
+ */
+export const PERSON_BIO_LATIN_SHARE = 0.8;
+
 /** The most films a crew member's screen shows as not released yet, for one role. The soonest are kept. */
 export const CREW_UPCOMING_SHOWN = 12;
 

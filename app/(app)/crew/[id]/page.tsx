@@ -8,9 +8,9 @@ import { Lean } from "@/components/lean";
 import { PersonPhoto } from "@/components/person-photo";
 import { Poster } from "@/components/poster";
 import { WantToWatchCorner } from "@/components/want-to-watch-button";
-import { CREW_ROLE_NAMES, crewAddress, crewIdSchema, crewJobSchema, crewRoleLine } from "@/lib/films/crew";
+import { Biography } from "@/components/biography";
+import { CREW_ROLE_NAMES, crewAddress, crewIdSchema, crewJobSchema } from "@/lib/films/crew";
 import { getCrewPage, type CrewFilm, type CrewUpcomingFilm } from "@/lib/films/person";
-import { formatCount } from "@/lib/format";
 import { formatReleaseDate, idWithoutPage, type FilmToSave } from "@/lib/saved/model";
 
 export async function generateMetadata({ params }: PageProps<"/crew/[id]">): Promise<Metadata> {
@@ -20,9 +20,8 @@ export async function generateMetadata({ params }: PageProps<"/crew/[id]">): Pro
 }
 
 const pageClass = "mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16";
-// The photo beside the name. The loading boxes use the same two, so nothing moves when the person arrives.
-const headClass = "flex items-center gap-4 sm:gap-6";
-const photoClass = "w-[88px] flex-none sm:w-[120px]";
+// The photo beside the name, in a grid of two columns. The loading boxes use the same grid, so nothing moves when the person arrives.
+const headClass = "grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-4 sm:grid-cols-[120px_minmax(0,1fr)] sm:gap-x-6 sm:gap-y-3";
 // The same wall of posters as the Films page.
 const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-3.5 gap-y-[22px]";
 
@@ -48,18 +47,21 @@ async function CrewDetail({ params, searchParams }: PageProps<"/crew/[id]">) {
   return (
     <main className={pageClass}>
       <div className={headClass}>
-        <div className={photoClass}>
+        {/* With a biography the photo stands beside the name and the biography both, from the top. */}
+        <div className={page.biography ? "sm:row-span-2" : undefined}>
           <PersonPhoto name={page.name} photoPath={page.photoPath} sizes="(min-width: 640px) 120px, 88px" nameBeside eager />
         </div>
-        <div className="min-w-0">
+        <div className={page.biography ? "self-center sm:self-end" : "self-center"}>
           <h1 className="text-[clamp(28px,7vw,36px)] leading-tight font-bold tracking-tight text-balance">{page.name}</h1>
-          <p className="mt-1.5 text-soft tabular-nums">
-            {crewRoleLine(page.role, page.total)}
-            {/* The films a person acted in are sorted by how well known they are, and every other job's by date. */}
-            {page.films.length < page.total &&
-              `, the ${page.role === "acting" ? "best known" : "newest"} ${formatCount(page.films.length)} shown`}
-          </p>
+          <p className="mt-1.5 max-w-[62ch] text-pretty text-soft tabular-nums">{page.facts}</p>
         </div>
+        {page.biography && (
+          // Under the photo and the name on a narrow screen, where the column beside the photo is too thin to read in.
+          <div className="col-span-2 max-w-[62ch] sm:col-span-1 sm:col-start-2">
+            <Biography {...page.biography} />
+            <p className="mt-2 text-xs text-soft">Biography from TMDB</p>
+          </div>
+        )}
       </div>
 
       {page.roles.length > 1 && (
@@ -115,12 +117,14 @@ async function CrewDetail({ params, searchParams }: PageProps<"/crew/[id]">) {
   );
 }
 
-/** What "Want to watch" and a list keep for a film on this screen, whether or not we have a page for it. */
+/**
+ * What "Want to watch" and a list keep for a film on this screen. "inCatalogue" says its page can be opened, which is
+ * every film here but one that is not out and has no date yet.
+ */
 function toSave(film: CrewFilm | CrewUpcomingFilm): FilmToSave {
-  const filmId = "filmId" in film ? film.filmId : undefined;
   return {
-    filmId: filmId ?? idWithoutPage(film.tmdbId),
-    inCatalogue: filmId !== undefined,
+    filmId: film.filmId ?? idWithoutPage(film.tmdbId),
+    inCatalogue: film.filmId !== undefined,
     title: film.title,
     year: "year" in film ? film.year : undefined,
     releaseDate: "releaseDate" in film ? film.releaseDate : undefined,
@@ -129,31 +133,8 @@ function toSave(film: CrewFilm | CrewUpcomingFilm): FilmToSave {
   };
 }
 
-/** One film on the wall. A film we have opens its page. Any other film is dimmed and goes nowhere. Both can be saved, and put in a list. */
+/** One film on the wall. It opens the film's page, and can be saved and put in a list. */
 function CrewFilmCard({ film }: { film: CrewFilm }) {
-  const caption = (
-    <>
-      <span className="block [overflow-wrap:anywhere]">{film.title}</span>
-      <span className="block text-soft tabular-nums">{film.year}</span>
-    </>
-  );
-
-  if (!film.filmId) {
-    return (
-      <li className="text-soft">
-        <div className="poster-spot relative">
-          <div className="opacity-55">
-            {/* The caption under it already names the film. */}
-            <Poster title={film.title} year={film.year} src={film.poster} sizes="(min-width: 640px) 180px, 45vw" decorative />
-          </div>
-          <WantToWatchCorner film={toSave(film)} />
-          <AddToListCorner film={toSave(film)} />
-        </div>
-        <p className="mt-2 text-sm leading-snug">{caption}</p>
-      </li>
-    );
-  }
-
   return (
     <li>
       <div className="poster-spot relative">
@@ -169,26 +150,33 @@ function CrewFilmCard({ film }: { film: CrewFilm }) {
         <WantToWatchCorner film={toSave(film)} />
         <AddToListCorner film={toSave(film)} />
       </div>
-      <p className="mt-2 text-sm leading-snug">{caption}</p>
+      <p className="mt-2 text-sm leading-snug">
+        <span className="block [overflow-wrap:anywhere]">{film.title}</span>
+        <span className="block text-soft tabular-nums">{film.year}</span>
+      </p>
     </li>
   );
 }
 
-/** One film that is not out yet. We have no page for it, so like the other films without one it is dimmed. */
+/** One film that is not out yet. It opens the film's page once TMDB has a date for it. Until then it is only a poster. */
 function UpcomingFilmCard({ film }: { film: CrewUpcomingFilm }) {
   return (
-    <li className="text-soft">
+    <li>
       <div className="poster-spot relative">
-        <div className="opacity-55">
-          {/* The caption under it already names the film. */}
+        {film.filmId ? (
+          <Lean>
+            <Poster title={film.title} src={film.poster} href={`/films/${film.filmId}` as Route} sizes="(min-width: 640px) 180px, 45vw" />
+          </Lean>
+        ) : (
+          // The caption under it already names the film.
           <Poster title={film.title} src={film.poster} sizes="(min-width: 640px) 180px, 45vw" decorative />
-        </div>
+        )}
         <WantToWatchCorner film={toSave(film)} />
         <AddToListCorner film={toSave(film)} />
       </div>
       <p className="mt-2 text-sm leading-snug">
         <span className="block [overflow-wrap:anywhere]">{film.title}</span>
-        <span className="block tabular-nums">
+        <span className="block text-soft tabular-nums">
           {film.releaseDate ? formatReleaseDate(film.releaseDate) : "Date to be announced"}
         </span>
       </p>
@@ -201,8 +189,8 @@ function CrewLoading() {
   return (
     <main aria-busy="true" aria-label="Loading the person" className={pageClass}>
       <div className={headClass}>
-        <div className={`${photoClass} aspect-[2/3] rounded-poster bg-raised`} />
-        <div className="min-w-0 flex-1">
+        <div className="aspect-[2/3] rounded-poster bg-raised" />
+        <div className="self-center">
           <div className="h-[45px] w-72 max-w-[70%] rounded-button bg-raised" />
           <div className="mt-1.5 h-6 w-56 max-w-[55%] rounded-button bg-raised" />
         </div>

@@ -14,6 +14,10 @@ const person: TmdbPerson = {
   tmdbId: 151,
   name: "Ann Lens",
   photoPath: "/ann.jpg",
+  born: "1961-02-03",
+  died: null,
+  birthplace: "Lyon, France",
+  biography: "",
   roles: {
     director: {
       films: [{ tmdbId: 30, title: "Her Own Film", year: 2010, posterPath: null }],
@@ -26,6 +30,7 @@ const person: TmdbPerson = {
         { tmdbId: 10, title: "Older Film", year: 1994, posterPath: "/older.jpg" },
       ],
       total: 2,
+      years: { first: 1994, last: 2017 },
       upcoming: [],
     },
     editing: noFilms,
@@ -88,19 +93,39 @@ describe("toCrewPage", () => {
     expect(toCrewPage(person, "music", catalogue)?.role).toBe("cinematography");
   });
 
-  it("links only the films that are in our catalogue", () => {
+  it("gives every film the id its page opens with: ours for a film in our catalogue, TMDB's for any other", () => {
     const films = toCrewPage(person, "cinematography", catalogue)?.films;
     expect(films).toEqual([
-      { tmdbId: 20, title: "Newer Film", year: 2017, poster: "https://image.tmdb.org/t/p/w500/newer.jpg", filmId: undefined },
+      { tmdbId: 20, title: "Newer Film", year: 2017, poster: "https://image.tmdb.org/t/p/w500/newer.jpg", filmId: "tmdb-20" },
       { tmdbId: 10, title: "Older Film", year: 1994, poster: "https://image.tmdb.org/t/p/w500/older.jpg", filmId: "ours" },
     ]);
   });
 
   it("lists the films that are not out yet, with the day each one comes out", () => {
     expect(toCrewPage(person, "director", catalogue)?.upcoming).toEqual([
-      { tmdbId: 40, title: "Her Next Film", releaseDate: "2031-05-02", poster: "https://image.tmdb.org/t/p/w500/next.jpg" },
+      { tmdbId: 40, title: "Her Next Film", releaseDate: "2031-05-02", poster: "https://image.tmdb.org/t/p/w500/next.jpg", filmId: "tmdb-40" },
     ]);
     expect(toCrewPage(person, "cinematography", catalogue)?.upcoming).toEqual([]);
+  });
+
+  it("gives a film that is not out no page to open until TMDB has a date for it", () => {
+    const undated = { tmdbId: 41, title: "Untitled", releaseDate: null, posterPath: null };
+    const waiting = { ...person, roles: { ...person.roles, director: { ...person.roles.director, upcoming: [undated] } } };
+    const [film] = toCrewPage(waiting, "director", catalogue)?.upcoming ?? [];
+    expect(film).toEqual({ tmdbId: 41, title: "Untitled", releaseDate: undefined, poster: undefined });
+    expect(film).not.toHaveProperty("filmId");
+  });
+
+  it("says when and where the person was born, and their films in the job on screen with their years", () => {
+    expect(toCrewPage(person, "cinematography", catalogue)?.facts).toBe("Born 1961 in Lyon, France. Cinematography on 2 films, 1994 to 2017.");
+    // The directing films carry no years here, as a person TMDB gave none for would.
+    expect(toCrewPage(person, "director", catalogue)?.facts).toBe("Born 1961 in Lyon, France. Directed 1 film.");
+  });
+
+  it("carries the start of TMDB's biography, and nothing when there is none", () => {
+    expect(toCrewPage(person, undefined, catalogue)).not.toHaveProperty("biography");
+    const page = toCrewPage({ ...person, biography: "Ann Lens is a French cinematographer." }, undefined, catalogue);
+    expect(page?.biography).toEqual({ start: "Ann Lens is a French cinematographer.", rest: "", midSentence: false });
   });
 
   it("gives null for a person with no films in any role", () => {

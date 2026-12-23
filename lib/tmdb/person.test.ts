@@ -141,6 +141,49 @@ describe("toTmdbPerson", () => {
     expect(toTmdbPerson({ id: 151, name: "Ann Lens", movie_credits }, today).photoPath).toBeNull();
   });
 
+  it("takes when and where the person was born, when they died, and the biography", () => {
+    const answer = {
+      id: 151,
+      name: "Ann Lens",
+      birthday: "1924-04-03",
+      deathday: "2004-07-01",
+      place_of_birth: " Lyon, France ",
+      biography: "Ann Lens was a French cinematographer.\n",
+      movie_credits: { crew: [] },
+    };
+    expect(toTmdbPerson(answer, today)).toMatchObject({
+      born: "1924-04-03",
+      died: "2004-07-01",
+      birthplace: "Lyon, France",
+      biography: "Ann Lens was a French cinematographer.",
+    });
+  });
+
+  it("reads what TMDB leaves out, sends as null, or sends in a shape we cannot use as not said", () => {
+    const movie_credits = { crew: [] };
+    const nothing = { born: null, died: null, birthplace: "", biography: "" };
+    expect(toTmdbPerson({ id: 151, name: "Ann Lens", movie_credits }, today)).toMatchObject(nothing);
+    const nulls = { birthday: null, deathday: null, place_of_birth: null, biography: null };
+    expect(toTmdbPerson({ id: 151, name: "Ann Lens", ...nulls, movie_credits }, today)).toMatchObject(nothing);
+    const odd = { birthday: "1924", deathday: 2004, place_of_birth: 7, biography: ["x"] };
+    expect(toTmdbPerson({ id: 151, name: "Ann Lens", ...odd, movie_credits }, today)).toMatchObject(nothing);
+  });
+
+  it("drops a biography that is not in the Latin alphabet", () => {
+    const answer = { id: 151, name: "Ann Lens", biography: "黒澤 明は、日本の映画監督、脚本家。", movie_credits: { crew: [] } };
+    expect(toTmdbPerson(answer, today).biography).toBe("");
+  });
+
+  it("gives each job the years of its first and last film, counting the films past the cap", () => {
+    const crew = Array.from({ length: CREW_FILMS_SHOWN + 5 }, (_, index) => credit(index + 1, "Editor", `${1901 + index}-01-01`));
+    const cast = [part(1, 10, "Somebody", "1994-10-14")];
+    const { editing, acting, director } = toTmdbPerson({ id: 151, name: "Bo Cutter", movie_credits: { crew, cast } }, today).roles;
+
+    expect(editing.years).toEqual({ first: 1901, last: 1901 + CREW_FILMS_SHOWN + 4 });
+    expect(acting.years).toEqual({ first: 1994, last: 1994 });
+    expect(director).not.toHaveProperty("years");
+  });
+
   it("lists the films the person acted in as one more job, apart from the films still to come", () => {
     const cast = [part(1, 10), part(2, 9000), part(3, 0, "Somebody", "2030-01-01"), part(4, 5000, "Self")];
     const answer = { id: 151, name: "Ann Lens", movie_credits: { crew: [credit(2, "Director")], cast } };
