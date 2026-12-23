@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Python packages for the notebook. Not our code.
+    "research/.venv/**",
   ]),
 ]);
 
