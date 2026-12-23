@@ -156,6 +156,10 @@ Match `design/demo.html` for layout and motion.
 - "Add to a list" beside those opens a small window: the person's own lists as rows to tick, and a field that starts a new list with this film in it. Each change is kept at once. A crew member's films have the same choice as a second small button on each poster
 - Synopsis, genre, runtime, both scores with counts, and the score line
 - Rating chart for each score
+- The Everyone score is a button. It opens a panel (a window on a wide screen, a sheet from the bottom of a phone) titled "How people rated [film]". The panel has a chart set as a table, one row for each half star from 5 down to 0.5, each with a gray bar, the number of ratings and their share. The person's own rating has a mark in the accent color at the end of its bar and the words "You: 4" under the chart, and people they follow are small circles with their initials, named under the chart. Below it are figures, each with a plain line on what it means: the number of ratings, the middle rating, how split people are, the share who gave 4.5 or more, the share who gave 1 or less, how many did not finish, and how many watched it more than once
+- "How split" is one word. The spread is how far a rating sits from the film's average rating, on average, in stars. `EVERYONE_AGREED_MAX_SPREAD` or less is "Agreed", `EVERYONE_DIVIDED_MIN_SPREAD` or more is "Divided", and between them is "Mixed". Both are in `lib/config.ts`
+- A film under `EVERYONE_MIN_RATINGS` has no chart. Its "Not enough reviews yet" opens the same panel, which says so. With "Hide scores" on, the panel can only be opened after the person asks to see the score
+- The panel's numbers come through `getScoreBreakdown` in `lib/scores/source.ts`. Until the Everyone score is stored (#23) they are made-up demo numbers, and on the live site there are none and the score is not a button
 - Reviews sorted by taste match, then by Helpful votes. The user's own review sits on top
 - "More like this"
 

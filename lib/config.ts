@@ -28,6 +28,19 @@ export const RATING_STEP = 0.5;
 export const EVERYONE_MIN_RATINGS = 3;
 
 /**
+ * The closer look at an Everyone score (the panel a film page opens) says in one word how split people are.
+ * The spread is how far a rating sits from the average rating, on average, in stars.
+ * This much or less reads as "Agreed", and the higher number or more reads as "Divided". Between them is "Mixed".
+ * Starting guesses. Set them again from real ratings (#23).
+ */
+export const EVERYONE_AGREED_MAX_SPREAD = 0.6;
+export const EVERYONE_DIVIDED_MIN_SPREAD = 0.9;
+
+/** The panel gives the share of people who rated a film this high or higher, and this low or lower. */
+export const EVERYONE_HIGH_MIN_RATING = 4.5;
+export const EVERYONE_LOW_MAX_RATING = 1;
+
+/**
  * The cookie that remembers "Hide scores until I ask", and how long the browser keeps it, in seconds.
  * A cookie for now. Saved settings (#58) will replace it.
  */

@@ -64,3 +64,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Show the films an import could not find under "Brought over" too, by title and year. For now they are only behind the "still to find" link (#140)
 - Taste story and taste card with far more in them and choices for the person: which slides to include, which figures to lead with, and a look they pick. Wait until the fundamentals are in
 - Show a list's description on its row on the profile, and let "Create and add" on a film page take one. For now the description is typed in "New list" on the profile or "Edit list" on the list page
+- Ratings over time, and by country or age, in the Everyone score panel. They need many real people (#148)
+- Mark every log a person has of a film on the Everyone score panel's chart. For now it marks their newest rating (#148)
+- Let a phone close the Everyone score panel by dragging it down or pressing outside it. For now it closes with "Close" or Escape, like every other window (#148)
+- A sheet from the bottom of a phone for every window, in `components/dialog.tsx`. For now only the Everyone score panel is one (#148)
