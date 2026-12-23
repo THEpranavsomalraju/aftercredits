@@ -16,6 +16,22 @@
   --google-fill: #ffffff;
   --google-line: #747775;
   --google-text: #1f1f1f;
+  /*
+   * "You on film" (components/you-on-film.tsx): a card of cream paper with a strip of film on it.
+   * The strip's lines take their colours from posters. These are the card's own.
+   */
+  --print-room: #070605; /* behind the card in the saved picture */
+  --print-field: #0b0a09; /* the dark zone the strip sits in */
+  --print-black: #040404; /* the strip itself, where no line is lit */
+  --print-paper: #e8dfcb;
+  --print-paper-ink: #1b1814;
+  --print-paper-soft: #6a6052;
+  --print-light: #f3ead6; /* words and thin lines over the dark zone */
+  --print-burn: #fff3dc; /* the pale core of a five-star line, and the light on the paper */
+  --print-glow: #ff461c; /* the red-orange light a five-star line throws */
+  --print-glow-core: #ff8a3c;
+  --print-ink-dark: #0b0a09; /* a title set along a bright line */
+  --print-ink-light: #f6efdf; /* a title set along a dim line */
 }
 
 /* Makes the tokens usable as Tailwind classes: bg-bg, text-soft, border-line ... */
@@ -314,5 +330,527 @@ body {
   .poster-spot:hover .poster-corner,
   .poster-corner:focus-visible {
     opacity: 1;
+  }
+}
+
+/*
+ * "You on film": the card on a person's own profile (components/you-on-film.tsx).
+ * Every size inside the card is in cqw, a hundredth of its width, so it scales as one object.
+ * No text on it is smaller than 3.1cqw, which is 11px on a phone.
+ */
+.yof-stage {
+  /* As wide as the column, never taller than the screen. vh is enlarged on a big screen, so it is divided back. */
+  --yof-width: min(100%, calc((100vh / var(--page-scale) - 196px) * 5 / 7), 540px);
+  width: max(280px, var(--yof-width));
+  max-width: 100%;
+  aspect-ratio: 5 / 7;
+  perspective: 1500px;
+  touch-action: pan-y;
+}
+
+.yof-tilt {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--yof-rx, 0deg)) rotateY(var(--yof-ry, 0deg));
+}
+
+.yof-flip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.75s cubic-bezier(0.2, 0.7, 0.15, 1);
+}
+
+.yof-flip.yof-turned {
+  transform: rotateY(180deg);
+}
+
+.yof-face {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  background: var(--print-paper);
+  color: var(--print-paper-ink);
+  border-radius: 2px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  isolation: isolate;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--print-light) 10%, transparent),
+    0 40px 90px color-mix(in srgb, var(--print-black) 70%, transparent);
+  line-height: 1.3;
+}
+
+.yof-face :focus-visible {
+  border-radius: 0;
+}
+
+.yof-back {
+  transform: rotateY(180deg);
+}
+
+.yof-front {
+  display: grid;
+  grid-template-rows: 13fr 54fr 33fr;
+}
+
+.yof-band {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 5cqw;
+  border-bottom: 1px solid color-mix(in srgb, var(--print-paper-ink) 28%, transparent);
+}
+
+.yof-band h2 {
+  font-weight: 700;
+  font-size: 7.6cqw;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.yof-made {
+  margin-top: 1.2cqw;
+  font-size: 3.1cqw;
+  color: var(--print-paper-soft);
+}
+
+.yof-swatches {
+  display: flex;
+  gap: 1cqw;
+}
+
+.yof-swatches i {
+  display: block;
+  width: 2.6cqw;
+  height: 2.6cqw;
+}
+
+.yof-zone {
+  position: relative;
+  background: var(--print-field);
+}
+
+.yof-zone canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.yof-print {
+  transition: opacity 0.4s ease-out;
+}
+
+/* The glow of the five-star lines shows where the light falls. */
+.yof-halo {
+  mix-blend-mode: screen;
+  opacity: var(--yof-halo, 1);
+  transition: opacity 0.6s ease-out;
+  -webkit-mask-image: radial-gradient(circle at var(--yof-hx, 30%) var(--yof-hy, 30%), #000 0, rgb(0 0 0 / 0.92) 10%, rgb(0 0 0 / 0.16) 46%);
+  mask-image: radial-gradient(circle at var(--yof-hx, 30%) var(--yof-hy, 30%), #000 0, rgb(0 0 0 / 0.92) 10%, rgb(0 0 0 / 0.16) 46%);
+}
+
+/* Captions and decade names, set as text over the canvas so they stay sharp. */
+.yof-marks {
+  position: absolute;
+  inset: 0;
+  font-size: 3.1cqw;
+  font-weight: 500;
+  line-height: 1;
+  color: color-mix(in srgb, var(--print-light) 90%, transparent);
+  transition: opacity 0.5s ease-out;
+  pointer-events: none;
+}
+
+.yof-marks span {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.yof-marks i {
+  position: absolute;
+  width: 1px;
+  background: color-mix(in srgb, var(--print-light) 55%, transparent);
+}
+
+.yof-marks button {
+  pointer-events: auto;
+  position: absolute;
+  cursor: pointer;
+  line-height: 1;
+  color: color-mix(in srgb, var(--print-light) 66%, transparent);
+  padding: 0.9cqw 0.8cqw;
+  margin: -0.9cqw -0.8cqw;
+  white-space: nowrap;
+}
+
+.yof-marks button:hover {
+  color: var(--print-light);
+}
+
+.yof-marks button:focus-visible,
+.yof-strip:focus-visible {
+  outline: 2px solid var(--print-light);
+}
+
+.yof-marks .yof-all-years,
+.yof-marks .yof-year[aria-current="true"] {
+  color: var(--print-light);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--print-light) 45%, transparent);
+  text-underline-offset: 0.8cqw;
+}
+
+.yof-marks .yof-year {
+  color: color-mix(in srgb, var(--print-light) 60%, transparent);
+}
+
+.yof-marks .yof-count {
+  color: color-mix(in srgb, var(--print-light) 62%, transparent);
+}
+
+/* The strip: one layer to point at, drag along and walk with the arrow keys. Nothing is ever drawn on a line. */
+.yof-strip {
+  position: absolute;
+  cursor: pointer;
+  outline: none;
+}
+
+/* Keyboard only: a tick in the margin under the strip marks the film being read. */
+.yof-tick {
+  position: absolute;
+  top: calc(100% + 6px);
+  width: 0.5cqw;
+  height: 1.1cqw;
+  margin-left: -0.25cqw;
+  background: var(--print-light);
+  display: none;
+  pointer-events: none;
+}
+
+/* A decade opened to fill the strip. */
+.yof-open {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--print-light) 40%, transparent);
+  touch-action: pan-x;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--print-light) 45%, transparent) transparent;
+}
+
+.yof-zoomed .yof-open {
+  display: flex;
+}
+
+.yof-zoomed .yof-print,
+.yof-zoomed .yof-halo {
+  opacity: 0;
+}
+
+.yof-zoomed.yof-closing .yof-print {
+  opacity: 1;
+}
+
+.yof-closing .yof-open {
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.yof-closing .yof-tick {
+  display: none !important;
+}
+
+.yof-line {
+  position: relative;
+  flex: none;
+  height: 100%;
+  margin-right: 0.5cqw;
+  transform-origin: left bottom;
+  background: var(--print-black);
+}
+
+.yof-line:last-child {
+  margin-right: 0;
+}
+
+.yof-line.yof-first {
+  margin-left: 1.8cqw;
+}
+
+.yof-line i {
+  position: absolute;
+  inset: 0;
+  background: var(--yof-c);
+  opacity: var(--yof-a);
+}
+
+.yof-line span {
+  position: absolute;
+  inset: 1.2cqw 0 var(--yof-s);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 3.1cqw;
+  font-weight: 500;
+  line-height: var(--yof-lh);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--yof-t);
+  transition: opacity 0.4s ease-out 0.35s;
+}
+
+.yof-line.yof-two span {
+  white-space: normal;
+  text-overflow: clip;
+}
+
+.yof-line.yof-five span {
+  font-weight: 700;
+}
+
+/* The rating as stars, stacked at the foot of the line. */
+.yof-line em {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1cqw;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  color: var(--yof-t);
+  font-style: normal;
+  transition: opacity 0.4s ease-out 0.35s;
+}
+
+.yof-line em svg {
+  display: block;
+  width: 3cqw;
+  height: 3cqw;
+}
+
+.yof-open.yof-from .yof-line span,
+.yof-open.yof-from .yof-line em {
+  opacity: 0;
+  transition: none;
+}
+
+.yof-open.yof-leaving .yof-line span,
+.yof-open.yof-leaving .yof-line em {
+  opacity: 0;
+  transition: opacity 0.12s linear;
+}
+
+.yof-open.yof-move .yof-line {
+  transition: transform 0.65s cubic-bezier(0.2, 0.7, 0.15, 1);
+}
+
+/* The one fixed line that names the film pointed at. */
+.yof-readout {
+  position: absolute;
+  left: 5cqw;
+  right: 5cqw;
+  font-size: 3.1cqw;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--print-light) 92%, transparent);
+  transition: opacity 0.5s ease-out;
+}
+
+.yof-readout.yof-idle {
+  color: color-mix(in srgb, var(--print-light) 50%, transparent);
+}
+
+.yof-label {
+  position: relative;
+  padding: 2.6cqw 5cqw 0;
+}
+
+.yof-lead {
+  white-space: nowrap;
+  margin-bottom: 1.8cqw;
+  font-family: var(--font-newsreader), Georgia, serif;
+  font-size: 5.6cqw;
+  line-height: 1.12;
+  letter-spacing: -0.005em;
+}
+
+.yof-rows {
+  font-size: 3.3cqw;
+  line-height: 1.3;
+}
+
+.yof-rows li {
+  padding: 0.85cqw 0;
+  border-top: 1px solid color-mix(in srgb, var(--print-paper-ink) 28%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yof-fields {
+  position: absolute;
+  left: 5cqw;
+  right: 5cqw;
+  bottom: 3cqw;
+  display: flex;
+  gap: 4cqw;
+  font-size: 3.1cqw;
+  font-variant-numeric: tabular-nums;
+}
+
+.yof-fields div {
+  display: flex;
+  gap: 1.2cqw;
+  white-space: nowrap;
+}
+
+.yof-fields dt {
+  color: var(--print-paper-soft);
+}
+
+.yof-fields dd {
+  font-weight: 600;
+}
+
+/* While the strip is being printed for the first time, the words wait. */
+.yof-lead,
+.yof-rows,
+.yof-fields,
+.yof-swatches,
+.yof-made {
+  transition: opacity 0.5s ease-out;
+}
+
+.yof-setting .yof-marks,
+.yof-setting .yof-readout,
+.yof-setting .yof-lead,
+.yof-setting .yof-rows,
+.yof-setting .yof-fields,
+.yof-setting .yof-swatches,
+.yof-setting .yof-made {
+  opacity: 0;
+}
+
+/* One warm light. It brightens the paper where it falls and lets the rest fall away. */
+.yof-glare,
+.yof-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.yof-glare {
+  background: radial-gradient(circle at var(--yof-gx, 30%) var(--yof-gy, 22%), color-mix(in srgb, var(--print-burn) 60%, transparent), transparent 52%);
+  mix-blend-mode: soft-light;
+}
+
+.yof-shade {
+  background: radial-gradient(circle at var(--yof-gx, 30%) var(--yof-gy, 22%), transparent 28%, color-mix(in srgb, var(--print-black) 30%, transparent) 115%);
+  mix-blend-mode: multiply;
+}
+
+/* The back: the findings with their proof, and how to read the strip. It fits the card without scrolling. */
+.yof-sheet {
+  position: absolute;
+  inset: 0;
+  padding: 3.6cqw 5cqw 2.8cqw;
+  display: flex;
+  flex-direction: column;
+  font-size: 3.1cqw;
+  line-height: 1.28;
+  overflow-y: auto;
+}
+
+.yof-sheet:focus-visible {
+  outline: 2px solid var(--print-paper-ink);
+  outline-offset: -4px;
+}
+
+.yof-sheet h2 {
+  font-size: 4.6cqw;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.yof-sheet h3 {
+  margin: 1.5cqw 0 0.3cqw;
+  font-weight: 700;
+}
+
+.yof-about {
+  margin: 0.2cqw 0 1.4cqw;
+  color: var(--print-paper-soft);
+}
+
+.yof-report {
+  border-top: 1.5px solid var(--print-paper-ink);
+}
+
+.yof-report li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 3cqw;
+  padding: 0.75cqw 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--print-paper-ink) 28%, transparent);
+}
+
+.yof-report b {
+  font-weight: 600;
+}
+
+.yof-report em {
+  display: block;
+  font-style: normal;
+  color: var(--print-paper-soft);
+}
+
+.yof-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4cqw;
+  height: 6cqw;
+  flex: none;
+}
+
+.yof-chart i {
+  display: block;
+  width: 2cqw;
+  min-height: 1px;
+  background: var(--print-paper-ink);
+}
+
+.yof-key li {
+  padding-left: 2.4cqw;
+  text-indent: -2.4cqw;
+}
+
+.yof-key li::before {
+  content: "\2013\00a0";
+}
+
+.yof-sheet footer {
+  margin-top: auto;
+  padding-top: 1cqw;
+  display: flex;
+  justify-content: space-between;
+  color: var(--print-paper-soft);
+}
+
+/* With reduced motion the card is the finished, lit still: nothing leans, and nothing is printed in passes. */
+@media (prefers-reduced-motion: reduce) {
+  .yof-tilt {
+    transform: none;
   }
 }

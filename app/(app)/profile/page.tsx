@@ -18,6 +18,7 @@ import { RecentLogs } from "@/components/recent-logs";
 import { WantToWatchSection } from "@/components/want-to-watch-section";
 import { WhereKept } from "@/components/where-kept";
 import { PlayMyOwnTaste } from "@/components/taste-story";
+import { YouOnFilmSection, YouOnFilmLoading } from "@/components/you-on-film-section";
 import { YourLog } from "@/components/your-log";
 import { getMyImportRecorded } from "@/lib/import/recorded";
 import { getLogSurroundings, getMyFollowingCount } from "@/lib/logs/source";
@@ -90,6 +91,13 @@ async function ProfileBody() {
       <ImportFirst recorded={importRecorded} />
       {/* One button, or one line, about the profile as a whole, so it stays with the name. */}
       <PlayMyOwnTaste around={around} />
+      {/*
+        The card is the profile's own piece, so it leads, and never sits between two of the owner's sections.
+        Its own wait, because it reads the whole log on the server and the rest of the page does not.
+      */}
+      <Suspense fallback={<YouOnFilmLoading />}>
+        <YouOnFilmSection />
+      </Suspense>
 
       {/* The order is the owner's (#271). A section with nothing in it and nothing to start is left out. */}
       <RecentLogs around={around} />

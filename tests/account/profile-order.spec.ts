@@ -15,6 +15,7 @@ test.afterAll(() => sql.end());
 const INVITATION = "(the invitation to import)";
 const SIGN_OUT = "(sign out)";
 const DELETE = "(delete account)";
+const CARD = "(you on film)";
 
 type MadeUpFilm = { tmdbId: number; title: string; year: number };
 
@@ -67,20 +68,23 @@ async function importFilms(page: Page, films: MadeUpFilm[]) {
 
 /**
  * The profile from top to bottom: every section heading, with the invitation to import, the Sign out button and
- * the Delete account button where they stand among them. A window's own heading is not part of the page's order.
+ * the Delete account button where they stand among them. A window's own heading is not part of the page's order,
+ * and the "You on film" card is one part, whatever headings it has inside.
  */
 function outline(page: Page): Promise<string[]> {
   // The welcome step keeps a <main> of its own on the page, so the profile's is asked for by its place.
-  return page.locator("main").first().evaluate((main, [invitation, signOut, deleteAccount]) => {
-    const parts = main.querySelectorAll('h2, section[aria-label="Import your films"], form[action="/auth/sign-out"], button');
+  return page.locator("main").first().evaluate((main, [invitation, signOut, deleteAccount, card]) => {
+    const parts = main.querySelectorAll('h2, section[aria-label="Import your films"], section[aria-labelledby="yof-name"], form[action="/auth/sign-out"], button');
     return [...parts].flatMap((part) => {
       if (part.closest("dialog")) return [];
+      if (part.matches('section[aria-labelledby="yof-name"]')) return [card];
+      if (part.closest('section[aria-labelledby="yof-name"]')) return [];
       if (part.tagName === "H2") return [(part.textContent ?? "").trim()];
       if (part.tagName === "FORM") return [signOut];
       if (part.tagName === "SECTION") return [invitation];
       return (part.textContent ?? "").trim() === "Delete account" ? [deleteAccount] : [];
     });
-  }, [INVITATION, SIGN_OUT, DELETE]);
+  }, [INVITATION, SIGN_OUT, DELETE, CARD]);
 }
 
 const profile = (page: Page) => page.locator("main").first();
@@ -103,6 +107,10 @@ test("a new person's profile starts with the invitation to import, and has no he
   await expect(page.getByRole("region", { name: "Double bills" }).getByRole("button", { name: "Programme a double bill" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your log" }).getByRole("button", { name: "Log a film" })).toBeVisible();
 
+  // Under the invitation, what the profile will make of their films is two quiet lines, and neither is a heading.
+  await expect(page.getByText("Your taste story appears after your first 3 films.")).toBeVisible();
+  await expect(page.getByText("You on film is printed from your first 10 films.")).toBeVisible();
+
   // One way in, and it leads to the import screen.
   await expect(waysToImport(page)).toHaveCount(1);
   await expect(undo(page)).toHaveCount(0);
@@ -123,7 +131,8 @@ test("a person with films who has never imported still gets the invitation first
 test("after an import the sections are in the owner's order, importing is only at the bottom, and deleting the account is last", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const [own, wanted, called] = await addFilms(976_010, 3, "Her own film");
-  const films = await addFilms(976_020, 6, "Imported film");
+  // Enough films for the "You on film" card, so its place is in the order too.
+  const films = await addFilms(976_020, 12, "Imported film");
   await join(page, "dmitri@example.com", `/films/tmdb-${own.tmdbId}`);
   await logThisFilm(page);
   // A film to watch and a call, so every section has something in it.
@@ -134,7 +143,7 @@ test("after an import the sections are in the owner's order, importing is only a
   await page.evaluate((record) => localStorage.setItem("record:v1", record), JSON.stringify([call]));
   await importFilms(page, films);
 
-  const order = ["Recently watched", "Favourites", "Want to watch", "Lists", "Double bills", "On the record", "Your log", "Scores", "Your data", "Import", SIGN_OUT, DELETE];
+  const order = [CARD, "Recently watched", "Favourites", "Want to watch", "Lists", "Double bills", "On the record", "Your log", "Scores", "Your data", "Import", SIGN_OUT, DELETE];
   await page.goto("/profile");
   await expect.poll(() => outline(page)).toEqual(order);
   await expect(invitation(page)).toHaveCount(0);
