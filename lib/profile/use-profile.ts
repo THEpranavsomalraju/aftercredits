@@ -25,7 +25,5 @@ export function useMyProfile(source: MyProfileSource = myProfile) {
     skip: source.skip,
     /** Asks the server again after "failed". */
     retry: source.load,
-    /** What this browser kept from before profiles were saved in the account, to fill in the form with. */
-    readBrowserCopy: source.readBrowserCopy,
   };
 }

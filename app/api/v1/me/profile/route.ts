@@ -1,3 +1,4 @@
+import type { ZodError } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured } from "@/lib/db";
 import { databaseFailed, noDatabase, profileAnswer } from "@/lib/profile/answers";
@@ -25,15 +26,21 @@ export async function PUT(request: Request) {
   if (user instanceof Response) return user;
 
   const body = profileDetailsSchema.safeParse(await request.json().catch(() => null));
-  if (!body.success) return Response.json({ error: body.error.issues[0].message }, { status: 400 });
+  if (!body.success) return Response.json({ error: whyRefused(body.error) }, { status: 400 });
 
   if (!databaseConfigured()) return noDatabase();
 
   try {
-    const outcome = await saveProfile(user.id, body.data);
-    if (outcome === "taken") return Response.json({ error: USERNAME_REASONS.taken }, { status: 409 });
-    return profileAnswer({ keptIn: "account", profile: body.data });
+    const saved = await saveProfile(user.id, body.data);
+    if (saved === "taken") return Response.json({ error: USERNAME_REASONS.taken }, { status: 409 });
+    return profileAnswer({ keptIn: "account", profile: saved });
   } catch (error) {
     return databaseFailed(error);
   }
+}
+
+/** Our own reason when a field breaks a rule. A body of the wrong shape gets a plain line, not Zod's words. */
+function whyRefused(error: ZodError): string {
+  const [issue] = error.issues;
+  return issue.code === "invalid_type" ? "Check what you sent." : issue.message;
 }

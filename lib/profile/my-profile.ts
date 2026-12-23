@@ -33,10 +33,13 @@ const NO_ANSWER = "We did not hear back from the site, so this may not be saved.
  * The person's own profile, shared by every screen. The server says where profiles live, and this follows it:
  * the database when there is one, and otherwise this browser.
  *
+ * Where there is a database, a profile this browser kept from before is left alone: never shown, never offered and
+ * never deleted. It does not say whose it is, and more than one person can sign in on the same browser.
+ *
  * It asks when the first screen starts listening, and forgets when the last one stops. So a person who signs
  * in on the same open page after someone else never sees that person's name.
  */
-export function createMyProfile(browserCopy: ProfileStore = createProfileStore(), hasSignIn: boolean = supabaseConfigured) {
+export function createMyProfile(inThisBrowser: ProfileStore = createProfileStore(), hasSignIn: boolean = supabaseConfigured) {
   const listeners = new Set<() => void>();
   let current: MyProfile = LOADING;
   // Goes up with each load, so an answer that comes back after a newer question is ignored.
@@ -47,7 +50,7 @@ export function createMyProfile(browserCopy: ProfileStore = createProfileStore()
     for (const listener of listeners) listener();
   }
 
-  const inBrowser = (): MyProfile => ({ status: "ready", keptIn: "browser", details: browserCopy.read() });
+  const inBrowser = (): MyProfile => ({ status: "ready", keptIn: "browser", details: inThisBrowser.read() });
 
   async function load(): Promise<void> {
     // A laptop with no sign-in keys has no accounts, so there is nobody to ask about.
@@ -60,15 +63,7 @@ export function createMyProfile(browserCopy: ProfileStore = createProfileStore()
 
     if (!answer.ok) set(FAILED);
     else if (answer.keptIn === "browser") set(inBrowser());
-    else {
-      if (answer.profile) dropBrowserCopy();
-      set({ status: "ready", keptIn: "account", details: answer.profile });
-    }
-  }
-
-  /** Once an account has a profile, a copy left here would be offered to the next person who signs in on this browser. */
-  function dropBrowserCopy() {
-    if (browserCopy.read()) browserCopy.write(null);
+    else set({ status: "ready", keptIn: "account", details: answer.profile });
   }
 
   /** Sends a write to the server and shows what it saved. Nothing changes on screen when it was refused. */
@@ -77,7 +72,6 @@ export function createMyProfile(browserCopy: ProfileStore = createProfileStore()
     if (!answer.ok) return { ok: false, reason: answer.reason, taken: answer.reason === USERNAME_REASONS.taken };
     if (answer.keptIn === "browser" || !answer.profile) return { ok: false, reason: NO_ANSWER, taken: false };
 
-    dropBrowserCopy();
     // Nobody is listening when the person left the page meanwhile. The next screen asks the server again.
     if (listeners.size > 0) {
       asked++;
@@ -92,7 +86,7 @@ export function createMyProfile(browserCopy: ProfileStore = createProfileStore()
     if (!checked.success) return { ok: false, reason: checked.error.issues[0].message, taken: false };
 
     if (current.status === "ready" && current.keptIn === "browser") {
-      browserCopy.write(checked.data);
+      inThisBrowser.write(checked.data);
       return { ok: true, details: checked.data };
     }
     return write("PUT", PROFILE_ROUTE, checked.data);
@@ -102,7 +96,7 @@ export function createMyProfile(browserCopy: ProfileStore = createProfileStore()
   const skip = () => write("POST", `${PROFILE_ROUTE}/skip`);
 
   // Another tab, or `save` above, changed the profile this browser keeps.
-  function onBrowserCopy() {
+  function onBrowserChange() {
     if (current.status === "ready" && current.keptIn === "browser") set(inBrowser());
   }
 
@@ -111,7 +105,7 @@ export function createMyProfile(browserCopy: ProfileStore = createProfileStore()
   function subscribe(onChange: () => void): () => void {
     listeners.add(onChange);
     if (listeners.size === 1) {
-      stopWatching = browserCopy.subscribe(onBrowserCopy);
+      stopWatching = inThisBrowser.subscribe(onBrowserChange);
       void load();
     }
     return () => {
@@ -123,7 +117,7 @@ export function createMyProfile(browserCopy: ProfileStore = createProfileStore()
     };
   }
 
-  return { read: () => current, subscribe, load, save, skip, readBrowserCopy: browserCopy.read };
+  return { read: () => current, subscribe, load, save, skip };
 }
 
 export type MyProfileSource = ReturnType<typeof createMyProfile>;

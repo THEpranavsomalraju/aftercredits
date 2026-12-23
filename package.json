@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "db:migrate": "cd db && go run .",
     "db:types": "node db/pull-types.mjs",
-    "db:test": "cd db && go test -count=1 ./...",
+    "db:test": "cd db && go test -count=1 ./... && go run ./withpostgres npx vitest run lib/db/driver.test.ts",
+    "test:account": "cd db && go run ./withpostgres npx playwright test --config playwright.account.config.ts",
     "seed": "cd db && go run ./seed",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },

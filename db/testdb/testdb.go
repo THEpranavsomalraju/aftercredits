@@ -33,7 +33,7 @@ var (
 
 // Main is the whole TestMain of a package whose tests need a database.
 func Main(m *testing.M) {
-	code, err := runWithPostgres(m)
+	code, err := RunWithPostgres(m.Run)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Could not run the database tests:", err)
 		code = 1
@@ -41,8 +41,9 @@ func Main(m *testing.M) {
 	os.Exit(code)
 }
 
-// runWithPostgres starts Postgres, runs the tests, and stops it again whether they passed or not.
-func runWithPostgres(m *testing.M) (code int, err error) {
+// RunWithPostgres starts Postgres, does the work, and stops it again whether the work went well or not.
+// It gives back the exit code of the work.
+func RunWithPostgres(work func() int) (code int, err error) {
 	folder, err := os.MkdirTemp("", "halation-db-test-")
 	if err != nil {
 		return 0, err
@@ -85,7 +86,7 @@ func runWithPostgres(m *testing.M) (code int, err error) {
 	if _, err := admin.Exec(ctx, supabaseRoles); err != nil {
 		return 0, err
 	}
-	return m.Run(), nil
+	return work(), nil
 }
 
 func freePort() (uint32, error) {
@@ -104,12 +105,31 @@ func testURL(database string) string {
 // Empty makes a new database that looks like a new Supabase project, and gives its address.
 func Empty(t *testing.T) string {
 	t.Helper()
-	name := fmt.Sprintf("test_%d", databaseCount.Add(1))
-	MustExec(t, Connect(t, testURL("postgres")), "create database "+name)
-
-	url := testURL(name)
-	MustExec(t, Connect(t, url), supabaseAuth)
+	url, err := NewDatabase(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	return url
+}
+
+// NewDatabase is Empty for a program that is not a test. It only works inside RunWithPostgres.
+func NewDatabase(ctx context.Context) (string, error) {
+	name := fmt.Sprintf("test_%d", databaseCount.Add(1))
+	if err := execOnce(ctx, testURL("postgres"), "create database "+name); err != nil {
+		return "", err
+	}
+	url := testURL(name)
+	return url, execOnce(ctx, url, supabaseAuth)
+}
+
+func execOnce(ctx context.Context, url, sql string) error {
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(ctx)
+	_, err = conn.Exec(ctx, sql)
+	return err
 }
 
 // Connect opens a connection that closes itself when the test ends.

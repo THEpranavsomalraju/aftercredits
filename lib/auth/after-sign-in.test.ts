@@ -47,7 +47,7 @@ describe("where sign-in ends", () => {
   });
 
   it("is the page they were going to for a person with a username", async () => {
-    await saveProfile(TESS, { username: "tess", displayName: "Tess", about: "" });
+    await saveProfile(TESS, { username: "tess", displayName: "Tess", about: "", link: "", pronouns: "", showCounts: true });
     expect(await afterSignInPath(TESS, "/import")).toBe("/import");
     expect(await afterSignInPath(TESS, null)).toBe("/");
     expect(await afterSignInPath(TESS, "/welcome")).toBe("/");

@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RANDOM_USERNAME_MAX_TRIES } from "@/lib/config";
 import { addAccount, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { LINK_REASONS } from "@/lib/profile/link";
 import * as random from "@/lib/profile/random-username";
 import { USERNAME_REASONS, usernameSchema } from "@/lib/profile/username";
 import { GET, PUT } from "./route";
@@ -35,8 +36,9 @@ vi.mock("@/lib/supabase/server", () => ({
 const TESS = "11111111-1111-4111-8111-111111111111";
 const MARA = "22222222-2222-4222-8222-222222222222";
 
-const tess = { username: "tess", displayName: "Tess Lindqvist", about: "Slow films, long takes." };
-const mara = { username: "mara", displayName: "Mara Okafor", about: "" };
+const noExtras = { link: "", pronouns: "", showCounts: true };
+const tess = { username: "tess", displayName: "Tess Lindqvist", about: "Slow films, long takes.", ...noExtras };
+const mara = { username: "mara", displayName: "Mara Okafor", about: "", ...noExtras };
 
 const send = (body: unknown) =>
   PUT(new Request("http://localhost/api/v1/me/profile", { method: "PUT", body: JSON.stringify(body) }));
@@ -103,6 +105,14 @@ describe("GET", () => {
   });
 });
 
+describe("a link that got into the table some other way", () => {
+  it("is never given back when people should not press it", async () => {
+    await send(tess);
+    await test.database.$client.query("update profiles set link = 'javascript:alert(1)'");
+    expect(await (await GET()).json()).toEqual({ keptIn: "account", profile: tess });
+  });
+});
+
 describe("PUT", () => {
   it("saves what was typed, tidied, even when there is no row yet", async () => {
     const response = await send({ username: " Tess ", displayName: " Tess  Lindqvist ", about: tess.about });
@@ -121,9 +131,50 @@ describe("PUT", () => {
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ error });
     }
-    expect((await send("not a profile")).status).toBe(400);
-    expect((await PUT(new Request("http://localhost", { method: "PUT", body: "{not json" }))).status).toBe(400);
     expect(await rows()).toEqual([]);
+  });
+
+  it("refuses a body of the wrong shape with a plain line", async () => {
+    const notJson = PUT(new Request("http://localhost", { method: "PUT", body: "{not json" }));
+    for (const response of [await notJson, await send(null), await send("tess"), await send({ ...tess, username: 7 }), await send({})]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "Check what you sent." });
+    }
+  });
+
+  it("saves the link, the pronouns and the choice to hide the counts, and gives them back later", async () => {
+    const response = await send({ ...tess, link: " tess.example/writing ", pronouns: " she  /  her ", showCounts: false });
+    const profile = { ...tess, link: "https://tess.example/writing", pronouns: "she / her", showCounts: false };
+    expect(await response.json()).toEqual({ keptIn: "account", profile });
+    expect(await (await GET()).json()).toEqual({ keptIn: "account", profile });
+  });
+
+  it("checks the link with the same rules as the form", async () => {
+    for (const [link, error] of [
+      ["http://tess.example", LINK_REASONS.notHttps],
+      ["javascript:alert(1)", LINK_REASONS.notHttps],
+      ["https://tess:secret@tess.example", LINK_REASONS.signIn],
+    ]) {
+      const response = await send({ ...tess, link });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error });
+    }
+    expect(await rows()).toEqual([]);
+  });
+
+  it("answers with the row as the database saved it, not with what was sent", async () => {
+    // Stands in for anything that makes the two differ.
+    await test.database.$client.exec(`
+      create function change_about() returns trigger language plpgsql as $$ begin new.about := 'As saved.'; return new; end $$;
+      create trigger change_about before insert or update on profiles for each row execute function change_about();
+    `);
+    try {
+      expect(await (await send(tess)).json()).toMatchObject({ profile: { ...tess, about: "As saved." } });
+      await test.database.$client.query("delete from profiles");
+      expect(await (await skip()).json()).toMatchObject({ profile: { about: "As saved." } });
+    } finally {
+      await test.database.$client.exec("drop trigger change_about on profiles; drop function change_about;");
+    }
   });
 
   it("refuses a username someone else has, whatever its capitals, and changes nothing", async () => {
@@ -135,11 +186,6 @@ describe("PUT", () => {
       expect(await response.json()).toEqual({ error: USERNAME_REASONS.taken });
     }
     expect(await (await GET()).json()).toMatchObject({ profile: tess });
-  });
-
-  it("sees a name with capitals that was put in the database some other way", async () => {
-    await test.database.$client.query("insert into profiles (id, username) values ($1, 'Mara')", [MARA]);
-    expect((await send({ ...tess, username: "mara" })).status).toBe(409);
   });
 
   it("lets one person have a name that two send at the same moment, and tells the other it is taken", async () => {
@@ -174,7 +220,7 @@ describe("skip", () => {
   it("gives a random username that passes the rules, and a name to go with it", async () => {
     const { profile } = await (await skip()).json();
     expect(usernameSchema.parse(profile.username)).toBe(profile.username);
-    expect(profile).toEqual({ username: profile.username, displayName: random.displayNameFrom(profile.username), about: "" });
+    expect(profile).toEqual({ username: profile.username, displayName: random.displayNameFrom(profile.username), about: "", ...noExtras });
     expect(await (await GET()).json()).toEqual({ keptIn: "account", profile });
   });
 

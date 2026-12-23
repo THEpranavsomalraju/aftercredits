@@ -1,25 +1,9 @@
 // Written by "npm run db:types" from the SQL in db/migrations. Do not edit it by hand: run that again after a migration.
 import { authUsers as users } from "drizzle-orm/supabase"
-import { pgTable, uniqueIndex, foreignKey, uuid, text, timestamp, index, check, unique, integer, date, jsonb, boolean, numeric, primaryKey } from "drizzle-orm/pg-core"
+import { pgTable, index, foreignKey, check, text, uuid, timestamp, unique, integer, date, jsonb, boolean, numeric, uniqueIndex, primaryKey } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
-
-export const profiles = pgTable("profiles", {
-	id: uuid().primaryKey().notNull(),
-	username: text(),
-	displayName: text("display_name"),
-	about: text(),
-	avatarUrl: text("avatar_url"),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	uniqueIndex("profiles_username_key").using("btree", sql`lower(username)`),
-	foreignKey({
-			columns: [table.id],
-			foreignColumns: [users.id],
-			name: "profiles_id_fkey"
-		}).onDelete("cascade"),
-]);
 
 export const invites = pgTable("invites", {
 	code: text().primaryKey().notNull(),
@@ -159,6 +143,26 @@ export const imports = pgTable("imports", {
 			name: "imports_user_id_fkey"
 		}).onDelete("cascade"),
 	check("imports_status_known", sql`status = ANY (ARRAY['waiting'::text, 'running'::text, 'done'::text, 'failed'::text])`),
+]);
+
+export const profiles = pgTable("profiles", {
+	id: uuid().primaryKey().notNull(),
+	username: text(),
+	displayName: text("display_name"),
+	about: text(),
+	avatarUrl: text("avatar_url"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	pronouns: text(),
+	link: text(),
+	showCounts: boolean("show_counts").default(true).notNull(),
+}, (table) => [
+	uniqueIndex("profiles_username_key").using("btree", sql`lower(username)`),
+	foreignKey({
+			columns: [table.id],
+			foreignColumns: [users.id],
+			name: "profiles_id_fkey"
+		}).onDelete("cascade"),
+	check("profiles_username_allowed", sql`username ~ '^[a-z0-9_]{3,20}$'::text`),
 ]);
 
 export const filmGenres = pgTable("film_genres", {

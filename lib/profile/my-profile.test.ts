@@ -4,7 +4,9 @@ import { createMyProfile } from "./my-profile";
 import { PROFILE_KEY } from "./store";
 import { USERNAME_REASONS } from "./username";
 
-const mara = { username: "mara", displayName: "Mara Okafor", about: "Slow films, long takes." };
+const noExtras = { link: "", pronouns: "", showCounts: true };
+const mara = { username: "mara", displayName: "Mara Okafor", about: "Slow films, long takes.", ...noExtras };
+const tess = { username: "tess", displayName: "Tess Lindqvist", about: "", ...noExtras };
 
 /** Stands in for the browser's storage, holding what was kept before the page opened. */
 function browser(kept: Record<string, string> = {}) {
@@ -88,35 +90,37 @@ describe("a profile kept in the account", () => {
   it("is made by the server when a person skips", async () => {
     answers({ keptIn: "account", profile: null });
     const { profile } = await open();
-    const given = { username: "grainy_projector", displayName: "Grainy Projector", about: "" };
+    const given = { username: "grainy_projector", displayName: "Grainy Projector", about: "", ...noExtras };
     answers({ keptIn: "account", profile: given });
     expect(await profile.skip()).toEqual({ ok: true, details: given });
     expect(server).toHaveBeenLastCalledWith("/api/v1/me/profile/skip", { method: "POST" });
     expect(profile.read()).toMatchObject({ details: given });
   });
 
-  it("offers the profile this browser kept, and drops it once the account has one", async () => {
+  it("never touches a profile this browser kept, because it may be someone else's", async () => {
     const items = browser({ [PROFILE_KEY]: JSON.stringify(mara) });
+    // Tess signs in on the browser where Mara set up her profile before there was a database.
     answers({ keptIn: "account", profile: null });
-    const { profile } = await open();
-    expect(profile.read()).toMatchObject({ details: null });
-    expect(profile.readBrowserCopy()).toEqual(mara);
+    const { profile, stop } = await open();
+    expect(profile.read()).toEqual({ status: "ready", keptIn: "account", details: null });
 
-    answers({ keptIn: "account", profile: mara });
-    await profile.save(mara);
-    expect(profile.readBrowserCopy()).toBeNull();
-    expect(items.get(PROFILE_KEY)).toBe("null");
+    answers({ keptIn: "account", profile: tess });
+    await profile.skip();
+    answers({ keptIn: "account", profile: tess });
+    await profile.save(tess);
+    expect(profile.read()).toMatchObject({ details: tess });
+    stop();
+
+    // And later on the same open page Tess has a profile, and it is hers.
+    answers({ keptIn: "account", profile: tess });
+    expect((await open()).profile.read()).toMatchObject({ details: tess });
+    expect(JSON.parse(items.get(PROFILE_KEY) ?? "")).toEqual(mara);
   });
 
-  it("drops the copy in this browser when the account already has a profile, so nobody else is offered it", async () => {
-    browser({ [PROFILE_KEY]: JSON.stringify(mara) });
-    answers({ keptIn: "account", profile: mara });
-    const first = await open();
-    first.stop();
-
-    answers({ keptIn: "account", profile: null });
+  it("drops a link from the server that people should not press, and keeps the rest", async () => {
+    answers({ keptIn: "account", profile: { ...mara, link: "javascript:alert(1)" } });
     const { profile } = await open();
-    expect(profile.readBrowserCopy()).toBeNull();
+    expect(profile.read()).toMatchObject({ details: { ...mara, link: "" } });
   });
 
   it("is forgotten when the last screen closes, so the next person to sign in never sees it", async () => {

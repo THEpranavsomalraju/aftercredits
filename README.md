@@ -38,16 +38,17 @@ To look a key up yourself: Supabase dashboard, pick the project, then Project Se
 | `npm run test:e2e` | Open a real browser and click through the app. The first time, run `npx playwright install chromium` |
 | `npm run db:migrate` | Bring the database up to date. See [Change the database](#change-the-database) |
 | `npm run db:types` | Refresh the TypeScript types of the tables, after a migration |
-| `npm run db:test` | Test the database rules, and the programs that change it, on a temporary Postgres |
+| `npm run db:test` | Test the database rules, the programs that change it, and the driver the app uses, on a temporary Postgres |
+| `npm run test:account` | Click through signing in and choosing a name, on a temporary Postgres and a made-up sign-in. It builds the app first |
 | `npm run seed` | Fill a development database with the demo's made-up films, people and reviews. See [Fill the database](#fill-the-database) |
 
 ## Change the database
 
-You only need this when your ticket adds or changes a table. The tables are written in SQL, in numbered files in `db/migrations/`. A small [Go](https://go.dev/dl/) program runs the ones a database does not have yet. Go is needed for `db:migrate`, `db:test` and `seed`, and nothing else.
+You only need this when your ticket adds or changes a table. The tables are written in SQL, in numbered files in `db/migrations/`. A small [Go](https://go.dev/dl/) program runs the ones a database does not have yet. Go is needed for `db:migrate`, `db:test`, `test:account` and `seed`, and nothing else.
 
 To add a migration:
 
-1. Make a new file in `db/migrations/` with the next number and a short name, such as `00002_add_forums.sql`. Never edit or renumber a file that is already on `main`: databases that ran it will not run it again.
+1. Make a new file in `db/migrations/` with the next number and a short name, such as `00003_add_forums.sql`. Never edit or renumber a file that is already on `main`: databases that ran it will not run it again.
 2. Write the change under `-- +goose Up`, and how to undo it under `-- +goose Down`. Look at `00001_first_tables.sql` for the shape. A new table needs its `enable row level security` line, or anyone with the public key could read it.
 3. Run `npm run db:test`. It starts its own Postgres, runs every migration, and removes it all again. It does not need Docker or a Supabase login. The first run downloads Postgres and takes a little longer.
 4. Run `npm run db:types` and commit what it changes. It writes `lib/db/schema.ts`, the types the app's queries use, by reading the tables back from a temporary database. It needs no Go and no keys. Never edit that file by hand: `npm run check` fails when it and the migrations differ.

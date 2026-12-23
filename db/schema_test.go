@@ -163,15 +163,63 @@ func TestOnlyOnePerPersonPerFilm(t *testing.T) {
 	}
 }
 
-func TestUsernamesIgnoreCapitals(t *testing.T) {
+func TestUsernamesAreUnique(t *testing.T) {
 	conn := migratedDatabase(t)
 	// Two people who have not chosen a username yet do not clash.
 	mara, theo := addPerson(t, conn), addPerson(t, conn)
 
 	const choose = `update profiles set username = $2 where id = $1`
 	testdb.MustExec(t, conn, choose, mara, "mara_k")
-	if by := refusedBy(t, conn, choose, theo, "Mara_K"); by != "profiles_username_key" {
+	if by := refusedBy(t, conn, choose, theo, "mara_k"); by != "profiles_username_key" {
 		t.Errorf("a taken username should be refused by profiles_username_key, got %q", by)
+	}
+	// Capitals are refused before they can clash, so the same name cannot come in twice that way either.
+	if by := refusedBy(t, conn, choose, theo, "Mara_K"); by != "profiles_username_allowed" {
+		t.Errorf("a username with capitals should be refused by profiles_username_allowed, got %q", by)
+	}
+}
+
+// The rules are in lib/profile/username.ts, which checks what people type. This is the database's own copy.
+func TestUsernamesFollowTheRules(t *testing.T) {
+	conn := migratedDatabase(t)
+	person := addPerson(t, conn)
+	least, err := strconv.Atoi(configNumber(t, "USERNAME_MIN_CHARS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	most, err := strconv.Atoi(configNumber(t, "USERNAME_MAX_CHARS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const choose = `update profiles set username = $2 where id = $1`
+	const constraint = "profiles_username_allowed"
+
+	allowed := []string{strings.Repeat("a", least), strings.Repeat("a", most), strings.Repeat("_", least), "mara_k_2046", "007"}
+	for _, username := range allowed {
+		if by := refusedBy(t, conn, choose, person, username); by != "" {
+			t.Errorf("%q was refused by %s. %s", username, by, numbersDiffer)
+		}
+	}
+
+	refused := []string{
+		"", strings.Repeat("a", least-1), strings.Repeat("a", most+1), strings.Repeat("a", 300),
+		"Mara", "mara k", "mara-k", " mara", "mara\n", "ma\nra", "márá", "<b>mara", "mara\u200b",
+	}
+	for _, username := range refused {
+		if by := refusedBy(t, conn, choose, person, username); by != constraint {
+			t.Errorf("%q should be refused by %s, got %q. %s", username, constraint, by, numbersDiffer)
+		}
+	}
+
+	// Nobody has a username until they choose one.
+	testdb.MustExec(t, conn, choose, person, nil)
+}
+
+func TestCountsShowUntilHidden(t *testing.T) {
+	conn := migratedDatabase(t)
+	person := addPerson(t, conn)
+	if !testdb.One[bool](t, conn, `select show_counts from profiles where id = $1`, person) {
+		t.Error("the counts should show until the person hides them")
 	}
 }
 

@@ -460,7 +460,11 @@ export const PROFILE_RECENT_LOGS = 4;
 export const RANDOM_USERNAME_NUMBER_MIN = 10;
 export const RANDOM_USERNAME_NUMBER_MAX = 99;
 
-/** How many random usernames the server tries for one person before it gives up and says so. */
+/**
+ * How many random usernames the server tries for one person before it gives up and says so.
+ * There are 1,554 plain pairs of words, and 139,860 names with a number. When most of them are taken,
+ * add words in lib/profile/random-username.ts.
+ */
 export const RANDOM_USERNAME_MAX_TRIES = 10;
 
 /**
@@ -473,6 +477,12 @@ export const DATABASE_IDLE_SECONDS = 20;
 /** How many seconds to wait for a connection, and for an answer, before telling the person it failed. */
 export const DATABASE_CONNECT_SECONDS = 5;
 export const DATABASE_QUERY_SECONDS = 8;
+
+/**
+ * How many seconds to wait after a failed connection before trying again. Short and always the same, so the site
+ * works again soon after the database does. The driver's own wait grows to 20 seconds.
+ */
+export const DATABASE_RECONNECT_SECONDS = 0.5;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";
