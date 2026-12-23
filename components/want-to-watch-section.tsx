@@ -76,7 +76,7 @@ export function WantToWatchSection() {
                   type="button"
                   aria-pressed={choice.id === order}
                   onClick={() => setOrder(choice.id)}
-                  className={`min-h-11 cursor-pointer rounded-xs sm:min-h-9 ${
+                  className={`min-h-11 min-w-11 cursor-pointer rounded-xs sm:min-h-9 sm:min-w-0 ${
                     choice.id === order ? "font-semibold" : "text-soft hover:underline"
                   }`}
                 >

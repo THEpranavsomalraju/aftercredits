@@ -255,7 +255,7 @@ export function ImportScreen() {
             <label
               className={
                 loaded
-                  ? `${quietLink} has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent`
+                  ? `${quietLink} tap-room has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent`
                   : `${buttonClass("white")} has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent ${reading ? "pointer-events-none opacity-40" : ""}`
               }
             >
@@ -270,7 +270,7 @@ export function ImportScreen() {
               />
             </label>
             {!loaded && !reading && (
-              <a href={EXPORT_PAGE} target="_blank" rel="noopener noreferrer" className={quietLink}>
+              <a href={EXPORT_PAGE} target="_blank" rel="noopener noreferrer" className={`${quietLink} inline-flex min-h-11 items-center`}>
                 Open Letterboxd&rsquo;s export page<span className="sr-only"> (opens in a new tab)</span>
               </a>
             )}

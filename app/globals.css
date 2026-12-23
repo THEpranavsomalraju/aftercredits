@@ -79,6 +79,30 @@ html {
   border-radius: 4px;
 }
 
+/* The "Skip to content" link moves the keyboard here. The whole page needs no ring around it. */
+#content:focus-visible {
+  outline: none;
+}
+
+/*
+ * Room to tap. A short link that stands on its own line gets a touch area 44px
+ * tall, and at least as wide, without moving anything around it. Not for a link
+ * inside a sentence, or one with another link or button right above or below it.
+ */
+.tap-room {
+  position: relative;
+}
+
+.tap-room::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 2.75rem);
+  height: 2.75rem;
+  translate: -50% -50%;
+}
+
 /*
  * The page color follows a film. Registering --accent as a color lets the
  * browser fade from one film's color to the next instead of snapping.

@@ -42,7 +42,7 @@ export default function JoinPage() {
       </p>
 
       <p className="text-sm text-soft">
-        <Link href="/try" className="underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink">
+        <Link href="/try" className="tap-room underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink">
           See your film history first
         </Link>
       </p>

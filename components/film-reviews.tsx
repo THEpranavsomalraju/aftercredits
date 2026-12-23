@@ -58,7 +58,7 @@ function Choice({ label, count, pressed, onPress }: ChoiceProps) {
       type="button"
       aria-pressed={pressed}
       onClick={onPress}
-      className={`min-h-11 cursor-pointer text-sm underline-offset-4 transition-colors duration-150 ease-out hover:text-ink motion-reduce:transition-none ${
+      className={`min-h-11 min-w-11 cursor-pointer text-sm underline-offset-4 transition-colors duration-150 ease-out hover:text-ink motion-reduce:transition-none ${
         pressed ? "text-ink underline decoration-ink" : "text-soft"
       }`}
     >

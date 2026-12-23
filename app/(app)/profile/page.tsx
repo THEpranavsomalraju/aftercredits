@@ -62,7 +62,7 @@ export default function ProfilePage() {
           Sign out
         </Button>
       </form>
-      <p className="mt-4 text-sm text-soft"><Link href="/promises" className="underline decoration-line underline-offset-4 hover:text-ink">What you can count on</Link></p>
+      <p className="mt-4 text-sm text-soft"><Link href="/promises" className="tap-room underline decoration-line underline-offset-4 hover:text-ink">What you can count on</Link></p>
     </main>
   );
 }
@@ -139,7 +139,7 @@ function LogRow({ log, film }: LogEntry) {
       </div>
       <div>
         <h4 className="leading-snug font-semibold">
-          <Link href={`/films/${film.id}` as Route} className="hover:underline">
+          <Link href={`/films/${film.id}` as Route} className="tap-room hover:underline">
             {film.title}
           </Link>
         </h4>

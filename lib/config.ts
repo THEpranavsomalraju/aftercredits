@@ -230,8 +230,12 @@ export const TMDB_TIMEOUT_MS = 10_000;
 /** The page color an accent has to be readable on. Keep it the same as --bg in app/globals.css. */
 export const ACCENT_PAGE_COLOR = "#191919";
 
-/** An accent is brightened until it has this much contrast against the page. */
-export const ACCENT_MIN_CONTRAST = 4.5;
+/**
+ * An accent is brightened until it has this much contrast against the page.
+ * Text needs 4.5. A page washed in the film's color is a little lighter than ACCENT_PAGE_COLOR,
+ * and 4.8 here keeps the accent at 4.5 or more against that too.
+ */
+export const ACCENT_MIN_CONTRAST = 4.8;
 
 /**
  * A color this close to gray or closer (0 is gray, black, or white, 1 is a pure color)

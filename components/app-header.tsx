@@ -8,7 +8,7 @@ export function AppHeader() {
   return (
     <header className="relative z-10">
       <div className="mx-auto flex h-[68px] w-full max-w-[1120px] items-center gap-6 px-4">
-        <Link href="/" className="mr-auto text-[21px] font-bold tracking-tight">
+        <Link href="/" className="mr-auto flex min-h-11 items-center text-[21px] font-bold tracking-tight">
           {APP_NAME}
         </Link>
         <NavLinks />

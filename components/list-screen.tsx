@@ -78,7 +78,7 @@ function ListFound({ list, loggedFilmIds, onDelete }: ListFoundProps) {
   return (
     <main className={pageClass}>
       <p className="text-sm">
-        <Link href="/profile" className={quietLink}>
+        <Link href="/profile" className={`${quietLink} tap-room`}>
           Your profile
         </Link>
       </p>
