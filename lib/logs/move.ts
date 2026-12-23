@@ -1,53 +1,80 @@
 import { filmKeyOf, type MyLog } from "./mine";
+import { uuidFromName } from "./uuid";
 import { idSchema } from "./wire";
 
-// Moving the logs a browser kept into the person's account. A plain function of what it is given: nothing here
-// reads the browser, the account or the clock, and new ids are passed in.
+// Moving the logs a browser kept into the person's account. Plain functions of what they are given: nothing here
+// reads the browser, the account or the clock, and nothing here is random.
 
 export type LogsToMove = {
-  /** The logs to add to the account, as the account takes them. In the browser's order. */
-  toMove: MyLog[];
-  /** The browser's logs the account already holds. Only these may ever be deleted from the browser. */
+  /** The logs to add to the account: each as the browser holds it, and as the account takes it. In the browser's order. */
+  toMove: { from: MyLog; as: MyLog }[];
+  /** The browser's logs the account already holds. ONLY THESE MAY EVER BE DELETED FROM THE BROWSER. */
   alreadyThere: MyLog[];
-  /** The browser's logs that cannot be added. They stay in the browser. */
-  cannotMove: MyLog[];
+  /** The browser's logs of a film and day the account has a different log for. Not added, not deleted. */
+  differ: MyLog[];
+  /** The browser's logs with no TMDB id. The account knows a film only by that, so they can never be added. */
+  noFilm: MyLog[];
 };
 
 const isUuid = (id: string) => idSchema.safeParse(id).success;
 
-/** The parts of a log a person wrote or chose, which must not be lost with the browser's copy. */
-const SAID = ["rating", "howWatched", "cut", "versionNote", "where", "watchedWith"] as const;
+/** The namespace for ids made here. It only has to stay the same for ever. */
+const MOVED_IDS = "5f0b6c1e-7a52-4a3e-9d0c-2b1f6e8a4c37";
 
-/** True when the account's log says everything the browser's does, so nothing is lost if the browser's goes. */
-function saysAll(account: MyLog, browser: MyLog): boolean {
+/**
+ * The id a browser's log has in one person's account. A uuid stays what it is. An id of another kind (the films
+ * an old import kept are "kept-27205") cannot be taken, so it gets a uuid worked out from the person and the old
+ * id. That is always the same one, so sending the log again, on any day, saves it once.
+ *
+ * The person is part of the name because an id belongs to one account. "kept-27205" is in every browser that
+ * imported that film the old way, and two people's logs must not end up asking for one id.
+ */
+export function accountIdOf(id: string, person: string): string {
+  return isUuid(id) ? id.toLowerCase() : uuidFromName(`${person}:log:${id}`, MOVED_IDS);
+}
+
+/** The same for an import's id, so the logs of one old import still share one import afterwards. */
+function accountImportIdOf(importId: string, person: string): string {
+  return isUuid(importId) ? importId.toLowerCase() : uuidFromName(`${person}:import:${importId}`, MOVED_IDS);
+}
+
+/** The parts of a log a person wrote or chose. When the browser's log has one, the account's must have the same. */
+const SAID = ["rating", "howWatched", "cut", "versionNote", "where", "watchedWith"] as const;
+/** The yes-or-no parts. Left out means no, and the two logs must agree on each. */
+const CHOICES = ["didNotFinish", "rewatch", "onlyMe", "unpublished", "spoilers"] as const;
+
+/**
+ * True when the account's log is the browser's log over again: it says everything the browser's says, the same
+ * way, and was made at the same moment. Only then is nothing lost when the browser's copy is deleted.
+ */
+function isTheSameLog(account: MyLog, browser: MyLog): boolean {
+  if (Date.parse(account.loggedAt) !== Date.parse(browser.loggedAt)) return false;
   if (browser.text !== "" && browser.text !== account.text) return false;
   if (SAID.some((part) => browser[part] !== undefined && browser[part] !== account[part])) return false;
+  if (CHOICES.some((choice) => Boolean(browser[choice]) !== Boolean(account[choice]))) return false;
   return (browser.tags ?? []).every((tag) => account.tags?.includes(tag));
 }
 
 /**
- * Sorts the logs a browser kept by what moving them into the account means.
+ * Sorts the logs a browser kept by what moving them into `person`'s account means.
  *
- * MOVING TWICE ADDS NOTHING. A log keeps its own id, and the account saves one id once. A log is also in the
- * account already by the import's own rule (addLogs in lib/logs/mine.ts): the same film has a log there on the
- * same day, or the browser's log has no day and the film has any log there.
+ * MOVING TWICE ADDS NOTHING. Every log has one id in the account (accountIdOf), and the account saves an id once.
  *
- * - A log the account holds under the same id is already there.
- * - A log the account holds by the rule is already there when the account's log says everything this one does.
- *   When this one says more (words, a rating, a detail the account's lacks), it is not added, because the film
- *   would then be logged twice for one day, and it is not "already there" either, because deleting it would lose
- *   what it says. It cannot be moved, and stays in the browser.
- * - A log with no TMDB id cannot be moved: the account knows a film only by that.
- * - Every other log is moved as it is: the same id, the moment it was first logged, its import and its privacy.
- *   An id that is not a uuid (the films an old import kept are "kept-27205") gets a new one, because the account
- *   takes no other kind. The same goes for an import's id, and logs of one import still share one afterwards.
- *
- * Only the account's other logs count for the rule. A log that came from this browser is matched by its id alone,
- * so two logs the browser holds of one film on one day are both moved.
+ * - A log whose id the account holds is already there. A log this browser sent is only ever found that way.
+ * - Otherwise the import's own rule (addLogs in lib/logs/mine.ts) says whether the film is logged already: the
+ *   account has another log of the film on the same day, or the browser's log has no day and the film has any.
+ *   The log is then not added, so the film is not logged twice for one day.
+ *   It is "already there" only when one of those logs is the same log over again (isTheSameLog), and each of the
+ *   account's logs stands for one of the browser's at most. Any other is in `differ`: it stays in the browser,
+ *   because deleting it would lose what it says.
+ * - A log with no TMDB id cannot be moved.
+ * - Every other log is moved as it is: the moment it was first logged, its import, its privacy.
  */
-export function logsToMove(inAccount: MyLog[], fromBrowser: MyLog[], newId: () => string): LogsToMove {
+export function logsToMove(inAccount: MyLog[], fromBrowser: MyLog[], person: string): LogsToMove {
   const held = new Set(inAccount.map((log) => log.id.toLowerCase()));
-  const fromHere = new Set(fromBrowser.map((log) => log.id.toLowerCase()));
+  const idOf = new Map(fromBrowser.map((log) => [log, accountIdOf(log.id, person)]));
+  const fromHere = new Set(idOf.values());
+  // The account's logs that did not come from this browser, by film.
   const others = new Map<string, MyLog[]>();
   for (const log of inAccount) {
     if (fromHere.has(log.id.toLowerCase())) continue;
@@ -57,33 +84,40 @@ export function logsToMove(inAccount: MyLog[], fromBrowser: MyLog[], newId: () =
     else others.set(key, [log]);
   }
 
-  const result: LogsToMove = { toMove: [], alreadyThere: [], cannotMove: [] };
-  const imports = new Map<string, string>();
+  const result: LogsToMove = { toMove: [], alreadyThere: [], differ: [], noFilm: [] };
+  /** The ids in the account that already stand for one of the browser's logs. */
+  const taken = new Set<string>();
 
   for (const log of fromBrowser) {
     if (log.film.tmdbId === undefined) {
-      result.cannotMove.push(log);
+      result.noFilm.push(log);
       continue;
     }
-    if (held.has(log.id.toLowerCase())) {
+    const id = idOf.get(log)!;
+    // Two of the browser's logs under one id (the same uuid in capitals and not) are not one log. Only the first has the id.
+    if (taken.has(id)) {
+      result.differ.push(log);
+      continue;
+    }
+    if (held.has(id)) {
+      taken.add(id);
       result.alreadyThere.push(log);
       continue;
     }
     const ofFilm = others.get(filmKeyOf(log.film)) ?? [];
-    const same = log.watchedOn === undefined ? ofFilm : ofFilm.filter((one) => one.watchedOn === log.watchedOn);
-    if (same.length > 0) {
-      if (same.some((one) => saysAll(one, log))) result.alreadyThere.push(log);
-      else result.cannotMove.push(log);
+    const sameDay = log.watchedOn === undefined ? ofFilm : ofFilm.filter((one) => one.watchedOn === log.watchedOn);
+    if (sameDay.length > 0) {
+      const twin = sameDay.find((one) => !taken.has(one.id.toLowerCase()) && isTheSameLog(one, log));
+      if (twin) {
+        taken.add(twin.id.toLowerCase());
+        result.alreadyThere.push(log);
+      } else result.differ.push(log);
       continue;
     }
 
-    let importId = log.importId;
-    if (importId !== undefined && !isUuid(importId)) {
-      importId = imports.get(importId) ?? newId();
-      imports.set(log.importId!, importId);
-    }
-    const id = isUuid(log.id) ? log.id.toLowerCase() : newId();
-    result.toMove.push(id === log.id && importId === log.importId ? log : { ...log, id, ...(importId !== undefined && { importId }) });
+    taken.add(id);
+    const importId = log.importId === undefined ? undefined : accountImportIdOf(log.importId, person);
+    result.toMove.push({ from: log, as: id === log.id && importId === log.importId ? log : { ...log, id, ...(importId !== undefined && { importId }) } });
   }
   return result;
 }
