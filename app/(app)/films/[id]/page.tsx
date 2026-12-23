@@ -12,6 +12,7 @@ import { Lean } from "@/components/lean";
 import { LogFilmButton } from "@/components/log-film";
 import { MyLogsOnFilm } from "@/components/my-logs-on-film";
 import { PageTint } from "@/components/page-tint";
+import { FavouriteButton } from "@/components/favourite-button";
 import { PairedWithLine, PairThisFilmButton } from "@/components/pair-this-film";
 import { Poster } from "@/components/poster";
 import { WantToWatchButton } from "@/components/want-to-watch-button";
@@ -95,6 +96,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               <AddToListButton film={filmToSave(film)} />
               <PairThisFilmButton film={filmToSave(film)} />
             </div>
+            <FavouriteButton film={filmToSave(film)} />
             {/* The person's own rating and logs of this film. Logging it again from here is a rewatch. */}
             <MyLogsOnFilm film={filmRef} standIn={logsOfFilm(await getStandInLogs(), filmRef)} />
             <PairedWithLine film={filmToSave(film)} />

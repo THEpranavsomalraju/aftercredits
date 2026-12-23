@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createProfileStore, PROFILE_KEY, saveProfileDetails } from "./store";
-import * as username from "./username";
+import { createProfileStore, PROFILE_KEY } from "./store";
 
-const mara = { username: "mara", displayName: "Mara Okafor", about: "Slow films, long takes." };
+const typed = { username: "mara", displayName: "Mara Okafor", about: "Slow films, long takes." };
+// What is kept: the three extras are filled in when nothing was said about them.
+const mara = { ...typed, link: "", pronouns: "", showCounts: true };
 
 /** Stands in for the browser's storage, holding what was kept before the page opened. */
 function browser(kept: Record<string, string> = {}) {
@@ -17,7 +18,6 @@ function browser(kept: Record<string, string> = {}) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 describe("the profile store", () => {
@@ -52,39 +52,7 @@ describe("the profile store", () => {
   });
 });
 
-describe("keeping a profile", () => {
-  it("keeps what was typed, tidied", async () => {
-    browser();
-    const store = createProfileStore();
-    const result = await saveProfileDetails({ username: " Mara ", displayName: " Mara  Okafor ", about: "" }, store);
-    expect(result).toEqual({ ok: true, details: { username: "mara", displayName: "Mara Okafor", about: "" } });
-    expect(store.read()).toEqual({ username: "mara", displayName: "Mara Okafor", about: "" });
+  it("reads a profile kept before the extras existed, with no link, no pronouns and the counts showing", () => {
+    browser({ [PROFILE_KEY]: JSON.stringify(typed) });
+    expect(createProfileStore().read()).toEqual(mara);
   });
-
-  it("keeps nothing, and gives the reason, when a rule is broken", async () => {
-    browser();
-    const store = createProfileStore();
-    expect(await saveProfileDetails({ ...mara, username: "admin" }, store)).toEqual({ ok: false, reason: username.USERNAME_REASONS.reserved });
-    expect(await saveProfileDetails({ ...mara, displayName: " " }, store)).toEqual({ ok: false, reason: "Add a name." });
-    expect(await saveProfileDetails("mara", store)).toMatchObject({ ok: false });
-    expect(store.read()).toBeNull();
-  });
-
-  it("keeps nothing when someone else has the username", async () => {
-    browser();
-    vi.spyOn(username, "isUsernameTaken").mockResolvedValue(true);
-    const store = createProfileStore();
-    expect(await saveProfileDetails(mara, store)).toEqual({ ok: false, reason: username.USERNAME_REASONS.taken });
-    expect(store.read()).toBeNull();
-  });
-
-  it("never tells a person their own username is taken", async () => {
-    browser({ [PROFILE_KEY]: JSON.stringify(mara) });
-    const taken = vi.spyOn(username, "isUsernameTaken").mockResolvedValue(true);
-    const store = createProfileStore();
-    const result = await saveProfileDetails({ ...mara, about: "New line." }, store);
-    expect(result.ok).toBe(true);
-    expect(taken).not.toHaveBeenCalled();
-    expect(store.read()?.about).toBe("New line.");
-  });
-});

@@ -15,7 +15,7 @@ New to this? Read this page once. It takes five minutes.
    ```
    npm run check
    ```
-   Changed something in `db/`? Run `npm run db:test` too.
+   Changed something in `db/` or `lib/db/`? Run `npm run db:test` too. Changed signing in or profiles? Run `npm run test:account` too.
 5. **Open a pull request.** Write `Closes #16` in the description so the issue closes when it merges. Add a screenshot for anything visual.
 6. **Get one review.** Ask in the group chat. Fix what the reviewer asks for, or explain why not.
 7. **Merge** with "Squash and merge" once the checks are green and you have an approval.
@@ -34,7 +34,7 @@ New to this? Read this page once. It takes five minutes.
 You do not need to be an expert to review. Check these:
 
 - Does it do what the ticket says?
-- Did you run it on the preview link, on a phone-sized screen?
+- Did you run it on a phone-sized screen? Ask for a preview link when the change is one to see (see "Deploying")
 - Is there anything you do not understand? Ask. If you cannot follow it, the next person will not either.
 
 ## Definition of done
@@ -43,7 +43,14 @@ You do not need to be an expert to review. Check these:
 - Works at 360px wide and on desktop
 - Has loading, empty, and error states where the screen needs them
 - Has tests for logic, and permission checks on the server
-- Reviewed by one teammate and checked on the preview link
+- Reviewed by one teammate, and checked on a preview link when the change is one to see
+
+## Deploying
+
+Vercel does not build on every push. The free plan allows a set number of builds a day, and a build for each push used them up. The `Deploy` workflow on GitHub is the only way the site is deployed.
+
+- **A preview link for your branch:** on GitHub open Actions, pick Deploy, press "Run workflow", choose your branch and "preview". The link is in the run's summary. Or run `gh workflow run deploy.yml --ref <your branch>`.
+- **The live site:** Pranav publishes a GitHub release, and that release goes live. Running the workflow on `main` with "live" does the same without a release.
 
 ## Where things go
 
@@ -52,7 +59,7 @@ You do not need to be an expert to review. Check these:
 | `app/` | Pages and API routes |
 | `components/` | Shared UI |
 | `lib/` | Logic: scores, import, TMDB. `lib/config.ts` holds every product number |
-| `db/` | The database tables as SQL migrations, the small Go program that runs them, the script that turns them into TypeScript types, and later the seed. See [Change the database](README.md#change-the-database) |
+| `db/` | The database tables as SQL migrations, the small Go program that runs them, and the one that adds made-up data (`db/seed/`). See [Change the database](README.md#change-the-database) |
 | `tests/e2e/` | Playwright tests. Unit tests sit next to the code as `name.test.ts` |
 | `research/` | The MovieLens experiment |
 | `design/` | `demo.html`, the visual reference |

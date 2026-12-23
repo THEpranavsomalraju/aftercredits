@@ -6,25 +6,46 @@ import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { ProfileForm } from "@/components/profile-form";
 import { SetUpProfileLine } from "@/components/set-up-profile-line";
-import { useProfileDetails } from "@/lib/profile/use-profile";
+import { shownLink } from "@/lib/profile/link";
+import { useMyProfile } from "@/lib/profile/use-profile";
 
 /**
  * The top of the person's own profile: their mark, name, @username and about line, with
- * "Edit profile". Until a username is chosen it is the plain heading and one quiet line
- * that points at the welcome step. The profile is kept in the browser, so the server and
- * the first moment in the browser draw the plain heading too.
+ * "Edit profile", and their pronouns and a link when they gave them. When it could not be read, or no
+ * username was chosen yet, it is the plain heading and one line on what to do.
  */
 export function ProfileHeader() {
-  const { details, ready, save } = useProfileDetails();
+  const { status, details, save, retry } = useMyProfile();
   const [editing, setEditing] = useState(false);
   // Counts how many times the edit window has been opened. Each opening starts from the profile as it is.
   const [editOpening, setEditOpening] = useState(0);
 
-  if (!ready || !details) {
+  if (status === "loading") {
+    return (
+      <div aria-busy="true" aria-label="Loading your name" className="flex items-start gap-4">
+        <div className="mt-0.5 size-[46px] rounded-full bg-raised" />
+        <div className="grid gap-2.5">
+          <div className="mt-1 h-9 w-48 rounded-button bg-raised" />
+          <div className="h-5 w-28 rounded-button bg-raised" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!details) {
     return (
       <>
         <h1 className="text-4xl leading-tight font-bold tracking-tight">Your profile</h1>
-        <SetUpProfileLine next="/profile" className="mt-2" />
+        {status === "failed" ? (
+          <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="text-soft">We could not load your name and username just now.</p>
+            <Button variant="quiet" onClick={retry}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <SetUpProfileLine next="/profile" className="mt-2" />
+        )}
       </>
     );
   }
@@ -38,8 +59,26 @@ export function ProfileHeader() {
         </span>
         <div className="min-w-0">
           <h1 className="text-4xl leading-tight font-bold tracking-tight wrap-anywhere">{details.displayName}</h1>
-          <p className="text-soft">@{details.username}</p>
+          {/* Everything the person typed is drawn as text. */}
+          <p className="text-soft wrap-anywhere">
+            @{details.username}
+            {details.pronouns && <span> · {details.pronouns}</span>}
+          </p>
           {details.about && <p className="mt-2 max-w-[52ch] wrap-anywhere">{details.about}</p>}
+          {details.link && (
+            <p className="mt-1.5 max-w-[52ch] text-sm">
+              {/* Kept links are always https (lib/profile/link.ts). The page it opens learns nothing about this one. */}
+              <a
+                href={details.link}
+                target="_blank"
+                rel="noopener nofollow"
+                className="rounded-xs text-soft inline-flex min-h-11 items-center pointer-fine:min-h-0 underline decoration-line underline-offset-4 transition-colors duration-150 ease-out wrap-anywhere hover:text-ink"
+              >
+                {shownLink(details.link)}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </p>
+          )}
         </div>
       </div>
       <Button
@@ -55,7 +94,7 @@ export function ProfileHeader() {
       {editOpening > 0 && (
         <Dialog open={editing} onClose={() => setEditing(false)} title="Edit profile">
           <div className="mt-2">
-            <ProfileForm key={editOpening} start={details} action="Save" onSubmit={save} onSaved={() => setEditing(false)}>
+            <ProfileForm key={editOpening} start={details} action="Save" extras onSubmit={save} onSaved={() => setEditing(false)}>
               <Button variant="quiet" onClick={() => setEditing(false)}>
                 Cancel
               </Button>

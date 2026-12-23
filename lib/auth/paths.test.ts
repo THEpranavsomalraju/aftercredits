@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSignInPath, afterWelcomePath, isPublicPath, safeNextPath } from "./paths";
+import { welcomePath, afterWelcomePath, isPublicPath, safeNextPath } from "./paths";
 
 describe("isPublicPath", () => {
   it("lets signed-out visitors reach the join page and the sign-in routes", () => {
@@ -35,36 +35,45 @@ describe("safeNextPath", () => {
   });
 
   it("refuses links to other websites", () => {
-    for (const next of ["https://evil.example", "//evil.example", "/\\evil.example", "evil.example"]) {
+    for (const next of ["https://evil.example", "//evil.example", "/\\evil.example", "evil.example", "//["]) {
       expect(safeNextPath(next)).toBe("/");
+    }
+  });
+
+  it("refuses links that turn into another website once a browser drops the tab or line break", () => {
+    for (const next of ["/\t/evil.example", "/\n/evil.example", "/\r/evil.example", "/\t\\evil.example"]) {
+      expect(new URL(next, "https://ours.example").host).toBe("evil.example");
+      expect(safeNextPath(next)).toBe("/");
+      expect(afterWelcomePath(next)).toBe("/");
     }
   });
 
   it("does not loop back to the sign-in pages", () => {
     expect(safeNextPath("/join")).toBe("/");
+    expect(safeNextPath("/join?next=%2Ffilms")).toBe("/");
     expect(safeNextPath("/auth/callback")).toBe("/");
   });
 });
 
-describe("afterSignInPath", () => {
-  it("ends sign-in on the welcome step", () => {
-    expect(afterSignInPath(null)).toBe("/welcome");
-    expect(afterSignInPath("/")).toBe("/welcome");
+describe("welcomePath", () => {
+  it("is the plain address when there is nowhere else to go", () => {
+    expect(welcomePath(null)).toBe("/welcome");
+    expect(welcomePath("/")).toBe("/welcome");
   });
 
   it("carries the page the person was going to", () => {
-    expect(afterSignInPath("/import")).toBe("/welcome?next=%2Fimport");
-    expect(afterSignInPath("/films?sort=newest")).toBe("/welcome?next=%2Ffilms%3Fsort%3Dnewest");
+    expect(welcomePath("/import")).toBe("/welcome?next=%2Fimport");
+    expect(welcomePath("/films?sort=newest")).toBe("/welcome?next=%2Ffilms%3Fsort%3Dnewest");
   });
 
   it("does not wrap the welcome step in itself", () => {
-    expect(afterSignInPath("/welcome")).toBe("/welcome");
-    expect(afterSignInPath("/welcome?next=%2Fimport")).toBe("/welcome?next=%2Fimport");
+    expect(welcomePath("/welcome")).toBe("/welcome");
+    expect(welcomePath("/welcome?next=%2Fimport")).toBe("/welcome?next=%2Fimport");
   });
 
   it("never carries another website", () => {
-    expect(afterSignInPath("//evil.com")).toBe("/welcome");
-    expect(afterSignInPath("https://evil.com")).toBe("/welcome");
+    expect(welcomePath("//evil.com")).toBe("/welcome");
+    expect(welcomePath("https://evil.com")).toBe("/welcome");
   });
 
   it("keeps the welcome step behind sign-in", () => {

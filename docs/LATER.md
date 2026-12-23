@@ -9,7 +9,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Paid tier with deeper stats and a yearly recap
 - Sign in with Apple. Dropped from sprint 0 to keep sign-in to one provider. It needs a paid Apple Developer account, and so does the iOS app
 - Sign in with Letterboxd, which would also let us import without a file. Only possible if Letterboxd approves our API application (#59)
-- Hide scores until you have watched the film, as an opt-in setting. Needs saved settings (#58)
+- Hide scores until you have watched the film, as an opt-in setting. Needs settings saved in the database
 - Free personal stats with crew breakdowns: most-watched cinematographers, countries, decades. Needs real logs (#21)
 - Give Wikidata a contact address in `WIKIDATA_USER_AGENT`, such as a team mailbox or the site's address. Without one it allows about 10 requests a minute, with one about 200. Wikipedia asks for the same. Matters more now that each film page asks Wikidata and Wikipedia for its awards (#149), and that films are saved one by one as people open them (#9): a film saved while Wikidata refuses us has no aspect ratio or awards until a day later
 - Say which aspect ratio is which when a film has several (IMAX scenes, a flashback), from Wikidata's "applies to part" notes
@@ -55,7 +55,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Put double bills into "Download everything". For now the download holds logs, Want to watch and lists (#145)
 - Change one film of a double bill without removing the bill. For now the line and the order can change, and a different film means a new bill (#145)
 - One film picker shared by the log window and the double bill window. For now each has its own copy of the same search (#145)
-- Decide on the server whether a sign-in is the first, and skip the welcome step for everyone else. For now every sign-in passes through it and the browser decides (#144)
 - Check whether a username is taken as it is typed, with a pause between checks. For now it is asked once, when the form is sent (#144)
 - Start the name field with the name from the person's Google account (#144)
 - Let a person choose the color of their mark (#144)
@@ -87,6 +86,10 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Run the browser tests on a port of their own, so they never pick up another copy of the app already open on port 3000 (#42)
 - Check the signed-in screens with axe when sign-in keys are present. For now a signed-out test browser only sees the join page (#42)
 - Run the accessibility pass over what merged while it was being done: the Everyone score panel (its button is 38px tall on phones), the "set up your profile" line on Home (it sits outside the page's main area), the welcome and profile-editing screens, double bills and the share picture (#42)
+- Before the beta: check the database server's certificate, with the one Supabase gives. For now the connection is encrypted, but the app does not check who is at the other end (#58)
+- Limit how often one person can change their username or skip, together with the other rate limits (#58)
+- Tell an open tab when the profile was changed in another one. For now it shows the old name until the page is opened again (#58)
+- Decide the page to open on the server for a person who left the welcome step unfinished. For now the page they asked for shows for a moment before they are sent there (#58)
 - Genre and runtime for films that came from a file. Without them the taste story leaves out hours watched, the top genre and the runtime line when a log's film has none (#151)
 - Edit or delete one log from "Your log". For now a log can only be added, or removed by undoing its import (#151)
 - Read the other files in a Letterboxd export: likes, comments and profile. Only the log, ratings, reviews, Want to watch and lists are read (#151)
@@ -94,6 +97,19 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Raise `EXPORT_FORMAT_VERSION` when the Log API settles the shape of a log. The download gained fields and an empty watch date without a new version, because older files still read (#151)
 - The following count on the profile is still the demo's when the person has logs of their own (#151)
 - Undo for any earlier import, not only the latest one (#151)
+- The fuller taste read after sign-in: the directors a person rates highest, well-known films they have not seen, and how their ratings have moved over the years. The read before sign-in stops at posters, two splits and two sentences (#175)
+- Posters in the saved picture of a film history. It is still the counts and decades only (#175)
+- Limit how often one visitor can ask for the taste read's lookup. For now each request is capped at `TASTE_READ_LOOKUP_MAX` films, but nothing counts requests (#175)
+- The import screen looks the taste read's films up again, though matching finds the same films a moment later. Reuse the matches, which means carrying TMDB's votes on a matched film (#175)
+- Hold the taste read's reveal until its poster images have loaded. On a slow connection the tiles rise in empty and the pictures follow (#175)
+- The matcher takes the film whose year is exactly right over a far better known film one year off, so "Crash" (2004) becomes an obscure film of that name and not the one released in 2005. Seen while testing the taste read, where the vote count then leaves it out of the splits (#175)
+- TMDB's search finds nothing for some long titles written exactly as an export has them, such as "Jeanne Dielman, 23, quai du Commerce, 1080 Bruxelles". Try a shorter form of the title when the full one finds nothing (#175)
+- A table for favourites, when the browser stores move to the database (#154)
+- Decide whether "Show my counts" off should also hide the film count on each list and under "Want to watch" once other people can see a profile (#154)
+- The link in "Edit profile" is checked when the person leaves the field. Check it against a list of known bad sites on the server when profiles are public (#154)
+- Let a person choose how many recent logs their profile shows, or hide the row (#154)
+- Use the pointer, not the screen width, to decide touch sizes across the site. Favourites, the film page's favourites control and "Show all" on double bills keep 44px unless the pointer is fine. Everything older still drops to 36px from 640px wide (#154)
+- Add the Your taste score to the sign-in sentence on the film history page ("and get a Your taste score on films you have not seen") once the score exists for a new person (#178). Until then the sentence promises only the log (#175)
 - **Before the beta:** a scheduled job that refreshes or removes saved films before they are 6 months old. TMDB's terms do not allow keeping its data longer. A film is refreshed when somebody opens it after 30 days, so one nobody opens gets too old (#9)
 - Show the TMDB logo and notice on every screen with film posters, or on one "About" page that every screen links to. For now they are on the film and crew pages only (#9)
 - Bring the TMDB notice in line with their terms, which now word it "uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB". Ours is the wording in their FAQ (#9)

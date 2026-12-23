@@ -129,17 +129,33 @@ Match `design/demo.html` for layout and motion.
 - After import: show the count, play the taste story, then offer "Find people"
 
 ### See your history first
-- A public screen at `/try`, with no sign-in. A visitor chooses or drops the same files the import screen takes and sees the same history figures
-- Everything is worked out in the browser. Nothing is sent to the server for a signed-out visitor: no matching and no search
-- One main button, "Sign in to keep these films", leads to the join page and on to the import screen
+- A public screen at `/try`, with no sign-in. A visitor chooses or drops the same files the import screen takes and sees the same film history
+- The history opens with a short read of the person's taste (`components/taste-read.tsx`, worked out by plain functions in `lib/import/taste.ts`), in this order:
+  1. Their highest rated films as a row of `TASTE_READ_POSTERS` posters, newest watch first among equal ratings. The `TASTE_READ_HIGHEST_LOOKED_UP` highest are looked up, more than the row holds, and films with a poster fill the row first, so a film TMDB does not have gives its place to the next one down. Only when there are too few posters does a film show as the plain tile with its title. A person who rated nothing sees the films they watched last
+  2. "Where you split from everyone": the film they rated furthest above TMDB's public average and the one furthest below, each with their rating and the average. A film counts only with `TASTE_READ_MIN_VOTES` votes on TMDB and a gap of at least `TASTE_READ_MIN_GAP` stars, and a side with nothing is left out. The average is gray, like every figure made from other people's ratings, and a line says it is TMDB's
+  3. "How you rate": one or two sentences from the file alone
+  4. One sentence and the main button, "Sign in to keep these films". The sentence promises only what exists today: the films as a log, with ratings, dates and reviews
+  5. The counts and the films by decade, smaller
+- With fewer than `TASTE_READ_MIN_RATED` rated films there are only the posters, the button and the counts
+- Once a file is read, the words about choosing one go, and the source and "Choose a different file" share one small line, so the posters and the start of the splits are on the first screen. What is sent is said again under the counts
+- The file is read and every figure worked out in the browser. One thing is sent to the server: the titles and years of at most `TASTE_READ_LOOKUP_MAX` films, to find the posters and public averages (`lookUpReadFilms` in `lib/import/taste-actions.ts`). It needs no sign-in, so the size of the request, checked on the server, is its limit. The page says this before a file is chosen. Nothing else is sent for a signed-out visitor: no matching of the whole file and no search
+- With TMDB down or no token, the poster row and the splits are left out and everything else shows. The page waits `TASTE_READ_WAIT_MS` at most
+- All of it arrives in one moment: the posters one after another, then the lines. With reduced motion it is simply there
+- The import screen shows the same read above "Finding your films"
+- The main button leads to the join page and on to the import screen
 - What was read is held in the browser's IndexedDB across sign-in, so the file is not chosen again. It is capped at `IMPORT_HELD_MAX_BYTES`, used once, and never used when older than `IMPORT_HELD_MAX_AGE_MS`. The import screen checks it again with Zod (`lib/import/held.ts`)
 - A signed-in person who opens `/try` is sent to the import screen
 
 ### Welcome
 - A screen at `/welcome`, with no header, where a new person chooses a username, a name, and an optional one-line "about". One main button, "Continue", and a quiet "Do this later"
-- The username is checked as it is typed, against one schema the server will reuse (`lib/profile/username.ts`): lowercase letters, numbers and underscores, lengths from `lib/config.ts`, and a short list of reserved names. A refused one gets a plain reason under the field
+- Everyone ends up with a username. A person types one, or presses "Pick a random one", which puts a random username in the field, and again for another. A person who presses "Do this later" is given a random username by the server, with a name made from it ("Grainy Projector"). The screen says so before they press it, and they can change both with "Edit profile"
+- A random username is an adjective and a word from film-making or the cinema, such as `grainy_projector`. When that one is taken it gets a number, `grainy_projector_42`. The words are in `lib/profile/random-username.ts`, and a test checks every combination against the username rules
+- The username is checked as it is typed, against the same schema the server uses (`lib/profile/username.ts`): lowercase letters, numbers and underscores, lengths from `lib/config.ts`, and a short list of reserved names. A refused one gets a plain reason under the field. Whether someone else has it is decided by the database's unique index when the form is sent, so two people can never get the same one
 - The step after offers "Bring your films with you" (to the import screen) or "Start fresh". A person holding a file from `/try` skips that step and goes straight to the import screen, where the file is waiting
-- Every sign-in ends here (`afterSignInPath` in `lib/auth/paths.ts`), and a person who already has a profile passes straight through. The profile is kept in the browser until the database exists (#58), on the same kind of store as "Want to watch", so it is only on the device it was made on. "Is this username taken" is one function, `isUsernameTaken`, that answers "free" until then
+- A first sign-in ends here (`afterSignInPath` in `lib/auth/after-sign-in.ts`) and makes the person's row in `profiles`. A person who leaves without finishing is sent back here the next time they open any signed-in page, and then on to the page they were going to (`components/welcome-gate.tsx`). A returning person with a username never sees this screen
+- Profiles are saved in the database, so they follow the person to every device. A profile the browser kept from before there was a database is left alone: it does not say whose it is, so it is never shown or offered
+- When the database does not answer, the screens say so and nothing is shown as saved. The person can still use the rest of the site, and is not sent here until the database has answered
+- A copy of the site with no `DATABASE_URL` keeps the profile in the browser instead, on the same kind of store as "Want to watch". There every sign-in passes through this screen, "Do this later" gives no username, and nobody is sent back
 
 ### Home
 1. Poster carousel, "Loved by people you follow." Films rated 4 or higher by people the user follows, ranked by number of those people, then by Helpful votes. The page color follows the centered film. With no follows, show "Loved this week."
@@ -186,14 +202,18 @@ Match `design/demo.html` for layout and motion.
 - Match percent, a short reason, five films in common, Follow button
 
 ### Profile
-- At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens the same three fields in a window. Until a username is chosen, the profile and the home page each show one quiet line that leads to the welcome step
+- At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens those fields in a window. On a copy of the site with no database, the profile and the home page each show one quiet line that leads to the welcome step until a username is chosen
+- "Edit profile" also has three things the welcome step does not ask for, each optional. Pronouns: free text in the person's own words, at most `PROFILE_PRONOUNS_MAX_CHARS`, shown beside the @username. A link, meant for the person's writing: https only, no name or password in it, a named host and not a number address, checked by one schema that the server uses too (`lib/profile/link.ts`), and a refused one gets a plain reason under the field. It is shown as its bare address ("mara.example/writing"), as text, and opens in a new tab with `rel="noopener nofollow"`. And a switch, "Show my counts", on by default: off, the profile shows neither how many films are logged nor how many people are followed, and "Your log" gives no count of films or logs, in its heading or above "Show more"
+- The order below the top is: counts, "Play my taste", "Recently watched", "Favourites", "Double bills", "Want to watch", "Lists", "Your log". What the person watched lately and what they love come before the long lists, so the top reads in one glance
+- "Recently watched": the newest `PROFILE_RECENT_LOGS` logs as one compact row (a short list on a phone), each a small poster, the title, the rating and the day. A log with no watch date is left out. It reads the same logs as "Your log" and links down to it
+- "Favourites": a plain row of posters the person picks, any number from one up to `FAVOURITES_MAX`, in the order they choose. No line, reason or rank is asked for, and it is never a fixed number of slots. "Add a film" opens the same film search double bills use, where each poster is a switch, so several can be added in one go. A film page has "Add to favourites" and "In your favourites" as a line of text under its buttons. "Arrange" puts a way to remove, "Move earlier" and "Move later" buttons and a drag handle on each poster, and "Done" takes them away again. Kept in the browser until the database exists (#4), on the same kind of store as double bills (`lib/favourites/store.ts`)
 - Counts, shelf, taste card, "Your log" grouped by month, "Play my taste," "Copy compare link"
 - "Your log" is every log the person has, whether made with "Log a film" or kept from a file. Nothing on the screen tells the two apart. Each row has the poster, title and credit, a "Rewatch" mark, tags, the rating (or "Not rated"), a link to what was written, and the day. Logs with no watch date sit together at the end under "No watch date". The log can be ordered by watch date or rating and narrowed to one release decade, and a long one shows `LOG_PAGE_SIZE` at a time with "Show more"
 - When private reviews long enough to publish are waiting, one line above the log says how many and offers "Publish them all", which asks once. Each review's own screen (`/reviews/<log id>`) has "Publish this review" and "Make this review private"
 - The counts, the taste story and "Download everything" all read the same logs
 - **One store holds every log in the browser: `lib/logs/store.ts`.** It is the one place the Log API (#21) replaces. It keeps the logs in IndexedDB (10,000 logs with reviews do not fit in localStorage), checks them with Zod on the way in and out, and keeps every tab in step. On a laptop or a preview link with no logs of the person's own, the made-up demo log stands in (`lib/logs/source.ts`). The two are never mixed: the first log of the person's own replaces every stand-in
 - "Want to watch": the saved films as posters, ordered by date saved, runtime or year, each with a way to remove it. Films not out yet sit apart under "Looking forward to" with their release dates, and move up on the day. "Pick one for tonight" asks how much time there is and suggests one film. Kept in the browser until the database exists (#4)
-- "Double bills": instead of a fixed row of favourites, a person programmes up to six double bills, the way a repertory cinema does. Each is two films set side by side as one object, their titles and years, and one line in the person's words on why they belong together (required, at most 140 characters, drawn as text). It is how they say what they love and what they recommend in one move. "Programme a double bill" picks the first film, then the second, then asks for the line. "Pair this film" on a film page starts one with that film in place, and the film page then says "You paired this with" and names the other film. A bill can be edited, turned around, removed, and reordered with "Move earlier" and "Move later" or by dragging. A film cannot be paired with itself, and the same two films are kept once whichever plays first. Kept in the browser until the database exists (#4), on the same kind of store as lists, so nobody else sees them yet
+- "Double bills": beside their favourites, a person programmes up to `DOUBLE_BILLS_MAX` double bills, the way a repertory cinema does. The profile shows the first `DOUBLE_BILLS_SHOWN`, and "Show all" opens the rest. Each is two films set side by side as one object, their titles and years, and one line in the person's words on what links them (required, at most 140 characters, drawn as text). The field asks "What links them?", and a few plain words such as "same director" are enough: it never asks for wit. It is how they say what they love and what they recommend in one move. "Programme a double bill" picks the first film, then the second, then asks for the line. "Pair this film" on a film page starts one with that film in place, and the film page then says "You paired this with" and names the other film. A bill can be edited, turned around, removed, and reordered with "Move earlier" and "Move later" or by dragging. A film cannot be paired with itself, and the same two films are kept once whichever plays first. Kept in the browser until the database exists (#4), on the same kind of store as lists, so nobody else sees them yet
 - "Lists": the person's own named lists, each a row with a small stack of its first posters, its name and how many films it holds. A list opens at its own address (`/lists/<id>`): its name, description and count, then its films as rows in the order the person chose, each with an optional short note. Films are reordered with "Move up" and "Move down" or by dragging, a list can be ranked (numbered) or not, and a quiet line says how many of its films are in the log ("7 of 12 watched")
 - Lists are kept in the browser until the database exists (#4), on the same kind of store as "Want to watch". So a list is private to the browser it was made in, and there is no sharing yet
 - "Your data": one quiet button, "Download everything", that builds a zip in the browser. Inside: `logs.csv` in the columns Letterboxd's importer reads, `reviews/` with one plain text file per log that has writing, `want-to-watch.csv`, `lists.csv`, `halation.json` with everything (including how watched, cut, did not finish, only you, spoilers, tags, rewatch, and whether a review is published), and a `README.txt`. Private logs and private reviews are included, because the download is the owner's own. Logs come from `lib/logs/store.ts`
@@ -344,7 +364,7 @@ Each film page takes its color from the poster. When a film is added:
 
 | Table | Key columns |
 |---|---|
-| `profiles` | id (the Supabase user), username (unique, ignoring capitals, empty until chosen), display_name, about, avatar_url, created_at |
+| `profiles` | id (the Supabase user), username (unique, lowercase, empty until chosen), display_name, about, pronouns, link, show_counts, avatar_url, created_at |
 | `invites` | code (unique), created_by, used_by, used_at, expires_at, created_at |
 | `films` | id, tmdb_id (unique, empty for made-up films), title, original_title, year, release_date, runtime, synopsis, language, countries, poster_path, backdrop_path, accent_hex, facts (aspect ratio, colour, premiere, awards, registry year), updated_at |
 | `people_credits` | film_id, role, position, name, tmdb_person_id (empty for cast). Unique on film, role and position |
@@ -415,7 +435,7 @@ What people recognise as theirs at a glance, so none of it appears here:
 
 - A feature called "Diary" with calendar-style rows. Ours is "Your log": rows grouped by month, each with a small poster, the title and its credit.
 - A small icon under a poster to mark that a review exists. Ours shows the review's opening words.
-- A row of four favorite posters at the top of a profile.
+- A row of four favorite posters at the top of a profile. Ours is "Favourites": any number of posters from one to `FAVOURITES_MAX`, with no empty slots to fill, under "Recently watched".
 - A dark blue-gray page with green stars and green buttons.
 - The words "Diary," "Members," "Journal," "Patron," and "I watched."
 - A log form that combines a rewatch tick, half stars, and a separate heart.
@@ -436,7 +456,7 @@ Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contra
 | Database | Postgres on Supabase |
 | Auth | Supabase Auth: Google and email link |
 | Schema | SQL migrations in `db/migrations/`, run by a small Go program |
-| Queries | Drizzle ORM. Its TypeScript types are pulled from the database (`drizzle-kit pull`) when the first query needs them |
+| Queries | Drizzle ORM. `lib/db/schema.ts` describes the tables to it, and a test compares that file with the migrations. It never makes migrations |
 | Validation | Zod on every input |
 | Jobs | Start with a jobs table and a scheduled worker |
 | Tests | Vitest for logic, Playwright for main flows |
@@ -463,6 +483,8 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `GET /people/matches` | People with your taste |
 | `PUT` and `DELETE /people/:id/follow` | Follow |
 | `PUT` and `DELETE /people/:id/block` | Block |
+| `GET /me/profile`, `PUT /me/profile` | Your own username, name and about line |
+| `POST /me/profile/skip` | Get a random username, for a person who skips the welcome step |
 | `GET /me/taste` | Taste card and story data |
 | `POST /reports` | Report content |
 | `GET /me/export`, `DELETE /me` | Data export, account deletion |
@@ -500,7 +522,7 @@ Sections 10 and 11 were removed for the same reason.
 - Has loading, empty, and error states
 - Has tests for logic, and permission checks on the server
 - Reviewed by one teammate
-- Checked on the preview link
+- Checked on a preview link when the change is one to see (CONTRIBUTING, "Deploying")
 
 ---
 

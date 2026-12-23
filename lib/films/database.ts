@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { after, connection } from "next/server";
 import { cache } from "react";
 import { ZodError } from "zod";
@@ -135,17 +135,17 @@ async function saveFilm(tmdbId: number, fetched: FetchedFilm): Promise<FilmRows>
 
     const [film] = await tx
       .update(films)
-      .set({ ...toFilmColumns(fetched, kept), updatedAt: sql`now()` })
+      .set(toFilmColumns(fetched, kept))
       .where(eq(films.id, kept.id))
       .returning();
 
     // Credits and genres are replaced, so nobody TMDB has taken off the film stays on it.
     await tx.delete(peopleCredits).where(eq(peopleCredits.filmId, film.id));
     await tx.delete(filmGenres).where(eq(filmGenres.filmId, film.id));
-    const credits = toCreditRows(fetched.film);
-    const genres = toGenreRows(fetched.film);
-    if (credits.length > 0) await tx.insert(peopleCredits).values(credits.map((row) => ({ ...row, filmId: film.id })));
-    if (genres.length > 0) await tx.insert(filmGenres).values(genres.map((row) => ({ ...row, filmId: film.id })));
+    const credits = toCreditRows(film.id, fetched.film);
+    const genres = toGenreRows(film.id, fetched.film);
+    if (credits.length > 0) await tx.insert(peopleCredits).values(credits);
+    if (genres.length > 0) await tx.insert(filmGenres).values(genres);
 
     return { film, credits, genres };
   });

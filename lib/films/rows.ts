@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { DEFAULT_ACCENT, TMDB_BACKDROP_SIZE, TMDB_POSTER_SIZE } from "@/lib/config";
 import type { filmGenres, films, peopleCredits } from "@/lib/db/schema";
 import { idWithoutPage } from "@/lib/saved/model";
@@ -10,8 +12,8 @@ import type { Film, FilmDetails } from "./types";
 // Everything here is a plain function of what it is given. lib/films/database.ts does the reading and writing.
 
 type FilmRow = typeof films.$inferSelect;
-type CreditRow = Omit<typeof peopleCredits.$inferSelect, "filmId">;
-type GenreRow = Omit<typeof filmGenres.$inferSelect, "filmId">;
+type CreditRow = typeof peopleCredits.$inferSelect;
+type GenreRow = typeof filmGenres.$inferSelect;
 
 /** Everything our tables hold about one film. The credits and genres are in order of position. */
 export type FilmRows = { film: FilmRow; credits: CreditRow[]; genres: GenreRow[] };
@@ -35,6 +37,7 @@ type FactsColumn = Pick<Film, "wikidataId" | "wikipediaTitle"> &
 /**
  * The columns of a film's row. "kept" is the row as it is now, and a new film has an almost empty one.
  * Where Wikidata or the poster did not answer, what an earlier save found stays.
+ * "satisfies" stops the build when a name here is not a column, because Drizzle quietly leaves it out.
  */
 export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<FilmRow, "accentHex" | "facts">) {
   const { language, countries, originalTitle, premiere, earliestPremiere } = film.details;
@@ -68,11 +71,12 @@ export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<F
       ...(registryYear !== undefined && { registryYear }),
       ...(incomplete && { incomplete }),
     } satisfies FactsColumn,
-  };
+    updatedAt: sql`now()`,
+  } satisfies PgUpdateSetSource<typeof films>;
 }
 
 /** Who made a film and who is in it, as rows. */
-export function toCreditRows({ directors, details }: TmdbFilm): CreditRow[] {
+export function toCreditRows(filmId: string, { directors, details }: TmdbFilm): CreditRow[] {
   const crew: Record<CrewRole, CrewMember[]> = {
     director: directors,
     cinematography: details.cinematography,
@@ -82,15 +86,15 @@ export function toCreditRows({ directors, details }: TmdbFilm): CreditRow[] {
   };
   return [
     ...CREW_ROLES.flatMap((role) =>
-      crew[role].map(({ id, name }, position) => ({ role, position, name, tmdbPersonId: id })),
+      crew[role].map(({ id, name }, position) => ({ filmId, role, position, name, tmdbPersonId: id })),
     ),
-    ...details.cast.map((name, position) => ({ role: "cast", position, name, tmdbPersonId: null })),
+    ...details.cast.map((name, position) => ({ filmId, role: "cast", position, name, tmdbPersonId: null })),
   ];
 }
 
 /** A film's genres as rows, each genre once. */
-export function toGenreRows({ genres }: TmdbFilm): GenreRow[] {
-  return [...new Set(genres)].map((genre, position) => ({ genre, position }));
+export function toGenreRows(filmId: string, { genres }: TmdbFilm): GenreRow[] {
+  return [...new Set(genres)].map((genre, position) => ({ filmId, genre, position }));
 }
 
 /** True when a saved film was missing something the last time we asked, because a service did not answer. */
