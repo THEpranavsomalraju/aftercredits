@@ -36,8 +36,19 @@ export function afterSignInPath(next: string | null | undefined): string {
   return safe === "/" ? WELCOME_PATH : `${WELCOME_PATH}?next=${encodeURIComponent(safe)}`;
 }
 
-/** Where the welcome step sends a person on to. Never back to itself. */
-export function afterWelcomePath(next: string | null | undefined): string {
+/** The import screen, where a file chosen before sign-in is waiting. */
+const IMPORT_PATH = "/import";
+
+/**
+ * Where the welcome step sends a person on to, whether they kept a profile or left it for later.
+ * - The page they were going to, when sign-in carried one.
+ * - Otherwise Home. One exception: a person holding a file they chose before signing in (/try)
+ *   goes to the import screen, where it is waiting.
+ * Never back to the welcome step, and never to another website.
+ */
+export function afterWelcomePath(next: string | null | undefined, heldFile = false): string {
   const safe = safeNextPath(next);
-  return isWelcomePath(safe) ? "/" : safe;
+  if (isWelcomePath(safe)) return "/";
+  if (safe === "/" && heldFile) return IMPORT_PATH;
+  return safe;
 }

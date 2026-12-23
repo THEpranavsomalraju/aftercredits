@@ -149,7 +149,7 @@ Match `design/demo.html` for layout and motion.
 ### Welcome
 - A screen at `/welcome`, with no header, where a new person chooses a username, a name, and an optional one-line "about". One main button, "Continue", and a quiet "Do this later"
 - The username is checked as it is typed, against one schema the server will reuse (`lib/profile/username.ts`): lowercase letters, numbers and underscores, lengths from `lib/config.ts`, and a short list of reserved names. A refused one gets a plain reason under the field
-- The step after offers "Bring your films with you" (to the import screen) or "Start fresh". A person holding a file from `/try` skips that step and goes straight to the import screen, where the file is waiting
+- It is one screen. Keeping the profile and "Do this later" lead to the same place, decided by `afterWelcomePath` in `lib/auth/paths.ts`: the page the person was sent to sign in from when there was one (a film, say), and Home otherwise. One exception: a person holding a file from `/try` goes to the import screen, where the file is waiting. Importing is otherwise reached from the profile's "Import your films" line
 - Every sign-in ends here (`afterSignInPath` in `lib/auth/paths.ts`), and a person who already has a profile passes straight through. The profile is kept in the browser until the database exists (#58), on the same kind of store as "Want to watch", so it is only on the device it was made on. "Is this username taken" is one function, `isUsernameTaken`, that answers "free" until then
 
 ### Home

@@ -57,6 +57,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Change one film of a double bill without removing the bill. For now the line and the order can change, and a different film means a new bill (#145)
 - One film picker shared by the log window and the double bill window. For now each has its own copy of the same search (#145)
 - Decide on the server whether a sign-in is the first, and skip the welcome step for everyone else. For now every sign-in passes through it and the browser decides (#144)
+- A line on the empty Home that leads to the import screen. For now importing is reached from the profile, and from the history page before sign-in (#187)
 - Check whether a username is taken as it is typed, with a pause between checks. For now it is asked once, when the form is sent (#144)
 - Start the name field with the name from the person's Google account (#144)
 - Let a person choose the color of their mark (#144)
