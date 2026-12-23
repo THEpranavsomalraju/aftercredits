@@ -140,8 +140,9 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Short reactions shown behind a toggle on a film page. Not part of #186
 - A table for the two appreciations (#186): log_id (a review's id is its log's), user_id, kind (`changed` or `noticed`), created_at, unique on all three, with a rule that nobody can add one to their own review. Totals are read by the review's writer only, and nothing may sort by them. The old `helpful_votes` table is gone (#21)
 - People page: a section for critics, once there is a way to mark an account as one
-- People page: a way to find a person by name. There is none today, so someone with no match who is unfollowed leaves the page
-- Save follows (#31), so following someone on the People page survives a reload and changes the order of reviews
+- People page: a way to find a person by name. There is none today, so someone with no match who is unfollowed leaves the page, and with a database there is no button for a first follow at all until this or matches (#51) exist (#233)
+- Follows change the order of reviews on the film page and the home page. They are saved now, and nothing orders by them yet (#238)
+- People page: what a followed person reviewed last, read from the database. With a database their row has only their name and the button (#233)
 - How the site works out which reviews of a film are the good ones to show first, now that length is no test. Pranav is deciding, and it is likely a model that reads the review. Not part of #191
 - Whether a rating needs a review to count toward the Everyone score. Today it does not (#192). Pranav is deciding
 - Where the browser keeps the log (a copy of the site with no database), the log window still says a rating counts "once it has a published review" (`countsTowardEveryone` in `lib/logs/log.ts`). That is the old rule, and nothing kept in a browser reaches a score. Where the account keeps the log the window is right (#192)
