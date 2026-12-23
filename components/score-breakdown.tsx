@@ -103,8 +103,7 @@ function Breakdown(props: { filmTitle: string; film: FilmRef; breakdown: ScoreBr
     const total = totalRatings(breakdown.ratings);
     return (
       <p className="mt-3 max-w-[46ch] text-soft text-pretty">
-        The Everyone score needs {EVERYONE_MIN_RATINGS} ratings, each with a published review. This film has{" "}
-        {formatCount(total)}.
+        The Everyone score needs {EVERYONE_MIN_RATINGS} ratings. This film has {formatCount(total)}.
       </p>
     );
   }
@@ -116,8 +115,9 @@ function Breakdown(props: { filmTitle: string; film: FilmRef; breakdown: ScoreBr
       <RatingChart filmTitle={filmTitle} breakdown={breakdown} />
       <dl className="mt-6 grid border-t border-line min-[480px]:grid-cols-2 min-[480px]:gap-x-8">
         <Figure label="Ratings" value={formatCount(figures.total)}>
-          The Everyone score is their plain average. One rating per person, and only ratings with a published
-          review.
+          One rating per person.
+          {breakdown.startsFrom === "tmdb" && " The score starts at TMDB’s average, and each rating moves it."}
+          {breakdown.startsFrom === "site" && " The score starts at the average of every rating here, and each rating moves it."}
         </Figure>
         <Figure label="Median rating" value={String(figures.median)} small />
         {/* Too few ratings have no shape to put a word to, so the figure is left out. */}

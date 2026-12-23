@@ -24,9 +24,9 @@ export type Film = {
   backdrop?: string;
   /** The color taken from the poster. Film pages use it as their accent. */
   accent: string;
-  /** The average of everyone's reviewed ratings. */
+  /** The Everyone score, worked out from the ratings people gave the film here (lib/scores/measures.ts). */
   everyoneScore: number;
-  /** How many reviewed ratings that average is built from. */
+  /** How many ratings that score is built from: one for each person. 0 where nobody has rated the film here. */
   ratingCount: number;
   /**
    * TMDB's public average for the film. Where the film has too few ratings here it stands as the Everyone score on

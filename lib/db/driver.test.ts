@@ -2,6 +2,8 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   DATABASE_RECONNECT_SECONDS,
+  EVERYONE_FALLBACK_MEAN,
+  EVERYONE_START_RATINGS,
   FILMS_FOR_LOGS_BUDGET_MS,
   FILM_REFRESH_AFTER_DAYS,
   LOG_BATCH_MAX,
@@ -9,6 +11,7 @@ import {
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
   REVIEWS_PAGE_SIZE,
+  RATER_MIN_WEIGHT,
 } from "@/lib/config";
 import { openFilm } from "@/lib/films/database";
 import { myLogSchema } from "@/lib/logs/mine";
@@ -17,6 +20,7 @@ import { logBatchSchema, newLogSchema, type NewLog } from "@/lib/logs/wire";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
 import { countPublicReviews, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
 import { cursorSchema } from "@/lib/reviews/wire";
+import { readEveryone, readSiteMean } from "@/lib/scores/saved";
 import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { getDatabase, isAlreadyTaken } from "./index";
 import { filmGenres, films, peopleCredits, profiles } from "./schema";
@@ -192,6 +196,32 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       // This driver writes a moment in its own way, so the moment is read here as well.
       expect(myLogSchema.parse(logs[0])).toEqual(logs[0]);
       expect(Math.abs(Date.parse(logs[0].loggedAt) - Date.now())).toBeLessThan(60_000);
+    });
+
+    it("works out a film's Everyone score from its ratings, each weighed by its rater's history", async () => {
+      const [{ id: scored }] = await getDatabase().$client`
+        insert into films (tmdb_id, title, release_date, facts)
+        values (1400, 'Mirror', '1975-03-07', '{"tmdbRating": {"average": 8, "votes": 900}}') returning id`;
+      const [regular, newcomer, stopped] = [await person(), await person(), await person()];
+      await getDatabase().$client`insert into profiles (id) values (${regular}), (${newcomer}), (${stopped})`;
+      // The regular has rated the film above and nine more along the scale. The newcomer has rated only this one.
+      await getDatabase().$client`
+        insert into films (tmdb_id, title) select 2000 + n, 'Filler ' || n from generate_series(1, 9) n`;
+      await getDatabase().$client`
+        insert into logs (user_id, film_id, rating)
+        select ${regular}, id, (tmdb_id - 2000) * 0.5 from films where tmdb_id between 2001 and 2009`;
+      await getDatabase().$client`
+        insert into logs (user_id, film_id, rating, did_not_finish, received_at) values
+          (${regular}, ${scored}, 5, false, '2026-06-01T00:00:00Z'),
+          (${newcomer}, ${scored}, 0.5, false, '2026-06-02T00:00:00Z'),
+          (${stopped}, ${scored}, null, true, '2026-06-03T00:00:00Z')`;
+
+      const everyone = await readEveryone(1400, Date.parse("2026-12-23T12:00:00Z"));
+      // It starts at TMDB's 4 stars as EVERYONE_START_RATINGS ratings. The regular's 5 counts in full, the newcomer's 0.5 for the least.
+      const sum = EVERYONE_START_RATINGS * 4 + 5 + RATER_MIN_WEIGHT * 0.5;
+      expect(everyone).toMatchObject({ ratings: 2, startsFrom: "tmdb", didNotFinish: 1, watchedAgain: 0, waiting: { notScreened: 0, burst: 0 } });
+      expect(everyone!.score).toBeCloseTo(sum / (EVERYONE_START_RATINGS + 1 + RATER_MIN_WEIGHT));
+      expect(await readSiteMean()).toBe(EVERYONE_FALLBACK_MEAN);
     });
 
     it("saves a batch of the most logs a batch may hold, in one transaction", async () => {
