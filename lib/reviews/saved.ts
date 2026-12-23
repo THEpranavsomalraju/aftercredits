@@ -1,0 +1,186 @@
+import "server-only";
+import { and, count, eq, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { REVIEWS_PAGE_SIZE } from "@/lib/config";
+import { getDatabase } from "@/lib/db";
+import { blocks, films, logs, profiles } from "@/lib/db/schema";
+import { cutSchema, howWatchedSchema } from "@/lib/logs/log";
+import { filmIdForTmdb } from "@/lib/logs/mine";
+import { REVIEW_IS_PUBLIC } from "@/lib/logs/saved";
+import { displayNameFrom } from "@/lib/profile/random-username";
+import { writeCursor, type PublicReview, type ReviewsCursor } from "./wire";
+
+// Other people's reviews, read from the database. A review is the words on a log, and its id is the log's id.
+//
+// Every function takes the reader's id, the one requireUser() gave. What a reader may see is decided in one
+// place, mayRead below, on top of REVIEW_IS_PUBLIC in lib/logs/saved.ts. A review a reader may not see is
+// answered exactly like one that does not exist: the same query runs, and it finds no row.
+//
+// Nothing here is kept in a cache, so a review that is made private, removed or blocked is gone from the very
+// next request. And nothing here asks TMDB: a film we have no row for has no reviews.
+//
+// They throw when the database cannot be reached. The caller decides what the person is told.
+
+/**
+ * True when this watch was not the writer's first, as anyone may know it: the file said so, or the same writer
+ * has an earlier log of the film that is itself not "only me". A private earlier log is never counted, because
+ * "Rewatch" on the public one would tell a reader that the private one exists.
+ *
+ * "Earlier" is the rule the writer's own screens use (rewatchIds in lib/logs/mine.ts): a log with no day is
+ * earlier than any day, and two logs of the same day are not rewatches of each other.
+ */
+const REWATCH_AS_OTHERS_SEE_IT = sql<boolean>`(
+  ${logs.rewatch} or exists (
+    select 1 from ${logs} as earlier
+    where earlier.user_id = ${logs.userId} and earlier.film_id = ${logs.filmId} and not earlier.only_me
+      and ${logs.watchedOn} is not null and (earlier.watched_on is null or earlier.watched_on < ${logs.watchedOn})
+  )
+)`;
+
+/**
+ * THE ONLY COLUMNS OF A LOG THAT ANOTHER PERSON EVER GETS. It has no watched_with, tags, import_id, only_me or
+ * review_private, and nothing of the writer but the two names on their profile. Both queries below select
+ * exactly this, so a column that is not here cannot leak.
+ */
+export const PUBLIC_REVIEW_COLUMNS = {
+  id: logs.id,
+  tmdbId: films.tmdbId,
+  username: profiles.username,
+  displayName: profiles.displayName,
+  rating: logs.rating,
+  review: logs.review,
+  spoilers: logs.spoilers,
+  watchedOn: logs.watchedOn,
+  howWatched: logs.howWatched,
+  cut: logs.cut,
+  versionNote: logs.versionNote,
+  place: logs.place,
+  rewatch: REWATCH_AS_OTHERS_SEE_IT,
+  didNotFinish: logs.didNotFinish,
+  // To the millionth of a second, which is how exactly the database keeps it. The next page starts after this
+  // very moment, so a rounded one would skip or repeat a review.
+  madeAt: sql<string>`to_char(${logs.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+};
+
+type PublicReviewRow = Pick<
+  typeof logs.$inferSelect,
+  "id" | "rating" | "review" | "spoilers" | "watchedOn" | "howWatched" | "cut" | "versionNote" | "place" | "didNotFinish"
+> & { tmdbId: number | null; username: string | null; displayName: string | null; rewatch: boolean; madeAt: string };
+
+/** A row as the review another person reads. The one function that builds it, for both routes and both pages. */
+export function toPublicReview(row: PublicReviewRow): PublicReview {
+  // Only the writer's own review can be read while they have no username yet.
+  const username = row.username ?? "";
+  return {
+    id: row.id,
+    // Both queries leave out a film with no TMDB id, so there is always one.
+    filmId: filmIdForTmdb(row.tmdbId ?? 0),
+    author: { username, displayName: row.displayName ?? displayNameFrom(username) },
+    // The numeric column comes back as text.
+    ...(row.rating !== null && { rating: Number(row.rating) }),
+    text: row.review,
+    spoilers: row.spoilers,
+    ...(row.watchedOn !== null && { watchedOn: row.watchedOn }),
+    // An id that is no longer in lib/config.ts is left out, so the rest of the review can still be read.
+    ...(row.howWatched !== null && { howWatched: howWatchedSchema.safeParse(row.howWatched).data }),
+    ...(row.cut !== null && { cut: cutSchema.safeParse(row.cut).data }),
+    ...(row.versionNote && { versionNote: row.versionNote }),
+    ...(row.place && { where: row.place }),
+    rewatch: row.rewatch,
+    didNotFinish: row.didNotFinish,
+  };
+}
+
+/**
+ * WHO MAY READ A REVIEW THAT IS NOT THEIR OWN. The review is public (REVIEW_IS_PUBLIC), its writer has a
+ * username, and neither of the two has blocked the other.
+ */
+function mayRead(readerId: string): SQL {
+  const blocked = sql`exists (
+    select 1 from ${blocks}
+    where (${blocks.blockerId} = ${readerId} and ${blocks.blockedId} = ${logs.userId})
+       or (${blocks.blockerId} = ${logs.userId} and ${blocks.blockedId} = ${readerId})
+  )`;
+  return sql`(${REVIEW_IS_PUBLIC} and ${profiles.username} is not null and not ${blocked})`;
+}
+
+/** The reviews of one film that this reader may read. */
+function readableReviewsOf(tmdbId: number, readerId: string): SQL | undefined {
+  return and(eq(films.tmdbId, tmdbId), mayRead(readerId));
+}
+
+/** The reviews that come after the one a page ended on, in the order of publicReviewsOf. */
+function after(cursor: ReviewsCursor): SQL {
+  const later = sql`(${logs.createdAt}, ${logs.id}) < (${cursor.madeAt}::timestamptz, ${cursor.id}::uuid)`;
+  // Reviews with no watch day come last, so after one of them come only more of them.
+  if (cursor.watchedOn === null) return sql`(${logs.watchedOn} is null and ${later})`;
+  return sql`(
+    ${logs.watchedOn} is null or ${logs.watchedOn} < ${cursor.watchedOn}::date
+    or (${logs.watchedOn} = ${cursor.watchedOn}::date and ${later})
+  )`;
+}
+
+export type PublicReviewsPage = {
+  reviews: PublicReview[];
+  /** What to ask for the next page with. Null when this page is the last. */
+  next: string | null;
+};
+
+/**
+ * One page of a film's reviews as this reader may read them: the newest watch day first, then the newest
+ * made, REVIEWS_PAGE_SIZE at a time. The film is named by its TMDB id. A film we have no row for has none.
+ *
+ * The reader's own public reviews are among them. Their private ones never are: those come from /me/logs.
+ */
+export async function publicReviewsOf(tmdbId: number, readerId: string, cursor?: ReviewsCursor): Promise<PublicReviewsPage> {
+  const rows = await getDatabase()
+    .select(PUBLIC_REVIEW_COLUMNS)
+    .from(logs)
+    .innerJoin(films, eq(films.id, logs.filmId))
+    .innerJoin(profiles, eq(profiles.id, logs.userId))
+    .where(and(readableReviewsOf(tmdbId, readerId), cursor && after(cursor)))
+    .orderBy(sql`${logs.watchedOn} desc nulls last`, sql`${logs.createdAt} desc`, sql`${logs.id} desc`)
+    // One more than a page holds. It says whether there is a next page, and is not given out.
+    .limit(REVIEWS_PAGE_SIZE + 1);
+
+  const page = rows.slice(0, REVIEWS_PAGE_SIZE);
+  const last = page[page.length - 1];
+  return {
+    reviews: page.map(toPublicReview),
+    next: rows.length > page.length ? writeCursor({ watchedOn: last.watchedOn, madeAt: last.madeAt, id: last.id }) : null,
+  };
+}
+
+/** How many reviews of a film this reader may read. */
+export async function countPublicReviews(tmdbId: number, readerId: string): Promise<number> {
+  const [{ reviews }] = await getDatabase()
+    .select({ reviews: count() })
+    .from(logs)
+    .innerJoin(films, eq(films.id, logs.filmId))
+    .innerJoin(profiles, eq(profiles.id, logs.userId))
+    .where(readableReviewsOf(tmdbId, readerId));
+  return reviews;
+}
+
+export type ReviewForReader = {
+  review: PublicReview;
+  /** True when the reader wrote it. Then it may be one that nobody else can read. */
+  mine: boolean;
+};
+
+/**
+ * One review, when it is the reader's own or one they may read. Null for anything else, and nothing tells a
+ * review that is private, removed, blocked or by a writer with no username from one that was never written:
+ * each is the same one query finding no row.
+ */
+export async function reviewFor(id: string, readerId: string): Promise<ReviewForReader | null> {
+  const [row] = await getDatabase()
+    .select({ ...PUBLIC_REVIEW_COLUMNS, mine: sql<boolean>`${logs.userId} = ${readerId}` })
+    .from(logs)
+    .innerJoin(films, eq(films.id, logs.filmId))
+    .innerJoin(profiles, eq(profiles.id, logs.userId))
+    .where(and(eq(logs.id, id), isNotNull(films.tmdbId), or(eq(logs.userId, readerId), mayRead(readerId))));
+  if (!row) return null;
+
+  const { mine, ...review } = row;
+  return { review: toPublicReview(review), mine };
+}

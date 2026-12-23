@@ -421,6 +421,11 @@ describe("seenLine", () => {
     expect(seenLine({ rewatch: true })).toBe("Rewatch");
   });
 
+  it("says when the writer did not finish the film", () => {
+    expect(seenLine({ howWatched: "home", rewatch: true, didNotFinish: true })).toBe("At home; Rewatch; Did not finish");
+    expect(seenLine({ didNotFinish: false })).toBe("");
+  });
+
   it("never says who they saw it with", () => {
     expect(seenLine({ howWatched: "cinema", watchedWith: "Maya" })).toBe("In a cinema");
     expect(seenLine({ watchedWith: "Maya" })).toBe("");

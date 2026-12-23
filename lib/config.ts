@@ -244,6 +244,24 @@ export const REVIEWS_PAGE_SIZE = 20;
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;
 
+/**
+ * How many times the browser sends a log of a batch whose film did not load in time ("film-unavailable"): once
+ * with its batch, and once more after every batch has been sent. Then it stops, and the person is offered "Try again".
+ */
+export const LOG_BATCH_FILM_TRIES = 2;
+
+/**
+ * When the server asks the browser to slow down in the middle of sending batches (429 with Retry-After), the
+ * browser waits and carries on by itself, as long as the wait asked for is no longer than LOG_BATCH_WAIT_MAX_MS
+ * and it has not already waited LOG_BATCH_WAITS_MAX times for this write. Past either, it stops, keeps what is
+ * left for "Try again", and says when. A 5,000-log import is 100 requests in a row, so a rate limit is expected.
+ *
+ * One log from the log window waits by the same LOG_BATCH_WAIT_MAX_MS, at most LOG_SAVE_TRIES - 1 times. Past
+ * that the person gets the server's line, which says when to try again.
+ */
+export const LOG_BATCH_WAIT_MAX_MS = 60_000;
+export const LOG_BATCH_WAITS_MAX = 5;
+
 /** The largest TMDB film id a log may name: nine digits. TMDB's own ids are far below it. */
 export const TMDB_ID_MAX = 999_999_999;
 
@@ -824,6 +842,12 @@ export const RATE_LIMITS = {
   "sign-in": { max: 60, seconds: 10 * 60 },
   /** Reading your own logs and profile. A full log is LOGS_MAX / LOGS_API_PAGE_SIZE = 40 pages, read up to twice per page load. */
   "me-read": { max: 600, seconds: 60 },
+  /**
+   * Reading other people's reviews: a page of a film's, or one by its id. A count of its own, so reading reviews
+   * never uses up what reading your own log needs. Two a second is more than a person turns pages, and at
+   * REVIEWS_PAGE_SIZE reviews a page it keeps one account from copying the site's reviews out quickly.
+   */
+  "reviews-read": { max: 120, seconds: 60 },
   /** Adding, changing or removing one log, and checking one on a copy with no database. One a second, kept up for a minute. */
   "logs-write": { max: 60, seconds: 60 },
   /**
@@ -878,12 +902,6 @@ export const RATE_LIMIT_PAUSE_SECONDS = 30;
 /** Counts that have ended are deleted on about one request in this many, at most this many rows at a time. */
 export const RATE_LIMIT_SWEEP_ONE_IN = 100;
 export const RATE_LIMIT_SWEEP_ROWS = 1_000;
-
-/**
- * When a route says "wait" (429), the browser waits by itself and sends again only when the wait is this short,
- * in milliseconds. A longer one is shown to the person, in the server's own words.
- */
-export const LOG_LIMITED_WAIT_MAX_MS = 15_000;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";
