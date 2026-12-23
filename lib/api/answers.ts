@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
 import { formatWait } from "@/lib/format";
+import { SIGNED_IN_AS_HEADER, SIGNED_IN_AS_SOMEONE_ELSE } from "./signed-in-as";
 
 // The answers every route under /api/v1 gives in the same words: a refusal, a body of the wrong shape,
 // a copy of the site with no database, and a database that failed. An error is always { error: string }.
@@ -45,6 +46,18 @@ export function check<Schema extends z.ZodType>(schema: Schema, sent: unknown): 
 /** The JSON a request carries, or null when it is not JSON at all, which no schema here accepts. */
 export async function sentBody(request: Request): Promise<unknown> {
   return request.json().catch(() => null);
+}
+
+/**
+ * The guard against a changed account, for every route that writes what a person keeps. Null when the write may
+ * go on. See SIGNED_IN_AS_HEADER. `userId` is the id requireUser() gave, and it alone decides whose rows are written.
+ */
+export function refuseChangedAccount(request: Request, userId: string): Response | null {
+  const sentAs = request.headers.get(SIGNED_IN_AS_HEADER);
+  // Our own pages always send it. A request without it was made by hand.
+  if (sentAs === null) return refuse(400, CHECK_WHAT_YOU_SENT);
+  if (sentAs !== userId) return refuse(409, SIGNED_IN_AS_SOMEONE_ELSE);
+  return null;
 }
 
 /**

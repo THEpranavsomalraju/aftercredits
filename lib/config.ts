@@ -485,6 +485,27 @@ export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";
 
 /**
+ * The still at the top of a film page. It is asked for at TMDB's full size, and Next.js makes each screen a copy
+ * of the width it needs. The fixed size above was half the width of a large screen, so the still was soft there.
+ */
+export const TMDB_STILL_SIZE = "original";
+/** The narrowest still worth showing across a page, in pixels. A narrower one is soft on a common large screen. */
+export const STILL_MIN_WIDTH = 1920;
+/**
+ * When a film has no still that wide, its default picture stands in if it is at least this wide.
+ * A narrower one is left out and the page has a plain top, because stretched across a screen it is a blur.
+ */
+export const STILL_FALLBACK_MIN_WIDTH = 1280;
+/** The size of a made-up demo film's picture, in pixels. Real films carry the size TMDB gives. */
+export const DEMO_STILL_SIZE = { width: 1280, height: 720 };
+/**
+ * How TMDB's votes on a still are weighed. A still starts with this many made-up votes at this average, so
+ * one with a high average from a handful of votes does not beat one that many people liked.
+ */
+export const STILL_PRIOR_VOTES = 10;
+export const STILL_PRIOR_AVERAGE = 5;
+
+/**
  * TMDB's size for a photo of a person. It offers "w45", "w185", "h632" and "original", and every photo is a 2:3 portrait.
  * This one is 632 pixels tall, so 421 wide: enough for a photo drawn up to 140 pixels wide on the densest screens.
  * Nothing is drawn larger, so "original" is never asked for.
@@ -521,6 +542,8 @@ export const FILMS_BROWSE_CACHE = { revalidate: 6 * HOUR, expire: 7 * DAY };
 export const FILMS_SEARCH_CACHE = { revalidate: DAY, expire: 7 * DAY };
 /** The films TMDB recommends beside one film, and the films it calls similar. */
 export const MORE_LIKE_THIS_CACHE = { revalidate: DAY, expire: 7 * DAY };
+/** The stills TMDB has for one film. People add them and vote on them slowly. */
+export const FILM_STILL_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 /** The genres, countries and languages the filters offer. */
 export const FILM_CHOICES_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 
@@ -613,6 +636,13 @@ export const CREW_UPCOMING_SHOWN = 12;
 
 /** The most films a person can keep under "Want to watch". In the account the server holds the limit, and in a browser it keeps the storage small. */
 export const SAVED_FILMS_MAX = 500;
+
+/**
+ * The most films one request may add to or take off "Want to watch". An import and the move from a browser send
+ * their films this many at a time. The same as LOG_BATCH_MAX, because it is how many films we do not have yet
+ * can be fetched from TMDB inside FILMS_FOR_LOGS_BUDGET_MS.
+ */
+export const SAVED_BATCH_MAX = 50;
 
 /** The longest film title kept with a saved film. Real titles are far shorter. */
 export const SAVED_TITLE_MAX_CHARS = 300;
@@ -759,6 +789,13 @@ export const RECORD_SURPRISE_MIN_STARS = 1;
 /** How many surprises the record on the profile shows, and how many of the person's own calls. The rest are counted. */
 export const RECORD_SURPRISES_SHOWN = 8;
 export const RECORD_CALLS_SHOWN = 10;
+
+/**
+ * How a call landed, by its distance in stars from the rating given. Up to the first it was close,
+ * and from the second on it was far out. The line for a close call says "Half a star", so it is true only at 0.5.
+ */
+export const CALL_CLOSE_STARS = 0.5;
+export const CALL_FAR_STARS = 2;
 
 /** How long the log window waits to learn what the site had guessed before it shows the saved log anyway, in milliseconds. */
 export const RECORD_WAIT_MS = 2000;
@@ -920,7 +957,23 @@ export const RATE_LIMITS = {
    */
   "logs-batch": { max: 3 * Math.ceil(LOGS_MAX / LOG_BATCH_MAX), seconds: HOUR },
   /**
-   * Films the site fetches from TMDB because a log names one we do not have (lib/films/quick.ts). Counted in films,
+   * Saving one film to Want to watch, or taking one off. Two a second, kept up for a minute: a person going down a
+   * crew member's films and saving many of them stays well under it.
+   */
+  "saved-write": { max: 120, seconds: 60 },
+  /**
+   * Want to watch in batches: an import, its undo, and moving a browser's list to the account. A full list is
+   * SAVED_FILMS_MAX / SAVED_BATCH_MAX = 10 requests, so this lets a person do each of those twice within the hour.
+   * The films a batch would fetch from TMDB are counted toward "films-fetch" as well.
+   */
+  "saved-batch": { max: 6 * Math.ceil(SAVED_FILMS_MAX / SAVED_BATCH_MAX), seconds: HOUR },
+  /**
+   * Following and unfollowing. One a second, kept up for a minute. Following is done by hand, one person at a
+   * time, and this keeps a script from following and unfollowing the whole site to see what the route answers.
+   */
+  "follows-write": { max: 60, seconds: 60 },
+  /**
+   * Films the site fetches from TMDB because a log, or a film saved to Want to watch, names one we do not have (lib/films/quick.ts). Counted in films,
    * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
    * so nobody importing a real history reaches it, and a film we already have costs nothing. At the limit one
    * account asks TMDB under six questions a second, averaged over the hour.

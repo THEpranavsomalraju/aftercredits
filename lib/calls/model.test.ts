@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { RECORD_LAST_FILMS, RECORD_MAX, RECORD_MIN_GUESSES } from "@/lib/config";
+import { CALL_CLOSE_STARS, CALL_FAR_STARS, RECORD_LAST_FILMS, RECORD_MAX, RECORD_MIN_GUESSES } from "@/lib/config";
 import type { LogFilm, MyLog } from "@/lib/logs/mine";
 import {
   accuracyLine,
   accuracyOf,
+  callLine,
   callsOf,
   closerCountLine,
   closerOf,
@@ -398,20 +399,53 @@ describe("resultLine", () => {
   });
 });
 
+describe("callLine", () => {
+  it.each([
+    // said, gave, the gap in stars, the line
+    [4, 4, 0, "Called it. 4."],
+    [0.5, 0.5, 0, "Called it. 0.5."],
+    [4, 4.5, 0.5, "Half a star out. You said 4, gave 4.5."],
+    [4, 3.5, -0.5, "Half a star out. You said 4, gave 3.5."],
+    [3, 4, 1, "Better than you expected. You said 3, gave 4."],
+    [3, 4.5, 1.5, "Better than you expected. You said 3, gave 4.5."],
+    [3, 5, 2, "You didn’t see that coming. You said 3, gave 5."],
+    [0.5, 5, 4.5, "You didn’t see that coming. You said 0.5, gave 5."],
+    [4, 3, -1, "Not what you hoped. You said 4, gave 3."],
+    [4, 2.5, -1.5, "Not what you hoped. You said 4, gave 2.5."],
+    [4, 2, -2, "That one let you down. You said 4, gave 2."],
+    [5, 0.5, -4.5, "That one let you down. You said 5, gave 0.5."],
+  ])("said %s, gave %s (%s stars)", (said, gave, gap, line) => {
+    expect(gave - said).toBe(gap);
+    expect(callLine(said, gave)).toBe(line);
+  });
+
+  it("says half a star and has a line for every gap, which holds only with these two distances", () => {
+    expect(CALL_CLOSE_STARS).toBe(0.5);
+    expect(CALL_FAR_STARS).toBe(2);
+  });
+});
+
 describe("keptLine", () => {
   it("leaves the guess to the number above it", () => {
     expect(keptLine(kept("a", 4.3, 4))).toBe("You gave 4.");
-    expect(keptLine(called("a", 3.6, 4.5, 4))).toBe("You said 4.5 and gave 4. Halation was closer.");
-    expect(keptLine(called("a", 3.5, 4.5, 4))).toBe("You said 4.5 and gave 4. A tie.");
-    expect(keptLine(called("a", null, 4, 3))).toBe("You said 4 and gave 3. Halation had no guess.");
+    expect(keptLine(called("a", 3.6, 4.5, 4))).toBe("Half a star out. You said 4.5, gave 4. Halation was closer.");
+    expect(keptLine(called("a", 3.5, 4.5, 4))).toBe("Half a star out. You said 4.5, gave 4. A tie.");
+    expect(keptLine(called("a", null, 4, 3))).toBe("Not what you hoped. You said 4, gave 3. Halation had no guess.");
   });
 });
 
 describe("with the Your taste score hidden", () => {
   it("sets a call beside the rating given, and says nothing of the site's guess or who was closer", () => {
     for (const line of [keptLine, resultLine]) {
-      expect(line(called("a", 3.6, 4.5, 4), false)).toBe("You said 4.5 and gave 4.");
-      expect(line(called("a", null, 4, 3), false)).toBe("You said 4 and gave 3.");
+      expect(line(called("a", 3.6, 4.5, 4), false)).toBe("Half a star out. You said 4.5, gave 4.");
+      expect(line(called("a", null, 4, 3), false)).toBe("Not what you hoped. You said 4, gave 3.");
+    }
+  });
+
+  it("says a call landed in the same words in both places", () => {
+    for (const line of [keptLine, resultLine]) {
+      expect(line(called("a", 3.6, 4, 4), false)).toBe("Called it. 4.");
+      expect(line(called("a", null, 3, 5), false)).toBe("You didn’t see that coming. You said 3, gave 5.");
     }
   });
 
