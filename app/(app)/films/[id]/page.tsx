@@ -54,6 +54,10 @@ const heroClass =
   "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
   "gap-[clamp(18px,4vw,44px)] px-4 pt-[clamp(28px,7vw,88px)]";
 
+// A director's name is set like a credit on a title card: the reading serif in italic, a step larger than the line
+// it sits in, and in the ink color. "Directed by" and the year around it stay as they are.
+const directorClass = "font-read text-[1.2em] leading-none text-ink italic";
+
 async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) {
   const { id } = await params;
   const page = await getFilmPage(id);
@@ -87,9 +91,9 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               {film.year}, directed by{" "}
               {/* A demo film has only the director's name, with no person to open. */}
               {film.directors && film.directors.length > 0 ? (
-                <CrewNames people={film.directors} role="director" separator=" and " />
+                <CrewNames people={film.directors} role="director" separator=" and " nameClass={directorClass} />
               ) : (
-                film.director
+                <span className={directorClass}>{film.director}</span>
               )}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
