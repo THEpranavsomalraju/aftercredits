@@ -776,6 +776,13 @@ export const RECORD_SURPRISE_MIN_STARS = 1;
 export const RECORD_SURPRISES_SHOWN = 8;
 export const RECORD_CALLS_SHOWN = 10;
 
+/**
+ * How a call landed, by its distance in stars from the rating given. Up to the first it was close,
+ * and from the second on it was far out. The line for a close call says "Half a star", so it is true only at 0.5.
+ */
+export const CALL_CLOSE_STARS = 0.5;
+export const CALL_FAR_STARS = 2;
+
 /** How long the log window waits to learn what the site had guessed before it shows the saved log anyway, in milliseconds. */
 export const RECORD_WAIT_MS = 2000;
 
