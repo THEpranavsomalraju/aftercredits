@@ -5,12 +5,16 @@ import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/t
 import type { Store } from "@/lib/browser-store";
 import { GET } from "@/app/api/v1/me/logs/route";
 import { POST as batch } from "@/app/api/v1/me/logs/batch/route";
+import { DELETE as removeSaved, PUT as putSaved } from "@/app/api/v1/me/saved/[tmdbId]/route";
+import { POST as savedBatch } from "@/app/api/v1/me/saved/batch/route";
+import { GET as getSaved } from "@/app/api/v1/me/saved/route";
 import { filmsToMatch } from "@/lib/import/files";
 import { NO_LISTS } from "@/lib/lists/store";
 import { accountKeeper, type SaveProgress } from "@/lib/logs/account";
 import { countChanges } from "@/lib/logs/changes";
 import { createMyLogs, type LogStore, type OtherTabs } from "@/lib/logs/store";
-import { NOTHING_SAVED } from "@/lib/saved/store";
+import { savedAccount } from "@/lib/saved/account";
+import { createMySaved, NOTHING_SAVED, type SavedStore } from "@/lib/saved/store";
 import { madeUpTmdbFilm, testTmdb } from "@/lib/tmdb/test-tmdb";
 import type { MatchedFilm } from "./match";
 import { readChosenFile } from "./sources/detect";
@@ -118,9 +122,27 @@ const server = {
   onBatch: (() => null) as (nth: number) => Response | "lost" | null,
   /** Called for each read of the account. A Response answers in place of the route. */
   onRead: (() => null) as () => Response | null,
+  /** The Want to watch requests that write, in order. */
+  savedWrites: [] as { method: string; path: string; body: unknown }[],
+  /** Called for each of those, counting from 0. A Response answers in place of the route. */
+  onSavedWrite: (() => null) as (nth: number) => Response | null,
   tmdb: testTmdb(),
+  /** The routes under /api/v1/me/saved, as the browser reaches them. */
+  async saved(url: string, init?: RequestInit): Promise<Response> {
+    const request = new Request(`http://localhost${url}`, init);
+    const path = url.slice("/api/v1/me/saved".length);
+    if (request.method === "GET") return getSaved();
+    const nth = server.savedWrites.length;
+    server.savedWrites.push({ method: request.method, path, body: init?.body ? JSON.parse(init.body as string) : undefined });
+    const instead = server.onSavedWrite(nth);
+    if (instead) return instead;
+    if (path === "/batch") return savedBatch(request);
+    const context = { params: Promise.resolve({ tmdbId: path.slice(1) }) };
+    return request.method === "PUT" ? putSaved(request, context) : removeSaved(request, context);
+  },
   async fetch(address: string | URL | Request, init?: RequestInit): Promise<Response> {
     const url = String(address);
+    if (url.startsWith("/api/v1/me/saved")) return server.saved(url, init);
     if (!url.startsWith("/api/v1/me/logs")) return server.tmdb.fetch(address, init);
     const request = new Request(`http://localhost${url}`, init);
     if (init?.method !== "POST") return server.onRead() ?? GET(request);
@@ -134,6 +156,8 @@ const server = {
   },
   reset() {
     server.batches = [];
+    server.savedWrites = [];
+    server.onSavedWrite = () => null;
     server.onBatch = () => null;
     server.onRead = () => null;
   },
@@ -150,7 +174,8 @@ async function openPage(browser: Pick<ImportStores, "saved" | "lists" | "trail">
   return { logs, ...browser };
 }
 
-const thisBrowser = () => ({ saved: inMemory(NOTHING_SAVED), lists: inMemory(NO_LISTS), trail: inMemory(NO_TRAIL) });
+/** What this browser keeps. Want to watch is kept here too in these tests: the ones where the account keeps it are at the end. */
+const thisBrowser = () => ({ saved: createMySaved(false, undefined, () => inMemory(NOTHING_SAVED)), lists: inMemory(NO_LISTS), trail: inMemory(NO_TRAIL) });
 
 beforeAll(async () => {
   database = await testDatabase();
@@ -496,5 +521,123 @@ describe("what the screen knows after a try", () => {
     expect(afterTry({ left: none, refused: { full: 2 } }, { ...kept, kept: false, refused: { full: 1, other: 1 } })).toMatchObject({ kept: "no", refused: { full: 3, other: 1 } });
     expect(afterTry({ left: none, refused: { full: 2 } }, kept)).toMatchObject({ kept: "no", refused: { full: 2 } });
     expect(afterTry({ left: none, refused: {} }, { ...kept, kept: false, askedToWaitMs: 90_000 })).toMatchObject({ askedToWaitMs: 90_000 });
+  });
+});
+
+describe("an import with a watchlist, where the account keeps Want to watch", () => {
+  const FIRST_TMDB_ID = 800_000;
+  const FILMS_LOGGED = 3;
+  const file = readChosenFile(madeUpExport(FILMS_LOGGED, FILMS_LOGGED, "A film for later"));
+  const choice = () => everyFilmFound(file, FIRST_TMDB_ID);
+  const importId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  /** What this browser keeps: the lists and the import's own record. Want to watch is not among them. */
+  const browser = { lists: inMemory(NO_LISTS), trail: inMemory(NO_TRAIL) };
+  /** The film Tess saved herself and the one Mara saved, both before the import. */
+  const OWN = 1398;
+  let before: { tess: string[]; mara: string[] };
+
+  /** Every row of one person's Want to watch, every column, as text. */
+  async function everySavedRowOf(person: string): Promise<string[]> {
+    const rows = await sql<{ row: string }>("select to_jsonb(saved_films)::text as row from saved_films where user_id = $1 order by film_id", [person]);
+    return rows.map(({ row }) => row);
+  }
+
+  /** The page as it is after a load, with Want to watch read from the account. The browser's own list is never made. */
+  async function openWithAccount(): Promise<ImportStores & { saved: SavedStore }> {
+    const neverMade = (): never => {
+      throw new Error("The browser's own Want to watch must never be made where the account keeps it.");
+    };
+    const saved = createMySaved(true, savedAccount, neverMade, NO_TABS, null);
+    saved.subscribe(() => {});
+    await saved.ready();
+    return openPage({ ...browser, saved }) as Promise<ImportStores & { saved: SavedStore }>;
+  }
+
+  it("puts the watchlist's films in the account, beside what was saved there already", async () => {
+    test.signedInAs = TESS;
+    server.reset();
+    await sql("insert into saved_films (user_id, film_id) select $1, id from films where tmdb_id = $2", [MARA, OWN]);
+    const stores = await openWithAccount();
+    // Tess saves one film herself, as the button does.
+    stores.saved.write([{ filmId: `tmdb-${OWN}`, tmdbId: OWN, title: "A Quiet Orbit", inCatalogue: true, savedAt: "2026-11-30T20:00:00.000Z" }]);
+    expect(await stores.saved.outcome()).toEqual({ kept: true });
+    before = { tess: await everySavedRowOf(TESS), mara: await everySavedRowOf(MARA) };
+    expect(before.tess).toHaveLength(1);
+    server.reset();
+
+    const summary = keepImport(stores, choice(), importId);
+    expect(summary.want).toMatchObject({ added: WANTED, alreadySaved: 0 });
+    expect(await stores.saved.outcome()).toEqual({ kept: true });
+    await stores.logs.outcome();
+
+    // One request for all of them, and the rows are hers.
+    expect(server.savedWrites.map(({ method, path }) => `${method} ${path}`)).toEqual(["POST /batch"]);
+    expect(await everySavedRowOf(TESS)).toHaveLength(WANTED + 1);
+    expect(await everySavedRowOf(MARA)).toEqual(before.mara);
+    // What shows is what the database saved: each film as its row has it.
+    const shown = stores.saved.read();
+    expect(shown).toHaveLength(WANTED + 1);
+    expect(shown.filter((film) => film.tmdbId! >= FIRST_TMDB_ID).every((film) => film.inCatalogue && film.filmId === `tmdb-${film.tmdbId}`)).toBe(true);
+  });
+
+  it("is all there after a reload, and the same file again adds nothing", async () => {
+    const stores = await openWithAccount();
+    expect(stores.saved.read()).toHaveLength(WANTED + 1);
+    server.reset();
+
+    const summary = keepImport(stores, choice(), "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee");
+    expect(summary.want).toMatchObject({ added: 0, alreadySaved: WANTED });
+    await stores.logs.outcome();
+    expect(server.savedWrites).toEqual([]);
+  });
+
+  it("is not called undone when the account did not take the films off, and keeps its record", async () => {
+    const stores = await openWithAccount();
+    server.reset();
+    server.onSavedWrite = () => Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 });
+
+    expect(await undoImport(stores, importId, TESS)).toBe("not-finished");
+    expect(await everySavedRowOf(TESS)).toHaveLength(WANTED + 1);
+    // Read again from the account, so the films are back on screen, and the import can be undone again.
+    expect(stores.saved.read()).toHaveLength(WANTED + 1);
+    expect(stores.trail.read().imports.map((record) => record.importId)).toEqual([importId]);
+  });
+
+  it("undo takes exactly the import's films out: what Tess saved herself stays, and so does Mara's", async () => {
+    const stores = await openWithAccount();
+    server.reset();
+
+    expect(await undoImport(stores, importId, TESS)).toBe("undone");
+    // One request, which names the import's films and no other.
+    expect(server.savedWrites.map(({ method, path }) => `${method} ${path}`)).toEqual(["POST /batch"]);
+    const sent = server.savedWrites[0].body as { add: unknown[]; remove: number[] };
+    expect(sent.add).toEqual([]);
+    expect([...sent.remove].sort()).toEqual(Array.from({ length: WANTED }, (_, n) => FIRST_TMDB_ID + FILMS_LOGGED + n));
+    expect(await everySavedRowOf(TESS)).toEqual(before.tess);
+    expect(await everySavedRowOf(MARA)).toEqual(before.mara);
+    expect(stores.saved.read().map((film) => film.tmdbId)).toEqual([OWN]);
+    expect(stores.trail.read().imports).toEqual([]);
+  });
+
+  it("does not start an undo when Want to watch could not be read", async () => {
+    const stores = await openWithAccount();
+    server.reset();
+    keepImport(stores, choice(), importId);
+    expect(await stores.saved.outcome()).toEqual({ kept: true });
+    await stores.logs.outcome();
+
+    // The next page cannot read Want to watch. An empty list there must not be taken for "the import added nothing".
+    const getSavedFails = vi.spyOn(savedAccount, "load").mockResolvedValue("failed");
+    const failed = createMySaved(true, savedAccount, undefined, NO_TABS, null);
+    failed.subscribe(() => {});
+    await failed.ready().catch(() => {});
+    const page = await openPage({ ...browser, saved: failed });
+    expect(await undoImport(page, importId, TESS)).toBe("not-started");
+    expect(page.trail.read().imports.map((record) => record.importId)).toEqual([importId]);
+    expect(await everySavedRowOf(TESS)).toHaveLength(WANTED + 1);
+    getSavedFails.mockRestore();
+
+    expect(await undoImport(await openWithAccount(), importId, TESS)).toBe("undone");
+    expect(await everySavedRowOf(TESS)).toEqual(before.tess);
   });
 });

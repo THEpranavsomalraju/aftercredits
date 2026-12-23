@@ -1,4 +1,5 @@
 import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_SAVE_WAIT_MAX_MS, LOG_SAVE_WAITS_MAX } from "@/lib/config";
+import { ask, NO_ANSWER, refusal, retryAfterMs, type Answer } from "@/lib/api/ask";
 import { countChanges, type LogChanges } from "./changes";
 import type { MyLog } from "./mine";
 import {
@@ -8,7 +9,6 @@ import {
   idSchema,
   logAnswerSchema,
   logsAnswerSchema,
-  SIGNED_IN_AS_HEADER,
   SIGNED_IN_AS_SOMEONE_ELSE,
   type NewLog,
 } from "./wire";
@@ -19,8 +19,8 @@ import {
 
 const LOGS_ROUTE = "/api/v1/me/logs";
 
-/** The line for a write that got no answer. The log may or may not be in the account, so it does not say which. */
-export const NO_ANSWER = "The site didn’t answer, so this may not be saved. Check your connection and try again.";
+// Both moved to lib/api/ask.ts, which every kind of thing kept in the account uses. The logs' callers still find them here.
+export { NO_ANSWER, retryAfterMs };
 
 /**
  * The line for a new log whose id the account already holds for another film. The same words the server uses for
@@ -84,43 +84,6 @@ export type AccountKeeper = {
    */
   save: (person: string, changes: LogChanges, onProgress?: (progress: SaveProgress) => void) => Promise<SavedChanges>;
 };
-
-type Answer = { answered: false } | { answered: true; ok: boolean; status: number; body: unknown; retryAfterMs: number | null };
-
-/** How long a Retry-After header asks to wait, in milliseconds: it holds seconds, or a date. Null when it says neither. */
-export function retryAfterMs(header: string | null, now = Date.now()): number | null {
-  if (header === null || header.trim() === "") return null;
-  const seconds = Number(header);
-  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
-  const date = Date.parse(header);
-  return Number.isNaN(date) ? null : Math.max(0, date - now);
-}
-
-/** Sends one request. Never throws: a lost connection, or an answer that is not JSON, is no answer. */
-async function ask(method: "GET" | "POST" | "PATCH", route: string, sent: { person?: string; body?: unknown } = {}): Promise<Answer> {
-  try {
-    const response = await fetch(route, {
-      method,
-      headers: {
-        ...(sent.body !== undefined && { "Content-Type": "application/json" }),
-        ...(sent.person !== undefined && { [SIGNED_IN_AS_HEADER]: sent.person }),
-      },
-      ...(sent.body !== undefined && { body: JSON.stringify(sent.body) }),
-    });
-    const retryAfter = retryAfterMs(response.headers.get("Retry-After"));
-    // A refusal to slow down or a timeout may come from in front of our routes, with a body that is not JSON.
-    const body = response.status === 429 || response.status === 408 ? await response.json().catch(() => null) : await response.json();
-    return { answered: true, ok: response.ok, status: response.status, body, retryAfterMs: retryAfter };
-  } catch {
-    return { answered: false };
-  }
-}
-
-/** The line a route refused with, or null when it gave none we can show. */
-function refusal(body: unknown): string | null {
-  const error = (body as { error?: unknown } | null)?.error;
-  return typeof error === "string" ? error : null;
-}
 
 /** True when a refusal means the person the logs were read for is not signed in any more: nobody is, or another person. */
 const notThem = (status: number, reason: string | null) => status === 401 || (status === 409 && reason === SIGNED_IN_AS_SOMEONE_ELSE);
