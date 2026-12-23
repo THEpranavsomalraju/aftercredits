@@ -2,6 +2,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { Button } from "@/components/button";
+import { DoubleBillsSection } from "@/components/double-bills-section";
 import { DownloadData } from "@/components/download-data";
 import { ListsSection } from "@/components/lists-section";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
@@ -77,6 +78,7 @@ async function ProfileBody() {
       <ImportLine />
       <PlayMyTaste story={await getMyTasteStory()} />
 
+      <DoubleBillsSection />
       <WantToWatchSection />
       <ListsSection />
       <ImportedFilms />
