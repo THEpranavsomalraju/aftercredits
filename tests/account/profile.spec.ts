@@ -23,7 +23,7 @@ test("a new person chooses a username once, and another person cannot have it", 
   await signIn(page, "ada@example.com");
   await expect(welcome(page)).toBeVisible();
   await chooseName(page, "ada", "Ada");
-  await page.getByRole("link", { name: "Start fresh" }).click();
+  await page.getByRole("link", { name: "Start with an empty log" }).click();
   await expect(page).toHaveURL("/films");
 
   const elsewhere = await browser.newPage();
@@ -31,7 +31,7 @@ test("a new person chooses a username once, and another person cannot have it", 
   await chooseName(elsewhere, "ada", "Ben");
   await expect(elsewhere.getByText("That username is taken. Choose another.")).toBeVisible();
   await chooseName(elsewhere, "ben", "Ben");
-  await expect(elsewhere.getByText("You are @ben.")).toBeVisible();
+  await expect(elsewhere.getByText("You’re @ben.")).toBeVisible();
 
   // Coming back, from another browser, they go straight to the page they asked for.
   const later = await (await browser.newContext()).newPage();
@@ -62,7 +62,7 @@ test("two people on one browser never see each other's profile, or one the brows
   await expect(welcome(page)).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveValue("");
   await chooseName(page, "dora", "Dora");
-  await page.getByRole("link", { name: "Start fresh" }).click();
+  await page.getByRole("link", { name: "Start with an empty log" }).click();
   await page.goto("/profile");
   await page.getByRole("button", { name: "Sign out" }).click();
 
@@ -70,7 +70,7 @@ test("two people on one browser never see each other's profile, or one the brows
   await expect(welcome(page)).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveValue("");
   await chooseName(page, "elif", "Elif");
-  await expect(page.getByText("You are @elif.")).toBeVisible();
+  await expect(page.getByText("You’re @elif.")).toBeVisible();
   await page.goto("/profile");
   await expect(page.getByText("@elif")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("profile:v1"))).toBe(kept);
@@ -79,7 +79,7 @@ test("two people on one browser never see each other's profile, or one the brows
 test("what is changed in Edit profile is there after a reload", async ({ page }) => {
   await signIn(page, "finn@example.com", "/profile");
   await chooseName(page, "finn", "Finn");
-  await page.getByRole("link", { name: "Start fresh" }).click();
+  await page.getByRole("link", { name: "Start with an empty log" }).click();
   await page.getByRole("button", { name: "Edit profile" }).click();
   await page.getByLabel("Pronouns, if you want them").fill("they / them");
   await page.getByLabel("Link, if you want one").fill("finn.example/writing");
