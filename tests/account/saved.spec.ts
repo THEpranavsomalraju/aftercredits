@@ -122,7 +122,8 @@ test("a saved film is there after a reload and in a second browser, and the list
 
   // Taken off there, it is gone here after a reload, and from the database.
   await onTheList(elsewhere, "A Long Way Round").click();
-  await expect(section(elsewhere)).toContainText("Nothing here yet.");
+  // With nothing on it, the profile leaves the section out (#271).
+  await expect(section(elsewhere)).toHaveCount(0);
   await expect.poll(() => savedBy("greta")).toEqual([]);
   await page.goto(film);
   await expect(wantToWatch(page)).toHaveAttribute("aria-pressed", "false");

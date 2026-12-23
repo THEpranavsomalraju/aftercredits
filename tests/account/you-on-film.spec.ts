@@ -10,11 +10,9 @@ import { madeUpLog, type MadeUpTaste } from "../../lib/card/test-log";
 const sql = postgres(process.env.TEST_DATABASE_URL!);
 test.afterAll(() => sql.end());
 
-// This file runs last, and by then the tests before it have used up most of the sign-ins one network address may
-// make ("sign-in" in RATE_LIMITS). That count is not what is tested here, so each test starts it again.
-test.beforeEach(async () => {
-  await sql`delete from rate_limits where name = 'sign-in'`;
-});
+// Sign-ins are limited by network address (RATE_LIMITS in lib/config.ts). Each file of these tests signs in from a
+// made-up address of its own, so one file cannot use up another's sign-ins.
+test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.22" } });
 
 async function signIn(page: Page, email: string, username: string, name: string) {
   await page.goto("/profile");
@@ -92,9 +90,9 @@ test("with too few films there is one line and no card", async ({ page }) => {
   await signIn(page, "few@example.com", "few", "Few Films");
   await giveLog("few", 4, { seed: 301 });
   await page.goto("/profile");
-  await expect(page.getByRole("heading", { name: "You on film" })).toBeVisible();
-  await expect(page.getByText("Printed from your first 10 films.")).toBeVisible();
-  await expect(page.locator("#yof-soon ~ p").getByRole("link", { name: "Import your films" })).toHaveAttribute("href", "/import");
+  await expect(page.getByText("You on film is printed from your first 10 films.")).toBeVisible();
+  // One line: no heading of its own, and the way to the import screen is the profile's (#271).
+  await expect(page.getByRole("heading", { name: "You on film" })).toHaveCount(0);
   await expect(card(page)).toHaveCount(0);
 });
 
@@ -313,7 +311,7 @@ test("pictures of every state, for review", async ({ browser }) => {
   ];
 
   for (const person of people) {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ extraHTTPHeaders: { "x-real-ip": "203.0.113.22" } });
     const page = await context.newPage();
     const username = `shots_${person.name.replace("-", "_")}`;
     await signIn(page, `${username}@example.com`, username, person.name === "small" ? "Dev Malhotra" : "Ines Carvalho");
@@ -327,7 +325,7 @@ test("pictures of every state, for review", async ({ browser }) => {
       };
       const show = async () => {
         await page.goto("/profile");
-        if (person.name === "under-minimum") await page.getByRole("heading", { name: "You on film" }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+        if (person.name === "under-minimum") await page.getByText("You on film is printed from").evaluate((el) => el.scrollIntoView({ block: "center" }));
         else await printed(page);
         await page.waitForTimeout(1500);
         if (person.name !== "under-minimum") await card(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
