@@ -118,7 +118,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", async (address: string) => (address.startsWith("https://www.wikidata.org/") ? wikidata() : tmdb()));
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  await database.$client.exec("delete from ratings; delete from films;");
+  await database.$client.exec("delete from logs; delete from films;");
 });
 
 afterEach(() => {
@@ -291,11 +291,11 @@ describe("opening a saved film", () => {
 
   it("shows an old copy at once, and refreshes it afterwards", async () => {
     const first = await openFilm(101);
-    // A rating points at the film's row.
+    // A log points at the film's row.
     const person = "00000000-0000-4000-8000-000000000001";
     await addAccount(database, person);
     await database.$client.query("insert into profiles (id) values ($1)", [person]);
-    await database.$client.query("insert into ratings (user_id, film_id, value, source) values ($1, $2, 4, 'site')", [person, first?.rowId]);
+    await database.$client.query("insert into logs (user_id, film_id, rating) values ($1, $2, 4)", [person, first?.rowId]);
 
     await age(FILM_REFRESH_AFTER_DAYS + 1);
     tmdb.mockImplementation(
