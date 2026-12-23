@@ -38,6 +38,15 @@ describe("the admin routes, at the gate", () => {
     "/api/v1/admin/reports/00000000-0000-4000-8000-000000000001/close",
     "/api/v1/admin/reviews/00000000-0000-4000-8000-000000000001/remove",
     "/api/v1/admin/no-route-has-this-name",
+    // A letter spelled as a percent and two digits, which Next reads as the letter when it looks for the route.
+    "/api/v1/%61dmin/reports",
+    "/api/v1/%61%64%6D%69%6E/reports",
+    "/api/v1/%61dmin",
+    "/%61pi/v1/admin/reports",
+    "/api%2Fv1%2Fadmin/reports",
+    "/API/v1/Admin/reports",
+    // An address that cannot be read at all.
+    "/api/v1/%E0%A4%A/reports",
   ];
 
   it("hands a signed-in person who is not an admin to an address with no route, whatever the address and the method", async () => {
@@ -75,7 +84,8 @@ describe("the admin routes, at the gate", () => {
   });
 
   it("leaves every other address alone, also one that only starts like the admin routes", async () => {
-    for (const address of ["/", "/api/v1/reports", "/api/v1/administrators", "/api/v1/me/logs", "/admin", "/api/v1/films/tmdb-1398/reviews"]) {
+    const others = ["/", "/api/v1/reports", "/api/v1/administrators", "/api/v1/%61dministrators", "/api/v1/me/logs", "/admin", "/films/tmdb-1398%20", "/api/v1/films/tmdb-1398/reviews"];
+    for (const address of others) {
       const response = await ask(address);
       expect(response.status, address).toBe(200);
       expect(sentTo(response), address).toBeNull();

@@ -629,7 +629,7 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         reporter: { id: reporter.id, username: reporter.username },
         reason: "Calls people names.",
         createdAt: made.report.createdAt,
-        target: { type: "review", id: uuid(9800), review: { writer: { id: writer.id, username: writer.username }, text: words, removed: false } },
+        target: { type: "review", id: uuid(9800), review: { writer: { id: writer.id, username: writer.username }, words: "shown", text: words, removed: false } },
       });
 
       const now = Date.now();
@@ -640,7 +640,8 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       expect(removed).toMatchObject({ made: true, review: { id: uuid(9800) } });
       expect(new Date(removed!.review.removedAt).toISOString()).toBe(removed!.review.removedAt);
       expect(await removeReview(uuid(9800))).toEqual({ ...removed, made: false });
-      expect(await removeReview(uuid(9801))).toBeNull();
+      // A log with no words can be removed too, so words written into it later stay down.
+      expect(await removeReview(uuid(9801))).toMatchObject({ made: true });
       expect(await removeReview(uuid(9899))).toBeNull();
 
       expect(await reviewFor(uuid(9800), reporter.id)).toBeNull();
@@ -648,9 +649,13 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       expect(await readEveryone(FILM, now)).toEqual(before);
       expect(before?.ratings).toBeGreaterThanOrEqual(2);
 
-      expect(await closeReport(made.report.id)).toEqual({ report: { id: made.report.id, status: "closed" }, made: true });
-      expect(await closeReport(made.report.id)).toEqual({ report: { id: made.report.id, status: "closed" }, made: false });
-      expect(await closeReport(uuid(9899))).toBeNull();
+      // Not as "review-removed" for a report on a person, and yes for this one, whose review is down.
+      const onPerson = await saveReport(reporter.id, report({ type: "person", username: writer.username }));
+      if (typeof onPerson !== "object") throw new Error(`the report was not saved: ${onPerson}`);
+      expect(await closeReport(onPerson.report.id, "review-removed")).toBe("not-removed");
+      expect(await closeReport(made.report.id, "review-removed")).toEqual({ report: { id: made.report.id, status: "closed" }, made: true });
+      expect(await closeReport(made.report.id, "no-action")).toEqual({ report: { id: made.report.id, status: "closed" }, made: false });
+      expect(await closeReport(uuid(9899), "no-action")).toBeNull();
       expect((await openReports()).reports.some((one) => one.id === made.report.id)).toBe(false);
       // Closed, so the same person may report it again.
       expect(await saveReport(reporter.id, report({ type: "review", id: uuid(9800) }))).toMatchObject({ made: true });

@@ -527,9 +527,9 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `POST /me/profile/skip` | Get a random username, for a person who skips the welcome step |
 | `GET /me/taste` | Taste card and story data |
 | `POST /reports` | Report a review (by its id) or a person (by username), with a reason in plain text. Reporting the same one again while the first report is open saves nothing new. The answer is the same whether or not the review or person can be found, so a report tells nobody what exists. Refused on yourself and your own review. The person reported is never told |
-| `GET /admin/reports` | Admins only. The oldest open reports, with who reported and what each is about. Never words their writer keeps private |
-| `POST /admin/reviews/:id/remove` | Admins only. Take a review's words down, so only its writer reads them. The log and its rating stay, and the Everyone score does not change |
-| `POST /admin/reports/:id/close` | Admins only. Close a report with what was decided: `review-removed` or `no-action` |
+| `GET /admin/reports` | Admins only. The oldest open reports, with who reported and what each is about. Never words their writer keeps private: such a log is named with its writer and no words |
+| `POST /admin/reviews/:id/remove` | Admins only. Take a review's words down, so only its writer reads them, whatever they change the words to later. The log and its rating stay, and the Everyone score does not change |
+| `POST /admin/reports/:id/close` | Admins only. Close a report with what was decided: `review-removed` (refused while the review is still up) or `no-action` |
 | `GET /me/export`, `DELETE /me` | Data export, account deletion |
 
 ### Security and privacy

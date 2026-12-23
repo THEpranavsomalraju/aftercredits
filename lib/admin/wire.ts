@@ -16,8 +16,17 @@ export const closeReportSchema = z.strictObject({ outcome: z.enum(REPORT_OUTCOME
 const adminPersonSchema = z.object({ id: z.string(), username: z.string().nullable() });
 
 /**
- * An open report as an admin reads it. `review` and `person` are null when the report points at nothing an
- * admin may read: a review that does not exist or is private, or a username nobody has.
+ * What an admin may read of a reported review's words:
+ * - "shown": anyone may read them, or could until an admin removed them. `text` holds them.
+ * - "private": their writer keeps them private. An admin never reads those.
+ * - "gone": the log has no words now. Its writer cleared them, and can write them back.
+ */
+export const REVIEW_WORDS = ["shown", "private", "gone"] as const;
+
+/**
+ * An open report as an admin reads it. `review` is null only when no log has that id, and `person` only when
+ * no account has it. A log whose words are private or gone is still named, with its writer and no words, so an
+ * admin can tell a report on a review that was hidden from a report on nothing.
  */
 export const adminReportSchema = z.object({
   id: z.string(),
@@ -29,7 +38,7 @@ export const adminReportSchema = z.object({
     z.object({
       type: z.literal("review"),
       id: z.string(),
-      review: z.object({ writer: adminPersonSchema, text: z.string(), removed: z.boolean() }).nullable(),
+      review: z.object({ writer: adminPersonSchema, words: z.enum(REVIEW_WORDS), text: z.string().nullable(), removed: z.boolean() }).nullable(),
     }),
     z.object({
       type: z.literal("person"),
@@ -44,10 +53,12 @@ export type AdminReport = z.infer<typeof adminReportSchema>;
 /** What GET /admin/reports answers with: the oldest open reports, and whether there are more behind them. */
 export const adminReportsAnswerSchema = z.object({ reports: z.array(adminReportSchema), more: z.boolean() });
 
+export type ReportOutcome = (typeof REPORT_OUTCOMES)[number];
+
 export type AdminReportsAnswer = z.infer<typeof adminReportsAnswerSchema>;
 
 /** What POST /admin/reports/:id/close answers with: the report as saved. */
-export const closedReportAnswerSchema = z.object({ report: z.object({ id: z.string(), status: z.literal("closed") }) });
+export const closedReportAnswerSchema = z.object({ report: z.object({ id: z.string(), status: z.string() }) });
 
 export type ClosedReportAnswer = z.infer<typeof closedReportAnswerSchema>;
 

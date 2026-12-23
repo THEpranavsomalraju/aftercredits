@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as filmReviews } from "@/app/api/v1/films/[filmId]/reviews/route";
+import { PATCH as changeMyLog } from "@/app/api/v1/me/logs/[id]/route";
 import { GET as myLogs } from "@/app/api/v1/me/logs/route";
 import { POST as reportIt } from "@/app/api/v1/reports/route";
 import { GET as oneReview } from "@/app/api/v1/reviews/[id]/route";
@@ -187,7 +188,7 @@ describe("GET /admin/reports", () => {
           reporter: { id: MARA, username: "mara" },
           reason: "Calls people names.",
           createdAt: "2026-12-20T10:00:00.000Z",
-          target: { type: "review", id: review, review: { writer: { id: TESS, username: "tess" }, text: "Everyone who likes this is a fool.", removed: false } },
+          target: { type: "review", id: review, review: { writer: { id: TESS, username: "tess" }, words: "shown", text: "Everyone who likes this is a fool.", removed: false } },
         },
         {
           id: onPerson,
@@ -202,13 +203,14 @@ describe("GET /admin/reports", () => {
     expect(adminReportsAnswerSchema.parse(answer)).toEqual(answer);
   });
 
-  it("never gives an admin words their writer keeps private, and says nothing where a report points at nothing", async () => {
+  it("never gives an admin words their writer keeps private, names a log whose words are private or gone, and says nothing only where there is no log", async () => {
     const targets = {
       onlyMe: await addLog(TESS, 1, { only_me: true, review: "Only for me." }),
       kept: await addLog(TESS, 2, { review_private: true, review: "Kept to myself." }),
       noWords: await addLog(TESS, 3, { review: "" }),
       neverWritten: id(404),
       removed: await addLog(TESS, 5, { review: "Taken down.", review_removed_at: "2026-12-21T09:00:00Z" }),
+      removedAndKept: await addLog(TESS, 7, { review: "Down and kept.", review_private: true, review_removed_at: "2026-12-21T09:00:00Z" }),
     };
     for (const [n, target] of Object.values(targets).entries()) await addReport({ target_id: target, created_at: `2026-12-2${n}T10:00:00Z` });
     await addReport({ target_type: "person", target_id: id(405), created_at: "2026-12-27T10:00:00Z" });
@@ -218,17 +220,19 @@ describe("GET /admin/reports", () => {
 
     const response = await readReports();
     const body = await response.text();
+    const tess = { id: TESS, username: "tess" };
     expect(JSON.parse(body).reports.map((report: { target: unknown }) => report.target)).toEqual([
-      { type: "review", id: targets.onlyMe, review: null },
-      { type: "review", id: targets.kept, review: null },
-      { type: "review", id: targets.noWords, review: null },
+      { type: "review", id: targets.onlyMe, review: { writer: tess, words: "private", text: null, removed: false } },
+      { type: "review", id: targets.kept, review: { writer: tess, words: "private", text: null, removed: false } },
+      { type: "review", id: targets.noWords, review: { writer: tess, words: "gone", text: null, removed: false } },
       { type: "review", id: targets.neverWritten, review: null },
-      { type: "review", id: targets.removed, review: { writer: { id: TESS, username: "tess" }, text: "Taken down.", removed: true } },
+      { type: "review", id: targets.removed, review: { writer: tess, words: "shown", text: "Taken down.", removed: true } },
+      { type: "review", id: targets.removedAndKept, review: { writer: tess, words: "private", text: null, removed: true } },
       { type: "person", id: id(405), person: null },
       { type: "person", id: MARA, person: { username: "mara", displayName: "Mara Lind" } },
     ]);
-    expect(body).not.toContain("Only for me.");
-    expect(body).not.toContain("Kept to myself.");
+    for (const kept of ["Only for me.", "Kept to myself.", "Down and kept."]) expect(body).not.toContain(kept);
+    expect(adminReportsAnswerSchema.parse(JSON.parse(body))).toEqual(JSON.parse(body));
   });
 
   it("keeps a report whose maker deleted their account, with no reporter", async () => {
@@ -265,7 +269,7 @@ describe("GET /admin/reports", () => {
     test.signedInAs = ADA;
     const { reports: open } = adminReportsAnswerSchema.parse(await (await readReports()).json());
     expect(open.map((report) => report.target)).toEqual([
-      { type: "review", id: review, review: { writer: { id: TESS, username: "tess" }, text: "Review number 1.", removed: false } },
+      { type: "review", id: review, review: { writer: { id: TESS, username: "tess" }, words: "shown", text: "Review number 1.", removed: false } },
       { type: "person", id: TESS, person: { username: "tess", displayName: "Tess Okafor" } },
     ]);
   });
@@ -278,7 +282,7 @@ describe("POST /admin/reviews/:id/remove", () => {
     test.signedInAs = ADA;
     return ((await response.json()) as { reviews: { id: string }[] }).reviews.map((review) => review.id);
   };
-  const open = async (reader: string, reviewId: string) => {
+  const open_ = async (reader: string, reviewId: string) => {
     test.signedInAs = reader;
     const response = await oneReview(new Request(`http://localhost/api/v1/reviews/${reviewId}`), { params: Promise.resolve({ id: reviewId }) });
     test.signedInAs = ADA;
@@ -300,9 +304,9 @@ describe("POST /admin/reviews/:id/remove", () => {
     expect(await response.json()).toEqual({ review: { id: review, removedAt: saved.removed } });
 
     expect(await list(MARA)).toEqual([other]);
-    expect(await open(MARA, review)).toBe(404);
+    expect(await open_(MARA, review)).toBe(404);
     // The writer still has their own words.
-    expect(await open(TESS, review)).toBe(200);
+    expect(await open_(TESS, review)).toBe(200);
     test.signedInAs = TESS;
     const mine = (await (await myLogs(new Request("http://localhost/api/v1/me/logs"))).json()) as { logs: { id: string; text: string }[] };
     expect(mine.logs).toMatchObject([{ id: review, text: "Review number 1.", rating: 4 }]);
@@ -336,7 +340,7 @@ describe("POST /admin/reviews/:id/remove", () => {
     const review = await addLog(TESS, 1, { review_private: true });
     expect((await removeReview(review)).status).toBe(200);
     await sql("update logs set review_private = false where id = $1", [review]);
-    expect(await open(MARA, review)).toBe(404);
+    expect(await open_(MARA, review)).toBe(404);
   });
 
   it("changes nothing the second time, and keeps the moment it was first removed", async () => {
@@ -349,13 +353,50 @@ describe("POST /admin/reviews/:id/remove", () => {
     expect(serverLog).toHaveBeenCalledTimes(1);
   });
 
-  it("answers a log with no words, and a review that was never written, with a 404", async () => {
-    const serverLog = vi.spyOn(console, "info").mockImplementation(() => {});
-    for (const reviewId of [await addLog(TESS, 1, { review: "" }), id(404)]) {
-      const response = await removeReview(reviewId);
-      expect(response.status).toBe(404);
-      expect(await response.json()).toEqual({ error: "That review wasn’t found." });
+  it("stays down when the writer clears the words, the admin removes the log, and the writer writes them back", async () => {
+    const review = await addLog(TESS, 1, { review: "Everyone who likes this is a fool." });
+    const report = await addReport({ target_id: review });
+    const asTess = async (change: object) => {
+      test.signedInAs = TESS;
+      const response = await changeMyLog(
+        new Request(`http://localhost/api/v1/me/logs/${review}`, { method: "PATCH", headers: { "X-Signed-In-As": TESS }, body: JSON.stringify(change) }),
+        { params: Promise.resolve({ id: review }) },
+      );
+      test.signedInAs = ADA;
+      expect(response.status).toBe(200);
+    };
+
+    // The writer clears the words. The report still names the log and its writer, and says the words are gone.
+    await asTess({ text: "" });
+    const { reports: open } = adminReportsAnswerSchema.parse(await (await readReports()).json());
+    expect(open).toMatchObject([{ id: report, target: { type: "review", id: review, review: { writer: { id: TESS, username: "tess" }, words: "gone", text: null, removed: false } } }]);
+
+    // The admin removes it all the same, and may then close the report as removed.
+    const removed = await removeReview(review);
+    expect(removed.status).toBe(200);
+    expect(await removed.json()).toEqual({ review: { id: review, removedAt: expect.any(String) } });
+    expect((await closeReport(report, { outcome: "review-removed" })).status).toBe(200);
+
+    // The writer writes the words back, publicly, with everything else a writer can change.
+    await asTess({ text: "Everyone who likes this is a fool.", unpublished: false, onlyMe: false, spoilers: false, rating: 5 });
+    expect(await sql("select review, review_removed_at is not null as removed from logs where id = $1", [review])).toEqual([
+      { review: "Everyone who likes this is a fool.", removed: true },
+    ]);
+
+    // No read gives them to anyone else: not the film's list, not the review by its id, to a reader or to the admin.
+    for (const reader of [MARA, ADA]) {
+      expect(await list(reader)).toEqual([]);
+      expect(await open_(reader, review)).toBe(404);
     }
+    expect(await open_(TESS, review)).toBe(200);
+  });
+
+  it("answers a review that was never written with a 404, and changes nothing", async () => {
+    const serverLog = vi.spyOn(console, "info").mockImplementation(() => {});
+    await addLog(TESS, 1);
+    const response = await removeReview(id(404));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "That review wasn’t found." });
     expect(await sql("select id from logs where review_removed_at is not null")).toEqual([]);
     expect(serverLog).not.toHaveBeenCalled();
   });
@@ -381,15 +422,61 @@ describe("POST /admin/reports/:id/close", () => {
   it("closes an open report and answers with the saved row", async () => {
     const report = await addReport({ target_id: id(1) });
     const other = await addReport({ target_id: id(2) });
-    const response = await closeReport(report, { outcome: "review-removed" });
+    const response = await closeReport(report, { outcome: "no-action" });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ report: { id: report, status: "closed" } });
+    const [saved] = await sql("select id, status from reports where id = $1", [report]);
+    expect(await response.json()).toEqual({ report: saved });
+    expect(saved).toEqual({ id: report, status: "closed" });
     expect(await sql("select id, status from reports order by status")).toEqual([
       { id: report, status: "closed" },
       { id: other, status: "open" },
     ]);
     const { reports: open } = adminReportsAnswerSchema.parse(await (await readReports()).json());
     expect(open.map((one) => one.id)).toEqual([other]);
+  });
+
+  describe("as review-removed", () => {
+    const NOT_REMOVED = { error: "That review hasn’t been removed. Remove it first." };
+
+    const STILL_UP: Record<string, () => Promise<Record<string, unknown>>> = {
+      "a review that is still up": async () => ({ target_id: await addLog(TESS, 1) }),
+      "a review whose words were made private, not removed": async () => ({ target_id: await addLog(TESS, 1, { review_private: true }) }),
+      "a log whose words were cleared, not removed": async () => ({ target_id: await addLog(TESS, 1, { review: "" }) }),
+      "a review that was never written": async () => ({ target_id: id(404) }),
+      "a report on a person": async () => ({ target_type: "person", target_id: TESS }),
+      "a report on a person whose id is also a removed review's": async () => {
+        await addLog(MARA, 1, { id: TESS, review_removed_at: "2026-12-21T09:00:00Z" });
+        return { target_type: "person", target_id: TESS };
+      },
+    };
+
+    it.each(Object.keys(STILL_UP))("is refused for %s, and the report stays open", async (name) => {
+      const serverLog = vi.spyOn(console, "info").mockImplementation(() => {});
+      const report = await addReport(await STILL_UP[name]());
+      const response = await closeReport(report, { outcome: "review-removed" });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual(NOT_REMOVED);
+      expect(await sql("select status from reports where id = $1", [report])).toEqual([{ status: "open" }]);
+      expect(serverLog).not.toHaveBeenCalled();
+      // The same report can still be closed with nothing done.
+      expect((await closeReport(report, { outcome: "no-action" })).status).toBe(200);
+    });
+
+    it("closes once the review has been removed", async () => {
+      const review = await addLog(TESS, 1);
+      const report = await addReport({ target_id: review });
+      expect((await removeReview(review)).status).toBe(200);
+      const response = await closeReport(report, { outcome: "review-removed" });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ report: { id: report, status: "closed" } });
+    });
+
+    it("answers a report that is closed already as closed, whatever the outcome sent", async () => {
+      const report = await addReport({ target_id: id(1), status: "closed" });
+      const response = await closeReport(report, { outcome: "review-removed" });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ report: { id: report, status: "closed" } });
+    });
   });
 
   it("changes nothing the second time", async () => {

@@ -1,10 +1,10 @@
 import "server-only";
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { ADMIN_REPORTS_PAGE_SIZE } from "@/lib/config";
 import { getDatabase } from "@/lib/db";
 import { logs, profiles, reports } from "@/lib/db/schema";
-import type { AdminReport } from "./wire";
+import type { AdminReport, ReportOutcome } from "./wire";
 
 // What an admin reads and changes in the database. Nothing here checks who is asking: every caller has
 // requireAdmin() (lib/admin/session.ts) as its first line.
@@ -20,7 +20,8 @@ const moment = (column: typeof reports.createdAt | typeof logs.reviewRemovedAt) 
  * the next ones up, so there is no second page to ask for.
  *
  * An admin reads the words of a reported review when anyone could, and when an admin removed it. Words their
- * writer keeps private are never read here, even when a report names the log: that report has no review.
+ * writer keeps private are never read here: that report names the log and its writer, and says the words are
+ * private. A log whose words were cleared is named the same way, because its writer can write them back.
  */
 export async function openReports(): Promise<{ reports: AdminReport[]; more: boolean }> {
   const reporter = alias(profiles, "reporter");
@@ -39,6 +40,7 @@ export async function openReports(): Promise<{ reports: AdminReport[]; more: boo
       writerId: logs.userId,
       writerUsername: writer.username,
       review: logs.review,
+      reviewIsPrivate: sql<boolean | null>`${logs.onlyMe} or ${logs.reviewPrivate}`,
       reviewRemovedAt: logs.reviewRemovedAt,
       personId: person.id,
       personUsername: person.username,
@@ -46,10 +48,7 @@ export async function openReports(): Promise<{ reports: AdminReport[]; more: boo
     })
     .from(reports)
     .leftJoin(reporter, eq(reporter.id, reports.reporterId))
-    .leftJoin(
-      logs,
-      and(eq(reports.targetType, "review"), eq(logs.id, reports.targetId), ne(logs.review, ""), sql`not ${logs.onlyMe}`, sql`not ${logs.reviewPrivate}`),
-    )
+    .leftJoin(logs, and(eq(reports.targetType, "review"), eq(logs.id, reports.targetId)))
     .leftJoin(writer, eq(writer.id, logs.userId))
     .leftJoin(person, and(eq(reports.targetType, "person"), eq(person.id, reports.targetId)))
     .where(eq(reports.status, "open"))
@@ -76,7 +75,12 @@ export async function openReports(): Promise<{ reports: AdminReport[]; more: boo
               review:
                 row.writerId === null || row.review === null
                   ? null
-                  : { writer: { id: row.writerId, username: row.writerUsername }, text: row.review, removed: row.reviewRemovedAt !== null },
+                  : {
+                      writer: { id: row.writerId, username: row.writerUsername },
+                      words: row.review === "" ? "gone" : row.reviewIsPrivate ? "private" : "shown",
+                      text: row.review === "" || row.reviewIsPrivate ? null : row.review,
+                      removed: row.reviewRemovedAt !== null,
+                    },
             },
     })),
     more: rows.length > ADMIN_REPORTS_PAGE_SIZE,
@@ -92,44 +96,57 @@ export type RemovedReview = {
 /**
  * Takes a review's words down: sets review_removed_at on its log, which is what REVIEW_IS_PUBLIC in
  * lib/logs/saved.ts reads, so from the next request nobody but the writer gets the words. Null when there is
- * no log with that id that has words.
+ * no log with that id.
  *
- * Private words can be removed too. Otherwise a writer could make a reported review private until the report
- * was closed, and publish it again.
+ * The mark is on the log, not on the words it has today. So private words can be removed, and so can a log
+ * whose words were cleared: a writer cannot make a reported review private or empty until the report is
+ * closed and then put it back, because nothing a writer can change takes the mark off.
  *
  * ONLY THE WORDS. The log, its rating and its place in the film's Everyone score stay exactly as they were:
  * the score is built from ratings and never reads a review (lib/scores/measures.ts).
  */
 export async function removeReview(reviewId: string): Promise<RemovedReview | null> {
-  const hasWords = and(eq(logs.id, reviewId), ne(logs.review, ""));
   const removed = { id: logs.id, removedAt: moment(logs.reviewRemovedAt) };
 
   const [now] = await getDatabase()
     .update(logs)
     .set({ reviewRemovedAt: sql`now()` })
-    .where(and(hasWords, isNull(logs.reviewRemovedAt)))
+    .where(and(eq(logs.id, reviewId), isNull(logs.reviewRemovedAt)))
     .returning(removed);
   if (now) return { review: now, made: true };
 
-  const [before] = await getDatabase().select(removed).from(logs).where(hasWords);
+  const [before] = await getDatabase().select(removed).from(logs).where(eq(logs.id, reviewId));
   return before ? { review: before, made: false } : null;
 }
 
 export type ClosedReport = {
-  report: { id: string; status: "closed" };
+  /** The report as the database now holds it. */
+  report: { id: string; status: string };
   /** False when the report was closed before. */
   made: boolean;
 };
 
-/** Closes an open report. Null when there is no report with that id. */
-export async function closeReport(reportId: string): Promise<ClosedReport | null> {
+/**
+ * Closes an open report. Null when there is no report with that id.
+ *
+ * "not-removed" when the outcome says the review was removed and it was not: the report is not on a review, or
+ * that log has no review_removed_at. Nothing is saved. The check is part of the statement that closes, so the
+ * two cannot disagree.
+ */
+export async function closeReport(reportId: string, outcome: ReportOutcome): Promise<ClosedReport | "not-removed" | null> {
+  const saved = { id: reports.id, status: reports.status };
+  const reviewWasRemoved = sql`(${reports.targetType} = 'review' and exists (
+    select 1 from ${logs} where ${logs.id} = ${reports.targetId} and ${logs.reviewRemovedAt} is not null
+  ))`;
+
   const [now] = await getDatabase()
     .update(reports)
     .set({ status: "closed" })
-    .where(and(eq(reports.id, reportId), eq(reports.status, "open")))
-    .returning({ id: reports.id });
-  if (now) return { report: { id: now.id, status: "closed" }, made: true };
+    .where(and(eq(reports.id, reportId), eq(reports.status, "open"), outcome === "review-removed" ? reviewWasRemoved : undefined))
+    .returning(saved);
+  if (now) return { report: now, made: true };
 
-  const [before] = await getDatabase().select({ id: reports.id }).from(reports).where(eq(reports.id, reportId));
-  return before ? { report: { id: before.id, status: "closed" }, made: false } : null;
+  const [before] = await getDatabase().select(saved).from(reports).where(eq(reports.id, reportId));
+  if (!before) return null;
+  return before.status === "open" ? "not-removed" : { report: before, made: false };
 }

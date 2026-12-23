@@ -28,7 +28,7 @@ async function pageOf(response: APIResponse): Promise<{ status: number; type: st
   return { status: response.status(), type: response.headers()["content-type"] ?? "", body };
 }
 
-test("a report reaches an admin, who removes the review and closes it, and nobody else can tell the admin routes are there", async ({ page, browser }) => {
+test("a report reaches an admin, who removes the review and closes it, and anyone else gets the missing-address page at every admin route", async ({ page, browser }) => {
   // Nell writes a review. Rita reads it and reports it, and Nell.
   const nell = await (await browser.newContext()).newPage();
   await join(nell, "nell@example.com");
@@ -57,8 +57,9 @@ test("a report reaches an admin, who removes the review and closes it, and nobod
   // Nobody reports themself.
   expect((await rita.post("/api/v1/reports", { data: { target: { type: "person", username: "rita" }, reason: "Me." } })).status()).toBe(400);
 
-  // To Rita and to Nell, each admin route is the page an address with no route gets: the same status and the
-  // same page, by every method, as a name no route has, here and anywhere else on the site.
+  // To Rita and to Nell, each admin route is the page an address with no route gets: the same status, the same
+  // content type and the same page, by every method, as a name no route has, here and anywhere else on the site.
+  // (Not the same headers: Next names the hand-over in one, at every address under /api/v1/admin, route or not.)
   const routes = [
     "/api/v1/admin/reports",
     `/api/v1/admin/reports/${report.id}/close`,
@@ -83,6 +84,15 @@ test("a report reaches an admin, who removes the review and closes it, and nobod
       }
     }
   }
+  // The same when a letter of the address is spelled as a percent and two digits, which Next reads as the letter.
+  for (const spelled of ["/api/v1/%61dmin/reports", "/api/v1/%61%64%6D%69%6E/reports"]) {
+    const [hidden, missing] = [await pageOf(await rita.get(spelled)), await pageOf(await rita.get("/api/v1/admix/reports"))];
+    expect(hidden.status, spelled).toBe(404);
+    expect(hidden.type, spelled).toBe(missing.type);
+    expect(hidden.type).toContain("text/html");
+    expect(hidden.body.replaceAll(spelled, "…").replaceAll("/api/v1/admin/reports", "…"), spelled).toBe(missing.body.replaceAll("/api/v1/admix/reports", "…"));
+  }
+
   // Nothing was done by any of that.
   expect(await sql`select status from reports where id = ${report.id}`).toEqual([{ status: "open" }]);
   expect(await sql`select review_removed_at from logs where id = ${review}`).toEqual([{ review_removed_at: null }]);
@@ -93,12 +103,15 @@ test("a report reaches an admin, who removes the review and closes it, and nobod
   const odile = odilePage.request;
   const open = await odile.get("/api/v1/admin/reports");
   expect(open.status()).toBe(200);
-  const { reports } = (await open.json()) as { reports: { id: string; reporter: { username: string }; target: { review?: { text: string; writer: { username: string } } } }[] };
+  const { reports } = (await open.json()) as { reports: { id: string }[] };
   expect(reports.find((one) => one.id === report.id)).toMatchObject({
     reporter: { username: "rita" },
     reason: "Calls people names.",
-    target: { type: "review", id: review, review: { text: "Everyone who likes this is a fool.", writer: { username: "nell" }, removed: false } },
+    target: { type: "review", id: review, review: { words: "shown", text: "Everyone who likes this is a fool.", writer: { username: "nell" }, removed: false } },
   });
+
+  // While the review is up she cannot close the report as removed.
+  expect((await odile.post(`/api/v1/admin/reports/${report.id}/close`, { data: { outcome: "review-removed" } })).status()).toBe(400);
 
   // She removes the review. Rita cannot read it from the next request, and Nell still has her own words.
   const removed = await odile.post(`/api/v1/admin/reviews/${review}/remove`);

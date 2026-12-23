@@ -6,9 +6,14 @@ export function reportNotFound(): Response {
   return refuse(404, "That report wasn’t found.");
 }
 
-/** No log with that id has words. */
+/** No log has that id. */
 export function reviewNotFound(): Response {
   return refuse(404, "That review wasn’t found.");
+}
+
+/** A report cannot be closed as "review-removed" while the review it is about has not been removed. */
+export function reviewNotRemoved(): Response {
+  return refuse(400, "That review hasn’t been removed. Remove it first.");
 }
 
 /**

@@ -1,5 +1,5 @@
 import { recordAdminAction } from "@/lib/admin/actions";
-import { answerWithAdmin, reportNotFound } from "@/lib/admin/answers";
+import { answerWithAdmin, reportNotFound, reviewNotRemoved } from "@/lib/admin/answers";
 import { closeReport } from "@/lib/admin/saved";
 import { requireAdmin } from "@/lib/admin/session";
 import { adminIdSchema, closeReportSchema, type ClosedReportAnswer } from "@/lib/admin/wire";
@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 
 /**
  * Closes a report with what was decided about it. Admins only: anyone else gets a 404. Closing one that is
- * closed already changes nothing and answers the same.
+ * closed already changes nothing and answers the same. "review-removed" is refused while the review is still up.
  */
 export async function POST(request: Request, { params }: Context) {
   const admin = await requireAdmin();
@@ -20,8 +20,9 @@ export async function POST(request: Request, { params }: Context) {
   if (decided instanceof Response) return decided;
 
   return answerWithAdmin(async () => {
-    const closed = await closeReport(report.id);
+    const closed = await closeReport(report.id, decided.outcome);
     if (!closed) return reportNotFound();
+    if (closed === "not-removed") return reviewNotRemoved();
     if (closed.made) recordAdminAction(admin.id, { action: "close-report", report: closed.report.id, outcome: decided.outcome });
     return Response.json({ report: closed.report } satisfies ClosedReportAnswer);
   });
