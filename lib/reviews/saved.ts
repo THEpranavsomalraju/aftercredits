@@ -1,6 +1,6 @@
 import "server-only";
-import { and, count, eq, isNotNull, or, sql, type SQL } from "drizzle-orm";
-import { REVIEWS_PAGE_SIZE } from "@/lib/config";
+import { and, count, eq, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { MORE_FROM_WRITER_COUNT, REVIEWS_PAGE_SIZE } from "@/lib/config";
 import { getDatabase } from "@/lib/db";
 import { blocks, films, logs, profiles } from "@/lib/db/schema";
 import { cutSchema, howWatchedSchema } from "@/lib/logs/log";
@@ -159,6 +159,42 @@ export async function countPublicReviews(tmdbId: number, readerId: string): Prom
     .innerJoin(profiles, eq(profiles.id, logs.userId))
     .where(readableReviewsOf(tmdbId, readerId));
   return reviews;
+}
+
+export type ReviewWithFilm = {
+  review: PublicReview;
+  /** The little of its film that a row naming it draws. All of it is public: it came from TMDB. */
+  film: { title: string; year: number | null; posterPath: string | null; accentHex: string | null };
+};
+
+/**
+ * A few more reviews by one writer that this reader may read, newest first as in publicReviewsOf, for "More
+ * from" on the review page: up to MORE_FROM_WRITER_COUNT, and never the review the page is showing (`exceptId`).
+ *
+ * The writer is named by their username, which the reader already has from a review they could read. So this
+ * can only ever say what the film pages already say. It goes through mayRead like every other read here: a
+ * private or removed review, and any review of a writer who blocked the reader or whom the reader blocked, is not found.
+ */
+export async function moreReviewsBy(username: string, exceptId: string, readerId: string): Promise<ReviewWithFilm[]> {
+  const rows = await getDatabase()
+    .select({
+      ...PUBLIC_REVIEW_COLUMNS,
+      filmTitle: films.title,
+      filmYear: films.year,
+      filmPosterPath: films.posterPath,
+      filmAccentHex: films.accentHex,
+    })
+    .from(logs)
+    .innerJoin(films, eq(films.id, logs.filmId))
+    .innerJoin(profiles, eq(profiles.id, logs.userId))
+    .where(and(eq(profiles.username, username), ne(logs.id, exceptId), isNotNull(films.tmdbId), mayRead(readerId)))
+    .orderBy(sql`${logs.watchedOn} desc nulls last`, sql`${logs.createdAt} desc`, sql`${logs.id} desc`)
+    .limit(MORE_FROM_WRITER_COUNT);
+
+  return rows.map(({ filmTitle, filmYear, filmPosterPath, filmAccentHex, ...review }) => ({
+    review: toPublicReview(review),
+    film: { title: filmTitle, year: filmYear, posterPath: filmPosterPath, accentHex: filmAccentHex },
+  }));
 }
 
 export type ReviewForReader = {

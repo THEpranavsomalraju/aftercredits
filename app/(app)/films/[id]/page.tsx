@@ -7,7 +7,7 @@ import { CrewNames } from "@/components/crew-names";
 import { FilmCast } from "@/components/film-cast";
 import { StillAcross, stillAcrossHeight } from "@/components/film-still";
 import { FilmReviews } from "@/components/film-reviews";
-import { getSaidAboutMine } from "@/lib/appreciations/source";
+import { getThanksForMine } from "@/lib/responses/source";
 import { FilmSections } from "@/components/film-sections";
 import { CoveredScore } from "@/components/hide-scores";
 import { Lean } from "@/components/lean";
@@ -159,7 +159,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
                 people={people}
                 reader={reader}
                 standIn={logsOfFilm(await getStandInLogs(), filmRef)}
-                said={await getSaidAboutMine()}
+                thanks={await getThanksForMine()}
               />
             }
           />

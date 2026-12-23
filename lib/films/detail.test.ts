@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoReviews } from "@/lib/demo/reviews";
-import { orderForReader, reviewsOf } from "./detail";
+import { moreFromWriter, neighbours, notForMeLast, orderForReader, reviewsOf } from "./detail";
 import type { Review } from "./types";
 
 const review = (id: string, author: string, watchedOn: string): Review => ({
@@ -78,5 +78,83 @@ describe("orderForReader", () => {
     const before = ids(newest);
     orderForReader(newest, { following: ["other"], matches: {} });
     expect(ids(newest)).toEqual(before);
+  });
+
+  it("puts a writer the reader pressed “Not for me” on last, even one they follow or match", () => {
+    const reader = { following: ["pal", "friend"], matches: { far: 20, close: 80 } };
+    expect(ids(orderForReader(newest, reader, ["friend"]))).toEqual(["1", "2", "4", "5", "0", "3"]);
+    expect(ids(orderForReader(newest, reader, ["close", "stranger"]))).toEqual(["3", "1", "4", "0", "5", "2"]);
+  });
+
+  it("puts such a writer last with no reader too, and leaves the rest newest first", () => {
+    expect(ids(orderForReader(newest, null, ["far"]))).toEqual(["5", "3", "2", "1", "0", "4"]);
+  });
+
+  it("changes nothing for a marked writer who wrote none of these", () => {
+    expect(ids(orderForReader(newest, null, ["nobody_here"]))).toEqual(ids(newest));
+  });
+});
+
+describe("notForMeLast", () => {
+  const feed = [review("a", "ann", "2025-12-03"), review("b", "bo", "2025-12-02"), review("c", "ann", "2025-12-01"), review("d", "cy", "2025-11-30")];
+  const writerOf = (one: Review) => one.author;
+
+  it("moves the marked writers' reviews to the end and keeps every other order", () => {
+    expect(notForMeLast(feed, writerOf, ["ann"]).map((one) => one.id)).toEqual(["b", "d", "a", "c"]);
+  });
+
+  it("is the very same list when nobody here is marked", () => {
+    expect(notForMeLast(feed, writerOf, [])).toBe(feed);
+    expect(notForMeLast(feed, writerOf, ["someone_else"])).toBe(feed);
+  });
+});
+
+describe("neighbours", () => {
+  const list = [{ id: "a" }, { id: "b" }, { id: "c" }];
+
+  it("gives the reviews either side", () => {
+    expect(neighbours(list, "b")).toEqual({ previous: { id: "a" }, next: { id: "c" } });
+  });
+
+  it("has no previous at the start and no next at the end", () => {
+    expect(neighbours(list, "a")).toEqual({ previous: null, next: { id: "b" } });
+    expect(neighbours(list, "c")).toEqual({ previous: { id: "b" }, next: null });
+  });
+
+  it("has neither for a review alone, or one that is not in the list", () => {
+    expect(neighbours([{ id: "a" }], "a")).toEqual({ previous: null, next: null });
+    expect(neighbours(list, "z")).toEqual({ previous: null, next: null });
+    expect(neighbours([], "a")).toEqual({ previous: null, next: null });
+  });
+
+  it("follows the order made for the reader, so “Not for me” changes what comes next", () => {
+    const newest = [review("3", "ann", "2025-12-03"), review("2", "bo", "2025-12-02"), review("1", "cy", "2025-12-01")];
+    expect(neighbours(orderForReader(newest, null), "3").next?.id).toBe("2");
+    expect(neighbours(orderForReader(newest, null, ["bo"]), "3").next?.id).toBe("1");
+  });
+});
+
+describe("moreFromWriter", () => {
+  // Oldest first, as the reviews are kept.
+  const all = [
+    review("1", "ann", "2025-11-01"),
+    review("2", "bo", "2025-11-02"),
+    review("3", "ann", "2025-11-03"),
+    review("4", "ann", "2025-11-04"),
+    review("5", "ann", "2025-11-05"),
+    review("6", "ann", "2025-11-06"),
+  ];
+
+  it("gives the writer's other reviews, newest first, and no more than asked", () => {
+    expect(moreFromWriter(all, all[2], 3).map((one) => one.id)).toEqual(["6", "5", "4"]);
+  });
+
+  it("never includes the review itself or another writer's", () => {
+    const more = moreFromWriter(all, all[5], 10).map((one) => one.id);
+    expect(more).toEqual(["5", "4", "3", "1"]);
+  });
+
+  it("is empty for a writer with one review", () => {
+    expect(moreFromWriter(all, all[1], 3)).toEqual([]);
   });
 });

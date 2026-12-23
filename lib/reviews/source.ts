@@ -2,9 +2,11 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured } from "@/lib/db";
+import { DEFAULT_ACCENT, TMDB_POSTER_SIZE } from "@/lib/config";
 import type { Film, ShownReview } from "@/lib/films/types";
 import { idSchema } from "@/lib/logs/wire";
-import { countPublicReviews, publicReviewsOf, reviewFor } from "./saved";
+import { tmdbImageUrl } from "@/lib/tmdb/client";
+import { countPublicReviews, moreReviewsBy, publicReviewsOf, reviewFor } from "./saved";
 import { toShownReview } from "./shown";
 
 // What the film page and the review page show of other people's reviews, where they come from the database.
@@ -51,7 +53,14 @@ export type SavedReview = {
   tmdbId: number;
   /** How many reviews of that film the person reading may read, this one included. */
   filmReviewCount: number;
+  /** The first page of that film's reviews as the person reading may read them, newest first. The review page's previous and next come from it. */
+  filmReviews: ShownReview[];
+  /** A few more reviews by the same writer that the person reading may read, each with the little of its film a row draws. */
+  moreFromWriter: { review: ShownReview; film: ReviewedFilm }[];
 };
+
+/** A film as a row naming it draws it. */
+export type ReviewedFilm = { title: string; year?: number; poster?: string; accent: string };
 
 /**
  * One review from the database for the review page, or null.
@@ -71,5 +80,24 @@ export const getSavedReview = cache(async (id: string): Promise<SavedReview | nu
 
   const review = toShownReview(found.review);
   const tmdbId = Number(review.filmId.slice("tmdb-".length));
-  return { review, tmdbId, filmReviewCount: await countPublicReviews(tmdbId, reader) };
+  const [filmReviewCount, filmReviews, more] = await Promise.all([
+    countPublicReviews(tmdbId, reader),
+    publicReviewsOf(tmdbId, reader),
+    moreReviewsBy(review.author, review.id, reader),
+  ]);
+  return {
+    review,
+    tmdbId,
+    filmReviewCount,
+    filmReviews: filmReviews.reviews.map(toShownReview),
+    moreFromWriter: more.map(({ review: other, film }) => ({
+      review: toShownReview(other),
+      film: {
+        title: film.title,
+        ...(film.year !== null && { year: film.year }),
+        ...(film.posterPath && { poster: tmdbImageUrl(film.posterPath, TMDB_POSTER_SIZE) }),
+        accent: film.accentHex ?? DEFAULT_ACCENT,
+      },
+    })),
+  };
 });

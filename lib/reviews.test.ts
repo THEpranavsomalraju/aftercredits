@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canPublish, isValidRating, openingWords, SPOILER_NOTICE } from "./reviews";
+import { REVIEW_OPENING_CHARS } from "./config";
+import { canPublish, isValidRating, openingLine, openingWords, SPOILER_NOTICE } from "./reviews";
 
 describe("canPublish", () => {
   it("accepts a review of any length", () => {
@@ -32,5 +33,21 @@ describe("openingWords", () => {
 
   it("is the short line, and none of the review, when it gives away the plot", () => {
     expect(openingWords({ text: "She was the guest all along.", spoilers: true })).toBe(SPOILER_NOTICE);
+  });
+});
+
+describe("openingLine", () => {
+  it("is the first paragraph", () => {
+    expect(openingLine({ text: "The gloves are the whole film.\n\nWhat I’d forgotten is the glass." })).toBe("The gloves are the whole film.");
+  });
+
+  it("never carries the words of a review that gives away the plot", () => {
+    expect(openingLine({ text: "She dies at the end.", spoilers: true })).toBe(SPOILER_NOTICE);
+  });
+
+  it("is cut short by whole characters", () => {
+    const line = openingLine({ text: "🎬".repeat(REVIEW_OPENING_CHARS + 50) });
+    expect([...line]).toHaveLength(REVIEW_OPENING_CHARS);
+    expect(line).toBe("🎬".repeat(REVIEW_OPENING_CHARS));
   });
 });
