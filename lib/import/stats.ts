@@ -1,5 +1,6 @@
 import type { ParsedExport } from "@/lib/letterboxd/parse";
 import { canPublish } from "@/lib/reviews";
+import { diaryByFilm, entriesOf, viewingsOf } from "./model";
 
 // What an export says about a person's watching, worked out from the export alone.
 // Nothing here asks TMDB or anyone else, so it can be shown the moment the file is read.
@@ -15,7 +16,7 @@ export type ImportStats = {
   films: number;
   /** Films the person rated. */
   ratings: number;
-  /** Films the person wrote about. */
+  /** Pieces of writing: one for each viewing the person wrote about. */
   reviews: number;
   /** Reviews long enough to be published here. See canPublish. */
   publishableReviews: number;
@@ -32,7 +33,13 @@ export type ImportStats = {
 export function importStats(parsed: Pick<ParsedExport, "films" | "diary">): ImportStats {
   const { films, diary } = parsed;
   const ratings = films.flatMap((film) => (film.rating === null ? [] : [film.rating]));
-  const reviews = films.flatMap((film) => (film.review === null ? [] : [film.review]));
+  // Counted the way they are kept: one for each log that has writing, so a film reviewed twice counts twice.
+  const viewings = diaryByFilm(diary);
+  const reviews = films.flatMap((film) =>
+    entriesOf(film, viewingsOf(viewings, film))
+      .entries.map((entry) => entry.text)
+      .filter((text) => text.trim() !== ""),
+  );
   // Watch dates are "YYYY-MM-DD", so the first four characters are the year.
   const years = diary.map((entry) => Number(entry.watchedOn.slice(0, 4)));
 

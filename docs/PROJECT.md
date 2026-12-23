@@ -77,7 +77,7 @@ Approved or verified raters, weekly matches, small group chats, swiping through 
 |---|---|
 | Final name | Decided: Halation |
 | Must new users send 1 or 2 invites to get in? | No. Show the taste card first, then offer 2 invites that can be skipped |
-| Are imported Letterboxd reviews published? | No. Import them as private, then let the user publish any that meet the 200 character minimum |
+| Are imported Letterboxd reviews published? | The person chooses once, before anything is kept: "Publish my reviews" or "Keep my reviews private for now". Private is the default. Only reviews that meet the 200 character minimum can be published, and shorter ones stay private notes. Afterwards any one can be published or made private, and "Your log" can publish every private one at once |
 | Do imported ratings feed the Your taste score? | Yes. They feed matching and Your taste, never the Everyone score |
 
 ---
@@ -172,6 +172,8 @@ Match `design/demo.html` for layout and motion.
   - A film with fewer than `EVERYONE_SHAPE_MIN_RATINGS` ratings gets no word, and the figure is left out
 - A film under `EVERYONE_MIN_RATINGS` has no chart. Its "Not enough reviews yet" opens the same panel, which says so. With "Hide scores" on, the panel can only be opened after the person asks to see the score
 - The panel's numbers come through `getScoreBreakdown` in `lib/scores/source.ts`. Until the Everyone score is stored (#23) they are made-up demo numbers, and on the live site there are none and the score is not a button
+- Under the buttons, the person's own rating of the film and their logs of it (newest first, at most `FILM_OWN_LOGS_SHOWN`), each with its date, a "Rewatch" mark and a link to what they wrote. These come from the person's log (`lib/logs/store.ts`), so a film that came from a file shows them just as one logged here does, and "Log this film" on it adds a rewatch. When a film has several rated logs, the newest one made here is the rating shown, and otherwise the newest from a file. The "You" mark in the Everyone score panel follows the same rule
+- A film in the person's log that we have no page for opens at `/films/tmdb-<id>`, filled straight from TMDB (`lib/films/tmdb-film.ts`). It has no Everyone score and no Wikidata facts yet
 - Reviews sorted by taste match, then by Helpful votes. The user's own review sits on top
 - "More like this"
 
@@ -183,6 +185,7 @@ Match `design/demo.html` for layout and motion.
    Two choices sit there too. "Did not finish" makes the rating optional and keeps the log out of both scores. "Only you can see this" keeps the whole log private: the film, the date, the rating and the note.
 3. Live counter: how many characters until the review can be published
 4. Reveal: the user's rating next to both scores, with the dot sliding into place
+5. The server checks the log with Zod and hands it back, and the browser keeps it in the person's log (`lib/logs/store.ts`), so it is there after a reload. Until the Log API (#21) it reaches nobody else and no score, and the window says so
 
 ### People
 - Match percent, a short reason, five films in common, Follow button
@@ -190,12 +193,15 @@ Match `design/demo.html` for layout and motion.
 ### Profile
 - At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens the same three fields in a window. On a copy of the site with no database, the profile and the home page each show one quiet line that leads to the welcome step until a username is chosen
 - Counts, shelf, taste card, "Your log" grouped by month, "Play my taste," "Copy compare link"
+- "Your log" is every log the person has, whether made with "Log a film" or kept from a file. Nothing on the screen tells the two apart. Each row has the poster, title and credit, a "Rewatch" mark, tags, the rating (or "Not rated"), a link to what was written, and the day. Logs with no watch date sit together at the end under "No watch date". The log can be ordered by watch date or rating and narrowed to one release decade, and a long one shows `LOG_PAGE_SIZE` at a time with "Show more"
+- When private reviews long enough to publish are waiting, one line above the log says how many and offers "Publish them all", which asks once. Each review's own screen (`/reviews/<log id>`) has "Publish this review" and "Make this review private"
+- The counts, the taste story and "Download everything" all read the same logs
+- **One store holds every log in the browser: `lib/logs/store.ts`.** It is the one place the Log API (#21) replaces. It keeps the logs in IndexedDB (10,000 logs with reviews do not fit in localStorage), checks them with Zod on the way in and out, and keeps every tab in step. On a laptop or a preview link with no logs of the person's own, the made-up demo log stands in (`lib/logs/source.ts`). The two are never mixed: the first log of the person's own replaces every stand-in
 - "Want to watch": the saved films as posters, ordered by date saved, runtime or year, each with a way to remove it. Films not out yet sit apart under "Looking forward to" with their release dates, and move up on the day. "Pick one for tonight" asks how much time there is and suggests one film. Kept in the browser until the database exists (#4)
 - "Double bills": instead of a fixed row of favourites, a person programmes up to six double bills, the way a repertory cinema does. Each is two films set side by side as one object, their titles and years, and one line in the person's words on why they belong together (required, at most 140 characters, drawn as text). It is how they say what they love and what they recommend in one move. "Programme a double bill" picks the first film, then the second, then asks for the line. "Pair this film" on a film page starts one with that film in place, and the film page then says "You paired this with" and names the other film. A bill can be edited, turned around, removed, and reordered with "Move earlier" and "Move later" or by dragging. A film cannot be paired with itself, and the same two films are kept once whichever plays first. Kept in the browser until the database exists (#4), on the same kind of store as lists, so nobody else sees them yet
 - "Lists": the person's own named lists, each a row with a small stack of its first posters, its name and how many films it holds. A list opens at its own address (`/lists/<id>`): its name, description and count, then its films as rows in the order the person chose, each with an optional short note. Films are reordered with "Move up" and "Move down" or by dragging, a list can be ranked (numbered) or not, and a quiet line says how many of its films are in the log ("7 of 12 watched")
 - Lists are kept in the browser until the database exists (#4), on the same kind of store as "Want to watch". So a list is private to the browser it was made in, and there is no sharing yet
-- "Brought over": the films kept from an import, as posters with the person's own rating and the year, newest watch date first. They can be ordered by watch date or rating and narrowed to one release decade, and a long history shows a page at a time with "Show more". A film with no poster is a block with its title on it. The section is not there when nothing was brought over. Read through the import store, so it is on this device until the database exists (#4)
-- "Your data": one quiet button, "Download everything", that builds a zip in the browser. Inside: `logs.csv` in the columns Letterboxd's importer reads, `reviews/` with one plain text file per log that has writing, `want-to-watch.csv`, `lists.csv`, `halation.json` with everything (including how watched, cut, did not finish, only you, and spoilers), and a `README.txt`. Private logs are included, because the download is the owner's own. Logs come through `lib/export/source.ts`, which the Log API (#21) will fill
+- "Your data": one quiet button, "Download everything", that builds a zip in the browser. Inside: `logs.csv` in the columns Letterboxd's importer reads, `reviews/` with one plain text file per log that has writing, `want-to-watch.csv`, `lists.csv`, `halation.json` with everything (including how watched, cut, did not finish, only you, spoilers, tags, rewatch, and whether a review is published), and a `README.txt`. Private logs and private reviews are included, because the download is the owner's own. Logs come from `lib/logs/store.ts`
 
 ### Taste story
 Six full-screen slides, tap to move, hold to pause, arrow keys on desktop:
@@ -218,7 +224,7 @@ Keep every number below in one config file. They are starting guesses to tune wi
 ### Everyone score
 - Average of ratings that have a published review of 200 characters or more
 - One rating per person per film. An edit replaces the old one
-- Imported ratings are excluded until the person publishes a review
+- A rating that came from a file is excluded until its review is published, like any other
 - Show a score only when at least 10 ratings count. Below that, show "Not enough reviews yet"
 
 ### Taste similarity between two people
@@ -293,7 +299,15 @@ Rules:
 
 - The export has no TMDB ID, so match films by title and year. Accept a year that is off by one
 - Save unmatched films in a list the user can fix by hand
-- Importing twice must not create duplicates
+- **What is kept becomes the person's log.** There is no separate place for films from a file. Every dated viewing is one log with its own rating, watch date, rewatch mark, tags and review, so a film watched three times has three logs. A film with no dated viewing (only in the ratings or watched file) is one log with no watch date, never dropped (`lib/import/model.ts`)
+- The export has two sources of ratings. A viewing's own rating belongs to that viewing and is never replaced. The film's rating from the ratings file goes on the newest viewing only when that viewing has none. When the two differ, the viewing's is kept and the result says how many were left out
+- A review with no date goes on the newest viewing that has no words, or on a log with no watch date
+- Reviews are shown as the text they are. Markup in a review from another site is never turned into HTML
+- Before anything is kept, the person sees what was read, how many reviews are long enough to publish and how many are not, and chooses once: publish them (each keeps its watch date) or keep them private. Private is the default. The choice is recorded on each log in the same field a review written here uses (`unpublished`)
+- **An import never produces activity for other people.** Every log made by an import carries that import's id. A feed, "Friends just watched", a notification, or anything else that shows what is new must leave out every log with an import id, however it was published and whatever its date
+- **An import only adds.** The same file, or a newer export, adds only the logs that are not there: a log is already there when the film has one on the same day, or, for a log with no date, when the film has any log. Nothing here is changed, with one exception: a log an import made with no watch date gets its date when a later file has it. The result says how many were new and how many were here already
+- The result says exactly what did not come over: ratings left out, films skipped or not found, and anything that did not fit. The films not found can be saved as a small CSV (`IMPORT_UNMATCHED_CSV_NAME`)
+- Undo removes only what that import added, and puts back any date it filled in. A log made with "Log a film" is never touched
 - A rating made on our site always beats an imported one
 - Reject files over 20 MB, limit unzipped size, ignore unexpected files, and never extract to a path taken from the zip
 - Run imports as a background job with visible progress
@@ -305,7 +319,7 @@ Rules:
 The import screen works out what a chosen or dropped file is, and never asks (`readPicked` in `lib/import/sources/detect.ts`). Files with a Letterboxd export's names go down the Letterboxd path. Everything else is told by what is in it. Besides a Letterboxd export it reads:
 
 - **An IMDb ratings CSV.** Expected columns, from descriptions by people who have the file (IMDb does not document it): Const, Your Rating, Date Rated, Title, Original Title, URL, Title Type, IMDb Rating, Runtime (mins), Year, Genres, Num Votes, Release Date, Directors. **Verify** against a real file. Only films are read (`IMDB_FILM_TITLE_TYPES` in `lib/config.ts`). Each is matched by its IMDb id through TMDB, then by title and year. A list or watchlist from IMDb is refused, because it can hold films not watched
-- **Our own download.** `halation.json` is checked again with Zod. A log with a TMDB id needs no matching. A film is kept once, with the details of its newest log. Want to watch and lists go back as they were, without doubling anything, and are noted on the import's undo record so undo takes back exactly those. A file with a higher `formatVersion` than `EXPORT_FORMAT_VERSION` is refused
+- **Our own download.** `halation.json` is checked again with Zod. A log with a TMDB id needs no matching. Every log comes back as it was: its id, date, rating, words, details, tags, and whether it was published. Want to watch and lists go back as they were, without doubling anything, and are noted on the import's undo record so undo takes back exactly those. A file with a higher `formatVersion` than `EXPORT_FORMAT_VERSION` is refused
 - **A plain CSV** with a title column, and a year, rating, date and review column when they are there. The rating scale (5, 10 or 100) is guessed from the largest rating and shown
 - Ratings on another scale become half stars by the one rule in `lib/import/sources/rating.ts`: out of ten is halved, so 1 becomes half a star
 - A file that is none of these gets one message naming what is accepted

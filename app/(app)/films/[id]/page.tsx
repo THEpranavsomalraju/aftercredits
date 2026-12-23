@@ -10,6 +10,7 @@ import { FilmSections } from "@/components/film-sections";
 import { CoveredScore } from "@/components/hide-scores";
 import { Lean } from "@/components/lean";
 import { LogFilmButton } from "@/components/log-film";
+import { MyLogsOnFilm } from "@/components/my-logs-on-film";
 import { PageTint } from "@/components/page-tint";
 import { PairedWithLine, PairThisFilmButton } from "@/components/pair-this-film";
 import { Poster } from "@/components/poster";
@@ -18,11 +19,14 @@ import { Runtime } from "@/components/runtime";
 import { ScoreBreakdownButton } from "@/components/score-breakdown";
 import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import { creditRows } from "@/lib/films/credits";
-import { recognitionRows, wikidataSentence } from "@/lib/films/recognition";
+import { getFilmAwards } from "@/lib/awards/film";
+import { recognition, wikidataSentence, type Recognition } from "@/lib/films/recognition";
 import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { formatCount, formatScore } from "@/lib/format";
 import { toPickedFilm } from "@/lib/logs/log";
+import { logsOfFilm } from "@/lib/logs/mine";
+import { getStandInLogs } from "@/lib/logs/source";
 import { filmToSave } from "@/lib/saved/model";
 import { getScoreBreakdown } from "@/lib/scores/source";
 
@@ -51,6 +55,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
   if (!page) notFound();
 
   const { film, reviews, people, moreLikeThis } = page;
+  const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
 
   return (
     <main className="pb-16">
@@ -90,6 +95,8 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               <AddToListButton film={filmToSave(film)} />
               <PairThisFilmButton film={filmToSave(film)} />
             </div>
+            {/* The person's own rating and logs of this film. Logging it again from here is a rewatch. */}
+            <MyLogsOnFilm film={filmRef} standIn={logsOfFilm(await getStandInLogs(), filmRef)} />
             <PairedWithLine film={filmToSave(film)} />
           </div>
         </div>
@@ -112,7 +119,14 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
 
           <Credits film={film} />
 
-          <Recognition film={film} />
+          {film.wikidataId ? (
+            // The fuller awards come from two other sites. Until they answer, the page shows what it already has.
+            <Suspense fallback={<RecognitionBlock recognition={recognition(film)} />}>
+              <FullRecognition film={film} />
+            </Suspense>
+          ) : (
+            <RecognitionBlock recognition={recognition(film)} />
+          )}
 
           <FilmSections
             reviews={
@@ -186,42 +200,92 @@ function Credits({ film }: { film: Film }) {
   );
 }
 
+/** The recognition block with the fuller awards, once Wikidata and Wikipedia have answered. */
+async function FullRecognition({ film }: { film: Film }) {
+  // Null when neither answered. The block then shows what the film already had, the same as while waiting.
+  const found = await getFilmAwards(film.wikidataId ?? "", film.wikipediaTitle ?? "");
+  return <RecognitionBlock recognition={recognition(film, found)} />;
+}
+
+// What the licence of Wikipedia's text is called, and where it can be read.
+const WIKIPEDIA_LICENCE = { name: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/" };
+
+const quietLinkClass =
+  "rounded-xs underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink motion-reduce:transition-none";
+
 /**
- * How the film was received: its festival premiere, its awards and the National Film Registry.
- * It looks like the credits and sits a little apart from them. Nothing at all for a film with none of these.
+ * How the film was received: its premiere, its awards and the National Film Registry, and under them one
+ * quiet line crediting where the awards and a checked premiere came from. It looks like the credits and sits a little apart from them.
+ * Nothing at all for a film with none of these.
  */
-function Recognition({ film }: { film: Film }) {
-  const rows = recognitionRows(film.details);
+function RecognitionBlock({ recognition: { rows, credits } }: { recognition: Recognition }) {
   if (rows.length === 0) return null;
 
   return (
-    <dl className={`mt-5 ${creditsClass}`}>
-      {rows.map((row) => (
-        <div key={row.label} className="min-[480px]:contents">
-          <dt className="text-sm text-soft min-[480px]:leading-6">{row.label}</dt>
-          <dd className="text-pretty">
-            {row.lines.map((line) => (
-              <span key={line} className="block">
-                {line}
-              </span>
-            ))}
-            {row.nominated && (
-              <span className="block text-sm text-soft min-[480px]:leading-6">
-                Nominated:{" "}
-                {row.nominated.map((award, index) => (
-                  // Each award keeps to itself, so a line breaks between two awards and not inside a name.
-                  <span key={award} className="inline-block">
-                    {award}
-                    {index < row.nominated!.length - 1 && ";\u00a0"}
-                  </span>
-                ))}
-              </span>
-            )}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl className={`mt-5 ${creditsClass}`}>
+        {rows.map((row) => (
+          <div key={row.label} className="min-[480px]:contents">
+            <dt className="text-sm text-soft min-[480px]:leading-6">{row.label}</dt>
+            <dd className={row.quiet ? "text-sm text-pretty text-soft min-[480px]:leading-6" : "text-pretty"}>
+              <AwardLines lines={row.lines} together={row.quiet} />
+              {row.more && (
+                <details className="group open:flex open:flex-col">
+                  <summary className={`w-fit cursor-pointer list-none group-open:order-last text-sm text-soft min-[480px]:leading-6 [&::-webkit-details-marker]:hidden ${quietLinkClass}`}>
+                    <span className="group-open:hidden">{row.more.summary}</span>
+                    <span className="hidden group-open:inline">Show fewer</span>
+                  </summary>
+                  <AwardLines lines={row.more.lines} together={row.quiet} />
+                </details>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {credits.length > 0 && (
+        <p className="mt-2 max-w-[62ch] text-xs text-pretty text-soft">
+          Sources:{" "}
+          {credits.map((credit, index) => (
+            <span key={credit.url}>
+              {index > 0 && " and "}
+              <a href={credit.url} className={quietLinkClass} rel="noreferrer">
+                {credit.source === "wikipedia" ? `Wikipedia, “${credit.title}”` : credit.title}
+              </a>
+              {credit.source === "wikipedia" && (
+                <>
+                  {" "}
+                  (
+                  <a href={WIKIPEDIA_LICENCE.url} className={quietLinkClass} rel="license noreferrer">
+                    {WIKIPEDIA_LICENCE.name}
+                  </a>
+                  )
+                </>
+              )}
+            </span>
+          ))}
+          .
+        </p>
+      )}
+    </>
   );
+}
+
+/** Awards one to a line, or together on one wrapped line with a semicolon between them. Each is plain text. */
+function AwardLines({ lines, together = false }: { lines: string[]; together?: boolean }) {
+  if (!together) {
+    return lines.map((line) => (
+      <span key={line} className="block">
+        {line}
+      </span>
+    ));
+  }
+  return lines.map((line, index) => (
+    // Each award keeps to itself where it can, so a line breaks between two awards and not inside a name.
+    <span key={line} className="inline-block max-w-full">
+      {line}
+      {index < lines.length - 1 && ";\u00a0"}
+    </span>
+  ));
 }
 
 const scoreClass = "block text-[clamp(38px,6vw,58px)] leading-none font-semibold tracking-[-0.03em] tabular-nums";
@@ -238,6 +302,7 @@ const scoreButtonClass =
 async function Scores({ film }: { film: Film }) {
   const enoughRatings = film.ratingCount >= EVERYONE_MIN_RATINGS;
   const breakdown = await getScoreBreakdown(film);
+  const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
   const score = <span className={`${scoreClass} text-everyone`}>{formatScore(film.everyoneScore)}</span>;
   const notEnough = "Not enough reviews yet";
 
@@ -253,6 +318,7 @@ async function Scores({ film }: { film: Film }) {
                 {breakdown ? (
                   <ScoreBreakdownButton
                     filmTitle={film.title}
+                    film={filmRef}
                     breakdown={breakdown}
                     label={`Everyone score ${formatScore(film.everyoneScore)}. See how the ratings spread`}
                     className={scoreButtonClass}
@@ -273,6 +339,7 @@ async function Scores({ film }: { film: Film }) {
             {breakdown ? (
               <ScoreBreakdownButton
                 filmTitle={film.title}
+                film={filmRef}
                 breakdown={breakdown}
                 label={`${notEnough}. See how many there are`}
                 className={`${scoreButtonClass} text-left underline-offset-4 hover:text-ink`}

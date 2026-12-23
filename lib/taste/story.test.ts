@@ -16,7 +16,7 @@ import {
 import { demoFilms } from "@/lib/demo/films";
 import { demoLogs } from "@/lib/demo/logs";
 import type { Film, Log } from "@/lib/films/types";
-import { buildTasteStory, DEFAULT_STYLE, pickStyle, STYLE_RULES, type StyleNumbers } from "./story";
+import { buildTasteStory, DEFAULT_STYLE, pickStyle, STYLE_RULES, type FilmForStory, type LogForStory, type StyleNumbers } from "./story";
 
 // A made-up film. Each test names only the facts it is about.
 function film(id: string, facts: Partial<Film> = {}): Film {
@@ -384,5 +384,77 @@ describe("private logs on the card", () => {
     const story = buildTasteStory(logs as never, films as never);
     expect(story?.filmCount).toBe(4);
     expect(story?.topFilms.map((film) => film.title)).not.toContain("a");
+  });
+});
+
+describe("films we know little about", () => {
+  // A film brought from another place: a title and nothing else. A runtime of 0 and a genre of "" mean not known.
+  const unknown = (id: string): FilmForStory => ({ id, title: `Film ${id}`, runtime: 0, genre: "" });
+
+  it("says 0 hours when the runtime of any finished film is not known", () => {
+    const films: FilmForStory[] = [...plainFilms(TASTE_STYLE_MIN_FILMS, { runtime: 120 }), unknown("x")];
+    const story = buildTasteStory(logEach(films as Film[]), films);
+    expect(story?.filmCount).toBe(TASTE_STYLE_MIN_FILMS + 1);
+    expect(story?.hours).toBe(0);
+  });
+
+  it("still adds up the hours when the film with no runtime was not finished", () => {
+    const films: FilmForStory[] = [...plainFilms(TASTE_STORY_MIN_FILMS, { runtime: 120 }), unknown("x")];
+    const logs = [...logEach(films.slice(0, -1) as Film[]), log("x", { didNotFinish: true })];
+    expect(buildTasteStory(logs, films)?.hours).toBe(TASTE_STORY_MIN_FILMS * 2);
+  });
+
+  it("has no top genre, and no genre slide, when the genre of any film is not known", () => {
+    const known = plainFilms(TASTE_GENRE_MIN_FILMS + TASTE_STYLE_MIN_FILMS, { genre: "Drama" });
+    expect(buildTasteStory(logEach(known), known)?.topGenre?.genre).toBe("Drama");
+
+    const films: FilmForStory[] = [...known, unknown("x")];
+    const story = buildTasteStory(logEach(films as Film[]), films);
+    expect(story?.topGenre).toBeNull();
+    expect(story?.slides).not.toContain("genre");
+  });
+
+  it("has no average runtime, so the default line counts the films in its place", () => {
+    const films: FilmForStory[] = [...plainFilms(TASTE_STYLE_MIN_FILMS), unknown("x")];
+    const story = buildTasteStory(logEach(films as Film[]), films);
+    expect(story?.style).toEqual({
+      rule: DEFAULT_STYLE.name,
+      line: DEFAULT_STYLE.line,
+      detail: `That is across the ${TASTE_STYLE_MIN_FILMS + 1} films you have finished.`,
+    });
+  });
+
+  it("never calls someone a watcher of long films from the runtimes of only some of them", () => {
+    const numbers: StyleNumbers = { ...plain, averageRuntime: null };
+    expect(pickStyle(numbers).rule).toBe(DEFAULT_STYLE.name);
+    expect(pickStyle(numbers).detail).toBe(`That is across the ${plain.filmCount} films you have finished.`);
+
+    const films: FilmForStory[] = [...plainFilms(TASTE_STYLE_MIN_FILMS, { runtime: TASTE_LONG_MIN_AVERAGE_MINUTES * 2 }), unknown("x")];
+    expect(buildTasteStory(logEach(films as Film[]), films)?.style?.rule).toBe(DEFAULT_STYLE.name);
+  });
+
+  it("does not count a film with no year as an older one", () => {
+    const films: FilmForStory[] = Array.from({ length: TASTE_STYLE_MIN_FILMS }, (_, index) => ({ ...unknown(`u${index}`), runtime: 100, genre: "Drama" }));
+    const story = buildTasteStory(logEach(films as Film[]), films);
+    expect(story?.style?.rule).toBe(DEFAULT_STYLE.name);
+  });
+
+  it("tells a whole story of films known by title alone: a count and a card, with nothing made up", () => {
+    const films = Array.from({ length: TASTE_STYLE_MIN_FILMS }, (_, index) => unknown(`u${index}`));
+    const logs: LogForStory[] = films.map((one, index) => ({ id: `plain${index}`, filmId: one.id, text: "" }));
+    const story = buildTasteStory(logs, films);
+    expect(story).toMatchObject({ filmCount: TASTE_STYLE_MIN_FILMS, hours: 0, didNotFinishCount: 0, topGenre: null, slides: ["watched", "style", "card"] });
+    expect(story?.style?.detail).toBe(`That is across the ${TASTE_STYLE_MIN_FILMS} films you have finished.`);
+    expect(story?.topFilms).toHaveLength(Math.min(TASTE_CARD_POSTERS, TASTE_STYLE_MIN_FILMS));
+  });
+
+  it("counts a log with no watch date as the oldest, so a dated rewatch's rating is the one used", () => {
+    const films = plainFilms(TASTE_STYLE_MIN_FILMS);
+    const logs: LogForStory[] = [
+      ...logEach(films.slice(1), { rating: 3 }),
+      { id: "undated", filmId: films[0].id, rating: 0.5, text: "" },
+      log(films[0].id, { rating: 5, watchedOn: "2001-01-01" }),
+    ];
+    expect(buildTasteStory(logs, films)?.topFilms[0].id).toBe(films[0].id);
   });
 });

@@ -7,17 +7,17 @@ import {
   LOG_VERSION_NOTE_MAX_CHARS,
   LOG_WATCHED_WITH_MAX_CHARS,
   LOG_WHERE_MAX_CHARS,
-  REVIEW_MAX_CHARS,
+  LOG_STORED_TEXT_MAX_CHARS,
 } from "@/lib/config";
 import { formatCount, formatFilmCount, formatFullDate } from "@/lib/format";
 import type { MatchedFilm } from "@/lib/import/match";
-import type { FilmToKeep } from "@/lib/import/model";
+import type { FileEntry } from "@/lib/import/model";
 import { ImportError, type ImportedDiaryEntry } from "@/lib/letterboxd/parse";
 import { parseLists } from "@/lib/lists/model";
 import { cutSchema, howWatchedSchema } from "@/lib/logs/log";
 import { isValidRating } from "@/lib/reviews";
 import { parseSaved } from "@/lib/saved/model";
-import type { LogDetails } from "./details";
+import { tidyTags } from "@/lib/logs/mine";
 import { readDay } from "./table";
 import type { ChosenFile, SourceFilm } from "./types";
 
@@ -43,14 +43,17 @@ const detail = (max: number) =>
 
 const flag = z.boolean().optional().catch(undefined);
 
-/** One log as the download writes it (ExportLog). The film and the day are needed. A detail that cannot be read is dropped on its own. */
+/** One log as the download writes it (ExportLog). The film is needed. A detail that cannot be read is dropped on its own. */
 const logSchema = z.object({
+  id: z.string().min(1).max(64).optional().catch(undefined),
   title: z.string().trim().max(IMPORT_TITLE_MAX_CHARS),
   year: z.number().int().min(1000).max(9999).optional().catch(undefined),
   tmdbId: z.number().int().positive().optional().catch(undefined),
-  watchedOn: z.string(),
+  poster: z.string().startsWith("https://image.tmdb.org/t/p/").max(300).optional().catch(undefined),
+  /** Missing or "" for a log with no watch date. */
+  watchedOn: z.string().optional(),
   rating: z.number().refine(isValidRating).optional().catch(undefined),
-  text: z.string().max(REVIEW_MAX_CHARS).optional().catch(undefined),
+  text: z.string().max(LOG_STORED_TEXT_MAX_CHARS).optional().catch(undefined),
   howWatched: howWatchedSchema.optional().catch(undefined),
   cut: cutSchema.optional().catch(undefined),
   versionNote: detail(LOG_VERSION_NOTE_MAX_CHARS),
@@ -59,34 +62,47 @@ const logSchema = z.object({
   didNotFinish: flag,
   onlyMe: flag,
   spoilers: flag,
+  rewatch: flag,
+  unpublished: flag,
+  tags: z.array(z.string()).optional().catch(undefined),
+  loggedAt: z.iso.datetime().optional().catch(undefined),
 });
 
 type FileLog = z.infer<typeof logSchema>;
 
-/** A log's details as a kept film carries them. Anything not set is left out, so a log with none gives nothing. */
-function detailsOf(log: FileLog): LogDetails | undefined {
-  const written = (log.text ?? "").trim() !== "";
-  const details: LogDetails = {
+/** A log from the file as the log it was. Anything not set is left out. */
+function entryOf(log: FileLog, watchedOn: string | null): FileEntry {
+  const text = log.text ?? "";
+  const written = text.trim() !== "";
+  const tags = tidyTags(log.tags ?? []);
+  return {
+    ...(log.id && { id: log.id }),
+    ...(log.loggedAt && { loggedAt: log.loggedAt }),
+    ...(watchedOn && { watchedOn }),
+    ...(log.rating !== undefined && { rating: log.rating }),
+    text: written ? text : "",
     ...(log.howWatched && { howWatched: log.howWatched }),
     ...(log.cut && { cut: log.cut }),
     ...(log.versionNote && { versionNote: log.versionNote }),
     ...(log.where && { where: log.where }),
     ...(log.watchedWith && { watchedWith: log.watchedWith }),
-    ...(log.didNotFinish && { didNotFinish: true }),
-    ...(log.onlyMe && { onlyMe: true }),
-    // The mark is about the words, so a log with nothing written cannot carry it.
-    ...(log.spoilers && written && { spoilers: true }),
+    ...(log.didNotFinish && { didNotFinish: true as const }),
+    ...(log.onlyMe && { onlyMe: true as const }),
+    // These two marks are about the words, so a log with nothing written cannot carry them.
+    ...(log.spoilers && written && { spoilers: true as const }),
+    ...(log.unpublished && written && { unpublished: true as const }),
+    ...(log.rewatch && { rewatch: true as const }),
+    ...(tags.length > 0 && { tags }),
   };
-  return Object.keys(details).length > 0 ? details : undefined;
 }
 
 /**
  * Reads the text of a halation.json. Throws an ImportError, with a message safe to show, when it is
  * not one, when it was written by a newer version than this one, or when there is nothing in it.
  *
- * A film is kept once however many times it was logged, so the newest log of each film gives its
- * rating, its words and its details. Every log's day still counts toward the years watched.
- * A log with a TMDB id is already matched. One without is looked up by title and year like any other film.
+ * Every log comes back as the log it was: its day, rating, words, details, tags, and whether its
+ * words are published or kept private. A log with a TMDB id is already matched. One without is
+ * looked up by title and year like any other film.
  */
 export function readHalationJson(text: string): ChosenFile {
   let data: unknown;
@@ -106,47 +122,42 @@ export function readHalationJson(text: string): ChosenFile {
     );
   }
 
-  const logs: FileLog[] = [];
+  const logs: { log: FileLog; watchedOn: string | null }[] = [];
   let unreadable = 0;
   for (const entry of (file.data.logs ?? []).slice(0, IMPORT_MAX_ROWS_PER_FILE)) {
     const log = logSchema.safeParse(entry);
-    // A log whose film we no longer had when it was downloaded has no title and no id, so there is nothing to find it by.
-    if (log.success && readDay(log.data.watchedOn) && (log.data.title !== "" || log.data.tmdbId)) logs.push(log.data);
-    else unreadable++;
+    const day = log.success ? (log.data.watchedOn ?? "") : "";
+    // A day that is written must be a real one. A log whose film we no longer had when it was
+    // downloaded has no title and no id, so there is nothing to find it by.
+    if (log.success && (day === "" || readDay(day)) && (log.data.title !== "" || log.data.tmdbId)) {
+      logs.push({ log: log.data, watchedOn: day === "" ? null : readDay(day) });
+    } else unreadable++;
   }
-  // Newest first, so the first log seen of a film is its latest.
-  logs.sort((a, b) => b.watchedOn.localeCompare(a.watchedOn));
+  // Newest first, so the first log seen of a film is its latest. A log with no date goes last.
+  logs.sort((a, b) => (b.watchedOn ?? "").localeCompare(a.watchedOn ?? ""));
 
-  const films = new Map<string, SourceFilm>();
+  const films = new Map<string, SourceFilm & { entries: FileEntry[] }>();
   const diary: ImportedDiaryEntry[] = [];
-  for (const log of logs) {
+  for (const { log, watchedOn } of logs) {
     const title = log.title || `Film ${log.tmdbId}`;
     const year = log.year ?? null;
     const key = log.tmdbId ? `tmdb:${log.tmdbId}` : `${title.toLowerCase()}|${year ?? ""}`;
-    const seen = films.has(key);
-    diary.push({ title, year, watchedOn: log.watchedOn, rewatch: false, rating: log.rating ?? null });
-    if (seen) continue;
+    if (watchedOn) diary.push({ title, year, watchedOn, rewatch: Boolean(log.rewatch), rating: log.rating ?? null });
 
-    const known: MatchedFilm | undefined = log.tmdbId ? { tmdbId: log.tmdbId, title, ...(log.year && { year: log.year }) } : undefined;
-    const details = detailsOf(log);
-    const words = (log.text ?? "").trim();
-    films.set(key, {
-      title,
-      year,
-      rating: log.rating ?? null,
-      review: words === "" ? null : (log.text as string),
-      ...(known && { known }),
-      ...(details && { log: details }),
-    });
+    const entry = entryOf(log, watchedOn);
+    const seen = films.get(key);
+    if (seen) {
+      seen.entries.push(entry);
+      continue;
+    }
+    const known: MatchedFilm | undefined = log.tmdbId
+      ? { tmdbId: log.tmdbId, title, ...(log.year && { year: log.year }), ...(log.poster && { poster: log.poster }) }
+      : undefined;
+    // The film's own rating and review are its latest log's. They are only counted, for the figures on the screen.
+    films.set(key, { title, year, rating: log.rating ?? null, review: entry.text === "" ? null : entry.text, ...(known && { known }), entries: [entry] });
   }
-  // Oldest first, like every other source. An entry is a rewatch when the same film has an earlier one.
+  // Oldest first, like every other source.
   diary.reverse();
-  const watched = new Set<string>();
-  for (const entry of diary) {
-    const key = `${entry.title.toLowerCase()}|${entry.year ?? ""}`;
-    entry.rewatch = watched.has(key);
-    watched.add(key);
-  }
 
   // The same checks the browser's own stores run on what they kept: lib/saved/model.ts and lib/lists/model.ts.
   const wantToWatch = parseSaved(JSON.stringify(file.data.wantToWatch ?? []));
@@ -160,7 +171,7 @@ export function readHalationJson(text: string): ChosenFile {
   const about = [day ? `This is a ${APP_NAME} download from ${formatFullDate(day)}.` : `This is a ${APP_NAME} download.`];
   if (logs.length > films.size) {
     about.push(
-      `It has ${formatCount(logs.length)} logs of ${formatFilmCount(films.size)}. Each film is kept once, with the details of your latest log of it.`,
+      `It has ${formatCount(logs.length)} logs of ${formatFilmCount(films.size)}. Every log comes back as it was.`,
     );
   }
 
@@ -175,22 +186,4 @@ export function readHalationJson(text: string): ChosenFile {
     about,
     ...((wantToWatch.length > 0 || lists.length > 0) && { extras: { wantToWatch, lists } }),
   };
-}
-
-/**
- * The films to keep, each with the details of the log it came from. `films` and `chosen` are
- * the file's films and what each was matched to, in the same order. Two of the file's films that
- * turned out to be one TMDB film give that film the first one's details, as with ratings.
- */
-export function withLogDetails<Film extends FilmToKeep>(toKeep: Film[], films: SourceFilm[], chosen: (MatchedFilm | null)[]): Film[] {
-  const details = new Map<number, LogDetails>();
-  films.forEach((film, index) => {
-    const match = chosen[index];
-    if (match && film.log && !details.has(match.tmdbId)) details.set(match.tmdbId, film.log);
-  });
-  if (details.size === 0) return toKeep;
-  return toKeep.map((film) => {
-    const log = details.get(film.tmdbId);
-    return log ? { ...film, log } : film;
-  });
 }

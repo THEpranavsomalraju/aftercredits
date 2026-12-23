@@ -1,13 +1,12 @@
 import { IMPORT_UNDO_MAX } from "@/lib/config";
-import type { MatchedFilm } from "@/lib/import/match";
 import type { ImportRecord } from "@/lib/import/trail";
 import type { Everything, KeepSummary } from "@/lib/import/whole";
 import { deleteList, findList, hasEveryList, hasFilm, isListFull as isFilmListFull, type FilmList } from "@/lib/lists/model";
 import { hasSaved, isListFull, type SavedFilm } from "@/lib/saved/model";
-import { withLogDetails } from "./halation";
-import type { Extras, SourceFilm } from "./types";
+import type { Extras } from "./types";
 
-// Putting "Want to watch" and a person's lists back from our own download.
+// Putting "Want to watch" and a person's lists back from our own download. The logs come back
+// as logs, the way any file's do (lib/import/model.ts), each as the log it was.
 // Nothing already there is changed or doubled, and the usual limits hold. A film that comes
 // back keeps the moment it was first saved, and a list keeps its id, its order and its notes.
 // What was put back is written on the import's record (see lib/import/trail.ts), so undoing
@@ -121,23 +120,18 @@ export function restoredStillHere(saved: SavedFilm[], lists: FilmList[], restore
 }
 
 /**
- * Finishes keeping our own download. `kept` is what keeping its films gave (keepWhole in
- * lib/import/whole.ts). On top of that, the films this import added get the details of their
- * logs, "Want to watch" and the lists are put back, and all of it is written on the import's
- * record and counted in the summary, so the screen says it and undo takes it back.
+ * Finishes keeping our own download. `kept` is what keeping its logs gave (keepWhole in
+ * lib/import/whole.ts): every log is back as it was by then. On top of that, "Want to watch" and
+ * the lists are put back, and that is written on the import's record and counted in the summary,
+ * so the screen says it and undo takes it back.
  */
 export function finishRestore(
   kept: { after: Everything; summary: KeepSummary },
-  download: { films: SourceFilm[]; chosen: (MatchedFilm | null)[]; extras?: Extras },
+  download: { extras?: Extras },
   importId: string,
   now: string,
 ): { after: Everything; summary: KeepSummary } {
   const { after, summary } = kept;
-
-  // Only the films this import added. A film kept before stays as the import that brought it left it.
-  const mine = after.kept.filter((film) => film.importId === importId && film.importedAt === now);
-  const detailed = new Map(withLogDetails(mine, download.films, download.chosen).map((film) => [film.tmdbId, film]));
-  const films = mine.some((film) => detailed.get(film.tmdbId) !== film) ? after.kept.map((film) => detailed.get(film.tmdbId) ?? film) : after.kept;
 
   const saved = mergeSaved(after.saved, download.extras?.wantToWatch ?? []);
   const lists = mergeLists(after.lists, download.extras?.lists ?? []);
@@ -156,7 +150,7 @@ export function finishRestore(
   }
 
   return {
-    after: { kept: films, saved: saved.list, lists: lists.lists, trail },
+    after: { logs: after.logs, saved: saved.list, lists: lists.lists, trail },
     summary: {
       ...summary,
       want: {

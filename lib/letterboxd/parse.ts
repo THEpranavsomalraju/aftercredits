@@ -14,8 +14,14 @@ export type ImportedFilm = {
   year: number | null;
   /** 0.5 to 5, or null when the person watched it without rating it. */
   rating: number | null;
-  /** The person's most recent review text, or null. Imported as private. */
+  /** The person's most recent review text, or null. */
   review: string | null;
+  /**
+   * The most recent review that has no watch date, or null. Such a review belongs to no viewing,
+   * so it is the only writing that is not on a diary entry. A reader that leaves this out is
+   * saying it does not tell the two apart (see entriesOf in lib/import/model.ts).
+   */
+  undatedReview?: string | null;
 };
 
 /** One viewing on one day. A film can have several. */
@@ -25,7 +31,12 @@ export type ImportedDiaryEntry = {
   /** YYYY-MM-DD */
   watchedOn: string;
   rewatch: boolean;
+  /** The rating given with this viewing. It belongs to this viewing, not to the film. */
   rating: number | null;
+  /** What the person wrote about this viewing. Left out or null when they wrote nothing. */
+  review?: string | null;
+  /** The tags the person put on this viewing. Left out when there are none. */
+  tags?: string[];
 };
 
 export type ParsedExport = {
@@ -93,7 +104,7 @@ export function parseExportFiles(texts: ReadonlyMap<FileName, string>): ParsedEx
     const key = `${title.toLowerCase()}|${year ?? ""}`;
     let film = films.get(key);
     if (!film) {
-      film = { title, year, rating: null, review: null };
+      film = { title, year, rating: null, review: null, undatedReview: null };
       films.set(key, film);
     }
     return film;
@@ -118,17 +129,24 @@ export function parseExportFiles(texts: ReadonlyMap<FileName, string>): ParsedEx
       if (row["review"]) film.review = row["review"];
 
       const watchedOn = parseDate(row["watched date"]);
-      if (watchedOn) {
-        // A review with a watched date is also in diary.csv. Keep one entry.
-        const key = `${film.title.toLowerCase()}|${film.year ?? ""}|${watchedOn}`;
-        diary.set(key, {
-          title: film.title,
-          year: film.year,
-          watchedOn,
-          rewatch: row["rewatch"]?.toLowerCase() === "yes",
-          rating: value ?? diary.get(key)?.rating ?? null,
-        });
+      if (!watchedOn) {
+        if (row["review"]) film.undatedReview = row["review"];
+        continue;
       }
+      // A review with a watched date is also in diary.csv. Keep one entry, with what either file says.
+      const key = `${film.title.toLowerCase()}|${film.year ?? ""}|${watchedOn}`;
+      const before = diary.get(key);
+      const review = row["review"] || before?.review;
+      const tags = [...(before?.tags ?? []), ...parseTags(row["tags"])];
+      diary.set(key, {
+        title: film.title,
+        year: film.year,
+        watchedOn,
+        rewatch: row["rewatch"]?.toLowerCase() === "yes" || Boolean(before?.rewatch),
+        rating: value ?? before?.rating ?? null,
+        ...(review && { review }),
+        ...(tags.length > 0 && { tags: [...new Set(tags)] }),
+      });
     }
   }
 
@@ -205,6 +223,14 @@ function rows(
     return records.slice(0, IMPORT_MAX_ROWS_PER_FILE);
   }
   return records;
+}
+
+/** The tags in a Tags cell, which lists them with commas between: "35mm, with friends". */
+function parseTags(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== "");
 }
 
 function parseYear(raw: string | undefined): number | null {
