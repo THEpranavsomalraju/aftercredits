@@ -8,10 +8,13 @@ const demo = demoFilms[0];
 
 const real: TmdbFilm = {
   tmdbId: 101,
+  adult: false,
   title: "Real Film",
   year: 1999,
+  releaseDate: "1999-05-05",
   runtime: 120,
   genre: "Science Fiction",
+  genres: ["Science Fiction"],
   synopsis: "What happens in it.",
   director: "A Real Director",
   directors: [{ id: 7, name: "A Real Director" }],

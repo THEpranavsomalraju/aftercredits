@@ -1,17 +1,28 @@
 import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { DATABASE_RECONNECT_SECONDS, LOG_BATCH_MAX, LOGS_MAX } from "@/lib/config";
+import { DATABASE_RECONNECT_SECONDS, FILM_REFRESH_AFTER_DAYS, LOG_BATCH_MAX, LOGS_MAX } from "@/lib/config";
+import { openFilm } from "@/lib/films/database";
 import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
 import { logBatchSchema, newLogSchema } from "@/lib/logs/wire";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
 import { getDatabase, isAlreadyTaken } from "./index";
-import { profiles } from "./schema";
+import { filmGenres, films, peopleCredits, profiles } from "./schema";
 
 // The other tests use a small Postgres inside Node, through another driver. These use the driver the live site uses,
 // because the errors it gives and the way it reconnects are its own. "npm run db:test" starts a full, temporary
 // Postgres for them and sets TEST_DATABASE_URL. Without it, as in "npm run check", they are skipped.
 const address = process.env.TEST_DATABASE_URL;
+
+// What opening a film needs around it. Nothing here reaches TMDB.
+const page = vi.hoisted(() => ({ later: [] as (() => Promise<void>)[], accent: () => null as string | null }));
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  connection: async () => {},
+  after: (work: () => Promise<void>) => void page.later.push(work),
+}));
+vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => true }));
+vi.mock("@/lib/tmdb/poster-color", () => ({ posterAccent: async () => page.accent() }));
 
 const mara = { username: "mara", displayName: "Mara", about: "", link: "https://mara.example/", pronouns: "she / her", showCounts: false };
 
@@ -70,6 +81,65 @@ describe.skipIf(!address)("the driver the live site uses", () => {
     expect(isAlreadyTaken(refused, "profiles_username_key")).toBe(false);
   });
 
+  describe("many people opening one film at the same moment", () => {
+    // Each answer names other people, so a film made from two answers would show.
+    const tmdb = vi.fn(async () => {
+      const answer = tmdb.mock.calls.length;
+      const cast = Array.from({ length: 1 + (answer % 3) }, (_, order) => ({ name: `Actor ${order} of answer ${answer}`, order }));
+      return Response.json({
+        id: 101,
+        title: `Answer ${answer}`,
+        release_date: "2019-03-08",
+        runtime: 100,
+        overview: "",
+        genres: [{ name: "Drama" }],
+        poster_path: "/poster.jpg",
+        backdrop_path: null,
+        credits: { cast, crew: [] },
+      });
+    });
+    const openMany = () => Promise.all(Array.from({ length: 20 }, () => openFilm(101)));
+
+    beforeAll(() => {
+      vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+      vi.stubGlobal("fetch", tmdb);
+    });
+    afterAll(() => void vi.unstubAllGlobals());
+
+    it("saves a new film once, with the cast of one answer", async () => {
+      const opened = await openMany();
+      expect(new Set(opened.map((film) => film?.rowId)).size).toBe(1);
+
+      const [film, ...others] = await getDatabase().select().from(films);
+      expect(others).toEqual([]);
+      const cast = await getDatabase().select().from(peopleCredits);
+      expect(cast).toHaveLength(1 + (Number(film.title.split(" ")[1]) % 3));
+      for (const { name } of cast) expect(name).toMatch(new RegExp(`of answer ${film.title.split(" ")[1]}$`));
+      expect(await getDatabase().select().from(filmGenres)).toHaveLength(1);
+    });
+
+    it("keeps the color that only one of them got from the poster", async () => {
+      // Which one gets it differs per round, because the harm needs two saves to overlap in one order.
+      for (let lucky = 1; lucky <= 20; lucky++) {
+        await getDatabase().$client`delete from films`;
+        let asked = 0;
+        page.accent = () => (++asked === lucky ? "#abcdef" : null);
+        await openMany();
+        expect((await getDatabase().select().from(films))[0].accentHex).toBe("#abcdef");
+      }
+    });
+
+    it("refreshes an old copy once", async () => {
+      await getDatabase().$client`update films set updated_at = now() - make_interval(days => ${FILM_REFRESH_AFTER_DAYS + 1})`;
+      tmdb.mockClear();
+      await openMany();
+      expect(page.later).toHaveLength(20);
+      await Promise.all(page.later.splice(0).map((work) => work()));
+      expect(tmdb).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // After the films above on purpose: those tests empty the films table, which a film with logs does not allow.
   describe("logs", () => {
     /** A film nobody added, so no row stands for it. */
     const NO_SUCH_FILM = 999;

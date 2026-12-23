@@ -7,7 +7,7 @@ import { films } from "@/lib/db/schema";
 
 /**
  * The row id of each film we already have, by its TMDB id. A film that is missing from the answer is not in our
- * database. Nothing here asks TMDB or saves a film yet: that comes with films in the database (#173, #198).
+ * database. Nothing here asks TMDB or saves a film yet: that comes with #198, on top of lib/films/database.ts.
  */
 export async function filmRowsFor(tmdbIds: number[]): Promise<Map<number, string>> {
   const rows = new Map<number, string>();

@@ -9,10 +9,9 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Paid tier with deeper stats and a yearly recap
 - Sign in with Apple. Dropped from sprint 0 to keep sign-in to one provider. It needs a paid Apple Developer account, and so does the iOS app
 - Sign in with Letterboxd, which would also let us import without a file. Only possible if Letterboxd approves our API application (#59)
-- Store TMDB films in the database once #4 lands, replacing the development starter set. Until then real films only show on laptops and preview links that have a TMDB token
 - Hide scores until you have watched the film, as an opt-in setting. Needs settings saved in the database
 - Free personal stats with crew breakdowns: most-watched cinematographers, countries, decades. Needs real logs (#21)
-- Give Wikidata a contact address in `WIKIDATA_USER_AGENT`, such as a team mailbox or the site's address. Without one it allows about 10 requests a minute, with one about 200. Wikipedia asks for the same. Matters more now that each film page asks Wikidata and Wikipedia for its awards (#149), and once films are stored in the database (#4)
+- Give Wikidata a contact address in `WIKIDATA_USER_AGENT`, such as a team mailbox or the site's address. Without one it allows about 10 requests a minute, with one about 200. Wikipedia asks for the same. Matters more now that each film page asks Wikidata and Wikipedia for its awards (#149), and that films are saved one by one as people open them (#9): a film saved while Wikidata refuses us has no aspect ratio or awards until a day later
 - Say which aspect ratio is which when a film has several (IMAX scenes, a flashback), from Wikidata's "applies to part" notes
 - Each crew name on a film page links to that person's other films (TMDB person movie credits, filtered by job)
 - Filter the Films page by country, language and runtime, once #89 adds that data
@@ -29,7 +28,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - A written request to the Academy, the Golden Globes and BAFTA for leave to read their awards databases. Their terms forbid it without one
 - Wikimedia Enterprise, the paid way to read Wikipedia in bulk, if film pages ever need more than the free limits allow
 - Run `research/awards` again when the awards code changes, and add films to its truth
-- Look in our own films before asking TMDB when matching an import (#27), once films are stored in the database (#4)
+- Look in our own films before asking TMDB when matching an import (#27), now that films are saved in the database (#9)
 - Fill the Tags column of the downloaded `logs.csv` from how a film was watched and which cut ("70mm", "restoration"), so that detail survives an import elsewhere
 - Check the downloaded `logs.csv` against Letterboxd's importer with a real import. Its help page could not be read while building #121, so the columns are from memory
 - A choice to leave private logs out of the download, for a file meant to be handed to another site
@@ -93,7 +92,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Tell an open tab when the profile was changed in another one. For now it shows the old name until the page is opened again (#58)
 - Decide the page to open on the server for a person who left the welcome step unfinished. For now the page they asked for shows for a moment before they are sent there (#58)
 - Genre and runtime for films that came from a file. Without them the taste story leaves out hours watched, the top genre and the runtime line when a log's film has none (#151)
-- Wikidata facts (aspect ratio, awards) on a film page opened by its TMDB id. For now it shows what TMDB has (#151)
 - Edit or delete one log from "Your log". For now a log can only be added, or removed by undoing its import (#151)
 - Read the other files in a Letterboxd export: likes, comments and profile. Only the log, ratings, reviews, Want to watch and lists are read (#151)
 - Publishing a review that came from a file changes only what is stored in the browser until the Log API exists (#21). Check then that it joins the Everyone score and that no feed shows it as new (#151)
@@ -134,3 +132,8 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Save follows (#31), so following someone on the People page survives a reload and changes the order of reviews
 - How the site works out which reviews of a film are the good ones to show first, now that length is no test. Pranav is deciding, and it is likely a model that reads the review. Not part of #191
 - Which ratings count toward the Everyone score. Today it is still only ratings with a published review, of any length. Pranav is deciding. Not part of #191
+- **Before the beta:** a scheduled job that refreshes or removes saved films before they are 6 months old. TMDB's terms do not allow keeping its data longer. A film is refreshed when somebody opens it after 30 days, so one nobody opens gets too old (#9)
+- A limit on how many new films one person can add in an hour, together with the other rate limits. Any signed-in person can open `/films/tmdb-1`, `tmdb-2` and so on. Each new film is a question to TMDB and Wikidata, a poster download and a set of rows, several people who open the same new film at once each ask, and an id TMDB does not have is asked for again on every view, because nothing is saved for it (#9)
+- Show the TMDB logo and notice on every screen with film posters, or on one "About" page that every screen links to. For now they are on the film and crew pages only (#9)
+- Bring the TMDB notice in line with their terms, which now word it "uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB". Ours is the wording in their FAQ (#9)
+- Link the films on a crew screen that are not in our catalogue to their page at `/films/tmdb-<id>`. For now they are dimmed and go nowhere (#9)
