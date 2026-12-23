@@ -22,7 +22,7 @@ export function safeNextPath(next: string | null | undefined): string {
 }
 
 /** The welcome step, where a new person chooses a username and a name. */
-const WELCOME_PATH = "/welcome";
+export const WELCOME_PATH = "/welcome";
 
 function isWelcomePath(path: string): boolean {
   return path === WELCOME_PATH || path.startsWith(`${WELCOME_PATH}?`);

@@ -102,7 +102,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Run the accessibility pass over what merged while it was being done: the Everyone score panel (its button is 38px tall on phones), the "set up your profile" line on Home (it sits outside the page's main area), the welcome and profile-editing screens, double bills and the share picture (#42)
 - Before the beta: check the database server's certificate, with the one Supabase gives. For now the connection is encrypted, but the app does not check who is at the other end (#58)
 - Tell an open tab when the profile was changed in another one. For now it shows the old name until the page is opened again (#58)
-- Decide the page to open on the server for a person who left the welcome step unfinished. For now the page they asked for shows for a moment before they are sent there (#58)
 - Genre and runtime for films that came from a file. Without them the taste story leaves out hours watched, the top genre and the runtime line when a log's film has none (#151)
 - Edit or delete one log from "Your log". For now a log can only be added, or removed by undoing its import (#151)
 - Read the other files in a Letterboxd export: likes, comments and profile. Only the log, ratings, reviews, Want to watch and lists are read (#151)
