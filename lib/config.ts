@@ -404,8 +404,9 @@ export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
 export const TASTE_SCORE_DOUBT = 5;
 
 /**
- * On the record: before a watch the site states its guess of the person's rating, the person can state
- * their own, and the log settles both. The guess is layers 1 and 2 of the Your taste score (lib/calls/guess.ts).
+ * On the record: the site states its guess of the rating a person will give a film, and keeps each guess beside
+ * what they gave. The person can make their own call first. The guess is layers 1 and 2 of the Your taste score
+ * (lib/calls/guess.ts), and the record is in lib/calls/model.ts.
  */
 
 /**
@@ -430,11 +431,27 @@ export const TMDB_AVERAGE_MAX = 10;
  */
 export const TMDB_AVERAGE_MIN_VOTES = 50;
 
-/** The most calls one person's record holds. It keeps the browser's storage small until the database exists (#4). */
-export const CALLS_MAX = 500;
+/**
+ * The most entries one person's record holds: guesses kept beside ratings, and calls. When it is full the oldest
+ * settled entry makes room. It keeps the browser's storage small until the database exists (#4).
+ */
+export const RECORD_MAX = 500;
 
-/** How many settled calls the record on the profile shows as posters. The rest are counted. */
-export const RECORD_SETTLED_SHOWN = 12;
+/** The site says how far off its guesses have been only once this many have been answered by a rating. */
+export const RECORD_MIN_GUESSES = 10;
+
+/** That average is over this many of the newest answered guesses, so it follows the person's taste as it is now. */
+export const RECORD_LAST_FILMS = 60;
+
+/** A rating this many stars or more from the guess is a surprise. Under it the guess was roughly right. */
+export const RECORD_SURPRISE_MIN_STARS = 1;
+
+/** How many surprises the record on the profile shows, and how many of the person's own calls. The rest are counted. */
+export const RECORD_SURPRISES_SHOWN = 8;
+export const RECORD_CALLS_SHOWN = 10;
+
+/** How long the log window waits to learn what the site had guessed before it shows the saved log anyway, in milliseconds. */
+export const RECORD_WAIT_MS = 2000;
 
 /** How long a taste story slide stays before the next one, in milliseconds. */
 export const TASTE_SLIDE_MS = 6000;

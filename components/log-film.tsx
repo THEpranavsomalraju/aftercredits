@@ -21,8 +21,9 @@ import {
   SEARCH_MAX_CHARS,
 } from "@/lib/config";
 import { formatScore } from "@/lib/format";
-import { settledLine, type SettledCall } from "@/lib/calls/model";
-import { settleCallOn } from "@/lib/calls/store";
+import { keepRecordSoon } from "@/lib/calls/keep";
+import { findEntry, isSettled, resultLine, type Entry, type Settled } from "@/lib/calls/model";
+import { recordStore } from "@/lib/calls/store";
 import { findFilmsToLog, saveLog, type SaveLogResult } from "@/lib/logs/actions";
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
 import { chosenDetailsLine, marksSpoilers, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
@@ -139,8 +140,8 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
     ),
   );
   const [saved, setSaved] = useState<Saved | null>(null);
-  // The call this log settled, when the person had made one on the film.
-  const [settledCall, setSettledCall] = useState<SettledCall | null>(null);
+  // What the site had guessed for this film, and the person's own call if they made one, now answered by this log.
+  const [answered, setAnswered] = useState<(Entry & Settled) | null>(null);
   const [problem, setProblem] = useState("");
   const [saving, startSaving] = useTransition();
 
@@ -203,11 +204,15 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
         watchedOn: localDay(now),
         loggedAt: now.toISOString(),
       };
-      logStore.write(addLog(logs, log));
+      const after = addLog(logs, log);
+      logStore.write(after);
       clearDraft();
       forgetSavedFilm(film.id);
-      // A rating settles the call the person made on this film. Without one the call stays open.
-      if (log.rating !== undefined) setSettledCall(settleCallOn(log.film, log.rating, log.loggedAt));
+      // A rating answers the site's guess for this film, and the person's call if they made one.
+      // The last step says how it came out. An entry settled before this log is old news.
+      await keepRecordSoon(logs, after, log.loggedAt);
+      const entry = findEntry(recordStore.read(), log.film);
+      if (entry && isSettled(entry) && entry.settled.at === log.loggedAt) setAnswered(entry);
       setSaved(result);
     });
   }
@@ -413,7 +418,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
         )}
 
         {film && saved && rating !== null && (
-          <Reveal film={film} rating={rating} saved={saved} choices={choices} call={settledCall} onClose={onClose} />
+          <Reveal film={film} rating={rating} saved={saved} choices={choices} answered={answered} onClose={onClose} />
         )}
         {/* Without a rating there is nothing to set beside the Everyone score. */}
         {film && saved && rating === null && <SavedWithoutRating film={film} choices={choices} saved={saved} onClose={onClose} />}
@@ -541,15 +546,15 @@ function Reveal({
   rating,
   saved,
   choices,
-  call,
+  answered,
   onClose,
 }: {
   film: PickedFilm;
   rating: number;
   saved: Saved;
   choices: LogChoices;
-  /** The call this log settled, or null when there was none on the film. */
-  call: SettledCall | null;
+  /** The site's guess this log answered, or null when it had none for the film. */
+  answered: (Entry & Settled) | null;
   onClose: () => void;
 }) {
   return (
@@ -589,8 +594,8 @@ function Reveal({
           />
         </div>
 
-        {call && <p className="mt-5 max-w-[44ch] text-pretty">{settledLine(call)}</p>}
-        <p className={`${call ? "mt-2" : "mt-5"} text-sm text-soft`}>{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
+        {answered && <p className="mt-5 max-w-[44ch] text-pretty">{resultLine(answered)}</p>}
+        <p className={`${answered ? "mt-2" : "mt-5"} text-sm text-soft`}>{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
         <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-4`}>
           Read reviews
         </Link>

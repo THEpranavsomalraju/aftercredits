@@ -4,7 +4,7 @@ import { getDevFilms } from "@/lib/films/dev";
 import type { TmdbRating } from "@/lib/films/types";
 import { filmKeyOf, type FilmRef } from "@/lib/logs/mine";
 import { fetchTmdbRating, tmdbToken } from "@/lib/tmdb/client";
-import { usualRatingOf } from "./guess";
+import { usualRatingOf, type UsualRating } from "./guess";
 
 // What films usually get, for the films a person has rated. The site's guess reads how tough
 // a grader they are from these. Server only: it uses the secret TMDB token.
@@ -27,8 +27,8 @@ async function cachedTmdbRating(tmdbId: number): Promise<TmdbRating | null> {
   }
 }
 
-/** One film's usual rating in stars, by the key that names the film (see filmKeyOf). */
-export type FoundUsual = { key: string; usual: number };
+/** One film's usual rating, by the key that names the film (see filmKeyOf). */
+export type FoundUsual = { key: string; usual: UsualRating };
 
 /**
  * The usual rating of each of these films that has one. A film in our catalogue answers with
@@ -49,7 +49,7 @@ export async function usualRatingsOf(films: FilmRef[]): Promise<FoundUsual[]> {
         ratingCount: ours?.ratingCount ?? 0,
         ...(tmdbRating && { tmdbRating }),
       });
-      return usual ? [{ key: filmKeyOf(film), usual: usual.value }] : [];
+      return usual ? [{ key: filmKeyOf(film), usual }] : [];
     }),
   );
   return found.flat();

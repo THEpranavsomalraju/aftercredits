@@ -4,7 +4,6 @@ import {
   GUESS_RATINGS_READ,
   RATING_MAX,
   RATING_MIN,
-  RATING_STEP,
   TMDB_AVERAGE_MAX,
   TMDB_AVERAGE_MIN_VOTES,
 } from "@/lib/config";
@@ -36,20 +35,35 @@ export function usualRatingOf(film: Pick<Film, "everyoneScore" | "ratingCount" |
 /** One film the person rated, and what that film usually gets. Both in stars. */
 export type RatedFilm = { rating: number; usual: number };
 
+/** How tough a grader a person is, and what that was read from. It is the same for every film. */
+export type Grading = {
+  /** How far their ratings sit from what those films usually get, in stars, pulled toward 0. Below 0 for a tough grader. */
+  lift: number;
+  /** How many of their rated films it was read from: the ones that have a usual rating. */
+  ratings: number;
+  /** How many of their rated films could not be read, because the film has no usual rating. */
+  leftOut: number;
+};
+
+/** A person's grading from the films they rated. `leftOut` is how many more they rated that have no usual rating. */
+export function gradingOf(rated: RatedFilm[], leftOut = 0): Grading {
+  return { lift: personLiftFrom(rated.map((film) => film.rating - film.usual)), ratings: rated.length, leftOut };
+}
+
 /** What the site says about one film for one person. */
 export type SiteGuess =
   | {
       kind: "guess";
-      /** The guess, in half stars. */
+      /** The guess, to one decimal like the Everyone score. It is exactly what the line under it adds up to. */
       value: number;
       usual: UsualRating;
-      /** How much the person's own grading moved it, in stars. Below 0 for a tough grader. */
+      /** How much the person's own grading moved it, in stars to one decimal. Below 0 for a tough grader. */
       lift: number;
       /** How many of their ratings that was read from. */
       ratings: number;
     }
-  /** The person has rated too few films. `more` is how many more it takes. */
-  | { kind: "few-ratings"; more: number }
+  /** The person has rated too few films that count. `more` is how many more it takes, and `leftOut` how many of theirs did not count. */
+  | { kind: "few-ratings"; more: number; leftOut: number }
   /** The film has no usual rating, so there is nothing to start from. */
   | { kind: "no-usual" };
 
@@ -57,26 +71,31 @@ export type SiteGuess =
 export type GuessInput = {
   /** The usual rating of the film being guessed. */
   usual: UsualRating | null;
-  /** The films the person has rated, apart from this one. */
-  rated: RatedFilm[];
+  /** How tough a grader the person is. */
+  grading: Grading;
 };
 
 /**
  * THE GUESS. Every screen that states what the site expects a person to give a film asks here,
  * with made-up films and with real ones alike.
+ *
+ * The usual rating and the lift are each rounded to one decimal before they are added, so the
+ * number shown is always the sum of the two numbers in the line under it.
  */
-export function siteGuess({ usual, rated }: GuessInput): SiteGuess {
+export function siteGuess({ usual, grading }: GuessInput): SiteGuess {
   if (!usual) return { kind: "no-usual" };
-  if (rated.length < GUESS_MIN_RATINGS) return { kind: "few-ratings", more: GUESS_MIN_RATINGS - rated.length };
+  if (grading.ratings < GUESS_MIN_RATINGS) {
+    return { kind: "few-ratings", more: GUESS_MIN_RATINGS - grading.ratings, leftOut: grading.leftOut };
+  }
 
-  const lift = personLiftFrom(rated.map((film) => film.rating - film.usual));
-  return { kind: "guess", value: toHalfStars(guessFromUsual(usual.value, lift)), usual, lift, ratings: rated.length };
+  const shown = { ...usual, value: toOneDecimal(usual.value) };
+  const lift = toOneDecimal(grading.lift);
+  return { kind: "guess", value: toOneDecimal(guessFromUsual(shown.value, lift)), usual: shown, lift, ratings: grading.ratings };
 }
 
-/** The nearest rating a person could give: 3.74 is 3.5, and 3.75 is 4. */
-export function toHalfStars(stars: number): number {
-  const rounded = Math.round(stars / RATING_STEP) * RATING_STEP;
-  return Math.min(Math.max(rounded, RATING_MIN), RATING_MAX);
+/** A number of stars as a score shows it: 3.74 is 3.7. */
+export function toOneDecimal(stars: number): number {
+  return Math.round(stars * 10) / 10;
 }
 
 /** A film the person rated, by what names it. */
@@ -84,14 +103,13 @@ export type RatedLogFilm = { film: FilmRef; rating: number };
 
 /**
  * The films a person's toughness is read from: each film once with the rating that counts for it
- * (see yourRating), newest first, at most GUESS_RATINGS_READ of them, and never the film being guessed.
+ * (see yourRating), newest first, at most GUESS_RATINGS_READ of them.
  */
-export function ratedFilms(logs: MyLog[], except: FilmRef): RatedLogFilm[] {
-  const exceptKey = filmKeyOf(except);
+export function ratedFilms(logs: MyLog[]): RatedLogFilm[] {
   const byFilm = new Map<string, MyLog[]>();
   for (const log of [...logs].sort(newestFirst)) {
+    if (log.rating === undefined) continue;
     const key = filmKeyOf(log.film);
-    if (log.rating === undefined || key === exceptKey || log.film.filmId === except.filmId) continue;
     const ofFilm = byFilm.get(key);
     if (ofFilm) ofFilm.push(log);
     else byFilm.set(key, [log]);
@@ -108,22 +126,30 @@ export function ratedFilms(logs: MyLog[], except: FilmRef): RatedLogFilm[] {
   return rated;
 }
 
-/** A lift smaller than this shows as 0.0, so the line says the person grades level with everyone. */
-const LEVEL_WITHIN = 0.05;
-
 /** One plain line under a guess, saying what it is made from. */
 export function guessLine(guess: Extract<SiteGuess, { kind: "guess" }>): string {
   const usual = formatScore(guess.usual.value);
   const start = guess.usual.from === "everyone" ? `The Everyone score is ${usual}.` : `TMDB’s average is ${usual} stars.`;
-  const yours = guess.ratings === GUESS_RATINGS_READ ? `Your newest ${guess.ratings} ratings` : `Your ${guess.ratings} ratings`;
+  const films = guess.ratings === GUESS_RATINGS_READ ? `your newest ${guess.ratings} films` : `${guess.ratings} films`;
 
-  if (Math.abs(guess.lift) < LEVEL_WITHIN) return `${start} ${yours} run level with what those films usually get.`;
+  if (guess.lift === 0) return `${start} Across ${films} you rate level with most people.`;
   const [side, moves] = guess.lift < 0 ? ["lower", "takes off"] : ["higher", "adds"];
-  return `${start} ${yours} run ${side} than those films usually get, which ${moves} ${formatScore(Math.abs(guess.lift))}.`;
+  return `${start} Across ${films} you rate ${side} than most people, which ${moves} ${formatScore(Math.abs(guess.lift))}.`;
 }
 
 /** What stands where the guess would be, when there is none. Short, because it is set as large as a score. */
 export function noGuessLine(guess: Exclude<SiteGuess, { kind: "guess" }>): string {
   if (guess.kind === "no-usual") return "Too few ratings of this film";
   return `${guess.more} more ${guess.more === 1 ? "rating" : "ratings"} needed`;
+}
+
+/**
+ * The smaller line for a person whose rated films did not all count, or "" when they all did.
+ * Without it, someone who rates films too little seen to have a usual rating would watch the number above never move.
+ */
+export function leftOutLine(guess: Extract<SiteGuess, { kind: "few-ratings" }>): string {
+  if (guess.leftOut === 0) return "";
+  return guess.leftOut === 1
+    ? "1 film you rated has too few ratings to count."
+    : `${guess.leftOut} films you rated have too few ratings to count.`;
 }

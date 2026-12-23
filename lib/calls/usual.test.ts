@@ -33,7 +33,7 @@ describe("usualRatingsOf", () => {
   it("answers with the Everyone score for a film in the catalogue, and asks TMDB nothing", async () => {
     vi.stubEnv("TMDB_READ_TOKEN", "");
     const fetchMock = tmdb({});
-    expect(await usualRatingsOf([{ filmId: "orbit" }])).toEqual([{ key: "id:orbit", usual: orbit.everyoneScore }]);
+    expect(await usualRatingsOf([{ filmId: "orbit" }])).toEqual([{ key: "id:orbit", usual: { value: orbit.everyoneScore, from: "everyone" } }]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -64,14 +64,14 @@ describe("usualRatingsOf", () => {
       { filmId: "tmdb-12", tmdbId: 12 },
       { filmId: "orbit" },
     ]);
-    expect(found).toEqual([{ key: "tmdb:27205", usual: 4.2 }]);
+    expect(found).toEqual([{ key: "tmdb:27205", usual: { value: 4.2, from: "tmdb" } }]);
   });
 });
 
 describe("findUsualRatings", () => {
   it("answers a signed-in person", async () => {
     vi.stubEnv("TMDB_READ_TOKEN", "");
-    expect(await findUsualRatings([{ filmId: "orbit" }])).toEqual([{ key: "id:orbit", usual: orbit.everyoneScore }]);
+    expect(await findUsualRatings([{ filmId: "orbit" }])).toEqual([{ key: "id:orbit", usual: { value: orbit.everyoneScore, from: "everyone" } }]);
   });
 
   it("refuses a signed-out one", async () => {
