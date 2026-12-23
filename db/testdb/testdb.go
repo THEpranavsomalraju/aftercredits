@@ -60,6 +60,10 @@ func runWithPostgres(m *testing.M) (code int, err error) {
 		DataPath(filepath.Join(folder, "data")).
 		Encoding("UTF8").
 		Locale("C").
+		// This database is deleted when the tests end, so nothing in it has to survive a crash. Left on, every
+		// commit waits for the disk, and a test that commits hundreds of times takes five times as long on Linux.
+		// (macOS does not really wait unless asked to, which is why a laptop never showed it.)
+		StartParameters(map[string]string{"fsync": "off", "synchronous_commit": "off", "full_page_writes": "off"}).
 		Logger(io.Discard))
 	if err := postgres.Start(); err != nil {
 		return 0, err
