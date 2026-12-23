@@ -7,6 +7,8 @@ import postgres from "postgres";
 
 const sql = postgres(process.env.TEST_DATABASE_URL!);
 const ids = new Map<string, string>();
+// One person whose id is known before they sign in: the admin, because the app is started with a list of admin ids.
+if (process.env.ADMIN_EMAIL && process.env.ADMIN_ID) ids.set(process.env.ADMIN_EMAIL, process.env.ADMIN_ID);
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
@@ -19,7 +21,7 @@ function tokenFor(id: string, email: string): string {
 
 async function signIn(email: string) {
   const id = ids.get(email) ?? randomUUID();
-  if (!ids.has(email)) await sql`insert into auth.users (id) values (${id})`;
+  await sql`insert into auth.users (id) values (${id}) on conflict (id) do nothing`;
   ids.set(email, id);
   return { access_token: tokenFor(id, email), token_type: "bearer", expires_in: 3600, refresh_token: id, user: { id, email } };
 }
