@@ -28,8 +28,10 @@ it("seeds the demo's people", () => {
 });
 
 it("seeds the demo's reviews", () => {
-  // A helpful vote belongs to a person, and nobody gave these.
-  const reviews = demoReviews.map((review) => without(review, "helpfulCount"));
+  // The day and how it was seen belong to the log, which the seed does not make.
+  const reviews = demoReviews.map((review) =>
+    without(review, "watchedOn", "howWatched", "cut", "versionNote", "where", "rewatch"),
+  );
   expect(seed.reviews, howToFix("reviews")).toEqual(reviews);
 });
 

@@ -55,6 +55,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Put double bills into "Download everything". For now the download holds logs, Want to watch and lists (#145)
 - Change one film of a double bill without removing the bill. For now the line and the order can change, and a different film means a new bill (#145)
 - One film picker shared by the log window and the double bill window. For now each has its own copy of the same search (#145)
+- A line on the empty Home that leads to the import screen. For now importing is reached from the profile, and from the history page before sign-in (#187)
 - Check whether a username is taken as it is typed, with a pause between checks. For now it is asked once, when the form is sent (#144)
 - Start the name field with the name from the person's Google account (#144)
 - Let a person choose the color of their mark (#144)
@@ -123,6 +124,13 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - The whole record on a page of its own. The profile shows up to `RECORD_SURPRISES_SHOWN` surprises and the newest `RECORD_CALLS_SHOWN` calls (#178)
 - How the site's misses change over time, and by genre or decade, once a record is long enough to say (#178)
 - Calls in "Download everything" (#178)
+- Hand-picked reviews on a film page, chosen by a person and not by votes. Not part of #186
+- A limit on one writer's reach, so no single account leads many films' reviews. Not part of #186
+- Short reactions shown behind a toggle on a film page. Today a short one stays a private note. Not part of #186
+- Replace the `helpful_votes` table with one for the two appreciations (#186): review_id, user_id, kind (`changed` or `noticed`), created_at, unique on all three, with a rule that nobody can add one to their own review. Totals are read by the review's writer only, and nothing may sort by them. Needs a new migration: the first one is left as it is
+- People page: a section for critics, once there is a way to mark an account as one
+- People page: a way to find a person by name. There is none today, so someone with no match who is unfollowed leaves the page
+- Save follows (#31), so following someone on the People page survives a reload and changes the order of reviews
 - **Before the beta:** a scheduled job that refreshes or removes saved films before they are 6 months old. TMDB's terms do not allow keeping its data longer. A film is refreshed when somebody opens it after 30 days, so one nobody opens gets too old (#9)
 - Show the TMDB logo and notice on every screen with film posters, or on one "About" page that every screen links to. For now they are on the film and crew pages only (#9)
 - Bring the TMDB notice in line with their terms, which now word it "uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB". Ours is the wording in their FAQ (#9)

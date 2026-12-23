@@ -123,8 +123,18 @@ export type Review = {
   text: string;
   /** True when the writer said the review gives away the plot. It stays covered until a reader asks to see it. */
   spoilers?: boolean;
-  /** How many people marked the review as helpful. */
-  helpfulCount: number;
+  /** The day they watched it, as year-month-day. "Newest" goes by this. */
+  watchedOn: string;
+  /**
+   * How it was seen, from the review's log, when the writer said: the public details only.
+   * Who they saw it with is never here. See seenLine in lib/logs/log.ts.
+   */
+  howWatched?: HowWatched;
+  cut?: FilmCut;
+  versionNote?: string;
+  where?: string;
+  /** True when this watch was not their first. */
+  rewatch?: boolean;
 };
 
 /** One entry in a person's log: a film they watched, their rating, and what they wrote, if anything. */

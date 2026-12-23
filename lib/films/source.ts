@@ -15,6 +15,8 @@ import {
 import { openFilm } from "./database";
 import { moreLikeThis, reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
+import type { Reader } from "@/lib/people/reader";
+import { getReader } from "@/lib/people/source";
 import { getTmdbFilm, tmdbIdOf } from "./tmdb-film";
 import type { Film, Person, Review } from "./types";
 
@@ -79,6 +81,8 @@ export type FilmPage = {
   reviews: Review[];
   /** The people who wrote those reviews. */
   people: Person[];
+  /** Who the reader follows and whose taste is close to theirs, for the order of the reviews. Null when not known. */
+  reader: Reader | null;
   moreLikeThis: Film[];
 };
 
@@ -90,7 +94,7 @@ export async function getFilmPage(id: string): Promise<FilmPage | null> {
 
   const reviews = reviewsOf(demoReviews, film.id);
   const people = demoPeople.filter((person) => reviews.some((review) => review.author === person.name));
-  return { film, reviews, people, moreLikeThis: moreLikeThis(films, film) };
+  return { film, reviews, people, reader: await getReader(), moreLikeThis: moreLikeThis(films, film) };
 }
 
 export type ReviewPage = {

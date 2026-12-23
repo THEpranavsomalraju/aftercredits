@@ -1,4 +1,5 @@
 import { HOME_CAROUSEL_SIZE, HOME_REVIEWS_PER_PERSON, HOME_REVIEWS_SHOWN, LOVED_MIN_RATING } from "@/lib/config";
+import { newestFirst } from "@/lib/films/detail";
 import type { Film, Review } from "@/lib/films/types";
 
 /** A film in the home carousel, with the people who loved it. */
@@ -31,18 +32,18 @@ export function buildHomeFeed(films: Film[], reviews: Review[], following: strin
   const followsAnyone = fromFollowed.length > 0;
   const source = followsAnyone ? fromFollowed : reviews;
 
-  // Carousel: films loved by the most people, then by the most Helpful votes.
+  // Carousel: films loved by the most people. Of two loved by as many, the one loved most lately leads.
   const loved = films
     .map((film) => {
       const lovers = source.filter((r) => r.filmId === film.id && r.rating >= LOVED_MIN_RATING);
       return {
         film,
         lovedBy: [...new Set(lovers.map((r) => r.author))],
-        helpful: lovers.reduce((sum, r) => sum + r.helpfulCount, 0),
+        lastLoved: lovers.reduce((latest, r) => (r.watchedOn > latest ? r.watchedOn : latest), ""),
       };
     })
     .filter((entry) => entry.lovedBy.length > 0)
-    .sort((a, b) => b.lovedBy.length - a.lovedBy.length || b.helpful - a.helpful)
+    .sort((a, b) => b.lovedBy.length - a.lovedBy.length || b.lastLoved.localeCompare(a.lastLoved))
     .slice(0, HOME_CAROUSEL_SIZE)
     .map(({ film, lovedBy }) => ({ film, lovedBy }));
 
@@ -54,10 +55,9 @@ export function buildHomeFeed(films: Film[], reviews: Review[], following: strin
     return true;
   });
 
-  // Reviews: most helpful first, with a cap per person so one account cannot fill the list.
+  // Reviews: newest first, with a cap per person so one account cannot fill the list.
   const shownPerPerson = new Map<string, number>();
-  const mostHelpful = [...fromFollowed]
-    .sort((a, b) => b.helpfulCount - a.helpfulCount)
+  const newest = newestFirst(fromFollowed)
     .filter((review) => {
       const shown = shownPerPerson.get(review.author) ?? 0;
       shownPerPerson.set(review.author, shown + 1);
@@ -69,7 +69,7 @@ export function buildHomeFeed(films: Film[], reviews: Review[], following: strin
     followsAnyone,
     loved,
     justWatched: withFilm(latestPerFilm),
-    reviews: withFilm(mostHelpful),
+    reviews: withFilm(newest),
   };
 }
 
