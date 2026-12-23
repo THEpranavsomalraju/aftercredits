@@ -323,7 +323,7 @@ describe("opening a saved film", () => {
     expect(test.later).toEqual([]);
   });
 
-  it("still opens a film saved when cast were only names, and makes them people on its next refresh", async () => {
+  it("still opens a film saved when cast were only names, and makes them people straight afterwards, however new its copy is", async () => {
     await openFilm(101);
     // What a film saved before cast were people holds: the names in the credits table, and nothing about them in the facts.
     await database.$client.exec("update films set facts = facts - 'cast' - 'directorPhotos'");
@@ -337,20 +337,56 @@ describe("opening a saved film", () => {
       { id: 10, name: "Ines Valdarno" },
       { id: 11, name: "Bo Cutter" },
     ]);
-    // Reading the old shape asks TMDB nothing and changes nothing.
+    // The page is not kept waiting for TMDB.
     expect(tmdb).toHaveBeenCalledTimes(1);
-    expect(test.later).toEqual([]);
 
-    await age(FILM_REFRESH_AFTER_DAYS + 1);
-    await openFilm(101);
     await finishLater();
+    expect(tmdb).toHaveBeenCalledTimes(2);
 
     const refreshed = await openFilm(101);
+    expect(refreshed?.rowId).toBe(old?.rowId);
     expect(refreshed?.film.details?.cast).toEqual([
       { id: 20, name: "First Name", character: "The Engineer", photoPath: "/first.jpg" },
       { id: 21, name: "Second Name", character: "The Voice" },
     ]);
     expect(refreshed?.film.directors?.[0]).toEqual({ id: 10, name: "Ines Valdarno", photoPath: "/ines.jpg" });
+    // It has its people now, so it is left alone until it is old.
+    expect(test.later).toEqual([]);
+    expect(tmdb).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits before it asks again for a film with only cast names, when TMDB does not answer", async () => {
+    await openFilm(101);
+    await database.$client.exec("update films set facts = facts - 'cast' - 'directorPhotos'");
+    tmdb.mockImplementation(no(503));
+
+    await openFilm(101);
+    await finishLater();
+    const asked = tmdb.mock.calls.length;
+    expect(asked).toBeGreaterThan(1);
+
+    // Opened again at once: the names are shown, and TMDB is left alone.
+    expect((await openFilm(101))?.film.details?.cast).toEqual([
+      { name: "First Name", character: "" },
+      { name: "Second Name", character: "" },
+    ]);
+    await finishLater();
+    expect(tmdb).toHaveBeenCalledTimes(asked);
+
+    await ageTry(FILM_REFRESH_RETRY_AFTER_MINUTES + 1);
+    tmdb.mockImplementation(json(orbit));
+    await openFilm(101);
+    await finishLater();
+    expect(tmdb).toHaveBeenCalledTimes(asked + 1);
+    expect((await openFilm(101))?.film.details?.cast[0]).toMatchObject({ id: 20, character: "The Engineer" });
+  });
+
+  it("does not fetch a new copy again for a film that has no cast at all", async () => {
+    tmdb.mockImplementation(json({ ...orbit, credits: { crew: orbit.credits.crew, cast: [] } }));
+    await openFilm(101);
+    expect((await openFilm(101))?.film.details?.cast).toEqual([]);
+    expect(test.later).toEqual([]);
+    expect(tmdb).toHaveBeenCalledTimes(1);
   });
 
   it("asks TMDB once when many people open an old copy at the same moment", async () => {

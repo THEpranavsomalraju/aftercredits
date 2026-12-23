@@ -146,6 +146,17 @@ export function extrasNotAsked(film: FilmRow): boolean {
   return (film.facts as FactsColumn).extrasNotAsked === true;
 }
 
+/**
+ * True when a film was saved while we kept only the names of its cast: it has names in the credits table, and no people
+ * in its facts. Such a film is fetched again the next time somebody opens it, so its cast get their photos and pages.
+ * "hasCastNames" says whether the credits table has any cast for it. A film with no cast at all has nothing to gain.
+ */
+export function castOnlyNames(film: FilmRow, hasCastNames: boolean): boolean {
+  if (!hasCastNames) return false;
+  const people = savedCastSchema.safeParse((film.facts as FactsColumn).cast);
+  return !people.success || people.data.length === 0;
+}
+
 /** When we last set out to refresh a saved film, in milliseconds. Null when the last thing that happened to it was a save. */
 export function refreshTriedAt(film: FilmRow): number | null {
   const tried = (film.facts as FactsColumn).refreshTriedAt;
@@ -218,7 +229,7 @@ export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Fil
 /**
  * A saved film's cast, in either of the two shapes a film can be saved in.
  * A film saved since cast became people has them in its facts. An older one has only the names in the credits table:
- * each is then a person with no page, no character and no photo, until the film's next refresh.
+ * each is then a person with no page, no character and no photo, until the refresh its next opening sets off.
  */
 export function castOf(saved: unknown, credits: CreditRow[]): CastMember[] {
   const people = savedCastSchema.safeParse(saved);
