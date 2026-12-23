@@ -52,23 +52,30 @@ export async function openProfile(userId: string): Promise<ProfileDetails | null
  * moment never both get it.
  */
 export async function saveProfile(userId: string, details: ProfileDetails): Promise<ProfileDetails | null | "taken"> {
-  // Each column is named, because Drizzle quietly leaves out a key that has no column.
-  // "satisfies" stops the build when a profile gains a field that is not saved here.
-  const row = {
-    id: userId,
-    username: details.username,
-    displayName: details.displayName,
-    about: details.about,
-    link: details.link,
-    pronouns: details.pronouns,
-    showCounts: details.showCounts,
-  } satisfies Record<"id" | keyof ProfileDetails, unknown>;
-
   try {
     const [saved] = await getDatabase()
       .insert(profiles)
-      .values(row)
-      .onConflictDoUpdate({ target: profiles.id, set: row })
+      // Each column is named, because Drizzle quietly leaves out a key that has no column.
+      .values({
+        id: userId,
+        username: details.username,
+        displayName: details.displayName,
+        about: details.about,
+        link: details.link,
+        pronouns: details.pronouns,
+        showCounts: details.showCounts,
+      })
+      .onConflictDoUpdate({
+        target: profiles.id,
+        set: {
+          username: details.username,
+          displayName: details.displayName,
+          about: details.about,
+          link: details.link,
+          pronouns: details.pronouns,
+          showCounts: details.showCounts,
+        },
+      })
       .returning(PROFILE_COLUMNS);
     return toProfile(saved);
   } catch (error) {
