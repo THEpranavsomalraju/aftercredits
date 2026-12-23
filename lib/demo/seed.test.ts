@@ -28,11 +28,8 @@ it("seeds the demo's people", () => {
 });
 
 it("seeds the demo's reviews", () => {
-  // The day and how it was seen belong to the log, which the seed does not make.
-  const reviews = demoReviews.map((review) =>
-    without(review, "watchedOn", "howWatched", "cut", "versionNote", "where", "rewatch"),
-  );
-  expect(seed.reviews, howToFix("reviews")).toEqual(reviews);
+  // Each becomes a log: the review with its rating, the day, and how the film was seen.
+  expect(seed.reviews, howToFix("reviews")).toEqual(demoReviews);
 });
 
 it("gives every film and person a uuid of its own", () => {

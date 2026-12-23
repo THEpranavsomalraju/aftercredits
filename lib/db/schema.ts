@@ -83,14 +83,20 @@ export const peopleCredits = pgTable(
   ],
 );
 
-export const diaryEntries = pgTable(
-  "diary_entries",
+// One row is one viewing: its date, rating, review, details and privacy. A film watched twice has two rows.
+export const logs = pgTable(
+  "logs",
   {
     id: uuid().defaultRandom().primaryKey(),
     userId: uuid("user_id").notNull(),
     filmId: uuid("film_id").notNull(),
     watchedOn: date("watched_on"),
     rewatch: boolean().default(false).notNull(),
+    rating: numeric(),
+    review: text().default("").notNull(),
+    reviewPrivate: boolean("review_private").default(false).notNull(),
+    spoilers: boolean().default(false).notNull(),
+    reviewRemovedAt: moment("review_removed_at"),
     howWatched: text("how_watched"),
     cut: text(),
     versionNote: text("version_note"),
@@ -98,58 +104,17 @@ export const diaryEntries = pgTable(
     watchedWith: text("watched_with"),
     didNotFinish: boolean("did_not_finish").default(false).notNull(),
     onlyMe: boolean("only_me").default(false).notNull(),
-    rating: numeric(),
-    note: text(),
+    tags: text().array().default([]).notNull(),
+    importId: uuid("import_id"),
     createdAt: moment("created_at").defaultNow().notNull(),
-  },
-  (table) => [
-    index("diary_entries_film_id_idx").on(table.filmId),
-    index("diary_entries_user_id_watched_on_idx").on(table.userId, table.watchedOn.desc()),
-  ],
-);
-
-export const ratings = pgTable(
-  "ratings",
-  {
-    userId: uuid("user_id").notNull(),
-    filmId: uuid("film_id").notNull(),
-    value: numeric().notNull(),
-    source: text().notNull(),
+    receivedAt: moment("received_at").defaultNow().notNull(),
     updatedAt: moment("updated_at").defaultNow().notNull(),
   },
   (table) => [
-    primaryKey({ name: "ratings_pkey", columns: [table.userId, table.filmId] }),
-    index("ratings_film_id_idx").on(table.filmId),
-  ],
-);
-
-export const reviews = pgTable(
-  "reviews",
-  {
-    id: uuid().defaultRandom().primaryKey(),
-    userId: uuid("user_id").notNull(),
-    filmId: uuid("film_id").notNull(),
-    body: text().notNull(),
-    status: text().default("private").notNull(),
-    spoilers: boolean().default(false).notNull(),
-    publishedAt: moment("published_at"),
-  },
-  (table) => [
-    unique("reviews_user_id_film_id_key").on(table.userId, table.filmId),
-    index("reviews_film_id_idx").on(table.filmId),
-  ],
-);
-
-export const helpfulVotes = pgTable(
-  "helpful_votes",
-  {
-    reviewId: uuid("review_id").notNull(),
-    userId: uuid("user_id").notNull(),
-    createdAt: moment("created_at").defaultNow().notNull(),
-  },
-  (table) => [
-    primaryKey({ name: "helpful_votes_pkey", columns: [table.reviewId, table.userId] }),
-    index("helpful_votes_user_id_idx").on(table.userId),
+    index("logs_user_id_id_idx").on(table.userId, table.id),
+    index("logs_user_id_film_id_idx").on(table.userId, table.filmId),
+    index("logs_film_id_idx").on(table.filmId),
+    index("logs_import_id_idx").on(table.importId),
   ],
 );
 

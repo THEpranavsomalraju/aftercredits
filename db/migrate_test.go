@@ -8,7 +8,9 @@ import (
 	"testing"
 
 	"github.com/THEpranavsomalraju/halation/db/testdb"
+	"github.com/jackc/pgx/v5"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 )
 
 func TestMigratingTwice(t *testing.T) {
@@ -83,5 +85,106 @@ func TestFailuresNeverShowThePassword(t *testing.T) {
 		if strings.Contains(out.String()+err.Error(), password) {
 			t.Errorf("%s: the password was shown", name)
 		}
+	}
+}
+
+// The version of the last migration before the four old tables became logs.
+const beforeLogs = 3
+
+// databaseAt makes a new database with the migrations up to a version in it. It gives goose, to go further, and a connection.
+func databaseAt(t *testing.T, version int64) (*goose.Provider, *pgx.Conn) {
+	t.Helper()
+	url := testdb.Empty(t)
+	db, err := sql.Open("pgx", url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	provider, err := newProvider(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(t.Context(), version); err != nil {
+		t.Fatal(err)
+	}
+	return provider, testdb.Connect(t, url)
+}
+
+// What the seed program wrote to the old tables is carried over: one log for each rating with its review.
+func TestOldRatingsAndReviewsBecomeLogs(t *testing.T) {
+	provider, conn := databaseAt(t, beforeLogs)
+	mara, theo, film, other := addPerson(t, conn), addPerson(t, conn), addFilm(t, conn), addFilm(t, conn)
+
+	const rate = `insert into ratings (user_id, film_id, value, source, updated_at) values ($1, $2, $3, 'site', '2026-02-02T12:00:00Z')`
+	const review = `insert into reviews (user_id, film_id, body, status, spoilers, published_at) values ($1, $2, $3, $4, $5, $6)`
+	// As the seed wrote them: a rating and a published review.
+	testdb.MustExec(t, conn, rate, mara, film, "4.5")
+	testdb.MustExec(t, conn, review, mara, film, "  The ending earns it.\n", "published", true, "2026-03-03T12:00:00Z")
+	// A rating with no review, and a private review with no rating.
+	testdb.MustExec(t, conn, rate, mara, other, "2")
+	testdb.MustExec(t, conn, review, theo, film, "Only for me", "private", false, nil)
+	// A review an admin took down.
+	testdb.MustExec(t, conn, rate, theo, other, "1")
+	testdb.MustExec(t, conn, review, theo, other, "Rude words", "removed", false, "2026-04-04T12:00:00Z")
+
+	if _, err := provider.Up(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	got := testdb.List[string](t, conn, `
+		select concat_ws(' | ',
+			case user_id when $1 then 'mara' else 'theo' end,
+			case film_id when $2 then 'film' else 'other' end,
+			coalesce(rating::text, 'no rating'), quote_literal(review),
+			case when review_private then 'private' else 'public' end,
+			case when spoilers then 'spoilers' else 'no spoilers' end,
+			case when review_removed_at is null then 'up' else 'removed' end,
+			to_char(created_at at time zone 'UTC', 'YYYY-MM-DD'))
+		from logs order by 1`, mara, film)
+	want := []string{
+		"mara | film | 4.5 | 'The ending earns it.' | public | spoilers | up | 2026-03-03",
+		"mara | other | 2 | '' | public | no spoilers | up | 2026-02-02",
+		"theo | film | no rating | 'Only for me' | private | no spoilers | up | " + testdb.One[string](t, conn, `select to_char(now() at time zone 'UTC', 'YYYY-MM-DD')`),
+		"theo | other | 1 | 'Rude words' | public | no spoilers | removed | 2026-04-04",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got the logs\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+
+	if left := testdb.List[string](t, conn, `select relname::text from pg_class
+		where relnamespace = 'public'::regnamespace and relname in ('ratings', 'diary_entries', 'reviews', 'helpful_votes')`); len(left) > 0 {
+		t.Errorf("the old tables should be gone, still there: %v", left)
+	}
+}
+
+// Nothing but the seed wrote to the old tables. A row of any other kind stops the migration, so someone looks first.
+func TestRowsNobodyShouldHaveWrittenStopTheMigration(t *testing.T) {
+	rows := map[string]string{
+		"a diary entry":      `insert into diary_entries (user_id, film_id) values ($1, $2)`,
+		"an imported rating": `insert into ratings (user_id, film_id, value, source) values ($1, $2, 3, 'import')`,
+		"a helpful vote": `
+			with review as (insert into reviews (user_id, film_id, body) values ($1, $2, 'A note') returning id)
+			insert into helpful_votes (review_id, user_id) select id, $1 from review`,
+	}
+	for name, insert := range rows {
+		t.Run(name, func(t *testing.T) {
+			provider, conn := databaseAt(t, beforeLogs)
+			person, film := addPerson(t, conn), addFilm(t, conn)
+			// A rating the seed could have written, on another film, which must survive the stop.
+			testdb.MustExec(t, conn, `insert into ratings (user_id, film_id, value, source) values ($1, $2, 4, 'site')`, person, addFilm(t, conn))
+			testdb.MustExec(t, conn, insert, person, film)
+			before := testdb.List[string](t, conn, publicTables)
+
+			_, err := provider.Up(t.Context())
+			if err == nil || !strings.Contains(err.Error(), "Nothing was changed") {
+				t.Fatalf("the migration should stop and say nothing was changed, got: %v", err)
+			}
+			if after := testdb.List[string](t, conn, publicTables); !slices.Equal(after, before) {
+				t.Errorf("the tables should be as they were, got %v, want %v", after, before)
+			}
+			if n := testdb.One[int](t, conn, `select count(*) from ratings`); n == 0 {
+				t.Error("the ratings should still be there")
+			}
+		})
 	}
 }
