@@ -365,6 +365,52 @@ export const IMPORT_HELD_MAX_AGE_MS = 60 * 60 * 1000;
 export const FILMS_PAGE_SIZE = 24;
 
 /**
+ * The Films page opens with a programme: a few rows that change every day, above every film. The pools they
+ * are picked from are in lib/films/programme-pools.ts, and lib/films/programme.ts does the picking.
+ *
+ * A row shows this many films, which is what fits across the page at its full width. A row that would show
+ * fewer is left out that day: nothing is added to fill it.
+ */
+export const FILMS_ROW_SIZE = 7;
+
+/**
+ * "In cinemas" is TMDB's list of what is showing in this one country, a two-letter code. TMDB puts a film
+ * on the list by the day it opens there, and gives us the day it first came out anywhere. A film whose first
+ * day is still to come is left out, and so is one that first came out more than this many days ago: those are
+ * old films back for a season, and now and then a mistake in TMDB's dates.
+ */
+export const FILMS_IN_CINEMAS_REGION = "US";
+export const FILMS_IN_CINEMAS_MAX_AGE_DAYS = 365;
+/** "Everything showing" reads at most this many pages of that list. Each one is a request to TMDB. */
+export const FILMS_IN_CINEMAS_MAX_PAGES = 20;
+
+/**
+ * The director of the day. A feature runs at least FEATURE_MIN_MINUTES, the line film archives draw, and
+ * has at most FEATURE_MAX_DIRECTORS directors, so a film of many short parts by many people is not counted
+ * as one of theirs.
+ *
+ * Each film is checked for both, which is a request to TMDB for every film, so only the best known
+ * FILMS_DIRECTOR_CHECKED of the films a person directed are looked at. The row shows up to FILMS_DIRECTOR_SHOWN
+ * of them, and says "every feature" only when nothing was left unchecked and nothing left out. A director
+ * needs FILMS_DIRECTOR_MIN_FEATURES features to be in the pool at all.
+ */
+export const FEATURE_MIN_MINUTES = 40;
+export const FEATURE_MAX_DIRECTORS = 2;
+export const FILMS_DIRECTOR_CHECKED = 18;
+export const FILMS_DIRECTOR_SHOWN = 14;
+export const FILMS_DIRECTOR_MIN_FEATURES = 4;
+
+/** The line that says what links the two films of a double bill is at most this long. */
+export const PROGRAMME_BILL_LINE_MAX_CHARS = 60;
+
+/**
+ * "Fifty years on": the films of the year that is this many years before now. Which of these shows changes
+ * every day. A film needs at least ANNIVERSARY_MIN_VOTES votes on TMDB to be in the row, so it is not noise.
+ */
+export const ANNIVERSARY_YEARS = [25, 50, 75, 100] as const;
+export const ANNIVERSARY_MIN_VOTES = 50;
+
+/**
  * "Show more" stops at this many pages of one search or one set of filters. The page draws every film up to
  * the one asked for, and each TMDB page behind it is a request, so an address cannot ask for thousands.
  */
@@ -548,6 +594,8 @@ const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 /** Films in cinemas and films widely watched this week. TMDB changes these every day. */
 export const FILMS_NOW_CACHE = { revalidate: HOUR, expire: DAY };
+/** One row of the Films page's programme: a director's films, the films of one year, of one place and time. */
+export const FILMS_PROGRAMME_CACHE = { revalidate: DAY, expire: 7 * DAY };
 /** One page of a filtered or sorted list. */
 export const FILMS_BROWSE_CACHE = { revalidate: 6 * HOUR, expire: 7 * DAY };
 /** One search for a title or for a director's name, and one director's films. */

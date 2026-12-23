@@ -192,6 +192,12 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Show an admin the film a reported review is about, and how many open reports the same review or person has
 - A running count of calls landed within half a star (#253)
 - With the Your taste score shown, say how the call landed in the log window too. For now it keeps its own sentence there ("You gave 4. Halation said 3.6, you said 4.5. Halation was closer."), and only the film page has the line (#253)
+- A year filter on the Films page, so the anniversary row can open "All of 1976". For now the row has no link (#265)
+- A screen for the Want to watch list an account holds, so the Films page's row can open all of it. For now the row says how many there are and shows the newest (#265)
+- "In cinemas" for the country the visitor is in. For now it is one country for everyone, `FILMS_IN_CINEMAS_REGION` (#265)
+- Tell an old film that is really back in cinemas from a mistake in TMDB's dates, by asking for each film's release day in the country. For now every film older than `FILMS_IN_CINEMAS_MAX_AGE_DAYS` is left out (#265)
+- The "Filters" button on a phone works without JavaScript. For now a phone with JavaScript off has the search and no filters (#265)
+- Themes for the programme beside directors, pairs and places: a cinematographer, a studio, a festival year (#265)
 - "You on film": show how a person most often watches ("Netflix at home", a named cinema) as a finding, once each log keeps how it was watched in their own words. The place for it is `mostCommonWaysWatched` in `lib/card/findings.ts` (#188)
 - "You on film": number each print and keep the earlier ones ("Print 07", "Earlier prints"), with a new one offered when the log has grown. It needs a table of prints. For now the card is always printed from the log as it is, and "Printed" is the day the log last changed (#188)
 - "You on film": let the person choose which sentence leads the front, and which films are named on the strip. It needs a saved choice. For now the order is fixed (#188)

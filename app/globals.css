@@ -214,6 +214,73 @@ body {
 }
 
 /*
+ * A row of posters on the Films page (components/film-layers.tsx).
+ *
+ * On a phone it is a strip the thumb moves, running to both edges of the screen. Nothing moves by itself.
+ * On a wider screen it is the same grid as the wall of every film under it, so the posters line up.
+ * A one-line row draws only the films that fit across the page: a film that does not fit is not there at all,
+ * so the keyboard never lands on a poster nobody can see. The grid's columns are 136 pixels with 14 between,
+ * so a line of n posters needs 150n - 14 pixels.
+ */
+.film-layer {
+  container-type: inline-size;
+}
+
+.film-strip {
+  display: flex;
+  gap: 12px;
+  margin: -3px -16px;
+  padding: 3px 16px 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.film-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.film-strip > li {
+  flex: 0 0 40%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-margin-left: 16px;
+}
+
+@media (min-width: 640px) {
+  .film-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    gap: 22px 14px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .film-strip-one-line > li:nth-child(n + 5) {
+    display: none;
+  }
+
+  @container (min-width: 736px) {
+    .film-strip-one-line > li:nth-child(5) {
+      display: block;
+    }
+  }
+
+  @container (min-width: 886px) {
+    .film-strip-one-line > li:nth-child(6) {
+      display: block;
+    }
+  }
+
+  @container (min-width: 1036px) {
+    .film-strip-one-line > li:nth-child(7) {
+      display: block;
+    }
+  }
+}
+
+/*
  * Posters lean toward the pointer. components/lean.tsx sets --lean-x and
  * --lean-y, each from -0.5 to 0.5. Only for devices that hover, and only
  * when the person has not asked for less motion.

@@ -19,6 +19,7 @@ import {
   runtimeRangeOf,
   runtimeRangesOf,
   shownScoreOf,
+  showsLayers,
 } from "./query";
 import type { Film, FilmDetails } from "./types";
 
@@ -333,6 +334,23 @@ describe("isFiltered", () => {
     expect(isFiltered({ ...defaults, country: "France" })).toBe(true);
     expect(isFiltered({ ...defaults, language: "French" })).toBe(true);
     expect(isFiltered({ ...defaults, runtime: "short" })).toBe(true);
+  });
+});
+
+describe("showsLayers", () => {
+  it("is true for the page as it opens, and stays true while more films are shown", () => {
+    expect(showsLayers(defaults)).toBe(true);
+    expect(showsLayers({ ...defaults, page: 3 })).toBe(true);
+    expect(showsLayers(filmQuerySchema.parse({ q: "   " }))).toBe(true);
+  });
+
+  it("is false as soon as anything is typed or chosen, so the films that fit take the layers' place", () => {
+    expect(showsLayers({ ...defaults, q: "tide" })).toBe(false);
+    expect(showsLayers({ ...defaults, genre: "Drama" })).toBe(false);
+    expect(showsLayers({ ...defaults, country: "FR" })).toBe(false);
+    expect(showsLayers({ ...defaults, language: "fr" })).toBe(false);
+    expect(showsLayers({ ...defaults, runtime: "long" })).toBe(false);
+    for (const sort of ["everyone", "newest", "title"] as const) expect(showsLayers({ ...defaults, sort })).toBe(false);
   });
 });
 
