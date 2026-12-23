@@ -198,6 +198,17 @@ describe("skip", () => {
     expect(await (await skip()).json()).toEqual({ keptIn: "account", profile: tess });
   });
 
+  it("gives the username to the person who is signed in, and leaves another person who has none without one", async () => {
+    await as(MARA, GET);
+    const response = await as(TESS, skip);
+    expect(response.status).toBe(200);
+    const { profile } = await response.json();
+    expect(await usernames()).toEqual([
+      { id: TESS, username: profile.username },
+      { id: MARA, username: null },
+    ]);
+  });
+
   it("rolls again, with a number, when the name is taken", async () => {
     await as(MARA, () => send({ ...mara, username: "grainy_projector" }));
     const roll = vi.spyOn(random, "randomUsername").mockReturnValueOnce("grainy_projector").mockReturnValueOnce("grainy_projector_42");
