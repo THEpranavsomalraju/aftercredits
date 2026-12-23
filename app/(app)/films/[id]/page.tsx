@@ -59,7 +59,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
   const page = await getFilmPage(id);
   if (!page) notFound();
 
-  const { film, reviews, people, reader } = page;
+  const { film, reviews, moreReviews, people, reader } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
 
   return (
@@ -142,6 +142,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
                 key={film.id}
                 film={filmRef}
                 reviews={reviews}
+                more={moreReviews}
                 people={people}
                 reader={reader}
                 standIn={logsOfFilm(await getStandInLogs(), filmRef)}

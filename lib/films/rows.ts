@@ -153,10 +153,23 @@ export function refreshTriedAt(film: FilmRow): number | null {
 }
 
 /**
+ * What the Everyone score reads from a film's row (lib/scores/saved.ts): TMDB's public average, and the day the film
+ * was first shown. That day is the earliest we know of: its release date or a premiere before it. Null when we know
+ * of none.
+ */
+export function scoreFactsOf(film: Pick<FilmRow, "releaseDate" | "facts">): Pick<Film, "tmdbRating"> & { firstShown: string | null } {
+  const { tmdbRating, premiere, earliestPremiere } = film.facts as FactsColumn;
+  // Days are "YYYY-MM-DD", so the first in order as text is the earliest day.
+  const days = [film.releaseDate, premiere?.date, earliestPremiere?.date].filter((day) => day !== null && day !== undefined).sort();
+  return { ...(tmdbRating && { tmdbRating }), firstShown: days[0] ?? null };
+}
+
+/**
  * A saved film as the pages show it. It goes by the same "tmdb-" id as its address, because the logs and lists in
  * people's browsers already know it by that id. Our tables point at the row's own id instead.
  *
- * The Everyone score is not stored yet (#23), so a rating count of 0 makes every page say "Not enough reviews yet".
+ * The Everyone score is not in the row: it is worked out from the film's ratings (withSavedScore in lib/scores/saved.ts).
+ * Here it is 0 from no ratings, which a page shows as TMDB's average or as "Not enough ratings yet".
  */
 export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Film {
   const { wikidataId, wikipediaTitle, tmdbRating, incomplete, refreshTriedAt, extrasNotAsked, cast, directorPhotos, ...details } =

@@ -38,7 +38,7 @@ To look a key up yourself: Supabase dashboard, pick the project, then Project Se
 | `npm run test:e2e` | Open a real browser and click through the app. The first time, run `npx playwright install chromium` |
 | `npm run db:migrate` | Bring the database up to date. See [Change the database](#change-the-database) |
 | `npm run db:test` | Test the database rules, the programs that change it, and the driver the app uses, on a temporary Postgres |
-| `npm run test:account` | Click through signing in and choosing a name, on a temporary Postgres and a made-up sign-in. It builds the app first |
+| `npm run test:account` | Click through signing in, choosing a name and logging a film, on a temporary Postgres and a made-up sign-in. It builds the app first |
 | `npm run seed` | Fill a development database with the demo's made-up films, people and reviews. See [Fill the database](#fill-the-database) |
 
 ## Change the database

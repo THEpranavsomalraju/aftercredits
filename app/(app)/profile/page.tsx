@@ -13,6 +13,7 @@ import { ProfileCounts } from "@/components/profile-counts";
 import { ProfileHeader } from "@/components/profile-header";
 import { RecentLogs } from "@/components/recent-logs";
 import { WantToWatchSection } from "@/components/want-to-watch-section";
+import { WhereKept } from "@/components/where-kept";
 import { PlayMyOwnTaste } from "@/components/taste-story";
 import { YourLog } from "@/components/your-log";
 import { getLogSurroundings, getMyFollowingCount } from "@/lib/logs/source";
@@ -37,10 +38,7 @@ export default function ProfilePage() {
         <h2 id="your-data" className="text-xl leading-tight font-semibold">
           Your data
         </h2>
-        <p className="mt-2 max-w-[52ch] text-soft">
-          Your log and everything else on this page is kept in this browser, and nowhere else yet. Nobody else can
-          see it.
-        </p>
+        <WhereKept />
         <p className="mt-2 max-w-[52ch] text-soft">
           The download is one zip of your log and reviews, Want to watch and your lists, in files other tools can
           read. Private logs and private reviews are in it.
@@ -67,7 +65,7 @@ export default function ProfilePage() {
   );
 }
 
-// The person's own logs live in their browser (lib/logs/store.ts), so everything about them
+// The person's own logs are read in their browser (lib/logs/store.ts), so everything about them
 // here is drawn by client components. The server hands them what only it knows.
 async function ProfileBody() {
   const [around, following] = await Promise.all([getLogSurroundings(), getMyFollowingCount()]);

@@ -2,18 +2,25 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   DATABASE_RECONNECT_SECONDS,
+  EVERYONE_FALLBACK_MEAN,
+  EVERYONE_START_RATINGS,
   FILMS_FOR_LOGS_BUDGET_MS,
   FILM_REFRESH_AFTER_DAYS,
   LOG_BATCH_MAX,
   LOG_STORED_TEXT_MAX_CHARS,
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
+  REVIEWS_PAGE_SIZE,
+  RATER_MIN_WEIGHT,
 } from "@/lib/config";
 import { openFilm } from "@/lib/films/database";
 import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
-import { logBatchSchema, newLogSchema } from "@/lib/logs/wire";
+import { logBatchSchema, newLogSchema, type NewLog } from "@/lib/logs/wire";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
+import { countPublicReviews, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
+import { cursorSchema } from "@/lib/reviews/wire";
+import { readEveryone, readSiteMean } from "@/lib/scores/saved";
 import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { getDatabase, isAlreadyTaken } from "./index";
 import { filmGenres, films, peopleCredits, profiles } from "./schema";
@@ -189,6 +196,32 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       // This driver writes a moment in its own way, so the moment is read here as well.
       expect(myLogSchema.parse(logs[0])).toEqual(logs[0]);
       expect(Math.abs(Date.parse(logs[0].loggedAt) - Date.now())).toBeLessThan(60_000);
+    });
+
+    it("works out a film's Everyone score from its ratings, each weighed by its rater's history", async () => {
+      const [{ id: scored }] = await getDatabase().$client`
+        insert into films (tmdb_id, title, release_date, facts)
+        values (1400, 'Mirror', '1975-03-07', '{"tmdbRating": {"average": 8, "votes": 900}}') returning id`;
+      const [regular, newcomer, stopped] = [await person(), await person(), await person()];
+      await getDatabase().$client`insert into profiles (id) values (${regular}), (${newcomer}), (${stopped})`;
+      // The regular has rated the film above and nine more along the scale. The newcomer has rated only this one.
+      await getDatabase().$client`
+        insert into films (tmdb_id, title) select 2000 + n, 'Filler ' || n from generate_series(1, 9) n`;
+      await getDatabase().$client`
+        insert into logs (user_id, film_id, rating)
+        select ${regular}, id, (tmdb_id - 2000) * 0.5 from films where tmdb_id between 2001 and 2009`;
+      await getDatabase().$client`
+        insert into logs (user_id, film_id, rating, did_not_finish, received_at) values
+          (${regular}, ${scored}, 5, false, '2026-06-01T00:00:00Z'),
+          (${newcomer}, ${scored}, 0.5, false, '2026-06-02T00:00:00Z'),
+          (${stopped}, ${scored}, null, true, '2026-06-03T00:00:00Z')`;
+
+      const everyone = await readEveryone(1400, Date.parse("2026-12-23T12:00:00Z"));
+      // It starts at TMDB's 4 stars as EVERYONE_START_RATINGS ratings. The regular's 5 counts in full, the newcomer's 0.5 for the least.
+      const sum = EVERYONE_START_RATINGS * 4 + 5 + RATER_MIN_WEIGHT * 0.5;
+      expect(everyone).toMatchObject({ ratings: 2, startsFrom: "tmdb", didNotFinish: 1, watchedAgain: 0, waiting: { notScreened: 0, burst: 0 } });
+      expect(everyone!.score).toBeCloseTo(sum / (EVERYONE_START_RATINGS + 1 + RATER_MIN_WEIGHT));
+      expect(await readSiteMean()).toBe(EVERYONE_FALLBACK_MEAN);
     });
 
     it("saves a batch of the most logs a batch may hold, in one transaction", async () => {
@@ -401,6 +434,97 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       const outcomes = await Promise.all(Array.from({ length: 6 }, (_, i) => addLog(tess, windowLog(700 + i))));
       expect(outcomes.filter((outcome) => outcome === "full")).toHaveLength(4);
       expect(await logCount(tess)).toBe(LOGS_MAX);
+    });
+
+    // Other people's reviews (lib/reviews/saved.ts), with the driver and the Postgres the live site has.
+    // Tess writes and Mara reads. A film of their own, so no other test's logs are among its reviews.
+    describe("other people's reviews", () => {
+      const FILM = 4242;
+      let names = 0;
+      /** A new person with a username, which a writer needs before anyone else can read them. */
+      async function writer(): Promise<string> {
+        const who = await person();
+        await saveProfile(who, { ...mara, username: `writer_${++names}`, displayName: "Writer" });
+        return who;
+      }
+      const review = (n: number, more: Record<string, unknown> = {}) =>
+        newLogSchema.parse({ id: id(n), tmdbId: FILM, watchedOn: "2026-12-20", rating: 4, text: `Review number ${n}.`, ...more });
+      /** Saves a log, and fails the test when it was not saved, so no check below passes on a log that is not there. */
+      const write = async (who: string, log: NewLog) => expect(await addLog(who, log)).toMatchObject({ made: true });
+      const idsFor = async (reader: string) => (await publicReviewsOf(FILM, reader)).reviews.map((one) => one.id);
+
+      beforeAll(async () => {
+        await getDatabase().$client`insert into films (tmdb_id, title) values (${FILM}, 'Mirror')`;
+      });
+
+      it("gives a public review to another person, and keeps every private kind from them by list and by id", async () => {
+        const [tess, olga, mara] = [await writer(), await writer(), await writer()];
+        const nameless = await person();
+        await write(tess, review(9000));
+        await write(tess, review(9001, { onlyMe: true }));
+        await write(tess, review(9002, { unpublished: true }));
+        await write(tess, review(9003));
+        await getDatabase().$client`update logs set review_removed_at = now() where id = ${id(9003)}`;
+        await write(tess, review(9004, { text: "" }));
+        await write(nameless, review(9005));
+        await write(olga, review(9006));
+        await getDatabase().$client`insert into blocks (blocker_id, blocked_id) values (${olga}, ${mara})`;
+        const blockedByMara = await writer();
+        await write(blockedByMara, review(9007));
+        await getDatabase().$client`insert into blocks (blocker_id, blocked_id) values (${mara}, ${blockedByMara})`;
+
+        expect(await idsFor(mara)).toEqual([id(9000)]);
+        expect(await countPublicReviews(FILM, mara)).toBe(1);
+        expect(await reviewFor(id(9000), mara)).toMatchObject({ mine: false, review: { id: id(9000), filmId: `tmdb-${FILM}`, rating: 4, text: "Review number 9000." } });
+        for (const kept of [9001, 9002, 9003, 9004, 9005, 9006, 9007]) expect(await reviewFor(id(kept), mara), String(kept)).toBeNull();
+        // A review that was never written is the same answer.
+        expect(await reviewFor(id(9099), mara)).toBeNull();
+
+        // Each is there for its writer, by its id.
+        for (const own of [9000, 9001, 9002, 9003, 9004]) expect(await reviewFor(id(own), tess), String(own)).toMatchObject({ mine: true, review: { id: id(own) } });
+        expect(await reviewFor(id(9005), nameless)).toMatchObject({ mine: true });
+        // And someone neither of them blocked reads both.
+        expect((await idsFor(tess)).sort()).toEqual([id(9000), id(9006), id(9007)]);
+      });
+
+      it("never gives who they watched with, their tags or the import, and does not say rewatch because of a private earlier log", async () => {
+        const [tess, mara] = [await writer(), await writer()];
+        await write(tess, review(9010, { watchedOn: "2026-01-05", onlyMe: true, text: "" }));
+        await saveBatch(tess, logBatchSchema.parse({ add: [{ ...review(9011, { watchedWith: "Ingrid from work" }), tags: ["secret-tag"], importId: id(9019) }] }));
+
+        const answers = JSON.stringify([await publicReviewsOf(FILM, mara), await reviewFor(id(9011), mara), await reviewFor(id(9011), tess)]);
+        expect(answers).toContain("Review number 9011.");
+        for (const secret of ["Ingrid", "secret-tag", id(9019), tess]) expect(answers).not.toContain(secret);
+        expect((await reviewFor(id(9011), mara))?.review.rewatch).toBe(false);
+
+        // The same earlier log, once it is not private, makes it a rewatch.
+        await getDatabase().$client`update logs set only_me = false where id = ${id(9010)}`;
+        expect((await reviewFor(id(9011), mara))?.review.rewatch).toBe(true);
+      });
+
+      it("holds every review once over three pages, when all were made in one statement at one moment", async () => {
+        const [tess, mara] = [await writer(), await writer()];
+        await openProfile(tess);
+        const [{ id: film }] = await getDatabase().$client`insert into films (tmdb_id, title) values (4243, 'Nostalghia') returning id`;
+        const count = 2 * REVIEWS_PAGE_SIZE + 3;
+        // One insert, so every row has the very same created_at, down to the millionth of a second.
+        await getDatabase().$client`
+          insert into logs (user_id, film_id, watched_on, rating, review)
+          select ${tess}, ${film}, case when n % 4 = 0 then null else date '2026-12-10' + (n % 3) end, 4, 'Review ' || n
+          from generate_series(1, ${count}) as n`;
+
+        const ids: string[] = [];
+        const sizes: number[] = [];
+        let cursor: string | null = null;
+        do {
+          const page = await publicReviewsOf(4243, mara, cursor === null ? undefined : cursorSchema.parse(cursor));
+          sizes.push(page.reviews.length);
+          ids.push(...page.reviews.map((one) => one.id));
+          cursor = page.next;
+        } while (cursor !== null);
+        expect(sizes).toEqual([REVIEWS_PAGE_SIZE, REVIEWS_PAGE_SIZE, 3]);
+        expect(new Set(ids).size).toBe(count);
+      });
     });
   });
 
