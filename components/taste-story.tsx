@@ -87,7 +87,7 @@ function TasteStoryPlayer({ story, onClose }: { story: TasteStory; onClose: () =
       ref={dialogRef}
       onClose={onClose}
       aria-label="Your taste story"
-      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-bg p-0 text-ink"
+      className="m-0 size-full max-h-none max-w-none overflow-hidden bg-bg p-0 text-ink"
       onKeyDown={onKeyDown}
       // A button is pressed when Space is let go, so that is stopped here too.
       onKeyUp={(event) => event.key === " " && event.preventDefault()}
@@ -221,7 +221,7 @@ function StyleSlide({ story }: { story: TasteStory }) {
   const film = story.topFilms[0];
   return (
     <>
-      <div className="w-[min(58%,31vh)]">
+      <div className="w-[min(58%,calc(31vh/var(--page-scale)))]">
         <StoryPoster film={film} sizes="260px" />
       </div>
       <h2 className={headline}>{story.style.line}</h2>
