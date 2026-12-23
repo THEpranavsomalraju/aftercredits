@@ -141,7 +141,7 @@ if (over) return over;
 ```
 
 - The answer is a 429 with a `Retry-After` header and one line that says when to try again. A server action has no status to give, so it calls `overLimit`, which gives the seconds to wait, and puts `tooManyLine(seconds)` in its own answer.
-- Give the person's id from `requireUser()`. Give `null` only when nobody is signed in yet: the request is then counted against the network address it came from.
+- Give the person's id from `requireUser()`. An admin route asks after `requireAdmin()`, with the name `"admin"`, so anyone else still gets its 404. Give `null` only when nobody is signed in yet: the request is then counted against the network address it came from.
 - When one request can cost a lot, count what it costs: `{ cost: films.length }`.
 - The counts are rows in the `rate_limits` table, because the copies of the server share nothing else. They hold a hash, never a person's id or an address. On a copy with no database nothing is limited.
 - When the database cannot keep count, the request goes through and the server's log says so. A limit must never be the reason the site is down. Pass `{ whenDown: "refuse" }` only where letting everything through is worse, and say why in a comment.

@@ -240,6 +240,18 @@ export const LOGGED_AT_EARLIEST = "1888-01-01T00:00:00.000Z";
 /** How many of other people's reviews of a film are read at a time. */
 export const REVIEWS_PAGE_SIZE = 20;
 
+/** The most characters a report's reason may have. Enough to say what is wrong, and too few to paste a review into. */
+export const REPORT_REASON_MAX_CHARS = 1_000;
+
+/**
+ * The most reports one person may have open at a time. A report stays open until an admin closes it, so this is
+ * also the most one person can add to what the admins have to read.
+ */
+export const REPORTS_OPEN_MAX = 20;
+
+/** How many open reports an admin reads at a time, the oldest first. */
+export const ADMIN_REPORTS_PAGE_SIZE = 50;
+
 /** How many times the browser sends one new log before it says the log was not saved, and how long it waits between tries. */
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;
@@ -854,6 +866,19 @@ export const RATE_LIMITS = {
    * REVIEWS_PAGE_SIZE reviews a page it keeps one account from copying the site's reviews out quickly.
    */
   "reviews-read": { max: 120, seconds: 60 },
+  /**
+   * Reporting a review or a person. Reporting is rare, and a person can only have REPORTS_OPEN_MAX reports open,
+   * so this is that many and half again in an hour: enough to fill the list and send some of them twice, and
+   * few enough that the route cannot be asked over and over to find out what it answers.
+   */
+  "reports-write": { max: REPORTS_OPEN_MAX + REPORTS_OPEN_MAX / 2, seconds: HOUR },
+  /**
+   * Everything under /api/v1/admin, as one count for each admin, taken only once the route knows the person is
+   * an admin. An admin working through a page of ADMIN_REPORTS_PAGE_SIZE reports makes two or three requests
+   * for each, so this is far more than a person does. It is here to stop a script that runs away or an admin's
+   * sign-in in the wrong hands, not to slow an admin down.
+   */
+  "admin": { max: 300, seconds: 60 },
   /** Adding, changing or removing one log, and checking one on a copy with no database. One a second, kept up for a minute. */
   "logs-write": { max: 60, seconds: 60 },
   /**

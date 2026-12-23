@@ -527,7 +527,10 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `GET /me/profile`, `PUT /me/profile` | Your own username, name and about line |
 | `POST /me/profile/skip` | Get a random username, for a person who skips the welcome step |
 | `GET /me/taste` | Taste card and story data |
-| `POST /reports` | Report content |
+| `POST /reports` | Report a review (by its id) or a person (by username), with a reason in plain text. Reporting the same one again while the first report is open saves nothing new. The answer is the same whether or not the review or person can be found, so a report tells nobody what exists. Refused on yourself and your own review. The person reported is never told |
+| `GET /admin/reports` | Admins only. The oldest open reports, with who reported and what each is about. Never words their writer keeps private: such a log is named with its writer and no words |
+| `POST /admin/reviews/:id/remove` | Admins only. Take a review's words down, so only its writer reads them, whatever they change the words to later. The log and its rating stay, and the Everyone score does not change |
+| `POST /admin/reports/:id/close` | Admins only. Close a report with what was decided: `review-removed` (refused while the review is still up) or `no-action` |
 | `GET /me/export`, `DELETE /me` | Data export, account deletion |
 
 ### Security and privacy
@@ -535,7 +538,8 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 - Check permissions on the server for every request, and turn on row-level security in Supabase
 - Private reviews are visible only to their author, including through the API
 - A log marked "Only you can see this" is visible only to its author, including through the API. Its rating counts toward the film's Everyone score as one number with no name on it, and toward its author's own Your taste score. Its rating and review are never shown to anyone else
-- Limit the rate of sign-in, invite, import, review, and report requests. The limits are `RATE_LIMITS` in `lib/config.ts`, counted in the `rate_limits` table by `lib/limits`. Over a limit a route answers 429 with `Retry-After` and a line that says when to try again. Invites and reports get theirs when their routes exist
+- Limit the rate of sign-in, invite, import, review, and report requests. The limits are `RATE_LIMITS` in `lib/config.ts`, counted in the `rate_limits` table by `lib/limits`. Over a limit a route answers 429 with `Retry-After` and a line that says when to try again. Invites get theirs when their routes exist
+- Admins are the Supabase user ids in the server's `ADMIN_USER_IDS`. To anyone else every address under `/api/v1/admin` is a 404, whether or not a route is there. Each admin write is one line in the server's log until the database has a table for them (#35)
 - Render reviews as text, never as HTML
 - Never expose which private users make up a taste score. Show counts only
 - Blocked people cannot see or interact with each other, and do not appear as matches
