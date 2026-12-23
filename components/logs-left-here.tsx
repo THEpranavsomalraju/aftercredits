@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Button } from "@/components/button";
-import { DELETE_QUESTION, NOT_DELETED, wordsOf } from "@/lib/logs/move-words";
+import { DELETE_QUESTION, NOT_DELETED, PARTLY_DELETED, wordsOf } from "@/lib/logs/move-words";
 import { mover, NOT_KNOWN_YET, type MoveStep } from "@/lib/logs/mover";
 
 /** The steps that have something to press. */
-const STEPS_WITH_BUTTONS: MoveStep["step"][] = ["ask", "stopped", "unread", "moved"];
+const STEPS_WITH_BUTTONS: MoveStep["step"][] = ["ask", "stopped", "unread", "moved", "none-moved"];
 
 type LeftHereCardProps = {
   state: MoveStep;
@@ -14,6 +14,7 @@ type LeftHereCardProps = {
   onNotMine: () => void;
   onDelete: () => void;
   onLeave: () => void;
+  onStopAsking: () => void;
   className?: string;
 };
 
@@ -22,7 +23,7 @@ type LeftHereCardProps = {
  * and two separate questions, and never a title, a rating or a word of a review: the logs may be another person's.
  * It takes its step and its actions, and knows nothing about where the logs are (see lib/logs/mover.ts).
  */
-export function LeftHereCard({ state, onAdd, onNotMine, onDelete, onLeave, className = "" }: LeftHereCardProps) {
+export function LeftHereCard({ state, onAdd, onNotMine, onDelete, onLeave, onStopAsking, className = "" }: LeftHereCardProps) {
   const card = useRef<HTMLElement>(null);
   const step = state.step;
   const last = useRef(step);
@@ -85,12 +86,21 @@ export function LeftHereCard({ state, onAdd, onNotMine, onDelete, onLeave, class
         </div>
       )}
 
+      {/* Only when none of them can be added another day. Otherwise the card asks again on a later visit. */}
+      {state.step === "none-moved" && state.notNow === 0 && (
+        <div className="mt-3">
+          <Button variant="outlined" onClick={onStopAsking}>
+            Don’t ask again
+          </Button>
+        </div>
+      )}
+
       {state.step === "moved" && (
         <>
           <p className="mt-3 max-w-[60ch]">{DELETE_QUESTION}</p>
           {state.failed && (
             <p role="alert" className="mt-2 max-w-[60ch] text-soft">
-              {NOT_DELETED}
+              {state.failed === "part" ? PARTLY_DELETED : NOT_DELETED}
             </p>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
@@ -117,6 +127,7 @@ export function LogsLeftHere({ className }: { className?: string }) {
       onNotMine={mover.notMine}
       onDelete={() => void mover.remove()}
       onLeave={mover.leave}
+      onStopAsking={mover.stopAsking}
       className={className}
     />
   );

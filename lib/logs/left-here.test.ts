@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answerKey, browserAnswers, keptWithout, listWithout } from "./left-here";
+import { answerKey, browserAnswers, keptWithout, listWithout, removeFromBoth } from "./left-here";
 
 // Every film and log here is made up.
 
@@ -41,6 +41,30 @@ describe("deleting from the films an old import kept", () => {
   it("gives nothing to write when the text is not a list", () => {
     expect(keptWithout(null, new Set(["kept-1"]))).toBeNull();
     expect(keptWithout("{", new Set(["kept-1"]))).toBeNull();
+  });
+});
+
+describe("deleting from both places", () => {
+  const ids = new Set(["a", "kept-1"]);
+  const refuse = () => {
+    throw new Error("refused");
+  };
+
+  it("says how many are gone from the two together", async () => {
+    expect(await removeFromBoth(ids, async () => 1, () => 1)).toEqual({ deleted: 2, refused: false });
+  });
+
+  it("does not call it a failure of the whole when the list gave its logs up and the old import's key refused", async () => {
+    expect(await removeFromBoth(ids, async () => 1, refuse)).toEqual({ deleted: 1, refused: true });
+  });
+
+  it("still deletes the old import's films when the list refused, and says a place refused", async () => {
+    expect(await removeFromBoth(ids, async () => refuse(), () => 1)).toEqual({ deleted: 1, refused: true });
+    expect(await removeFromBoth(ids, async () => refuse(), refuse)).toEqual({ deleted: 0, refused: true });
+  });
+
+  it("touches neither place when no log is named", async () => {
+    expect(await removeFromBoth(new Set(), async () => refuse(), refuse)).toEqual({ deleted: 0, refused: false });
   });
 });
 

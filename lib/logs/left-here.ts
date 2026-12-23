@@ -26,9 +26,15 @@ export type LeftHere = {
   count: () => Promise<LeftHereCount>;
   /** The logs themselves. Rejects when the browser could not be read. */
   read: () => Promise<MyLog[]>;
-  /** Deletes the logs with these ids, and nothing else. Rejects when the browser refused. */
-  remove: (ids: ReadonlySet<string>) => Promise<void>;
+  /**
+   * Deletes the logs with these ids, and nothing else. The two places are deleted from one after the other, and
+   * one can refuse after the other is done, so it says what really happened. Never throws.
+   */
+  remove: (ids: ReadonlySet<string>) => Promise<Removed>;
 };
+
+/** What came of deleting: how many of the logs named are gone, and whether a place refused, so some may still be there. */
+export type Removed = { deleted: number; refused: boolean };
 
 /** What a person said about the logs this browser holds. "moved" is said once both questions have been answered. */
 export type LeftHereAnswer = "not-mine" | "moved";
@@ -143,6 +149,30 @@ export function keptWithout(text: string | null, ids: ReadonlySet<string>): unkn
   });
 }
 
+/**
+ * Deletes from the two places a browser kept logs, one after the other. Each says how many it deleted. What the
+ * first gave up is gone whatever the second does, so a refusal by one is never told as "nothing was deleted".
+ */
+export async function removeFromBoth(
+  ids: ReadonlySet<string>,
+  fromList: (ids: ReadonlySet<string>) => Promise<number>,
+  fromOldImport: (ids: ReadonlySet<string>) => number,
+): Promise<Removed> {
+  const removed: Removed = { deleted: 0, refused: false };
+  if (ids.size === 0) return removed;
+  try {
+    removed.deleted += await fromList(ids);
+  } catch {
+    removed.refused = true;
+  }
+  try {
+    removed.deleted += fromOldImport(ids);
+  } catch {
+    removed.refused = true;
+  }
+  return removed;
+}
+
 /** The logs this browser's own storage holds. */
 export function browserLeftHere(): LeftHere {
   async function read(): Promise<MyLog[]> {
@@ -173,24 +203,32 @@ export function browserLeftHere(): LeftHere {
 
     read,
 
-    async remove(ids) {
-      if (ids.size === 0) return;
-      // Read and written in one transaction, so a log another tab adds in between is not lost.
-      await inLogs<void>("readwrite", (store) => {
-        const request = store.get(LOGS_KEY);
-        request.onsuccess = () => {
-          const rest = listWithout(request.result, ids);
-          if (rest === null || rest.length === (request.result as unknown[]).length) return;
-          if (rest.length === 0) store.delete(LOGS_KEY);
-          else store.put(rest, LOGS_KEY);
-        };
-      });
-
-      const kept = localStorage.getItem(OLD_IMPORT_KEY);
-      const rest = keptWithout(kept, ids);
-      if (rest === null || rest.length === (JSON.parse(kept ?? "[]") as unknown[]).length) return;
-      if (rest.length === 0) localStorage.removeItem(OLD_IMPORT_KEY);
-      else localStorage.setItem(OLD_IMPORT_KEY, JSON.stringify(rest));
-    },
+    remove: (ids) =>
+      removeFromBoth(
+        ids,
+        // Read and written in one transaction, so a log another tab adds in between is not lost.
+        async (named) =>
+          (await inLogs<number>("readwrite", (store, done) => {
+            const request = store.get(LOGS_KEY);
+            request.onsuccess = () => {
+              const rest = listWithout(request.result, named);
+              if (rest === null) return;
+              const taken = (request.result as unknown[]).length - rest.length;
+              if (taken === 0) return;
+              if (rest.length === 0) store.delete(LOGS_KEY);
+              else store.put(rest, LOGS_KEY);
+              done(taken);
+            };
+          })) ?? 0,
+        (named) => {
+          const kept = localStorage.getItem(OLD_IMPORT_KEY);
+          const rest = keptWithout(kept, named);
+          const taken = rest === null ? 0 : (JSON.parse(kept ?? "[]") as unknown[]).length - rest.length;
+          if (rest === null || taken === 0) return 0;
+          if (rest.length === 0) localStorage.removeItem(OLD_IMPORT_KEY);
+          else localStorage.setItem(OLD_IMPORT_KEY, JSON.stringify(rest));
+          return taken;
+        },
+      ),
   };
 }

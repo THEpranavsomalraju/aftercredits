@@ -1,121 +1,181 @@
 import { describe, expect, it } from "vitest";
 import type { MyLog } from "./mine";
-import { logsToMove } from "./move";
+import { accountIdOf, logsToMove } from "./move";
+import { idSchema } from "./wire";
 
-// Every film and log here is made up.
+// Every person, film and log here is made up.
 
+const TESS = "7f0c3a52-1111-4222-8333-444455556666";
+const MARA = "9a1b2c3d-1111-4222-8333-444455556666";
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const orbit = { filmId: "tmdb-27205", tmdbId: 27205, title: "A Quiet Orbit", year: 2019 };
 const halogen = { filmId: "tmdb-555", tmdbId: 555, title: "Halogen", year: 2001 };
 const log = (n: number, more: Partial<MyLog> = {}): MyLog => ({ id: id(n), film: orbit, watchedOn: "2026-03-01", rating: 4, text: "", loggedAt: "2025-06-01T10:00:00.000Z", ...more });
 
-/** New ids, counted from 900, so a test can tell a new one from a kept one. */
-function ids() {
-  let next = 900;
-  return () => id(next++);
-}
+const move = (inAccount: MyLog[], fromBrowser: MyLog[], person = TESS) => logsToMove(inAccount, fromBrowser, person);
+/** The logs as the account would hold them after everything to move was saved. */
+const saved = (plan: ReturnType<typeof logsToMove>) => plan.toMove.map((one) => one.as);
 
 describe("logsToMove", () => {
   it("moves a log as it is: its id, the moment it was logged, its import and its privacy", () => {
     const mine = log(1, { text: "Slow, and right to be.", unpublished: true, onlyMe: true, importId: id(50), loggedAt: "2024-01-05T09:30:00.000Z", tags: ["35mm"] });
-    const { toMove, alreadyThere, cannotMove } = logsToMove([], [mine], ids());
-    expect(toMove).toEqual([mine]);
-    expect(toMove[0]).toBe(mine);
-    expect(alreadyThere).toEqual([]);
-    expect(cannotMove).toEqual([]);
+    const plan = move([], [mine]);
+    expect(plan.toMove).toEqual([{ from: mine, as: mine }]);
+    expect(plan.toMove[0].as).toBe(mine);
+    expect(plan.alreadyThere).toEqual([]);
+    expect(plan.differ).toEqual([]);
+    expect(plan.noFilm).toEqual([]);
   });
 
   it("adds nothing the second time: a log the account holds under the same id is already there", () => {
     const browser = [log(1), log(2, { film: halogen })];
-    const first = logsToMove([], browser, ids());
-    const second = logsToMove(first.toMove, browser, ids());
+    const second = move(saved(move([], browser)), browser);
     expect(second.toMove).toEqual([]);
     expect(second.alreadyThere).toEqual(browser);
   });
 
   it("moves only what is still missing after a part was saved", () => {
     const browser = [log(1), log(2, { film: halogen }), log(3, { watchedOn: "2026-04-01" })];
-    const { toMove, alreadyThere } = logsToMove([log(2, { film: halogen })], browser, ids());
-    expect(toMove).toEqual([browser[0], browser[2]]);
-    expect(alreadyThere).toEqual([browser[1]]);
-  });
-
-  it("gives a new id to one that is not a uuid, and keeps everything else", () => {
-    const kept = log(0, { id: "kept-27205", importId: id(50), unpublished: true, text: "From an old import." });
-    const { toMove } = logsToMove([], [kept], ids());
-    expect(toMove).toEqual([{ ...kept, id: id(900) }]);
-  });
-
-  it("finds a log it gave a new id in the account afterwards, so it is not added twice", () => {
-    const kept = log(0, { id: "kept-27205", importId: id(50), text: "From an old import." });
-    const first = logsToMove([], [kept], ids());
-    const second = logsToMove(first.toMove, [kept], ids());
-    expect(second.toMove).toEqual([]);
-    expect(second.alreadyThere).toEqual([kept]);
-  });
-
-  it("gives logs of one import with an id the account cannot take one new import id between them", () => {
-    const browser = [log(1, { importId: "old-import" }), log(2, { film: halogen, importId: "old-import" }), log(3, { watchedOn: "2026-04-01", importId: "another" })];
-    const { toMove } = logsToMove([], browser, ids());
-    expect(toMove.map((one) => one.importId)).toEqual([id(900), id(900), id(901)]);
-    expect(toMove.map((one) => one.id)).toEqual([id(1), id(2), id(3)]);
-  });
-
-  it("does not double a film the account already has a log for on the same day", () => {
-    const there = log(70);
-    const { toMove, alreadyThere } = logsToMove([there], [log(1)], ids());
-    expect(toMove).toEqual([]);
-    expect(alreadyThere).toEqual([log(1)]);
-  });
-
-  it("moves a log of the same film on another day", () => {
-    const { toMove } = logsToMove([log(70)], [log(1, { watchedOn: "2026-03-02" })], ids());
-    expect(toMove).toHaveLength(1);
-  });
-
-  it("takes a log with no day as there already when the account has any log of the film", () => {
-    const { toMove, alreadyThere } = logsToMove([log(70)], [log(1, { watchedOn: undefined })], ids());
-    expect(toMove).toEqual([]);
-    expect(alreadyThere).toHaveLength(1);
-  });
-
-  it("never calls a log already there when it says more than the account's: it stays in the browser", () => {
-    const there = log(70);
-    for (const more of [{ text: "Words the account does not have." }, { rating: 2 }, { where: "Prism Cinema" }, { watchedWith: "Mara" }, { tags: ["35mm"] }] satisfies Partial<MyLog>[]) {
-      const mine = log(1, more);
-      const { toMove, alreadyThere, cannotMove } = logsToMove([there], [mine], ids());
-      expect(toMove).toEqual([]);
-      expect(alreadyThere).toEqual([]);
-      expect(cannotMove).toEqual([mine]);
-    }
-  });
-
-  it("calls it already there when the account's log says all of it and more", () => {
-    const there = log(70, { text: "Slow, and right to be.", where: "Prism Cinema", tags: ["35mm", "rewatch"] });
-    const { alreadyThere } = logsToMove([there], [log(1, { tags: ["35mm"] })], ids());
-    expect(alreadyThere).toHaveLength(1);
-  });
-
-  it("moves two logs the browser holds of one film on one day, the second time as well", () => {
-    const browser = [log(1), log(2)];
-    expect(logsToMove([], browser, ids()).toMove).toEqual(browser);
-    // The first was saved and the second was not. The second is not taken for the first.
-    const again = logsToMove([log(1)], browser, ids());
-    expect(again.toMove).toEqual([log(2)]);
-    expect(again.alreadyThere).toEqual([log(1)]);
+    const plan = move([log(2, { film: halogen })], browser);
+    expect(plan.toMove.map((one) => one.from)).toEqual([browser[0], browser[2]]);
+    expect(plan.alreadyThere).toEqual([browser[1]]);
   });
 
   it("counts a log with no TMDB id apart: the account cannot hold it", () => {
     const made = log(1, { film: { filmId: "the-orchard", title: "The Orchard" } });
-    const { toMove, cannotMove } = logsToMove([], [made, log(2)], ids());
-    expect(toMove).toEqual([log(2)]);
-    expect(cannotMove).toEqual([made]);
+    const plan = move([], [made, log(2)]);
+    expect(plan.toMove.map((one) => one.from)).toEqual([log(2)]);
+    expect(plan.noFilm).toEqual([made]);
   });
 
   it("reads an id in capitals as the id the account gives back", () => {
     const loud = log(1, { id: id(1).replace("8000", "A000").toUpperCase() });
-    const { toMove } = logsToMove([], [loud], ids());
-    expect(toMove[0].id).toBe(loud.id.toLowerCase());
-    expect(logsToMove(toMove, [loud], ids()).alreadyThere).toEqual([loud]);
+    const plan = move([], [loud]);
+    expect(plan.toMove[0].as.id).toBe(loud.id.toLowerCase());
+    expect(move(saved(plan), [loud]).alreadyThere).toEqual([loud]);
+  });
+});
+
+describe("an id the account cannot take", () => {
+  it("gets the same uuid every time, so a log sent twice is saved once", () => {
+    const kept = log(0, { id: "kept-27205", importId: id(50), unpublished: true, text: "From an old import." });
+    const first = move([], [kept]);
+    const again = move([], [kept]);
+    expect(first.toMove[0].as).toEqual({ ...kept, id: accountIdOf("kept-27205", TESS) });
+    expect(again.toMove[0].as.id).toBe(first.toMove[0].as.id);
+    expect(idSchema.safeParse(first.toMove[0].as.id).success).toBe(true);
+  });
+
+  it("is found in the account by that id afterwards, never by its film and day", () => {
+    const kept = log(0, { id: "kept-27205" });
+    // The account's copy came back with another day and other words. It is still this log.
+    const inAccount = [{ ...saved(move([], [kept]))[0], watchedOn: "2020-01-01", text: "Changed since." }];
+    const second = move(inAccount, [kept]);
+    expect(second.toMove).toEqual([]);
+    expect(second.alreadyThere).toEqual([kept]);
+  });
+
+  it("is not the same uuid for two people: each account has its own id for it", () => {
+    expect(accountIdOf("kept-27205", TESS)).not.toBe(accountIdOf("kept-27205", MARA));
+    expect(accountIdOf(id(7), TESS)).toBe(id(7));
+  });
+
+  it("gives logs of one old import one import id between them, the same every time", () => {
+    const browser = [log(1, { importId: "old-import" }), log(2, { film: halogen, importId: "old-import" }), log(3, { watchedOn: "2026-04-01", importId: "another" })];
+    const imports = saved(move([], browser)).map((one) => one.importId);
+    expect(imports[0]).toBe(imports[1]);
+    expect(imports[2]).not.toBe(imports[0]);
+    expect(saved(move([], browser)).map((one) => one.importId)).toEqual(imports);
+    expect(imports.every((one) => idSchema.safeParse(one).success)).toBe(true);
+    expect(saved(move([], browser)).map((one) => one.id)).toEqual([id(1), id(2), id(3)]);
+  });
+
+  it("never lets a log that was refused be taken for the kept film that was saved beside it", () => {
+    // The browser holds the same film and day twice: once from an old import, once under a uuid.
+    const kept = log(0, { id: "kept-27205" });
+    const other = log(5);
+    const first = move([], [kept, other]);
+    // The kept film was saved. The other was refused.
+    const second = move([first.toMove[0].as], [kept, other]);
+    expect(second.alreadyThere).toEqual([kept]);
+    expect(second.toMove.map((one) => one.from)).toEqual([other]);
+  });
+});
+
+describe("a film the account already has a log for on the same day", () => {
+  const there = log(70);
+
+  it("is not added a second time", () => {
+    expect(move([there], [log(1)]).toMove).toEqual([]);
+    expect(move([there], [log(1, { text: "Other words." })]).toMove).toEqual([]);
+  });
+
+  it("is moved when it is of another day", () => {
+    expect(move([there], [log(1, { watchedOn: "2026-03-02" })]).toMove).toHaveLength(1);
+  });
+
+  it("is already there only when the account's log is the same log over again", () => {
+    const plan = move([log(70, { where: "Prism Cinema", tags: ["35mm", "late"] })], [log(1, { tags: ["35mm"] })]);
+    expect(plan.alreadyThere).toEqual([log(1, { tags: ["35mm"] })]);
+    expect(plan.differ).toEqual([]);
+  });
+
+  it("is not already there when the browser's log was not finished and the account's is rated", () => {
+    const unfinished = log(1, { rating: undefined, didNotFinish: true });
+    const plan = move([there], [unfinished]);
+    expect(plan.alreadyThere).toEqual([]);
+    expect(plan.differ).toEqual([unfinished]);
+    expect(plan.toMove).toEqual([]);
+  });
+
+  it("is not already there when the two differ in anything a person said, chose, or when it was logged", () => {
+    const differences: Partial<MyLog>[] = [
+      { text: "Words the account does not have." },
+      { rating: 2 },
+      { where: "Prism Cinema" },
+      { watchedWith: "Mara" },
+      { tags: ["35mm"] },
+      { didNotFinish: true },
+      { rewatch: true },
+      { onlyMe: true },
+      { unpublished: true },
+      { spoilers: true },
+      { loggedAt: "2025-06-01T10:00:01.000Z" },
+    ];
+    for (const more of differences) {
+      const mine = log(1, more);
+      const plan = move([there], [mine]);
+      expect(plan.alreadyThere, JSON.stringify(more)).toEqual([]);
+      expect(plan.differ, JSON.stringify(more)).toEqual([mine]);
+    }
+    // And the other way: the account's log has a choice the browser's does not.
+    for (const choice of ["didNotFinish", "rewatch", "onlyMe", "unpublished", "spoilers"] as const) {
+      expect(move([log(70, { [choice]: true })], [log(1)]).alreadyThere, choice).toEqual([]);
+    }
+  });
+
+  it("lets one log of the account stand for one log of the browser, and no more", () => {
+    const browser = [log(1), log(2)];
+    const plan = move([there], browser);
+    expect(plan.alreadyThere).toEqual([log(1)]);
+    expect(plan.differ).toEqual([log(2)]);
+    // Two in the account stand for two.
+    expect(move([there, log(71)], browser).alreadyThere).toEqual(browser);
+  });
+
+  it("takes a log with no day as there when the film has the same log with a day, and as different otherwise", () => {
+    expect(move([there], [log(1, { watchedOn: undefined })]).alreadyThere).toHaveLength(1);
+    const plan = move([there], [log(1, { watchedOn: undefined, rating: 1 })]);
+    expect(plan.differ).toHaveLength(1);
+    expect(plan.toMove).toEqual([]);
+  });
+
+  it("moves two logs the browser holds of one film on one day, the second time as well", () => {
+    const browser = [log(1), log(2)];
+    expect(move([], browser).toMove.map((one) => one.from)).toEqual(browser);
+    // The first was saved and the second was not. The second is not taken for the first.
+    const again = move([log(1)], browser);
+    expect(again.toMove.map((one) => one.from)).toEqual([log(2)]);
+    expect(again.alreadyThere).toEqual([log(1)]);
   });
 });

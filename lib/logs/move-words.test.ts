@@ -23,16 +23,29 @@ describe("what the card says", () => {
     expect(stoppedWords(null, 3)).toBe("Your log didn’t load, so this stopped. Nothing in this browser was changed.");
   });
 
-  it("says what was added, what was there already and what could not be added", () => {
-    expect(movedWords({ added: 300, alreadyThere: 12, cannot: 3 })).toBe("300 added to your account. 12 were already there. 3 couldn’t be added and stay in this browser.");
-    expect(movedWords({ added: 0, alreadyThere: 1, cannot: 1 })).toBe("1 was already there. 1 couldn’t be added and stays in this browser.");
-    expect(movedWords({ added: 2, alreadyThere: 0, cannot: 0 })).toBe("2 added to your account.");
+  const none = { added: 0, alreadyThere: 0, notNow: 0, elsewhere: 0, differ: 0, cannot: 0 };
+
+  it("says each heading that has any, once, and never calls a log that may be added later one that can't be", () => {
+    expect(movedWords({ ...none, added: 300, alreadyThere: 12, cannot: 3 })).toBe("300 added to your account. 12 were already there. 3 can’t be added and stay in this browser.");
+    expect(movedWords({ ...none, alreadyThere: 1, cannot: 1 })).toBe("1 was already there. 1 can’t be added and stays in this browser.");
+    expect(movedWords({ ...none, added: 2 })).toBe("2 added to your account.");
+    expect(movedWords({ ...none, added: 60 })).toBe("60 added to your account.");
+    expect(movedWords({ ...none, added: 1, notNow: 5 })).toBe("1 added to your account. 5 couldn’t be added this time and stay in this browser.");
+    expect(movedWords({ ...none, added: 1, differ: 2 })).toBe("1 added to your account. 2 differ from what your account has for the same film and day, and stay in this browser.");
   });
 
-  it("says what is left after the copy is deleted, and when none could be added", () => {
+  it("says a log is in another account, and nothing about that account", () => {
+    expect(movedWords({ ...none, added: 1, elsewhere: 1 })).toBe("1 added to your account. 1 is already in another account and stays in this browser.");
+    expect(noneMovedWords({ ...none, elsewhere: 2 })).toBe("These logs are already in another account. They stay in this browser.");
+    expect(noneMovedWords({ ...none, elsewhere: 1 })).toBe("This log is already in another account. It stays in this browser.");
+    expect(noneMovedWords({ ...none, elsewhere: 1, cannot: 1 })).toBe("1 is already in another account and stays in this browser. 1 can’t be added and stays in this browser.");
+  });
+
+  it("says what is left after the copy is deleted, and when none was added", () => {
     expect(deletedWords(0)).toBe("The copy in this browser is deleted.");
-    expect(deletedWords(2)).toBe("The copy in this browser is deleted, except 2 that couldn’t be added.");
-    expect(noneMovedWords(2)).toBe("None could be added to your account. They stay in this browser.");
-    expect(noneMovedWords(1)).toBe("It couldn’t be added to your account. It stays in this browser.");
+    expect(deletedWords(2)).toBe("The copy in this browser is deleted, except 2 that aren’t in your account.");
+    expect(deletedWords(1)).toBe("The copy in this browser is deleted, except 1 that isn’t in your account.");
+    expect(noneMovedWords({ ...none, notNow: 2 })).toBe("2 couldn’t be added this time and stay in this browser.");
+    expect(noneMovedWords({ ...none, cannot: 2 })).toBe("2 can’t be added and stay in this browser.");
   });
 });

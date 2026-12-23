@@ -1,5 +1,5 @@
 import { formatCount, formatFullDate } from "@/lib/format";
-import type { MoveStep } from "./mover";
+import type { MoveStep, Tally } from "./mover";
 
 // What the card that moves a browser's logs says (components/logs-left-here.tsx). Every line is flat and exact,
 // because it is about a person's data: see docs/VOICE.md. Nothing here names a film, a rating or a word of a
@@ -27,25 +27,40 @@ export function stoppedWords(added: number | null, left: number): string {
 
 export const UNREAD_WORDS = "This browser’s logs didn’t load. Try again.";
 
-/** What came of the move: how many were added, how many the account already had, and how many could not be added. */
-export function movedWords({ added, alreadyThere, cannot }: { added: number; alreadyThere: number; cannot: number }): string {
+/**
+ * What came of the move, a sentence for each heading that has any. Every log is counted under one heading, and a
+ * log that may be added another day is never said to be one that can't be.
+ */
+export function movedWords({ added, alreadyThere, notNow, elsewhere, differ, cannot }: Tally): string {
   const lines: string[] = [];
+  const stay = (count: number) => (count === 1 ? "stays" : "stay");
   if (added > 0) lines.push(`${formatCount(added)} added to your account.`);
   if (alreadyThere > 0) lines.push(`${formatCount(alreadyThere)} ${alreadyThere === 1 ? "was" : "were"} already there.`);
-  if (cannot > 0) lines.push(`${formatCount(cannot)} couldn’t be added and ${cannot === 1 ? "stays" : "stay"} in this browser.`);
+  if (notNow > 0) lines.push(`${formatCount(notNow)} couldn’t be added this time and ${stay(notNow)} in this browser.`);
+  // Nothing is said about the other account, and nothing is known: only that the log is not free to add.
+  if (elsewhere > 0) lines.push(`${formatCount(elsewhere)} ${elsewhere === 1 ? "is" : "are"} already in another account and ${stay(elsewhere)} in this browser.`);
+  if (differ > 0) lines.push(`${formatCount(differ)} ${differ === 1 ? "differs" : "differ"} from what your account has for the same film and day, and ${stay(differ)} in this browser.`);
+  if (cannot > 0) lines.push(`${formatCount(cannot)} can’t be added and ${stay(cannot)} in this browser.`);
   return lines.join(" ");
 }
 
 export const DELETE_QUESTION = "Delete the copy in this browser?";
 export const NOT_DELETED = "The copy didn’t delete. Try again.";
+/** One of the two places the browser kept logs gave them up and the other refused. */
+export const PARTLY_DELETED = "Part of the copy didn’t delete. Try again.";
 
-export function noneMovedWords(cannot: number): string {
-  return cannot === 1 ? "It couldn’t be added to your account. It stays in this browser." : "None could be added to your account. They stay in this browser.";
+/** None of the logs is in the account. When every one is in another account already, that is all there is to say. */
+export function noneMovedWords(tally: Tally): string {
+  const { notNow, elsewhere, differ, cannot } = tally;
+  if (elsewhere > 0 && notNow + differ + cannot === 0) {
+    return elsewhere === 1 ? "This log is already in another account. It stays in this browser." : "These logs are already in another account. They stay in this browser.";
+  }
+  return movedWords(tally);
 }
 
 export function deletedWords(left: number): string {
   if (left === 0) return "The copy in this browser is deleted.";
-  return `The copy in this browser is deleted, except ${formatCount(left)} that couldn’t be added.`;
+  return `The copy in this browser is deleted, except ${formatCount(left)} that ${left === 1 ? "isn’t" : "aren’t"} in your account.`;
 }
 
 /** The words of a step that has only words. */
@@ -62,7 +77,7 @@ export function wordsOf(state: MoveStep): string {
     case "moved":
       return movedWords(state);
     case "none-moved":
-      return noneMovedWords(state.cannot);
+      return noneMovedWords(state);
     case "deleted":
       return deletedWords(state.left);
     case "wait":

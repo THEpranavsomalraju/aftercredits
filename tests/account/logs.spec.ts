@@ -386,10 +386,10 @@ const before = (n: number, tmdbId: number, title: string, more: object = {}) => 
 });
 
 test("the card shows a count and no title, and arrives with the person’s log", async ({ page, context }) => {
-  await addFilm(920001, "Paper Lanterns");
-  await addFilm(920002, "The Understudy");
+  await addFilm(950001, "Paper Lanterns");
+  await addFilm(950002, "The Understudy");
   await page.goto("/join");
-  await plant(page, [before(1, 920001, "Paper Lanterns", { text: "Words nobody has been asked about." }), before(2, 920002, "The Understudy")]);
+  await plant(page, [before(1, 950001, "Paper Lanterns", { text: "Words nobody has been asked about." }), before(2, 950002, "The Understudy")]);
   const touched = await watchBrowser(context);
   const batches = watchBatches(page);
   // Notes, in the very pass of drawing that first says where the log is kept, whether the card is in it.
@@ -400,7 +400,7 @@ test("the card shows a count and no title, and arrives with the person’s log",
       watcher.disconnect();
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
-  await join(page, "sana@example.com", "/profile");
+  await join(page, "sunniva@example.com", "/profile");
 
   await expect(leftHere(page)).toHaveText(/^This browser holds 2\u00a0logs from before accounts kept them\. The newest was watched on 3 November 2025\. If they’re yours, add them to your account\./);
   await expect(leftHere(page).getByRole("button")).toHaveText(["Add them to my account", "They’re not mine"]);
@@ -420,13 +420,13 @@ test("the card shows a count and no title, and arrives with the person’s log",
   // One read to count, nothing written, nothing sent.
   expect(touched.map(({ what }) => what)).toEqual(["open my-logs", "transaction readonly", "get"]);
   expect(batches).toEqual([]);
-  expect(await logsOf("sana")).toEqual([{ logs: 0 }]);
+  expect(await logsOf("sunniva")).toEqual([{ logs: 0 }]);
 });
 
 test("“They’re not mine” leaves the browser’s logs as they are, and the card does not return", async ({ page, context }) => {
-  await addFilm(920003, "Night Bus North");
+  await addFilm(950003, "Night Bus North");
   await page.goto("/join");
-  const kept = [before(3, 920003, "Night Bus North"), before(4, 920003, "Night Bus North", { watchedOn: "2025-12-24" })];
+  const kept = [before(3, 950003, "Night Bus North"), before(4, 950003, "Night Bus North", { watchedOn: "2025-12-24" })];
   await plant(page, kept);
   const touched = await watchBrowser(context);
   const batches = watchBatches(page);
@@ -453,17 +453,17 @@ test("“They’re not mine” leaves the browser’s logs as they are, and the 
 });
 
 test("“Add them” puts the logs in the account once, and the copy stays in the browser until “Delete the copy”", async ({ page, context }) => {
-  await addFilm(920004, "Salt and Ember");
-  await addFilm(920005, "A Borrowed Coat");
-  await addFilm(920006, "Low Sun");
+  await addFilm(950004, "Salt and Ember");
+  await addFilm(950005, "A Borrowed Coat");
+  await addFilm(950006, "Low Sun");
   await page.goto("/join");
   const kept = [
-    before(5, 920004, "Salt and Ember", { text: "Kept to myself.", unpublished: true, onlyMe: true, loggedAt: "2024-03-04T05:06:07.000Z" }),
-    before(6, 920005, "A Borrowed Coat", { importId: "00000000-0000-4000-8000-00000000aaaa", rating: 2.5 }),
+    before(5, 950004, "Salt and Ember", { text: "Kept to myself.", unpublished: true, onlyMe: true, loggedAt: "2024-03-04T05:06:07.000Z" }),
+    before(6, 950005, "A Borrowed Coat", { importId: "00000000-0000-4000-8000-00000000aaaa", rating: 2.5 }),
   ];
   await plant(page, kept);
   // A film an older import kept has no id of its own that the account can take.
-  const olderImport = JSON.stringify([{ tmdbId: 920006, title: "Low Sun", rating: 3, watchedOn: "2023-07-08", importId: "an-old-import", importedAt: "2023-09-09T10:00:00.000Z" }]);
+  const olderImport = JSON.stringify([{ tmdbId: 950006, title: "Low Sun", rating: 3, watchedOn: "2023-07-08", importId: "an-old-import", importedAt: "2023-09-09T10:00:00.000Z" }]);
   await page.evaluate((films) => localStorage.setItem("imported-films:v1", films), olderImport);
   const touched = await watchBrowser(context);
   const batches = watchBatches(page);
@@ -522,10 +522,10 @@ test("“Add them” puts the logs in the account once, and the copy stays in th
 });
 
 test("a move that stops part of the way says how many were saved, deletes nothing, and then sends only the rest", async ({ page, context }) => {
-  await addFilm(920007, "Sixty Evenings");
+  await addFilm(950007, "Sixty Evenings");
   await page.goto("/join");
   // More than one request's worth: sixty viewings of one film, a day apart.
-  const kept = Array.from({ length: 60 }, (_, at) => before(100 + at, 920007, "Sixty Evenings", { watchedOn: new Date(Date.UTC(2025, 0, 1 + at)).toISOString().slice(0, 10) }));
+  const kept = Array.from({ length: 60 }, (_, at) => before(100 + at, 950007, "Sixty Evenings", { watchedOn: new Date(Date.UTC(2025, 0, 1 + at)).toISOString().slice(0, 10) }));
   await plant(page, kept);
   const touched = await watchBrowser(context);
   await join(page, "viktor@example.com", "/profile");
@@ -542,7 +542,8 @@ test("a move that stops part of the way says how many were saved, deletes nothin
 
   const sent = watchBatches(page);
   await card.getByRole("button", { name: "Try again" }).click();
-  await expect(card).toContainText("10 added to your account. 50 were already there.");
+  // All sixty were added by this card. None of them was "already there".
+  await expect(card.getByRole("status")).toHaveText("60 added to your account.");
   await expect(card).toContainText("Delete the copy in this browser?");
   // Only the ten that were missing were sent.
   expect(sent).toHaveLength(1);
@@ -555,9 +556,9 @@ test("a move that stops part of the way says how many were saved, deletes nothin
 });
 
 test("a second person on the same browser is asked their own question, and gets none of the first person’s logs", async ({ page }) => {
-  await addFilm(920008, "The Ferryman’s Year");
+  await addFilm(950008, "The Ferryman’s Year");
   await page.goto("/join");
-  const kept = [before(7, 920008, "The Ferryman’s Year"), before(8, 920008, "The Ferryman’s Year", { watchedOn: "2025-12-25" })];
+  const kept = [before(7, 950008, "The Ferryman’s Year"), before(8, 950008, "The Ferryman’s Year", { watchedOn: "2025-12-25" })];
   await plant(page, kept);
 
   // The first person says the logs are theirs, and leaves the copy in the browser.
@@ -576,13 +577,26 @@ test("a second person on the same browser is asked their own question, and gets 
   await expect(yourLog(page).getByText("Nothing logged yet")).toBeVisible();
   expect(await logsOf("xavier")).toEqual([{ logs: 0 }]);
 
-  // Even a yes gives them none of it: the account holds each log once, as the first person's.
+  // Even a yes gives them none of it: the account holds each log once, as the first person's. They are told that
+  // much, and nothing about the other account.
+  const sent = watchBatches(page);
   await leftHere(page).getByRole("button", { name: "Add them to my account" }).click();
-  await expect(leftHere(page)).toHaveText("None could be added to your account. They stay in this browser.");
+  await expect(leftHere(page).getByRole("status")).toHaveText("These logs are already in another account. They stay in this browser.");
+  await expect(leftHere(page)).not.toContainText(/wanda|Someone/i);
+  // They were sent once, under their own ids, and not again under new ones.
+  expect(sent).toHaveLength(1);
+  expect((JSON.parse(sent[0]) as { add: { id: string }[] }).add.map((one) => one.id)).toEqual(kept.map((one) => one.id));
   await expect(page.getByText("The Ferryman’s Year")).toHaveCount(0);
   expect(await logsOf("xavier")).toEqual([{ logs: 0 }]);
   expect(await logsOf("wanda")).toEqual([{ logs: 2 }]);
   expect(await page.evaluate(logsInThisBrowser)).toEqual(kept);
+
+  // Nothing is asked of them again once they say so.
+  await leftHere(page).getByRole("button", { name: "Don’t ask again" }).click();
+  await expect(leftHere(page)).toHaveCount(0);
+  await page.reload();
+  await logIsRead(page);
+  await expect(leftHere(page)).toHaveCount(0);
 
   // The first person, back again, is not asked a second time.
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -594,7 +608,7 @@ test("a second person on the same browser is asked their own question, and gets 
 
 test("a browser that kept no log is left without one", async ({ page, context }) => {
   const touched = await watchBrowser(context);
-  await join(page, "yara@example.com", "/profile");
+  await join(page, "ylva@example.com", "/profile");
   await logIsRead(page);
   await expect(leftHere(page)).toHaveCount(0);
   await page.goto("/import");
@@ -603,4 +617,44 @@ test("a browser that kept no log is left without one", async ({ page, context })
   // Counting did not make the database that opening one would have.
   expect(touched).toEqual([]);
   expect((await page.evaluate(() => indexedDB.databases())).map((database) => database.name)).not.toContain("my-logs");
+});
+
+test("a browser that cannot list its databases is still counted, and is not given a database it did not have", async ({ page, context }) => {
+  // Older browsers have no indexedDB.databases(). Opening a database that is not there would make it.
+  await context.addInitScript(() => {
+    delete (IDBFactory.prototype as { databases?: unknown }).databases;
+  });
+  const touched = await watchBrowser(context);
+  await join(page, "zofia@example.com", "/profile");
+  await logIsRead(page);
+  await expect(leftHere(page)).toHaveCount(0);
+  // It had to open to find out, and nothing came of it.
+  expect(touched.map(({ what }) => what)).toEqual(["open my-logs"]);
+  const isThere = () =>
+    page.evaluate(() => {
+      (window as unknown as { testIsLooking?: boolean }).testIsLooking = true;
+      return new Promise<boolean>((resolve) => {
+        const request = indexedDB.open("my-logs");
+        let made = false;
+        request.onupgradeneeded = () => {
+          made = true;
+          request.transaction!.abort();
+        };
+        request.onsuccess = () => {
+          request.result.close();
+          resolve(true);
+        };
+        request.onerror = (event) => {
+          event.preventDefault();
+          resolve(!made);
+        };
+      });
+    });
+  expect(await isThere()).toBe(false);
+
+  // With a log from before, the same browser is counted.
+  await plant(page, [before(9, 950009, "A Film From Before")]);
+  await page.reload();
+  await expect(leftHere(page)).toContainText("This browser holds 1\u00a0log from before accounts kept them.");
+  await expect(leftHere(page).getByRole("button")).toHaveText(["Add it to my account", "It’s not mine"]);
 });
