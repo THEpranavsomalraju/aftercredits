@@ -35,12 +35,18 @@ async function saveFilms(username: string, firstTmdbId: number, count: number) {
     where profiles.username = ${username} and films.tmdb_id between ${firstTmdbId} and ${firstTmdbId + count - 1}`;
 }
 
+/**
+ * Waits for the page under the heading. These tests run with no TMDB token, so it may say "Films didn’t load."
+ * there: what a person saved comes from the database and is shown either way.
+ */
+const arrived = (page: Page) => expect(page.getByLabel("Loading films")).toHaveCount(0);
+
 const wantToWatch = (page: Page) => page.getByRole("region", { name: "Want to watch" });
 
 test("a person's saved films are the first layer of the Films page, newest first", async ({ page }) => {
   await join(page, "nour_films@example.com", "/films");
   // Nothing saved yet: no layer, and nothing in its place.
-  await expect(page.getByRole("heading", { name: "Every film" })).toBeVisible();
+  await arrived(page);
   await expect(wantToWatch(page)).toHaveCount(0);
 
   await saveFilms("nour_films", 940_001, 3);
@@ -51,7 +57,6 @@ test("a person's saved films are the first layer of the Films page, newest first
   // The layers come in order, so the saved films are above every film.
   const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
   expect(headings.indexOf("Want to watch")).toBe(0);
-  expect(headings).toContain("Every film");
 
   // Each poster opens its film.
   await films.first().click();
@@ -72,6 +77,7 @@ test("a search puts the films that fit in the layer's place", async ({ page }) =
   await page.reload();
   await expect(wantToWatch(page)).toBeVisible();
   await page.goto("/films?q=anything");
+  await arrived(page);
   await expect(wantToWatch(page)).toHaveCount(0);
 });
 
@@ -83,7 +89,7 @@ test("nobody is shown another person's saved films", async ({ page }) => {
 
   await page.context().clearCookies();
   await join(page, "greta_films@example.com", "/films");
-  await expect(page.getByRole("heading", { name: "Every film" })).toBeVisible();
+  await arrived(page);
   await expect(wantToWatch(page)).toHaveCount(0);
   await expect(page.getByText("Saved film")).toHaveCount(0);
 });

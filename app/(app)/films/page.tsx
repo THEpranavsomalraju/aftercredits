@@ -48,12 +48,23 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
     layered ? savedByWhoeverAsks() : [],
   ]);
 
-  // Without the filters there is no page to draw, so the line stands alone.
-  if (!choices) return <FilmsDidNotLoad />;
+  // What the person saved is in our database, so it is shown whether or not TMDB answers.
+  const wantToWatch = layered && saved.length > 0 && <WantToWatchLayer films={saved} />;
+
+  // Without the filters there is no page to draw, so the line stands alone under what the person saved.
+  if (!choices) {
+    return (
+      <>
+        {wantToWatch}
+        <FilmsDidNotLoad />
+      </>
+    );
+  }
 
   if (!found.ok) {
     return (
       <FilmFilters query={query} choices={choices}>
+        {wantToWatch}
         <FilmsDidNotLoad />
       </FilmFilters>
     );
@@ -67,7 +78,7 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
       {layered && (
         // The first layer sits a little closer to the search than the layers sit to each other.
         <div className="-mt-1.5">
-          {saved.length > 0 && <WantToWatchLayer films={saved} />}
+          {wantToWatch}
           {layers && <ProgrammeLayers layers={layers} />}
         </div>
       )}
