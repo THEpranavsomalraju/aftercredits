@@ -28,7 +28,7 @@ const LETTERBOXD_FILE: Commitment = {
 /** The same promise where the account keeps the log: the logs a person keeps are sent to it (lib/logs/account.ts). */
 const LETTERBOXD_FILE_IN_ACCOUNT: Commitment = {
   statement: FROM_A_FILE,
-  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included.`,
+  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included. Films for Want to watch are saved there too.`,
 };
 
 const STAYS_PRIVATE = "A private log stays private.";
@@ -91,8 +91,15 @@ const PROMISES: Commitment[] = [
 // Where a person's log is kept depends on the copy of the site: see logsKeptInAccount in lib/logs/source.ts and
 // createMyLogs in lib/logs/store.ts. Each set of lines below is true of one of the two.
 
-/** On a copy with accounts and a database. A statement that says it all. */
-const LOG_IN_ACCOUNT: Commitment = { statement: "Your log is kept in your account." };
+/** On a copy with accounts and a database. A statement that says it all. Want to watch is kept where the log is: createMySaved in lib/saved/store.ts. */
+const LOG_IN_ACCOUNT: Commitment = { statement: "Your log and Want to watch are kept in your account." };
+
+/** On that copy, what deleting an account does. True of lib/auth/delete-account.ts and the "on delete" rules in db/migrations. */
+const ACCOUNT_CAN_BE_DELETED: Commitment = {
+  statement: "You can delete your account.",
+  meaning:
+    "Do it from your profile, once you have a username. Your profile, log, reviews, imports, follows and blocks are deleted, with any Want to watch, lists and favourites your account holds. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
+};
 
 /**
  * On that copy, what happens to the log a browser kept before. True of lib/logs/left-here.ts and lib/logs/mover.ts:
@@ -108,7 +115,7 @@ const LOG_LEFT_IN_BROWSER: Commitment = {
 /** On that copy, what is still only in the browser. */
 const NOT_IN_ACCOUNT_YET: Commitment[] = [
   {
-    statement: "Want to watch and lists on a server.",
+    statement: "Lists on a server.",
     meaning:
       "Planned. Today they’re kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
   },
@@ -121,6 +128,7 @@ const LOG_IN_BROWSER: Commitment = {
     "Planned. Today your log, Want to watch and lists are kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
 };
 
+/** On that copy an account is only a sign-in, and nothing there can delete it. */
 const DELETE_ACCOUNT: Commitment = {
   statement: "Delete your account.",
   meaning: "Planned. There’s no way to do it on the site today.",
@@ -130,9 +138,9 @@ const DELETE_ACCOUNT: Commitment = {
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
   const promises = inAccount
-    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LOG_LEFT_IN_BROWSER]
+    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
     : PROMISES;
-  const notBuiltYet = inAccount ? [...NOT_IN_ACCOUNT_YET, DELETE_ACCOUNT] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
+  const notBuiltYet = inAccount ? NOT_IN_ACCOUNT_YET : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 
   return (
     <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 py-11">

@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 
+// Sign-ins are limited by network address (RATE_LIMITS in lib/config.ts). Each file of these tests signs in from a
+// made-up address of its own, so one file cannot use up another's sign-ins.
+test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.13" } });
+
 // Following a person where follows are kept in the account. See playwright.account.config.ts.
 // Every test uses people of its own, because they share one database. Every person is made up.
 

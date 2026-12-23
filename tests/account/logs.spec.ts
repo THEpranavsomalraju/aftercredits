@@ -2,6 +2,10 @@ import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
 
+// Sign-ins are limited by network address (RATE_LIMITS in lib/config.ts). Each file of these tests signs in from a
+// made-up address of its own, so one file cannot use up another's sign-ins.
+test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.15" } });
+
 // A person's logs where they are kept in the account, with accounts and a database. See playwright.account.config.ts.
 // Every test uses people and films of its own, because they share one database. Every person and film is made up.
 
@@ -139,7 +143,7 @@ function logsInThisBrowser(): Promise<unknown> {
 /** The card about logs this browser holds from before. */
 const leftHere = (page: Page) => page.getByRole("region", { name: "Logs in this browser" });
 /** The line that shows once the server has said where the log is kept. The card, when there is one, is drawn by then. */
-const logIsRead = (page: Page) => expect(page.getByText("Your log and profile are kept in your account.")).toBeVisible();
+const logIsRead = (page: Page) => expect(page.getByText("Your log, profile and Want to watch are kept in your account.")).toBeVisible();
 /** The requests that write logs to the account in one go: what a move sends. */
 function watchBatches(page: Page): string[] {
   const sent: string[] = [];
@@ -165,7 +169,7 @@ test("a logged film is there after a reload, and in a second browser", async ({ 
   await expect(yourLog(page).getByRole("heading", { name: "A Quiet Orbit" })).toBeVisible();
   await page.reload();
   await expect(yourLog(page).getByRole("heading", { name: "A Quiet Orbit" })).toBeVisible();
-  await expect(page.getByText("Your log and profile are kept in your account.")).toBeVisible();
+  await expect(page.getByText("Your log, profile and Want to watch are kept in your account.")).toBeVisible();
 
   // The review is the text that was typed, on its own screen.
   await yourLog(page).getByRole("link", { name: /Reviewed/ }).click();
