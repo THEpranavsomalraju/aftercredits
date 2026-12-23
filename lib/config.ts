@@ -323,8 +323,8 @@ export const APPRECIATED_REVIEWS_MAX = 2_000;
 /** Discussion threads are version two. Everything about them stays hidden while this is false. */
 export const DISCUSSION_ENABLED = false;
 
-/** How many films the "More like this" row on a film page holds. */
-export const MORE_LIKE_THIS_COUNT = 3;
+/** How many films the "More like this" row on a film page holds at most. */
+export const MORE_LIKE_THIS_COUNT = 6;
 
 /** The most names a film page lists for one crew role (cinematography, editing, music, writing). */
 export const FILM_CREW_PER_ROLE = 3;
@@ -397,6 +397,8 @@ export const FILMS_NOW_CACHE = { revalidate: HOUR, expire: DAY };
 export const FILMS_BROWSE_CACHE = { revalidate: 6 * HOUR, expire: 7 * DAY };
 /** One search for a title or for a director's name, and one director's films. */
 export const FILMS_SEARCH_CACHE = { revalidate: DAY, expire: 7 * DAY };
+/** The films TMDB recommends beside one film, and the films it calls similar. */
+export const MORE_LIKE_THIS_CACHE = { revalidate: DAY, expire: 7 * DAY };
 /** The genres, countries and languages the filters offer. */
 export const FILM_CHOICES_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 
