@@ -1,7 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as oneReview } from "@/app/api/v1/reviews/[id]/route";
-import { REVIEWS_PAGE_SIZE } from "@/lib/config";
+import { RATE_LIMITS, REVIEWS_PAGE_SIZE } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { countAgain } from "@/lib/limits";
+import { fillLimit } from "@/lib/limits/test-limits";
 import { reviewAnswerSchema, reviewsAnswerSchema, type PublicReview } from "@/lib/reviews/wire";
 import { GET as filmReviews } from "./route";
 
@@ -110,6 +112,9 @@ beforeEach(async () => {
   // Deleting a profile takes its logs, imports and blocks with it.
   await sql("delete from profiles");
   await sql("insert into profiles (id, username, display_name) values ($1, 'tess', 'Tess Okafor'), ($2, 'mara', 'Mara Lind'), ($3, 'olga', null)", [TESS, MARA, OLGA]);
+  // Every test starts with nothing counted toward a rate limit, and with the counts being kept.
+  await sql("delete from rate_limits");
+  countAgain();
 });
 
 afterEach(() => {
@@ -136,7 +141,8 @@ describe("both routes", () => {
       expect(JSON.parse(body)).toEqual({ error: "The site didn’t answer. Nothing was changed. Try again." });
       expect(body).not.toContain("ECONNREFUSED");
     }
-    expect(serverLog).toHaveBeenCalledTimes(2);
+    // One line for each of the two, and two for the rate limit, which could not count the first and then stopped trying.
+    expect(serverLog).toHaveBeenCalledTimes(2 + 2);
   });
 
   it("say so on a copy of the site with no database", async () => {
@@ -465,5 +471,36 @@ describe("privacy", () => {
     const words = '<script>alert("x")</script> & <b>bold</b>';
     await addLog(TESS, 1, { review: words });
     expect(reviewsAnswerSchema.parse(await (await list(STALKER)).json()).reviews[0].text).toBe(words);
+  });
+});
+
+describe("the rate limit on reading reviews", () => {
+  it("stops both routes at one limit with a 429 that says when to try again, and leaves another reader alone", async () => {
+    const review = await addLog(TESS, 1);
+    await fillLimit(database, "reviews-read", MARA, 1);
+    expect((await as(MARA, () => list(STALKER))).status).toBe(200);
+
+    for (const response of [await as(MARA, () => list(STALKER)), await as(MARA, () => open(review))]) {
+      expect(response.status).toBe(429);
+      const wait = Number(response.headers.get("Retry-After"));
+      expect(wait).toBeGreaterThan(0);
+      expect(wait).toBeLessThanOrEqual(RATE_LIMITS["reviews-read"].seconds);
+      const body = await response.text();
+      expect(JSON.parse(body)).toEqual({ error: expect.stringMatching(/^That’s too many in a short time\. Try again in \d+ (second|minute)s?\.$/) });
+      // The refusal says nothing of the review that was asked for.
+      expect(body).not.toContain("Review number");
+    }
+    expect((await as(OLGA, () => open(review))).status).toBe(200);
+  });
+
+  it("is not the limit on reading your own log", async () => {
+    await fillLimit(database, "me-read", MARA);
+    expect((await as(MARA, () => list(STALKER))).status).toBe(200);
+  });
+
+  it("limits nothing on a copy of the site with no database", async () => {
+    await fillLimit(database, "reviews-read", MARA);
+    test.configured = false;
+    for (const response of [await list(STALKER), await open(id(1))]) expect(response.status).toBe(503);
   });
 });

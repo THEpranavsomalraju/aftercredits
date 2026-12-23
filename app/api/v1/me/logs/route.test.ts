@@ -7,9 +7,12 @@ import {
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
   LOG_STORED_TEXT_MAX_CHARS,
+  RATE_LIMITS,
   REVIEW_MAX_CHARS,
 } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { countAgain } from "@/lib/limits";
+import { fillLimit } from "@/lib/limits/test-limits";
 import { myLogSchema } from "@/lib/logs/mine";
 import { batchAnswerSchema, logsAnswerSchema, SIGNED_IN_AS_HEADER } from "@/lib/logs/wire";
 import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
@@ -145,6 +148,9 @@ beforeEach(async () => {
   // Deleting a profile takes its logs and imports with it.
   await sql("delete from profiles");
   await sql("delete from films where tmdb_id not in (1398, 593)");
+  // Every test starts with nothing counted toward a rate limit, and with the counts being kept.
+  await sql("delete from rate_limits");
+  countAgain();
 
   // Stands in for TMDB. Nothing here reaches the real one.
   const tmdb = testTmdb();
@@ -187,7 +193,8 @@ describe("every route", () => {
       expect(JSON.parse(body)).toEqual({ error: "The site didn’t answer. Nothing was changed. Try again." });
       expect(body).not.toContain("ECONNREFUSED");
     }
-    expect(serverLog).toHaveBeenCalledTimes(5);
+    // One line for each of the five, and two for the rate limit, which could not count the first and then stopped trying.
+    expect(serverLog).toHaveBeenCalledTimes(5 + 2);
   });
 
   it("says the browser keeps the log where there is no database, and never says a write was saved", async () => {
@@ -838,5 +845,111 @@ describe("POST /me/logs/batch", () => {
     const response = await sendBatch(body);
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "Check what you sent." });
+  });
+});
+
+describe("rate limits", () => {
+  const TOO_MANY = /^That’s too many in a short time\. Try again in \d+ (second|minute|hour)s?\.$/;
+
+  /** A 429 in the shape of every other refusal, that says when to try again in words and in the header. */
+  async function expectTooMany(response: Response, stretchSeconds: number): Promise<void> {
+    expect(response.status).toBe(429);
+    const wait = Number(response.headers.get("Retry-After"));
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(stretchSeconds);
+    expect(await response.json()).toEqual({ error: expect.stringMatching(TOO_MANY) });
+  }
+
+  it("stops the writes of one log at the limit, writes nothing, and leaves another person alone", async () => {
+    await add(log(1));
+    await as(MARA, () => add(log(2)));
+    const before = [await everyRowOf(TESS), await everyRowOf(MARA)];
+    await fillLimit(database, "logs-write", TESS);
+
+    for (const send of [() => add(log(9)), () => change(id(1), { text: "Changed." }), () => remove(id(1))]) {
+      await expectTooMany(await as(TESS, send), RATE_LIMITS["logs-write"].seconds);
+    }
+    expect([await everyRowOf(TESS), await everyRowOf(MARA)]).toEqual(before);
+
+    expect((await as(MARA, () => change(id(2), { text: "Changed." }))).status).toBe(200);
+    // Reading and batches have limits of their own.
+    expect((await as(TESS, list)).status).toBe(200);
+    expect((await sendBatch({ add: [fileLog(3)] })).status).toBe(200);
+  });
+
+  it("lets the last write under the limit through, and stops the next", async () => {
+    await fillLimit(database, "logs-write", TESS, 1);
+    expect((await add(log(1))).status).toBe(201);
+    await expectTooMany(await add(log(2)), RATE_LIMITS["logs-write"].seconds);
+    expect(await logCount(TESS)).toBe(1);
+  });
+
+  it("stops batches at their own limit, and saves nothing of the one refused", async () => {
+    await fillLimit(database, "logs-batch", TESS);
+    await expectTooMany(await sendBatch({ add: [fileLog(1)] }), RATE_LIMITS["logs-batch"].seconds);
+    expect(await logCount()).toBe(0);
+    expect((await add(log(2))).status).toBe(201);
+  });
+
+  it("counts the films a batch would fetch from TMDB, and asks for none of them when that is over", async () => {
+    const tmdb = testTmdb();
+    vi.stubGlobal("fetch", tmdb.fetch);
+    await fillLimit(database, "films-fetch", TESS, 2);
+
+    // Three films we do not have, with room for two.
+    const three = { add: [fileLog(1, { tmdbId: 9001 }), fileLog(2, { tmdbId: 9002 }), fileLog(3, { tmdbId: 9003 }), fileLog(4)] };
+    await expectTooMany(await sendBatch(three), RATE_LIMITS["films-fetch"].seconds);
+    expect(tmdb.asked).toEqual([]);
+    expect(await logCount()).toBe(0);
+
+    // Films we already have cost nothing, however many logs name them.
+    const ours = await sendBatch({ add: Array.from({ length: LOG_BATCH_MAX }, (_, n) => fileLog(100 + n, { tmdbId: n % 2 ? 1398 : 593 })) });
+    expect(batchAnswerSchema.parse(await ours.json()).saved).toHaveLength(LOG_BATCH_MAX);
+    expect(tmdb.asked).toEqual([]);
+  });
+
+  it("counts a new film once, however many logs of a batch name it", async () => {
+    await fillLimit(database, "films-fetch", TESS, 1);
+    const response = await sendBatch({ add: [fileLog(1, { tmdbId: NEW_FILM }), fileLog(2, { tmdbId: NEW_FILM })] });
+    expect(batchAnswerSchema.parse(await response.json()).saved).toHaveLength(2);
+    // The film is here now, so logging it again fetches nothing and is not counted.
+    expect((await sendBatch({ add: [fileLog(3, { tmdbId: NEW_FILM })] })).status).toBe(200);
+    await expectTooMany(await sendBatch({ add: [fileLog(4, { tmdbId: 9001 })] }), RATE_LIMITS["films-fetch"].seconds);
+  });
+
+  it("counts the film one log would fetch toward the same limit", async () => {
+    await fillLimit(database, "films-fetch", TESS);
+    await expectTooMany(await add(log(1, { tmdbId: NEW_FILM })), RATE_LIMITS["films-fetch"].seconds);
+    expect((await add(log(2))).status).toBe(201);
+  });
+
+  it("stops reading at its limit", async () => {
+    await fillLimit(database, "me-read", TESS);
+    await expectTooMany(await list(), RATE_LIMITS["me-read"].seconds);
+    expect((await as(MARA, list)).status).toBe(200);
+  });
+
+  it("limits nothing on a copy of the site with no database", async () => {
+    for (const name of ["logs-write", "logs-batch", "films-fetch", "me-read"] as const) await fillLimit(database, name, TESS);
+    test.configured = false;
+    expect(await (await list()).json()).toEqual({ keptIn: "browser" });
+    for (const response of await Promise.all(everyRoute().slice(1))) {
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "Logs can’t be saved on this copy yet." });
+    }
+  });
+
+  it("never stops an import of 5,000 logs in 100 batches, of films we do not have", { timeout: 120_000 }, async () => {
+    const imported = id(900);
+    for (let sent = 0; sent < 100; sent++) {
+      const logs = Array.from({ length: LOG_BATCH_MAX }, (_, n) => {
+        const number = sent * LOG_BATCH_MAX + n;
+        return fileLog(1000 + number, { tmdbId: 10_000 + number, importId: imported });
+      });
+      const response = await sendBatch({ add: logs });
+      expect(response.status).toBe(200);
+      expect(batchAnswerSchema.parse(await response.json()).notSaved).toEqual([]);
+    }
+    expect(await logCount(TESS)).toBe(5000);
   });
 });

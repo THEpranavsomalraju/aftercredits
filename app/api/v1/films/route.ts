@@ -1,11 +1,12 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { isSignedIn } from "@/lib/auth/session";
+import { whoIsAsking } from "@/lib/auth/session";
 import { signInFirst } from "@/lib/auth/sign-in-first";
 import { FILMS_MAX_PAGES, LOG_PICK_COUNT, SEARCH_MAX_CHARS } from "@/lib/config";
 import { filmQuerySchema } from "@/lib/films/query";
 import { findFilms } from "@/lib/films/search";
 import type { FilmSearchAnswer } from "@/lib/films/types";
+import { refuseOverLimit } from "@/lib/limits";
 
 const askedSchema = z.object({
   q: z.string().trim().max(SEARCH_MAX_CHARS).default(""),
@@ -21,7 +22,12 @@ const askedSchema = z.object({
  * a person types has to be able to drop the question before and ask the next one at once.
  */
 export async function GET(request: NextRequest) {
-  if (!(await isSignedIn())) return signInFirst();
+  const asker = await whoIsAsking();
+  if (!asker.signedIn) return signInFirst();
+
+  // Each new search asks TMDB, which the whole site shares.
+  const over = await refuseOverLimit("search", asker.id);
+  if (over) return over;
 
   const asked = askedSchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
   if (!asked.success) return Response.json({ error: "Check what you sent." }, { status: 400 });

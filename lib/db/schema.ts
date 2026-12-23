@@ -233,3 +233,15 @@ export const imports = pgTable(
   },
   (table) => [index("imports_user_id_idx").on(table.userId)],
 );
+
+// The counts behind the rate limits (lib/limits). `key` is a keyed hash of a person's id or a network address, never either as it is.
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    name: text().notNull(),
+    key: text().notNull(),
+    count: integer().notNull(),
+    expiresAt: moment("expires_at").notNull(),
+  },
+  (table) => [primaryKey({ name: "rate_limits_pkey", columns: [table.name, table.key] }), index("rate_limits_expires_at_idx").on(table.expiresAt)],
+);
