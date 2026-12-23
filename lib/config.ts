@@ -552,6 +552,13 @@ export const CREW_UPCOMING_SHOWN = 12;
 /** The most films a person can keep under "Want to watch". In the account the server holds the limit, and in a browser it keeps the storage small. */
 export const SAVED_FILMS_MAX = 500;
 
+/**
+ * The most films one request may add to or take off "Want to watch". An import and the move from a browser send
+ * their films this many at a time. The same as LOG_BATCH_MAX, because it is how many films we do not have yet
+ * can be fetched from TMDB inside FILMS_FOR_LOGS_BUDGET_MS.
+ */
+export const SAVED_BATCH_MAX = 50;
+
 /** The longest film title kept with a saved film. Real titles are far shorter. */
 export const SAVED_TITLE_MAX_CHARS = 300;
 

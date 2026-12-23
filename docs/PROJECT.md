@@ -418,7 +418,7 @@ Each film page takes its color from the poster. When a film is added:
 | `user_film_scores` | user_id, film_id, taste_avg, taste_count |
 | `imports` | id, user_id, status (`waiting`, `running`, `done`, `failed`), total, matched, unmatched, error, created_at |
 
-`saved_films`, `lists`, `list_films` and `favourites` have their tables, and Want to watch and follows can be saved and read on the server (`lib/saved/database.ts`, `lib/people/follows.ts`), but no route or screen uses any of them yet: all four are still kept in the browser, or not at all, until the steps of #229 turn them on.
+`saved_films`, `lists`, `list_films` and `favourites` have their tables, and Want to watch and follows can be saved and read on the server (`lib/saved/database.ts`, `lib/people/follows.ts`), and Want to watch has its routes under `/api/v1/me/saved`. No screen uses any of it yet: all four are still kept in the browser, or not at all, until the steps of #229 turn them on.
 
 `taste_matches` and `user_film_scores` do not exist yet. The Everyone score has no table: it is worked out from `logs` (section 5). The tickets that need them add them.
 
@@ -521,6 +521,9 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `POST /me/logs` | Add a log: film, date, rating, review and details. The browser chooses the id, so sending it twice saves it once. A film we do not have yet is saved from TMDB first. 503 when TMDB did not give it in time |
 | `PATCH /me/logs/:id`, `DELETE /me/logs/:id` | Change or remove one of your own logs |
 | `POST /me/logs/batch` | Add, change and remove many of your own logs in one request. An import goes through here. A log whose film could not be loaded comes back as `film-unavailable`, and the rest is saved |
+| `GET /me/saved` | Your own Want to watch, newest saved first, and whose list it is. Nobody else's can be asked for |
+| `PUT /me/saved/:tmdbId`, `DELETE /me/saved/:tmdbId` | Save a film to watch later, or take it off. Saving twice saves once. A film we do not have yet is saved from TMDB first. 409 at `SAVED_FILMS_MAX` |
+| `POST /me/saved/batch` | Add and take off up to `SAVED_BATCH_MAX` films in one request, for an import. A film that could not be saved comes back in `notSaved` with the reason, and the rest are saved |
 | `GET /films/:filmId/reviews` | Other people's public reviews of a film (`tmdb-<id>`), newest watch day first, a page at a time (`?after=`). Never a private or removed one, one by a writer with no username, or one across a block. Signed-in people only. Ordering by follows and taste waits for follows and matches (#31, #51) |
 | `GET /reviews/:id` | One review, and whether it is yours. One you may not read is a 404, the same as one that does not exist |
 | `PUT` and `DELETE /reviews/:id/appreciations/:kind` | Say or take back "changed" or "noticed". Refused on your own review. Totals go to the writer only |
