@@ -20,9 +20,12 @@ export function logFull(): Response {
   return refuse(409, `Your log is full at ${formatCount(LOGS_MAX)}. This one wasn’t saved.`);
 }
 
-/** The id of a new log cannot be used. It says no more than that, because the id may be someone else's log. */
+/**
+ * The id of a new log cannot be used. It says no more than that, because the id may be someone else's log.
+ * Sending the same log again would be refused again, so the line asks for a fresh start, which makes a new id.
+ */
 export function idTaken(): Response {
-  return refuse(409, "That log didn’t save. Try again.");
+  return refuse(409, "That log wasn’t saved. Reload the page and log it again.");
 }
 
 /**

@@ -8,7 +8,7 @@ import {
   TMDB_ID_MAX,
   WATCHED_ON_MAX_DAYS_AHEAD,
 } from "@/lib/config";
-import { cutSchema, howWatchedSchema, logFields, marksSpoilers, SHORT_DETAILS, shortText, withLogRules } from "./log";
+import { cutSchema, howWatchedSchema, logFields, logText, marksSpoilers, SHORT_DETAILS, shortText, withLogRules } from "./log";
 import { myLogSchema, tidyTags } from "./mine";
 
 // What travels between the browser and the routes under /api/v1/me/logs: the bodies a request may carry, and the
@@ -60,10 +60,10 @@ export const logsPageSchema = z.object({ after: idSchema.optional() });
 const tmdbIdSchema = z.number().int().positive().max(TMDB_ID_MAX);
 
 /** What a log may hold when it came from a file: longer than a review written here may be. */
-const storedTextSchema = z.string().trim().max(LOG_STORED_TEXT_MAX_CHARS);
+const storedTextSchema = logText().max(LOG_STORED_TEXT_MAX_CHARS);
 
 /** Tags as a log keeps them. Only a file brings tags. */
-const tagsSchema = z.array(z.string().max(LOG_TAG_MAX_CHARS)).max(LOG_TAGS_MAX).transform(tidyTags);
+const tagsSchema = z.array(logText().max(LOG_TAG_MAX_CHARS)).max(LOG_TAGS_MAX).transform(tidyTags);
 
 /** What every new log says, whichever route it comes through. */
 const newLogFields = {

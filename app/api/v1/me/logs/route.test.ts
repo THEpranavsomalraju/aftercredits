@@ -353,7 +353,7 @@ describe("POST /me/logs", () => {
     const response = await as(TESS, () => add(log(1, { text: "Tess was here." })));
     expect(response.status).toBe(409);
     const body = await response.text();
-    expect(JSON.parse(body)).toEqual({ error: "That log didn’t save. Try again." });
+    expect(JSON.parse(body)).toEqual({ error: "That log wasn’t saved. Reload the page and log it again." });
     expect(body).not.toContain("Mara");
     expect(await everyRowOf(MARA)).toEqual(before);
     expect(await logCount(TESS)).toBe(0);
@@ -373,6 +373,19 @@ describe("POST /me/logs", () => {
     expect(await logCount(TESS)).toBe(LOGS_MAX);
     // One person's full log takes no room from another's.
     expect((await as(MARA, () => add(log(4)))).status).toBe(201);
+  });
+
+  it("saves text that holds the character the database cannot keep, without that character", async () => {
+    // U+0000. Postgres refuses it in any text, which without the shared rule would be a 503.
+    const response = await add(log(1, { text: "Quiet\u0000 and exact.\u0000", where: "Prism\u0000 Cinema", versionNote: "\u0000" }));
+    expect(response.status).toBe(201);
+    const answer = await response.json();
+    expect(answer.log).toMatchObject({ text: "Quiet and exact.", where: "Prism Cinema" });
+    expect(answer.log).not.toHaveProperty("versionNote");
+
+    const changed = await change(id(1), { text: "Changed.\u0000", watchedWith: "Ma\u0000ya" });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject({ log: { text: "Changed.", watchedWith: "Maya" } });
   });
 
   it("refuses a film we do not have", async () => {
@@ -540,6 +553,23 @@ describe("POST /me/logs/batch", () => {
     });
     expect((await (await list()).json()).logs).toEqual(answer.saved);
     expect(await sql("select user_id, status from imports")).toEqual([{ user_id: TESS, status: "done" }]);
+  });
+
+  it("saves a batch whose text holds the character the database cannot keep, without that character", async () => {
+    await add(log(1));
+    const response = await sendBatch({
+      add: [fileLog(2, { text: "From\u0000 a file.", tags: ["35\u0000mm", "\u0000"], where: "\u0000Prism Cinema" }), fileLog(3)],
+      change: [{ id: id(1), text: "\u0000Changed in a batch.", tags: ["fes\u0000tival"] }],
+    });
+    expect(response.status).toBe(200);
+    const answer = await response.json();
+    expect(answer.notSaved).toEqual([]);
+    expect(answer.saved).toMatchObject([
+      { id: id(1), text: "Changed in a batch.", tags: ["festival"] },
+      { id: id(2), text: "From a file.", tags: ["35mm"], where: "Prism Cinema" },
+      { id: id(3) },
+    ]);
+    expect(JSON.stringify(answer)).not.toContain("\\u0000");
   });
 
   it("saves every log as the person who is signed in, whoever the body names", async () => {

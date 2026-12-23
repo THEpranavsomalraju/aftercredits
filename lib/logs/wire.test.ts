@@ -179,6 +179,22 @@ describe("a change", () => {
   });
 });
 
+describe("the character a database cannot keep", () => {
+  it("is taken out by the same rule as in the log window, in every body a route reads", () => {
+    const nul = "\u0000";
+    expect(newLogSchema.parse({ ...log, text: `Quiet${nul} and exact.`, where: `${nul}Prism Cinema` })).toMatchObject({
+      text: "Quiet and exact.",
+      where: "Prism Cinema",
+    });
+    expect(batchAddSchema.parse({ ...log, text: `From a file.${nul}`, tags: [`35${nul}mm`, nul] })).toMatchObject({
+      text: "From a file.",
+      tags: ["35mm"],
+    });
+    expect(logChangeSchema.parse({ text: nul, versionNote: nul, watchedWith: `Ma${nul}ya` })).toEqual({ text: "", versionNote: null, watchedWith: "Maya" });
+    expect(batchChangeSchema.parse({ id: ID, text: `${nul}Changed.`, tags: [`fes${nul}tival`] })).toEqual({ id: ID, text: "Changed.", tags: ["festival"] });
+  });
+});
+
 describe("a batch", () => {
   /** A uuid for each number, so a batch can name many logs. */
   const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
