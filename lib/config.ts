@@ -549,6 +549,17 @@ export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
 export const TASTE_SCORE_DOUBT = 5;
 
 /**
+ * THE ONE SWITCH for the Your taste score. While it is false no page shows the score or says it exists, the site
+ * makes and keeps no guess of a person's rating, and a call is compared with the person's own rating only.
+ * Guesses kept before it was turned off stay in the browser, unseen.
+ *
+ * It is off because the score is meant to be what people who rate like you gave a film, and today nothing in it comes
+ * from other people: it is the film's usual rating moved by how tough a rater the person is (#213). Turn it on when
+ * the matching layer is built. Nothing else needs to change.
+ */
+export const TASTE_SCORE_SHOWN: boolean = false;
+
+/**
  * On the record: the site states its guess of the rating a person will give a film, and keeps each guess beside
  * what they gave. The person can make their own call first. The guess is layers 1 and 2 of the Your taste score
  * (lib/calls/guess.ts), and the record is in lib/calls/model.ts.

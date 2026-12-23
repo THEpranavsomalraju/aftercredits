@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RECORD_LAST_FILMS, RECORD_MAX, RECORD_MIN_GUESSES } from "@/lib/config";
 import type { LogFilm, MyLog } from "@/lib/logs/mine";
 import {
@@ -10,6 +10,8 @@ import {
   findEntry,
   isRecordFull,
   isSettled,
+  CALL_IS,
+  CALL_IS_CHECKED,
   keptLine,
   missOf,
   newlyRatedHere,
@@ -17,6 +19,7 @@ import {
   parseRecord,
   placeCall,
   recordGuess,
+  recordOpening,
   resultLine,
   settleCall,
   settleFromLogs,
@@ -26,6 +29,9 @@ import {
   type FrozenGuess,
   type Settled,
 } from "./model";
+
+// These describe the record with the Your taste score shown. The tests of it hidden say so by name.
+vi.mock("@/lib/config", async (original) => ({ ...(await original<typeof import("@/lib/config")>()), TASTE_SCORE_SHOWN: true }));
 
 const MONDAY = "2026-12-21T10:00:00.000Z";
 const TUESDAY = "2026-12-22T10:00:00.000Z";
@@ -398,6 +404,36 @@ describe("keptLine", () => {
     expect(keptLine(called("a", 3.6, 4.5, 4))).toBe("You said 4.5 and gave 4. Halation was closer.");
     expect(keptLine(called("a", 3.5, 4.5, 4))).toBe("You said 4.5 and gave 4. A tie.");
     expect(keptLine(called("a", null, 4, 3))).toBe("You said 4 and gave 3. Halation had no guess.");
+  });
+});
+
+describe("with the Your taste score hidden", () => {
+  it("sets a call beside the rating given, and says nothing of the site's guess or who was closer", () => {
+    for (const line of [keptLine, resultLine]) {
+      expect(line(called("a", 3.6, 4.5, 4), false)).toBe("You said 4.5 and gave 4.");
+      expect(line(called("a", null, 4, 3), false)).toBe("You said 4 and gave 3.");
+    }
+  });
+
+  it("has nothing to say of a guess kept with no call", () => {
+    expect(keptLine(kept("a", 4.3, 4), false)).toBe("");
+    expect(resultLine(kept("a", 4.3, 4), false)).toBe("");
+  });
+});
+
+describe("what a call is", () => {
+  it("is said in one line by the button, and in one line after a call on what happens next", () => {
+    expect(CALL_IS).toBe("The rating you expect to give, before you watch.");
+    expect(CALL_IS_CHECKED).toBe("Checked against your rating when you log the film.");
+  });
+
+  it("opens the record with the same explanation, with the Your taste score hidden or shown", () => {
+    expect(recordOpening(false)).toBe("A call is the rating you expect to give a film, before you watch. Yours are kept here, beside what you gave.");
+    expect(recordOpening(true)).toBe(
+      "Halation’s guesses of your ratings are kept here, beside what you gave. A call is the rating you expect to give a film, before you watch.",
+    );
+    // Without the site's side, nothing is said of a guess.
+    expect(recordOpening(false)).not.toMatch(/guess|Halation/);
   });
 });
 

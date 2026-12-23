@@ -17,6 +17,8 @@ import { demoPartOf, demoRatingCounts } from "./demo";
  */
 export async function getScoreBreakdown(film: Film): Promise<ScoreBreakdown | null> {
   if (isLiveSite()) return null;
+  // Nobody has rated the film here, so there is no spread of ratings to look at, and none is made up.
+  if (film.ratingCount === 0) return null;
 
   const reviews = demoReviews.filter((review) => review.filmId === film.id);
   const myLogs = demoLogs

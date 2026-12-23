@@ -7,6 +7,9 @@ import { ratedFilms } from "./guess";
 import { bringRecordUpToDate, workOutGrading, type AskUsual, type KeepStores } from "./keep";
 import { NO_ENTRIES, placeCall, type Entry } from "./model";
 
+// These describe the record with the Your taste score shown. The tests of it hidden say so by name.
+vi.mock("@/lib/config", async (original) => ({ ...(await original<typeof import("@/lib/config")>()), TASTE_SCORE_SHOWN: true }));
+
 const TUESDAY = "2026-12-22T10:00:00.000Z";
 const WEDNESDAY = "2026-12-23T10:00:00.000Z";
 
@@ -56,6 +59,23 @@ describe("workOutGrading", () => {
       throw new Error("offline");
     });
     expect(await workOutGrading(ratedFilms(five), ask)).toBeNull();
+  });
+});
+
+describe("bringRecordUpToDate with the Your taste score hidden", () => {
+  it("keeps no guess beside a rating made here, and asks the server nothing", async () => {
+    const s = stores(usuals);
+    await bringRecordUpToDate(five, [...five, log("kite", 5)], WEDNESDAY, s, false);
+    expect(s.record.read()).toBe(NO_ENTRIES);
+    expect(s.ask).not.toHaveBeenCalled();
+  });
+
+  it("still settles an open call with the rating the person gave", async () => {
+    const open = placeCall(NO_ENTRIES, film("kite"), 4, null, TUESDAY);
+    const s = stores(usuals, open);
+    await bringRecordUpToDate(five, [...five, log("kite", 5)], WEDNESDAY, s, false);
+    expect(s.record.read()).toEqual([{ film: film("kite"), mine: 4, madeAt: TUESDAY, settled: { gave: 5, at: WEDNESDAY } }]);
+    expect(s.ask).not.toHaveBeenCalled();
   });
 });
 

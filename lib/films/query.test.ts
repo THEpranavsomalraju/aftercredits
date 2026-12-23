@@ -18,6 +18,7 @@ import {
   queryFilms,
   runtimeRangeOf,
   runtimeRangesOf,
+  shownScoreOf,
 } from "./query";
 import type { Film, FilmDetails } from "./types";
 
@@ -366,5 +367,33 @@ describe("filmsAddress", () => {
     } as const;
     const params = new URL(filmsAddress(query), "http://x").searchParams;
     expect(filmQuerySchema.parse(Object.fromEntries(params))).toEqual(query);
+  });
+});
+
+describe("ordering films nobody has rated here", () => {
+  // Three real films with no ratings here, as the development films are served (lib/films/dev.ts).
+  const unrated = (title: string, average: number, votes: number): Film => ({
+    ...demoFilms[0],
+    id: title,
+    title,
+    everyoneScore: 0,
+    ratingCount: 0,
+    tmdbRating: { average, votes },
+  });
+  const films = [unrated("Middle", 7, 900), unrated("Best", 9, 300), unrated("Most seen", 5, 5000)];
+
+  it("puts the highest rated first by the score each film shows, which is TMDB's average", () => {
+    expect(shownScoreOf(films[1])).toBe(4.5);
+    expect(titles(queryFilms(films, { ...defaults, sort: "everyone" }).films)).toEqual(["Best", "Middle", "Most seen"]);
+  });
+
+  it("puts the most voted on TMDB first for popular, when no film has more ratings here", () => {
+    expect(titles(queryFilms(films, defaults).films)).toEqual(["Most seen", "Middle", "Best"]);
+  });
+
+  it("keeps made-up films, which have neither, in the order they came in", () => {
+    const madeUp = demoFilms.map((film) => ({ ...film, everyoneScore: 0, ratingCount: 0 }));
+    expect(queryFilms(madeUp, { ...defaults, sort: "everyone" }).films).toEqual(madeUp);
+    expect(queryFilms(madeUp, defaults).films).toEqual(madeUp);
   });
 });
