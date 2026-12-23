@@ -262,6 +262,35 @@ body {
 }
 
 /*
+ * The film history page's read of a person's taste arrives once: each part rises in a little
+ * after the one before. components/taste-read.tsx sets --step, the part's place in that order.
+ * With reduced motion, where the rule above stops every animation, all of it is simply there.
+ */
+.read-in {
+  animation: story-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--step, 0) * 60ms);
+}
+
+/*
+ * The row of posters on that page. A phone shows three across, so it shows six: two full rows.
+ * On a wide screen a full row is wider than the column of words it sits in: as wide as the
+ * widest pages of the site, and never wider than the screen. It stays centred on the column.
+ */
+@media (width < 40rem) {
+  .poster-row > :nth-child(n + 7) {
+    display: none;
+  }
+}
+
+@media (width >= 64rem) {
+  .poster-band {
+    --band: min(1120px, 100vw - 2rem);
+    width: var(--band);
+    margin-inline: calc((100% - var(--band)) / 2);
+  }
+}
+
+/*
  * The small round button on a poster (components/poster-corner.tsx). Where a
  * pointer can hover, it stays hidden until the pointer is over the poster or the
  * keyboard reaches it. A marked one, the tick on a saved film, always shows.
