@@ -51,7 +51,7 @@ async function CrewDetail({ params, searchParams }: PageProps<"/crew/[id]">) {
 
       {page.roles.length > 1 && (
         <nav aria-label={`${page.name}’s roles`} className="mt-4">
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
             {page.roles.map((role) => (
               <li key={role}>
                 {role === page.role ? (
@@ -59,7 +59,7 @@ async function CrewDetail({ params, searchParams }: PageProps<"/crew/[id]">) {
                     {CREW_ROLE_NAMES[role]}
                   </span>
                 ) : (
-                  <Link href={crewAddress(page.personId, role) as Route} className="rounded-xs text-soft hover:underline">
+                  <Link href={crewAddress(page.personId, role) as Route} className="flex min-h-11 items-center rounded-xs text-soft hover:underline sm:min-h-0">
                     {CREW_ROLE_NAMES[role]}
                   </Link>
                 )}

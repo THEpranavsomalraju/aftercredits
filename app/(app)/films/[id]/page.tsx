@@ -69,7 +69,8 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
             <h1 className="text-[clamp(30px,5.4vw,56px)] leading-[1.05] font-bold tracking-tight text-balance">
               {film.title}
             </h1>
-            <p className="mt-2.5 text-soft">
+            {/* On narrow screens this line sits over the bright part of the still, where gray text is too faint. */}
+            <p className="mt-2.5 text-soft max-md:text-ink">
               {film.year}, directed by{" "}
               {/* A demo film has only the director's name, with no person to open. */}
               {film.directors && film.directors.length > 0 ? (

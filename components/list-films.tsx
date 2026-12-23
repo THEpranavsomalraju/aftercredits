@@ -255,7 +255,7 @@ export function ListFilms({ list, loggedFilmIds }: ListFilmsProps) {
                 <div className="min-w-0 flex-1">
                   <h2 className="leading-snug font-semibold [overflow-wrap:anywhere]">
                     {film.inCatalogue ? (
-                      <Link href={`/films/${film.filmId}` as Route} className="hover:underline">
+                      <Link href={`/films/${film.filmId}` as Route} className="tap-room hover:underline">
                         {film.title}
                       </Link>
                     ) : (

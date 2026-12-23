@@ -85,11 +85,12 @@ function ReviewerRow({ reviewer, following }: { reviewer: Reviewer; following: b
         {/* The opening words of their most helpful review. Clicking them opens the whole review. */}
         <Link
           href={`/reviews/${mostHelpful.review.id}` as Route}
-          aria-label={`Read what ${person.name} wrote about ${mostHelpful.film.title}`}
           className="mt-3.5 block max-w-[56ch] border-l-2 border-(--accent) pl-3 text-soft transition-colors duration-150 ease-out hover:text-ink"
           // The line beside the words takes the film's own color.
           style={{ "--accent": mostHelpful.film.accent } as CSSProperties}
         >
+          {/* Read out before the words, which are also part of the link's name, so voice control can use what is on screen. */}
+          <span className="sr-only">Read what {person.name} wrote: </span>
           {/* Review text is always rendered as text, never as HTML. One that gives away the plot shows a short line instead. */}
           <span className="line-clamp-2 font-read text-[17px] leading-normal [overflow-wrap:anywhere]">
             {openingWords(mostHelpful.review)}
@@ -102,7 +103,7 @@ function ReviewerRow({ reviewer, following }: { reviewer: Reviewer; following: b
       <ul
         aria-label={`Films ${person.name} reviewed lately`}
         className="grid gap-3"
-        style={{ gridTemplateColumns: `repeat(${PEOPLE_RECENT_FILMS}, 68px)` }}
+        style={{ gridTemplateColumns: `repeat(${PEOPLE_RECENT_FILMS}, minmax(0, 68px))` }}
       >
         {recent.map(({ review, film }) => (
           // Stars take the film's own color.

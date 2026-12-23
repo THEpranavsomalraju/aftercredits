@@ -54,9 +54,12 @@ export function JustWatched({ entries, people }: JustWatchedProps) {
                 <button
                   type="button"
                   onClick={() => show(entry)}
-                  aria-label={`Read what ${review.author} wrote about ${film.title}`}
-                  className="mt-1.5 block min-h-11 w-full cursor-pointer border-l-2 border-(--accent) pl-2 text-left text-soft transition-colors duration-150 ease-out hover:text-ink"
+                  className="relative mt-1.5 block min-h-11 w-full cursor-pointer border-l-2 border-(--accent) pl-2 text-left text-soft transition-colors duration-150 ease-out hover:text-ink"
                 >
+                  {/* Read out before the words, which are also part of the button's name, so voice control can use what is on screen. */}
+                  <span className="sr-only">
+                    Read what {review.author} wrote about {film.title}:{" "}
+                  </span>
                   {/* Review text is always rendered as text, never as HTML. One that gives away the plot shows a short line instead. */}
                   <span className="line-clamp-2 font-read text-sm leading-snug [overflow-wrap:anywhere]">{openingWords(review)}</span>
                 </button>

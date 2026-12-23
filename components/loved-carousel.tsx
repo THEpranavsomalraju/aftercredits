@@ -73,29 +73,31 @@ export function LovedCarousel({ heading, items, people }: LovedCarouselProps) {
         <ArrowButton direction="next" onClick={() => stage.current?.step(1)} />
       </div>
 
-      {/* What is in the middle right now. Screen readers hear it change. */}
-      <div key={film.id} aria-live="polite" className="settle min-h-[196px] px-4 text-center">
-        <h2 className="text-[clamp(26px,4vw,36px)] leading-[1.1] font-bold tracking-tight text-balance">{film.title}</h2>
-        <p className="mt-2.5 mb-4 flex items-center justify-center gap-2.5">
-          <span className="flex">
-            {lovedBy.slice(0, 3).map((name) => (
-              <span key={name} className="-ml-3 rounded-full ring-2 ring-bg first:ml-0">
-                <Avatar name={name} color={colorOf(name)} size="small" />
-              </span>
-            ))}
-          </span>
-          <span>{lovedByLine(lovedBy)}</span>
-        </p>
-        <p className="mb-4 text-sm">
-          <EveryoneScore film={film} withCount />
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <Link href={filmPage} className={buttonClass("accent")}>
-            Read reviews
-          </Link>
-          <span className="text-sm text-soft tabular-nums">
-            {current + 1}&nbsp;of&nbsp;{items.length}
-          </span>
+      {/* What is in the middle right now. Screen readers hear it change, because the live region itself stays while its content is replaced. */}
+      <div aria-live="polite">
+        <div key={film.id} className="settle min-h-[196px] px-4 text-center">
+          <h2 className="text-[clamp(26px,4vw,36px)] leading-[1.1] font-bold tracking-tight text-balance">{film.title}</h2>
+          <p className="mt-2.5 mb-4 flex items-center justify-center gap-2.5">
+            <span className="flex">
+              {lovedBy.slice(0, 3).map((name) => (
+                <span key={name} className="-ml-3 rounded-full ring-2 ring-bg first:ml-0">
+                  <Avatar name={name} color={colorOf(name)} size="small" />
+                </span>
+              ))}
+            </span>
+            <span>{lovedByLine(lovedBy)}</span>
+          </p>
+          <p className="mb-4 text-sm">
+            <EveryoneScore film={film} withCount />
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link href={filmPage} className={buttonClass("accent")}>
+              Read reviews
+            </Link>
+            <span className="text-sm text-soft tabular-nums">
+              {current + 1}&nbsp;of&nbsp;{items.length}
+            </span>
+          </div>
         </div>
       </div>
     </section>
@@ -109,7 +111,7 @@ function ArrowButton({ direction, onClick }: { direction: "previous" | "next"; o
       type="button"
       aria-label={next ? "Next film" : "Previous film"}
       onClick={onClick}
-      className={`absolute top-1/2 z-10 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-raised inset-ring inset-ring-ink/10 transition-[scale,background-color] duration-150 ease-out hover:bg-line active:scale-[0.97] max-sm:hidden ${
+      className={`absolute top-1/2 z-10 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-raised inset-ring inset-ring-ink/10 transition-[scale,background-color] duration-150 ease-out hover:bg-line active:scale-[0.97] max-sm:not-focus-visible:sr-only ${
         next ? "right-[3vw]" : "left-[3vw]"
       }`}
     >
