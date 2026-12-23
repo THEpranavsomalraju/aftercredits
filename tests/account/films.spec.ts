@@ -38,12 +38,12 @@ async function saveFilms(username: string, firstTmdbId: number, count: number) {
 const wantToWatch = (page: Page) => page.getByRole("region", { name: "Want to watch" });
 
 test("a person's saved films are the first layer of the Films page, newest first", async ({ page }) => {
-  await join(page, "nour@example.com", "/films");
+  await join(page, "nour_films@example.com", "/films");
   // Nothing saved yet: no layer, and nothing in its place.
   await expect(page.getByRole("heading", { name: "Every film" })).toBeVisible();
   await expect(wantToWatch(page)).toHaveCount(0);
 
-  await saveFilms("nour", 940_001, 3);
+  await saveFilms("nour_films", 940_001, 3);
   await page.reload();
   const films = wantToWatch(page).getByRole("link");
   await expect(films).toHaveCount(3);
@@ -59,16 +59,16 @@ test("a person's saved films are the first layer of the Films page, newest first
 });
 
 test("the row holds what fits and says how many there are in all", async ({ page }) => {
-  await join(page, "idris@example.com", "/films");
-  await saveFilms("idris", 941_001, 9);
+  await join(page, "idris_films@example.com", "/films");
+  await saveFilms("idris_films", 941_001, 9);
   await page.reload();
   await expect(wantToWatch(page).getByRole("listitem")).toHaveCount(7);
   await expect(wantToWatch(page).getByText("9 films")).toBeVisible();
 });
 
 test("a search puts the films that fit in the layer's place", async ({ page }) => {
-  await join(page, "wren@example.com", "/films");
-  await saveFilms("wren", 942_001, 2);
+  await join(page, "wren_films@example.com", "/films");
+  await saveFilms("wren_films", 942_001, 2);
   await page.reload();
   await expect(wantToWatch(page)).toBeVisible();
   await page.goto("/films?q=anything");
@@ -76,13 +76,13 @@ test("a search puts the films that fit in the layer's place", async ({ page }) =
 });
 
 test("nobody is shown another person's saved films", async ({ page }) => {
-  await join(page, "tomas@example.com", "/films");
-  await saveFilms("tomas", 943_001, 2);
+  await join(page, "tomas_films@example.com", "/films");
+  await saveFilms("tomas_films", 943_001, 2);
   await page.reload();
   await expect(wantToWatch(page)).toBeVisible();
 
   await page.context().clearCookies();
-  await join(page, "greta@example.com", "/films");
+  await join(page, "greta_films@example.com", "/films");
   await expect(page.getByRole("heading", { name: "Every film" })).toBeVisible();
   await expect(wantToWatch(page)).toHaveCount(0);
   await expect(page.getByText("Saved film")).toHaveCount(0);
