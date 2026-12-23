@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { APP_NAME } from "@/lib/config";
+import { logsKeptInAccount } from "@/lib/logs/source";
 
 export const metadata: Metadata = {
   title: `What you can count on: ${APP_NAME}`,
@@ -53,20 +54,43 @@ const PROMISES: Commitment[] = [
   },
 ];
 
-const NOT_BUILT_YET: Commitment[] = [
+// Where a person's log is kept depends on the copy of the site: see logsKeptInAccount in lib/logs/source.ts and
+// createMyLogs in lib/logs/store.ts. Each set of lines below is true of one of the two.
+
+/** On a copy with accounts and a database. A statement that says it all. */
+const LOG_IN_ACCOUNT: Commitment = { statement: "Your log is kept in your account." };
+
+/** On that copy, what is still only in the browser. The log a browser kept before is never read there (lib/logs/store.ts). */
+const NOT_IN_ACCOUNT_YET: Commitment[] = [
   {
-    statement: "Your log on a server.",
+    statement: "Want to watch and lists on a server.",
     meaning:
-      "Planned. Today your log, Want to watch and lists are kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
+      "Planned. Today they’re kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
   },
   {
-    statement: "Delete your account.",
-    meaning: "Planned. There’s no way to do it on the site today.",
+    statement: "Moving a browser’s log into your account.",
+    meaning: "Planned. Films logged before accounts kept them are still in the browser that logged them. They aren’t shown, sent or deleted.",
   },
 ];
 
+/** On a copy with no database, where the browser keeps everything. */
+const LOG_IN_BROWSER: Commitment = {
+  statement: "Your log on a server.",
+  meaning:
+    "Planned. Today your log, Want to watch and lists are kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
+};
+
+const DELETE_ACCOUNT: Commitment = {
+  statement: "Delete your account.",
+  meaning: "Planned. There’s no way to do it on the site today.",
+};
+
 // A public page: signed-out visitors can read it (see lib/auth/paths.ts).
 export default function PromisesPage() {
+  const inAccount = logsKeptInAccount();
+  const promises = inAccount ? [...PROMISES, LOG_IN_ACCOUNT] : PROMISES;
+  const notBuiltYet = inAccount ? [...NOT_IN_ACCOUNT_YET, DELETE_ACCOUNT] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
+
   return (
     <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 py-11">
       <p className="text-xl font-bold tracking-tight">
@@ -78,11 +102,11 @@ export default function PromisesPage() {
       <h1 className="mt-10 text-4xl leading-tight font-bold tracking-tight text-balance">What you can count on</h1>
       <p className="mt-4 text-soft">Each line here is true today, or a rule already set. What isn&rsquo;t built yet says so.</p>
 
-      <PromiseList promises={PROMISES} />
+      <PromiseList promises={promises} />
 
       <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
       <p className="mt-2 text-soft">None of these exist today.</p>
-      <PromiseList promises={NOT_BUILT_YET} />
+      <PromiseList promises={notBuiltYet} />
 
       <h2 className="mt-14 text-xl leading-tight font-semibold">Who makes it</h2>
       <p className="mt-2 text-soft">{APP_NAME} is made by four students.</p>

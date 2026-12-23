@@ -34,6 +34,7 @@ function writeChanges(stores: ImportStores, before: Everything, after: Everythin
 export function useImport(stores: ImportStores = STORES) {
   const logs = useSyncExternalStore(stores.logs.subscribe, stores.logs.read, () => NO_LOGS);
   const logsRead = useSyncExternalStore(stores.logs.subscribe, stores.logs.isReady, () => false);
+  const logsKeptIn = useSyncExternalStore(stores.logs.subscribe, stores.logs.keptIn, () => null);
   const saved = useSyncExternalStore(stores.saved.subscribe, stores.saved.read, () => NOTHING_SAVED);
   const lists = useSyncExternalStore(stores.lists.subscribe, stores.lists.read, () => NO_LISTS);
   const trail = useSyncExternalStore(stores.trail.subscribe, stores.trail.read, () => NO_TRAIL);
@@ -63,8 +64,10 @@ export function useImport(stores: ImportStores = STORES) {
       writeChanges(stores, before, after);
       return summary;
     },
-    /** Resolves once what the last change did to the log is kept: true when it is really on this device. */
+    /** Resolves once what the last change did to the log is kept: true when it is really in the account or on this device. */
     logsKept: () => stores.logs.kept(),
+    /** Where the log is kept: the person's account, or this browser. */
+    logsKeptIn,
     /** Takes back everything one import did. */
     undo: (importId: string) => change((before) => undoWhole(before, importId)),
     /** A film that was set aside is `film`. It goes where it was waiting to go. */

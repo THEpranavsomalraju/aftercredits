@@ -30,11 +30,11 @@ function logCount(count: number): string {
  * first and grouped by month. A long history is shown a page at a time, and can be put in
  * order by rating or narrowed to one release decade.
  *
- * The logs live in the browser (lib/logs/store.ts), so the server draws gray boxes and the
- * rows arrive once the logs have been read.
+ * The logs are read in the browser (lib/logs/store.ts), so the server draws gray boxes and the
+ * rows arrive once the logs have been read. When they could not be read it says so, and never shows an empty log.
  */
 export function YourLog({ around }: { around: LogSurroundings }) {
-  const { logs, own, ready, catalogue, change } = useLogsAround(around);
+  const { logs, own, ready, failed, retry, catalogue, change } = useLogsAround(around);
   const [order, setOrder] = useState<LogOrder>("watched");
   const [chosenDecade, setChosenDecade] = useState<number | null>(null);
   const [pages, setPages] = useState(1);
@@ -67,7 +67,14 @@ export function YourLog({ around }: { around: LogSurroundings }) {
         )}
       </div>
 
-      {!ready ? (
+      {failed ? (
+        <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-soft">Your log didn’t load.</p>
+          <Button variant="quiet" onClick={retry}>
+            Try again
+          </Button>
+        </div>
+      ) : !ready ? (
         <div aria-busy="true" aria-label="Loading your log">
           {[0, 1, 2, 3].map((row) => (
             <div key={row} className="mt-2.5 h-[60px] rounded-button bg-raised" />

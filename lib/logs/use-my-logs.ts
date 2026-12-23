@@ -14,6 +14,8 @@ import { logStore, type LogStore } from "./store";
 export function useMyLogs(standIn: MyLog[] = NO_LOGS, store: LogStore = logStore) {
   const own = useSyncExternalStore(store.subscribe, store.read, () => NO_LOGS);
   const ready = useSyncExternalStore(store.subscribe, store.isReady, () => false);
+  const status = useSyncExternalStore(store.subscribe, store.status, () => "loading" as const);
+  const keptIn = useSyncExternalStore(store.subscribe, store.keptIn, () => null);
 
   return {
     /** The logs to show. Empty until the person's own have been read, so a stand-in never flashes first. */
@@ -22,6 +24,11 @@ export function useMyLogs(standIn: MyLog[] = NO_LOGS, store: LogStore = logStore
     own: ready && own.length > 0,
     /** False until the logs have been read. */
     ready,
+    /** True when the server could not say what the person has logged. Nothing is shown then, and `retry` asks again. */
+    failed: status === "failed",
+    retry: store.retry,
+    /** Where the logs are kept: the person's account, or this browser. Null until that is known. */
+    keptIn,
     /** Changes the person's own logs. `change` gets them as they are and gives them as they should be. */
     change: (apply: (logs: MyLog[]) => MyLog[]) => {
       const before = store.read();

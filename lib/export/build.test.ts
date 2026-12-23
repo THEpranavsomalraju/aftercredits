@@ -352,6 +352,17 @@ describe("buildExportFiles", () => {
     for (const name of ["logs.csv", "reviews/", "want-to-watch.csv", "lists.csv", EXPORT_JSON_NAME]) expect(readme).toContain(name);
     expect(files["README.txt"]).toBe(readme);
   });
+
+  it("says in the README where the log came from: this browser, or the account", () => {
+    const fromBrowser = readmeText("2026-12-22T19:30:00.000Z");
+    expect(fromBrowser).toContain("Your log, Want to watch and your lists come from the browser you downloaded");
+    expect(fromBrowser).not.toContain("account");
+
+    const empty = { logs: [], wantToWatch: [], lists: [], exportedAt: "2026-12-22T19:30:00.000Z" };
+    const fromAccount = buildExportFiles({ ...empty, logsKeptIn: "account" })["README.txt"];
+    expect(fromAccount).toContain("Your log comes from your account. Want to watch and your lists come from");
+    expect(fromAccount).not.toContain("Your log, Want to watch");
+  });
 });
 
 describe("the written details of a log", () => {

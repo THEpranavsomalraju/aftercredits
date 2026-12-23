@@ -14,8 +14,8 @@ import { savedStore } from "@/lib/saved/store";
 /**
  * The "Download everything" button on the profile. It builds the zip in the
  * browser and hands it over as a download, so nothing is sent anywhere.
- * The person's logs, "Want to watch" and the lists are read from this browser's
- * stores at the moment of the press. On a laptop or a preview link, a person with
+ * The person's logs, "Want to watch" and the lists are read from the stores at the moment of the press. When the
+ * logs could not be read, nothing is downloaded and the line below the button says so. On a laptop or a preview link, a person with
  * no log of their own gets the stand-in log, the same one the profile shows them.
  */
 export function DownloadData({ around }: { around: LogSurroundings }) {
@@ -35,6 +35,7 @@ export function DownloadData({ around }: { around: LogSurroundings }) {
         wantToWatch: savedStore.read(),
         lists: listsStore.read(),
         exportedAt: now.toISOString(),
+        logsKeptIn: logStore.keptIn() ?? "browser",
       });
       const zip = new Blob([zipFiles(files, now) as BlobPart], { type: "application/zip" });
 

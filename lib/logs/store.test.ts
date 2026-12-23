@@ -347,3 +347,41 @@ describe("createLogStore", () => {
     });
   });
 });
+
+describe("adding one log where the browser keeps it", () => {
+  const typed = { id: "new", film: halogen, watchedOn: "2026-03-02", loggedAt: NOW, rating: 4, text: " Bright. ", versionNote: "", where: "", watchedWith: "", didNotFinish: false, onlyMe: false, spoilers: false };
+  const checked = { ok: true as const, everyoneScore: 3.9, ratingCount: 12, counted: true, scored: true, log: { rating: 4, text: "Bright." }, director: "Ines Varga" };
+
+  it("keeps the log as the server checked it, with the director the server found, and hands back what the window shows", async () => {
+    const keeper = fakeKeeper([log("a")]);
+    const sent: unknown[] = [];
+    const store = createLogStore(keeper, undefined, async (input) => (sent.push(input), checked));
+
+    const outcome = await store.add(typed);
+    const kept = { id: "new", film: { ...halogen, director: "Ines Varga" }, watchedOn: "2026-03-02", loggedAt: NOW, rating: 4, text: "Bright." };
+    expect(outcome).toEqual({ ok: true, log: kept, shown: { everyoneScore: 3.9, ratingCount: 12, counted: true, scored: true } });
+    expect(store.read()).toEqual([log("a"), kept]);
+    expect(await store.kept()).toBe(true);
+    expect(keeper.stored).toEqual([log("a"), kept]);
+    // The server is asked about the film by our id, and is not sent the log's id or dates.
+    expect(sent).toEqual([{ filmId: "tmdb-2", rating: 4, text: " Bright. ", versionNote: "", where: "", watchedWith: "", didNotFinish: false, onlyMe: false, spoilers: false }]);
+  });
+
+  it("keeps nothing when the server refuses the log, and gives its line", async () => {
+    const keeper = fakeKeeper([log("a")]);
+    const store = createLogStore(keeper, undefined, async () => ({ ok: false, message: "Pick a rating." }));
+    expect(await store.add(typed)).toEqual({ ok: false, reason: "Pick a rating." });
+    await store.ready();
+    expect(store.read()).toEqual([log("a")]);
+    expect(keeper.saves).toEqual([]);
+  });
+
+  it("always says the browser keeps the log, is never failed, and never has a log on its way", async () => {
+    const store = createLogStore(fakeKeeper());
+    expect(store.keptIn()).toBe("browser");
+    expect(store.status()).toBe("loading");
+    expect(store.isSaving()).toBe(false);
+    await store.ready();
+    expect(store.status()).toBe("ready");
+  });
+});

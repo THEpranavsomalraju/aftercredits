@@ -101,6 +101,26 @@ export const myLogSchema = logWordsSchema.extend({
 
 export type MyLog = z.infer<typeof myLogSchema>;
 
+/** A checked log in the shape the person's own log keeps it: a choice that is "no" is left out. */
+export type CheckedLog = Pick<MyLog, "rating" | "text" | "howWatched" | "cut" | "versionNote" | "where" | "watchedWith" | "didNotFinish" | "onlyMe" | "spoilers">;
+
+/** What the rules in lib/logs/log.ts give back for a log that passed them: every choice is a plain yes or no. */
+type RuledWords = Omit<CheckedLog, "didNotFinish" | "onlyMe" | "spoilers"> & { didNotFinish: boolean; onlyMe: boolean; spoilers: boolean };
+
+/** A log that passed the rules, in the shape the person's own log keeps it. Anything else it carried is dropped. */
+export function toCheckedLog(log: RuledWords): CheckedLog {
+  const { rating, text, howWatched, cut, versionNote, where, watchedWith, didNotFinish, onlyMe, spoilers } = log;
+  const words = { rating, text, howWatched, cut, versionNote, where, watchedWith };
+  // Left out, not set to undefined, so the log reads the same before and after it is kept.
+  const kept = Object.fromEntries(Object.entries(words).filter(([, value]) => value !== undefined)) as typeof words;
+  return {
+    ...kept,
+    ...(didNotFinish && { didNotFinish: true as const }),
+    ...(onlyMe && { onlyMe: true as const }),
+    ...(spoilers && { spoilers: true as const }),
+  };
+}
+
 /**
  * A log on its way in from a file. It has no import yet. Only a log from our own download
  * comes with its id and the moment it was first made, so it can come back as what it was.

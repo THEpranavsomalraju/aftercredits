@@ -15,15 +15,22 @@ import { logStore } from "@/lib/logs/store";
 export function KeepRecord() {
   const logs = useSyncExternalStore(logStore.subscribe, logStore.read, () => NO_LOGS);
   const ready = useSyncExternalStore(logStore.subscribe, logStore.isReady, () => false);
+  // A log on its way to the account may yet be taken back, so the record waits until the account has it.
+  const saving = useSyncExternalStore(logStore.subscribe, logStore.isSaving, () => false);
   // The logs as they were the last time this ran. Null until they have been read once.
   const before = useRef<MyLog[] | null>(null);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      // Whatever is read next is a first read again, whoever it belongs to.
+      before.current = null;
+      return;
+    }
+    if (saving) return;
     // The first time, the logs were only read, not changed: calls are settled and no guess is kept.
     void keepRecord(before.current ?? logs, logs, new Date().toISOString());
     before.current = logs;
-  }, [logs, ready]);
+  }, [logs, ready, saving]);
 
   return null;
 }

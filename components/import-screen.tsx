@@ -63,8 +63,13 @@ type Outcome = {
   importId: string;
   /** What the reader of the file skipped, said again beside what the import did. */
   warnings: string[];
-  /** False once the browser has refused to keep the log. */
-  onDevice: boolean;
+  /**
+   * Whether the log was kept. A browser keeps it at once, so it starts as "yes" there and turns to "no" only when the
+   * browser refuses. An account starts as "waiting", because nothing is called saved before the server has answered.
+   */
+  kept: "waiting" | "yes" | "no";
+  /** Where the log is kept. */
+  keptIn: "account" | "browser";
   undone: boolean;
 };
 
@@ -79,7 +84,7 @@ type Outcome = {
  * in the browser and never uploaded: only titles, years and IMDb ids are sent, to find each film.
  */
 export function ImportScreen() {
-  const { keep, undo, ready: storesRead, logsKept } = useImport();
+  const { keep, undo, ready: storesRead, logsKept, logsKeptIn } = useImport();
   const { status: profileStatus, needsUsername } = useMyProfile();
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
@@ -230,10 +235,11 @@ export function ImportScreen() {
     const importId = crypto.randomUUID();
     const download = isDownload ? { extras } : undefined;
     const summary = keep({ whole, chosen, skipped, reviews }, importId, download);
-    setOutcome({ summary, importId, warnings: whole.warnings, onDevice: true, undone: false });
-    // Whether the browser really kept the log is only known a moment later.
+    const keptIn = logsKeptIn ?? "browser";
+    setOutcome({ summary, importId, warnings: whole.warnings, kept: keptIn === "account" ? "waiting" : "yes", keptIn, undone: false });
+    // Whether the log was really kept is only known a moment later.
     void logsKept().then((kept) => {
-      if (!kept) setOutcome((now) => (now?.importId === importId ? { ...now, onDevice: false } : now));
+      setOutcome((now) => (now?.importId === importId ? { ...now, kept: kept ? "yes" : "no" } : now));
     });
   }
 
@@ -486,6 +492,23 @@ function MatchProgress({ checked, total, found, matching }: MatchProgressProps) 
   );
 }
 
+/**
+ * The one line that says where the log is kept, and whether this import got there. It is true of the code: see
+ * createMyLogs in lib/logs/store.ts. Want to watch, lists and the films set aside are kept in the browser either way.
+ */
+const WHERE_KEPT = {
+  browser: {
+    waiting: "",
+    yes: "Your log is kept in this browser and nowhere else.",
+    no: "This browser wouldn’t store them. They’re gone when you close this page.",
+  },
+  account: {
+    waiting: "Saving to your account.",
+    yes: "Your log is kept in your account.",
+    no: "Not all of this was saved to your account. Import the file again to add the rest.",
+  },
+};
+
 /** After the main button: what the import did, a way to take it back, and the films still to find. */
 function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
   if (outcome.undone) {
@@ -520,12 +543,7 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
           {/* What the reader of the file skipped was said before the button. It is said again here, with what was left out. */}
           {changed && outcome.warnings.map((warning) => <p key={warning}>{warning}</p>)}
           {complete && <p>{complete}</p>}
-          {changed &&
-            (outcome.onDevice ? (
-              <p>Your log is kept in this browser and nowhere else.</p>
-            ) : (
-              <p>This browser wouldn&rsquo;t store them. They&rsquo;re gone when you close this page.</p>
-            ))}
+          {changed && <p>{WHERE_KEPT[outcome.keptIn][outcome.kept]}</p>}
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
