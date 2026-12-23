@@ -313,7 +313,7 @@ export const DOUBLE_BILLS: readonly PoolBill[] = [
   { films: [{ id: 229, title: "Bride of Frankenstein", year: 1935 }, { id: 3033, title: "Gods and Monsters", year: 1998 }], line: "One is about the director of the other." },
   { films: [{ id: 37055, title: "Elephant", year: 1989 }, { id: 1807, title: "Elephant", year: 2003 }], line: "Van Sant took his title from Clarke’s film." },
   { films: [{ id: 370755, title: "Paterson", year: 2016 }, { id: 976893, title: "Perfect Days", year: 2023 }], line: "A working man’s routine, day after day." },
-  { films: [{ id: 10997, title: "Farewell My Concubine", year: 1993 }, { id: 31439, title: "To Live", year: 1994 }], line: "One pair, through decades of Chinese history." },
+  { films: [{ id: 10997, title: "Farewell My Concubine", year: 1993 }, { id: 31439, title: "To Live", year: 1994 }], line: "Two people, carried through decades of Chinese history." },
   { films: [{ id: 21058, title: "Spring in a Small Town", year: 1948 }, { id: 61485, title: "Springtime in a Small Town", year: 2002 }], line: "Tian Zhuangzhuang remade Fei Mu’s film." },
   { films: [{ id: 104237, title: "Dragon Inn", year: 1967 }, { id: 56616, title: "Goodbye, Dragon Inn", year: 2003 }], line: "Tsai’s film is set at a screening of Hu’s." },
   { films: [{ id: 147, title: "The 400 Blows", year: 1959 }, { id: 24166, title: "What Time Is It There?", year: 2001 }], line: "Tsai’s character watches Truffaut’s film." },
