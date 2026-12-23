@@ -1,19 +1,24 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Button } from "@/components/button";
 import { FilmReview, OwnFilmReview } from "@/components/film-review";
 import type { SaidTotals } from "@/lib/appreciations/model";
 import { orderForReader } from "@/lib/films/detail";
-import type { Person, Review } from "@/lib/films/types";
-import { logsOfFilm, rewatchIds, type FilmRef, type MyLog } from "@/lib/logs/mine";
+import type { Person, ShownReview } from "@/lib/films/types";
+import { filmIdForTmdb, logsOfFilm, rewatchIds, type FilmRef, type MyLog } from "@/lib/logs/mine";
 import { useMyLogs } from "@/lib/logs/use-my-logs";
 import type { Reader } from "@/lib/people/reader";
 import { canPublish } from "@/lib/reviews";
+import { toShownReview } from "@/lib/reviews/shown";
+import { reviewsAnswerSchema } from "@/lib/reviews/wire";
 
 type FilmReviewsProps = {
   film: FilmRef;
-  /** The film's reviews, newest first. */
-  reviews: Review[];
+  /** The film's reviews, newest first. Where they come from the database, the first page of them. */
+  reviews: ShownReview[];
+  /** What to ask for the page after those with. Only reviews from the database have more pages. */
+  more?: string | null;
   /** The people who wrote them. Their colors fill the avatars. */
   people: Person[];
   /** Who the reader follows and whose taste is close to theirs. Null when that is not known. */
@@ -31,12 +36,16 @@ const isPublished = (log: MyLog) => !log.onlyMe && !log.unpublished && canPublis
  * The reviews on a film page. The reader's own review is on top. The rest come in the order
  * made for them (see orderForReader), and "Newest" switches to plain newest first.
  */
-export function FilmReviews({ film, reviews, people, reader, standIn, said }: FilmReviewsProps) {
+export function FilmReviews({ film, reviews: firstPage, more, people, reader, standIn, said }: FilmReviewsProps) {
   const [newestFirst, setNewestFirst] = useState(false);
+  const { laterReviews, next, loading, failed, showMore } = useLaterPages(film.tmdbId, more ?? null);
 
   const { logs } = useMyLogs(standIn);
   const mine = useMemo(() => logsOfFilm(logs, film), [logs, film]);
   const own = mine.find(isPublished);
+
+  // The reader's own review is drawn on top, from their own log. From the database it would come a second time.
+  const reviews = useMemo(() => [...firstPage, ...laterReviews].filter((review) => review.id !== own?.id), [firstPage, laterReviews, own]);
 
   const forReader = useMemo(() => orderForReader(reviews, reader), [reviews, reader]);
   // With nobody followed and no match, both orders are the same, and the switch would do nothing.
@@ -58,8 +67,45 @@ export function FilmReviews({ film, reviews, people, reader, standIn, said }: Fi
       {ordered.map((review) => (
         <FilmReview key={review.id} review={review} authorColor={colorOf(review.author)} />
       ))}
+      {next !== null && (
+        <div className="mt-8 flex flex-col items-center gap-3">
+          {failed && (
+            <p role="alert" className="text-sm text-soft">
+              More reviews didn’t load. Try again.
+            </p>
+          )}
+          <Button variant="quiet" onClick={showMore} disabled={loading}>
+            Show more
+          </Button>
+        </div>
+      )}
     </>
   );
+}
+
+/**
+ * The pages of a film's reviews after the first, which the server drew. "Show more" asks
+ * /api/v1/films/:filmId/reviews for the next one. `next` is null when there are no more.
+ */
+function useLaterPages(tmdbId: number | undefined, first: string | null) {
+  const [pages, setPages] = useState<{ reviews: ShownReview[]; next: string | null }>({ reviews: [], next: first });
+  const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
+
+  async function showMore() {
+    if (tmdbId === undefined || pages.next === null || state === "loading") return;
+    setState("loading");
+    try {
+      const response = await fetch(`/api/v1/films/${filmIdForTmdb(tmdbId)}/reviews?after=${encodeURIComponent(pages.next)}`);
+      const page = reviewsAnswerSchema.parse(await response.json());
+      setPages({ reviews: [...pages.reviews, ...page.reviews.map(toShownReview)], next: page.next });
+      setState("idle");
+    } catch {
+      // No answer, or one that is not a page of reviews. What is on screen stays, and the press can be made again.
+      setState("failed");
+    }
+  }
+
+  return { laterReviews: pages.reviews, next: pages.next, loading: state === "loading", failed: state === "failed", showMore };
 }
 
 type ChoiceProps = { label: string; pressed: boolean; onPress: () => void };
