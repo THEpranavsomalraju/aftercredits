@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_ACCENT, FILM_INCOMPLETE_REFRESH_AFTER_DAYS, FILM_REFRESH_AFTER_DAYS } from "@/lib/config";
+import { DEFAULT_ACCENT, FILM_INCOMPLETE_REFRESH_AFTER_DAYS, FILM_REFRESH_AFTER_DAYS, FILM_REFRESH_RETRY_AFTER_HOURS } from "@/lib/config";
 import { filmGenres, films, peopleCredits } from "@/lib/db/schema";
 import { addAccount, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { demoFilms } from "@/lib/demo/films";
@@ -132,6 +132,11 @@ async function age(days: number) {
   await database.$client.query("update films set updated_at = now() - make_interval(days => $1)", [days]);
 }
 
+/** Makes the last try to refresh the saved film this many hours old. */
+async function ageLastTry(hours: number) {
+  await database.$client.query("update films set refresh_tried_at = now() - make_interval(hours => $1)", [hours]);
+}
+
 /** Does what was left for after the page was sent. */
 async function finishLater() {
   for (const work of test.later.splice(0)) await work();
@@ -246,12 +251,12 @@ describe("opening a film for the first time", () => {
 
   it("does nothing while a link to it is only prefetched", async () => {
     test.connection = new Promise(() => {});
-    const select = vi.spyOn(database, "select");
+    const transaction = vi.spyOn(database, "transaction");
     void openFilm(101);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(select).not.toHaveBeenCalled();
+    expect(transaction).not.toHaveBeenCalled();
     expect(tmdb).not.toHaveBeenCalled();
-    select.mockRestore();
+    transaction.mockRestore();
     expect(await filmRows()).toEqual([]);
   });
 
@@ -312,18 +317,47 @@ describe("opening a saved film", () => {
     expect(test.later).toEqual([]);
   });
 
-  it("keeps and shows the old copy when TMDB is down, has dropped the film, or now marks it as adult", async () => {
+  it("asks TMDB one time when many people open one old copy at the same moment", async () => {
+    await openFilm(101);
+    await age(FILM_REFRESH_AFTER_DAYS + 1);
+    await Promise.all(Array.from({ length: 20 }, () => openFilm(101)));
+    // All of them saw an old copy, so each left a refresh for later.
+    expect(test.later).toHaveLength(20);
+    await Promise.all(test.later.splice(0).map((work) => work()));
+    expect(tmdb).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not refresh a copy that somebody refreshed in the meantime", async () => {
+    await openFilm(101);
+    await age(FILM_REFRESH_AFTER_DAYS + 1);
+    await openFilm(101);
+    await age(0);
+    await finishLater();
+    expect(tmdb).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["is down", no(503)],
+    ["has dropped the film", no(404)],
+    ["now marks it as adult", json({ ...orbit, adult: true })],
+  ])("keeps and shows the old copy when TMDB %s, and waits some hours before the next try", async (_, answer) => {
     const first = await openFilm(101);
-    for (const answer of [no(503), no(404), json({ ...orbit, adult: true })]) {
-      await age(FILM_REFRESH_AFTER_DAYS + 1);
-      tmdb.mockImplementation(answer);
-      expect(await openFilm(101)).toEqual(first);
-      await finishLater();
-      expect(await openFilm(101)).toEqual(first);
-      // Still old, so the next person to open it sets off another try.
-      expect(test.later).toHaveLength(1);
-      test.later = [];
-    }
+    await age(FILM_REFRESH_AFTER_DAYS + 1);
+    tmdb.mockImplementation(answer);
+    expect(await openFilm(101)).toEqual(first);
+    await finishLater();
+
+    const asked = tmdb.mock.calls.length;
+    await ageLastTry(FILM_REFRESH_RETRY_AFTER_HOURS - 1);
+    expect(await openFilm(101)).toEqual(first);
+    await finishLater();
+    expect(tmdb).toHaveBeenCalledTimes(asked);
+
+    await ageLastTry(FILM_REFRESH_RETRY_AFTER_HOURS + 1);
+    tmdb.mockImplementation(json({ ...orbit, title: "A Louder Orbit" }));
+    await openFilm(101);
+    await finishLater();
+    expect((await openFilm(101))?.film.title).toBe("A Louder Orbit");
   });
 
   it("is shown to a signed-out person as it is, without asking TMDB", async () => {
@@ -416,11 +450,11 @@ describe("getFilm", () => {
   });
 
   it("throws when the database fails, without saying where it is", async () => {
-    const select = vi.spyOn(database, "select").mockImplementation(() => {
+    const transaction = vi.spyOn(database, "transaction").mockImplementation(() => {
       throw new Error("connect ECONNREFUSED 10.0.0.1:6543");
     });
     await expect(getFilm("tmdb-101")).rejects.toThrow("The film database did not answer.");
-    select.mockRestore();
+    transaction.mockRestore();
     expect(tmdb).not.toHaveBeenCalled();
   });
 });

@@ -4,7 +4,12 @@ import { after, connection } from "next/server";
 import { cache } from "react";
 import { ZodError } from "zod";
 import { isSignedIn } from "@/lib/auth/session";
-import { FILM_EXTRAS_TIMEOUT_MS, FILM_INCOMPLETE_REFRESH_AFTER_DAYS, FILM_REFRESH_AFTER_DAYS } from "@/lib/config";
+import {
+  FILM_EXTRAS_TIMEOUT_MS,
+  FILM_INCOMPLETE_REFRESH_AFTER_DAYS,
+  FILM_REFRESH_AFTER_DAYS,
+  FILM_REFRESH_RETRY_AFTER_HOURS,
+} from "@/lib/config";
 import { getDatabase, logDatabaseFailure } from "@/lib/db";
 import { filmGenres, films, peopleCredits } from "@/lib/db/schema";
 import { fetchTmdbFilm, isNotOnTmdb, tmdbToken, type TmdbFilm } from "@/lib/tmdb/client";
@@ -29,7 +34,8 @@ export type SavedFilm = {
  * Null when there is no such film to show: TMDB does not have it, has no release date for it, or marks it as adult.
  *
  * A copy older than FILM_REFRESH_AFTER_DAYS is given back as it is, and fetched again after the page has been sent.
- * So nobody waits for a refresh, and a TMDB that is down costs nothing but an older copy.
+ * So nobody waits for a refresh, and a TMDB that is down costs nothing but an older copy. However many people open
+ * it, one of them sets off the refresh, and the next try is FILM_REFRESH_RETRY_AFTER_HOURS later.
  *
  * Only a signed-in person can make us ask TMDB or write a row. For anyone else a new film throws. It also throws
  * when TMDB or our database is down, so a page never says a film does not exist when we could not find out.
@@ -42,7 +48,7 @@ export const openFilm = cache(async (tmdbId: number): Promise<SavedFilm | null> 
   await connection();
 
   const saved = await fromDatabase(() => readFilm(tmdbId));
-  if (saved && !needsRefresh(saved)) return toSavedFilm(tmdbId, saved);
+  if (saved && !needsRefresh(saved.film)) return toSavedFilm(tmdbId, saved);
 
   // Without a token this machine cannot ask TMDB for anything. It still shows the films it has.
   const canAsk = tmdbToken() !== "";
@@ -63,20 +69,40 @@ function toSavedFilm(tmdbId: number, rows: FilmRows): SavedFilm {
   return { rowId: rows.film.id, film: toFilm(tmdbId, rows) };
 }
 
-function needsRefresh({ film }: FilmRows): boolean {
+/** True when our copy is old, and nobody has tried to refresh it in the last few hours. */
+function needsRefresh(film: FilmRows["film"]): boolean {
   const days = isIncomplete(film) ? FILM_INCOMPLETE_REFRESH_AFTER_DAYS : FILM_REFRESH_AFTER_DAYS;
-  return Date.now() - Date.parse(film.updatedAt) > days * 24 * 60 * 60 * 1000;
+  const triedLately = film.refreshTriedAt !== null && hoursSince(film.refreshTriedAt) < FILM_REFRESH_RETRY_AFTER_HOURS;
+  return hoursSince(film.updatedAt) > days * 24 && !triedLately;
+}
+
+function hoursSince(moment: string): number {
+  return (Date.now() - Date.parse(moment)) / (60 * 60 * 1000);
 }
 
 /** Fetches a saved film again. Never throws: whatever goes wrong, the copy we have stays. */
 async function refreshFilm(tmdbId: number): Promise<void> {
   try {
+    if (!(await fromDatabase(() => claimRefresh(tmdbId)))) return;
     const fetched = await fetchFilm(tmdbId);
     if (fetched) await fromDatabase(() => saveFilm(tmdbId, fetched));
     else console.warn(`TMDB no longer has film ${tmdbId}. Keeping our copy, because logs may point at it.`);
   } catch (error) {
     console.warn(`Could not refresh film ${tmdbId}. Keeping our copy.`, error);
   }
+}
+
+/**
+ * Takes the refresh of a film, or says no when somebody else has it. Many people can open one old film at the same
+ * moment, on several servers. The row is locked while it is read again, so only the first still finds it in need.
+ */
+async function claimRefresh(tmdbId: number): Promise<boolean> {
+  return getDatabase().transaction(async (tx) => {
+    const [film] = await tx.select().from(films).where(eq(films.tmdbId, tmdbId)).for("no key update");
+    if (!film || !needsRefresh(film)) return false;
+    await tx.update(films).set({ refreshTriedAt: sql`now()` }).where(eq(films.id, film.id));
+    return true;
+  });
 }
 
 /** One film from TMDB with its color and facts, or null when there is no such film to show. Throws when TMDB is down. */
@@ -110,16 +136,19 @@ async function factsOf({ wikidataId }: TmdbFilm): Promise<FilmFacts | null> {
   return facts && (facts.get(wikidataId) ?? nothing);
 }
 
+/** All three reads see the film as it was at one moment, so a save in between never mixes two versions of it. */
 async function readFilm(tmdbId: number): Promise<FilmRows | null> {
-  const database = getDatabase();
-  const [film] = await database.select().from(films).where(eq(films.tmdbId, tmdbId));
-  if (!film) return null;
+  return getDatabase().transaction(
+    async (tx) => {
+      const [film] = await tx.select().from(films).where(eq(films.tmdbId, tmdbId));
+      if (!film) return null;
 
-  const [credits, genres] = await Promise.all([
-    database.select().from(peopleCredits).where(eq(peopleCredits.filmId, film.id)).orderBy(asc(peopleCredits.position)),
-    database.select().from(filmGenres).where(eq(filmGenres.filmId, film.id)).orderBy(asc(filmGenres.position)),
-  ]);
-  return { film, credits, genres };
+      const credits = await tx.select().from(peopleCredits).where(eq(peopleCredits.filmId, film.id)).orderBy(asc(peopleCredits.position));
+      const genres = await tx.select().from(filmGenres).where(eq(filmGenres.filmId, film.id)).orderBy(asc(filmGenres.position));
+      return { film, credits, genres };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
 }
 
 /** Saves a film, or saves it again over the copy we have. All of it is saved, or none of it. */

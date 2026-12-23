@@ -321,6 +321,12 @@ export const FILM_REFRESH_AFTER_DAYS = 30;
 /** The same for a film saved without its poster color or its facts from Wikidata, because one of them did not answer. */
 export const FILM_INCOMPLETE_REFRESH_AFTER_DAYS = 1;
 
+/**
+ * How many hours we leave a film alone after trying to refresh it, so a TMDB that is down or a film it dropped
+ * is not asked for on every visit. Keep it under FILM_INCOMPLETE_REFRESH_AFTER_DAYS.
+ */
+export const FILM_REFRESH_RETRY_AFTER_HOURS = 6;
+
 /** How long the first person to open a film waits for those two, in milliseconds. The film is saved without them after that. */
 export const FILM_EXTRAS_TIMEOUT_MS = 3_000;
 

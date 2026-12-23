@@ -52,6 +52,7 @@ export const films = pgTable("films", {
   accentHex: text("accent_hex"),
   facts: jsonb().default({}).notNull(),
   updatedAt: moment("updated_at").defaultNow().notNull(),
+  refreshTriedAt: moment("refresh_tried_at"),
 });
 
 export const filmGenres = pgTable(

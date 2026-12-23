@@ -356,7 +356,7 @@ The import screen works out what a chosen or dropped file is, and never asks (`r
 - Source for titles, years, directors, genres, runtimes, synopses, posters, and backdrops
 - Cache film data in our database (`lib/films/database.ts`). Do not call TMDB on every page view
 - A film is saved when somebody signed in opens it or logs it, never for only turning up in a search or having a link to it on screen. Adult content is not saved
-- A saved film is shown from our database. One older than `FILM_REFRESH_AFTER_DAYS` is shown as it is and refreshed after the page is sent. When TMDB fails, the old copy stays. A refresh never changes the film's id
+- A saved film is shown from our database. One older than `FILM_REFRESH_AFTER_DAYS` is shown as it is and refreshed after the page is sent. However many people open it at once, TMDB is asked one time. When TMDB fails, the old copy stays, and the next try is `FILM_REFRESH_RETRY_AFTER_HOURS` later. A refresh never changes the film's id
 - When TMDB or our database is down, a new film's page says it did not load. "We do not have that film" is for one TMDB does not have, or that we do not show. Where there is no database, both say the second
 - TMDB's terms (October 2023) do not allow keeping its data for longer than 6 months
 - Show the TMDB attribution their terms require
@@ -378,7 +378,7 @@ Each film page takes its color from the poster. When a film is added:
 |---|---|
 | `profiles` | id (the Supabase user), username (unique, lowercase, empty until chosen), display_name, about, pronouns, link, show_counts, avatar_url, created_at |
 | `invites` | code (unique), created_by, used_by, used_at, expires_at, created_at |
-| `films` | id, tmdb_id (unique, empty for made-up films), title, original_title, year, release_date, runtime, synopsis, language, countries, poster_path, backdrop_path, accent_hex, facts (aspect ratio, colour, premiere, awards, registry year, TMDB’s public average), updated_at |
+| `films` | id, tmdb_id (unique, empty for made-up films), title, original_title, year, release_date, runtime, synopsis, language, countries, poster_path, backdrop_path, accent_hex, facts (aspect ratio, colour, premiere, awards, registry year, TMDB’s public average), updated_at, refresh_tried_at |
 | `people_credits` | film_id, role, position, name, tmdb_person_id (empty for cast). Unique on film, role and position |
 | `film_genres` | film_id, genre, position. The app shows the first genre |
 | `ratings` | user_id, film_id, value, source (`site` or `import`), updated_at. The one public rating: unique on user and film |
