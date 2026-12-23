@@ -182,3 +182,5 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - A review that was removed can be logged again as a new log with the same words. Suspending the writer is the answer to that, and it needs a column first (#35)
 - Give a film's score cache a tag, so a change an admin makes that does move a score (suspending a person, when that exists) shows at once and not after a minute
 - Show an admin the film a reported review is about, and how many open reports the same review or person has
+- A running count of calls landed within half a star (#253)
+- With the Your taste score shown, say how the call landed in the log window and in the record's rows too. For now those two keep their own sentence there ("You gave 4. Halation said 3.6, you said 4.5. Halation was closer."), and only the film page has the line (#253)
