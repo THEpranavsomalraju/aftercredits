@@ -3,7 +3,7 @@ import type { Film } from "@/lib/films/types";
 import { saveLog } from "./actions";
 
 const getFilm = vi.hoisted(() => vi.fn<() => Promise<Film | null>>());
-vi.mock("@/lib/films/source", () => ({ getFilm, listFilms: vi.fn() }));
+vi.mock("@/lib/films/source", () => ({ getFilm }));
 vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => true }));
 
 afterEach(() => vi.clearAllMocks());
@@ -19,5 +19,10 @@ describe("saveLog", () => {
   it("says so when there is no such film", async () => {
     getFilm.mockResolvedValue(null);
     expect(await saveLog(log)).toEqual({ ok: false, message: expect.stringContaining("wasn’t found") });
+  });
+
+  it("says who directed the film, for a log of a film picked from a search", async () => {
+    getFilm.mockResolvedValue({ id: "tmdb-101", title: "Halogen", director: "Ines Varga", ratingCount: 0, everyoneScore: 0 } as Film);
+    expect(await saveLog(log)).toMatchObject({ ok: true, director: "Ines Varga" });
   });
 });

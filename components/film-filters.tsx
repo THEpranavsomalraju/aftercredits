@@ -4,15 +4,12 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useTransition, type ReactNode } from "react";
-import { buttonClass } from "@/components/button";
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { Button, buttonClass } from "@/components/button";
 import { Select, TextInput } from "@/components/field";
-import { SEARCH_MAX_CHARS } from "@/lib/config";
+import { SEARCH_MAX_CHARS, SEARCH_TYPING_PAUSE_MS } from "@/lib/config";
 import { filmQuerySchema, filmsAddress, RUNTIME_RANGES, SORTS, type FilmQuery } from "@/lib/films/query";
-import type { FilmChoices } from "@/lib/films/source";
-
-// How long to wait after the last keystroke before searching, in milliseconds.
-const TYPING_PAUSE = 250;
+import type { FilmChoices } from "@/lib/films/search";
 
 type FilmFiltersProps = {
   /** What the page is showing now, read from its address. */
@@ -38,6 +35,7 @@ const ClearFiltersContext = createContext<ClearFiltersAction | null>(null);
 /**
  * The search box, sort, and filter choices on the Films page.
  * Every change goes into the address, so a search can be shared or reloaded.
+ * TMDB's search takes no sort and no filter, so those fields wait, dimmed, while there is a search.
  * Without JavaScript it is a plain form: type, press Enter, and it still works.
  */
 export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
@@ -45,6 +43,9 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
   const form = useRef<HTMLFormElement>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [loading, startLoading] = useTransition();
+  // A search of every film cannot be narrowed or sorted, so the other fields wait while there is one.
+  const [searching, setSearching] = useState(query.q !== "");
+  const waiting = searching && !choices.narrowsSearch;
 
   useEffect(() => () => clearTimeout(typingTimer.current), []);
 
@@ -56,12 +57,14 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
     startLoading(() => router.replace(filmsAddress(next) as Route, { scroll: false }));
   }
 
-  function showResultsAfterTyping() {
+  function showResultsAfterTyping(typed: string) {
+    setSearching(typed.trim() !== "");
     clearTimeout(typingTimer.current);
-    typingTimer.current = setTimeout(showResults, TYPING_PAUSE);
+    typingTimer.current = setTimeout(showResults, SEARCH_TYPING_PAUSE_MS);
   }
 
   function emptyFields() {
+    setSearching(false);
     clearTimeout(typingTimer.current);
     for (const name of FILTER_FIELDS) {
       const field = form.current?.elements.namedItem(name);
@@ -97,12 +100,13 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
             placeholder="Search title or director"
             autoComplete="off"
             className="pl-10"
-            onChange={showResultsAfterTyping}
+            onChange={(event) => showResultsAfterTyping(event.target.value)}
           />
         </label>
 
         <Select
           name="sort"
+          disabled={waiting}
           aria-label="Sort by"
           defaultValue={query.sort}
           className="flex-[1_1_150px]"
@@ -117,6 +121,7 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
 
         <Select
           name="genre"
+          disabled={waiting}
           aria-label="Genre"
           defaultValue={query.genre}
           className="flex-[1_1_150px]"
@@ -124,13 +129,16 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
         >
           <option value="">All genres</option>
           {choices.genres.map((genre) => (
-            <option key={genre}>{genre}</option>
+            <option key={genre.value} value={genre.value}>
+              {genre.label}
+            </option>
           ))}
         </Select>
 
         {choices.countries.length > 0 && (
           <Select
             name="country"
+            disabled={waiting}
             aria-label="Country"
             defaultValue={query.country}
             // A little wider than the others, because country names run long.
@@ -139,7 +147,9 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
           >
             <option value="">All countries</option>
             {choices.countries.map((country) => (
-              <option key={country}>{country}</option>
+              <option key={country.value} value={country.value}>
+                {country.label}
+              </option>
             ))}
           </Select>
         )}
@@ -147,6 +157,7 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
         {choices.languages.length > 0 && (
           <Select
             name="language"
+            disabled={waiting}
             aria-label="Original language"
             defaultValue={query.language}
             className="flex-[1_1_150px]"
@@ -154,7 +165,9 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
           >
             <option value="">All languages</option>
             {choices.languages.map((language) => (
-              <option key={language}>{language}</option>
+              <option key={language.value} value={language.value}>
+                {language.label}
+              </option>
             ))}
           </Select>
         )}
@@ -162,6 +175,7 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
         {runtimes.length > 0 && (
           <Select
             name="runtime"
+            disabled={waiting}
             aria-label="Runtime"
             defaultValue={query.runtime}
             className="flex-[1_1_150px]"
@@ -206,5 +220,17 @@ export function ClearFilters({ look }: { look: "text" | "button" }) {
     >
       Clear filters
     </Link>
+  );
+}
+
+/** Asks for the page again, after films did not load. */
+export function TryAgain() {
+  const router = useRouter();
+  const [loading, startLoading] = useTransition();
+
+  return (
+    <Button variant="quiet" disabled={loading} onClick={() => startLoading(() => router.refresh())}>
+      Try again
+    </Button>
   );
 }

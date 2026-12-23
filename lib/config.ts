@@ -220,8 +220,25 @@ export const IMPORT_HELD_MAX_AGE_MS = 60 * 60 * 1000;
 /** How many films the Films page shows before "Show more". */
 export const FILMS_PAGE_SIZE = 24;
 
+/**
+ * "Show more" stops at this many pages of one search or one set of filters. The page draws every film up to
+ * the one asked for, and each TMDB page behind it is a request, so an address cannot ask for thousands.
+ */
+export const FILMS_MAX_PAGES = 20;
+
 /** The longest search a person can type on the Films page. */
 export const SEARCH_MAX_CHARS = 100;
+
+/** How long a film search waits after the last keystroke before it asks, in milliseconds. */
+export const SEARCH_TYPING_PAUSE_MS = 250;
+
+/**
+ * A search also looks for directors of that name, once this many letters are typed. At most this many people
+ * are taken from TMDB's answer, and at most this many of the films they directed, best known first.
+ */
+export const SEARCH_DIRECTOR_MIN_CHARS = 3;
+export const SEARCH_DIRECTORS_MAX = 2;
+export const SEARCH_DIRECTOR_FILMS_MAX = 20;
 
 /**
  * How forgiving film search is with typos. A search word this long or longer may have one
@@ -332,6 +349,34 @@ export const TMDB_BACKDROP_SIZE = "w1280";
 
 /** The small poster we read a film's accent color from. Tiny, because only its main color matters. */
 export const TMDB_SWATCH_SIZE = "w92";
+
+/** How many films TMDB puts on one page of a list, and the last page it will give. Both are TMDB's own. */
+export const TMDB_PAGE_SIZE = 20;
+export const TMDB_MAX_PAGE = 500;
+
+/**
+ * "Highest rated" on the Films page is TMDB's public average, among films with at least this many votes.
+ * "Newest" and "Title, A to Z" list films with at least the smaller number, so entries nobody has seen
+ * do not fill the page. A search finds a film however few votes it has.
+ */
+export const TMDB_RATED_MIN_VOTES = 300;
+export const TMDB_LISTED_MIN_VOTES = 20;
+
+/**
+ * How long an answer from TMDB is kept before it is asked for again, in seconds. After "revalidate" the next
+ * view still gets the kept answer and a fresh one is fetched behind it. After "expire" the view waits for a fresh one.
+ * A failure is never kept. TMDB's terms allow keeping its data for up to 6 months.
+ */
+const HOUR = 60 * 60;
+const DAY = 24 * HOUR;
+/** Films in cinemas and films widely watched this week. TMDB changes these every day. */
+export const FILMS_NOW_CACHE = { revalidate: HOUR, expire: DAY };
+/** One page of a filtered or sorted list. */
+export const FILMS_BROWSE_CACHE = { revalidate: 6 * HOUR, expire: 7 * DAY };
+/** One search for a title or for a director's name, and one director's films. */
+export const FILMS_SEARCH_CACHE = { revalidate: DAY, expire: 7 * DAY };
+/** The genres, countries and languages the filters offer. */
+export const FILM_CHOICES_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 
 /** How long to wait for TMDB before giving up, in milliseconds. Every try and every pause between tries fits in this. */
 export const TMDB_TIMEOUT_MS = 10_000;

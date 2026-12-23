@@ -165,8 +165,11 @@ Match `design/demo.html` for layout and motion.
 5. Reviews from people the user follows, newest first, cut to four lines with a link to the full review. One person gets at most `HOME_REVIEWS_PER_PERSON` of them
 
 ### Films
-- Poster grid with both scores under each poster
-- Search by title or director. Sort by Your taste, Everyone, Most debated, Newest. Filter by genre
+- Poster grid with both scores under each poster. Until scores are in the grid (#192) each poster has its title and year under it
+- Every film on TMDB can be found, on the live site too. Search by title or director, as the person types. Sort by Your taste, Everyone, Most debated, Newest. Filter by genre, country, original language and runtime. TMDB answers every search, sort and filter (`findFilms` in `lib/films/search.ts`), so a search cannot be sorted or filtered: the other fields wait while there is one
+- With nothing typed or chosen, the grid opens on films that matter now: films in cinemas and films widely watched this week, in turn, then the most widely seen films. It is one grid with no headings
+- The log window, the film pickers (favourites, double bills) and the import's search ask the same function
+- A film found this way goes by `tmdb-<id>`, and is saved in the database when somebody opens or logs it. Adult films are left out. When TMDB cannot be asked, the page says "Films didn't load." with "Try again". The made-up demo films show only on a laptop with no TMDB token, never on the live site
 
 ### Film page
 - Backdrop, poster, title, year, director, "I watched this" button

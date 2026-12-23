@@ -1,21 +1,22 @@
 import type { Metadata, Route } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
-import { EveryoneScore } from "@/components/everyone-score";
-import { ClearFilters, FilmFilters } from "@/components/film-filters";
+import { ClearFilters, FilmFilters, TryAgain } from "@/components/film-filters";
 import { Lean } from "@/components/lean";
 import { Poster } from "@/components/poster";
+import { FILMS_PAGE_SIZE } from "@/lib/config";
 import { filmQuerySchema, filmsAddress, isFiltered } from "@/lib/films/query";
-import { listFilms } from "@/lib/films/source";
-import type { Film } from "@/lib/films/types";
+import { findFilms, getFilmChoices } from "@/lib/films/search";
+import type { ListedFilm } from "@/lib/films/types";
 import { formatCount } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Films" };
 
 const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-3.5 gap-y-[22px]";
 
-// The Films page: every film as a wall of posters, with search, sort, and a few quiet filters.
+// The Films page: every film there is as a wall of posters, with search, sort, and a few quiet filters.
 export default function FilmsPage({ searchParams }: PageProps<"/films">) {
   return (
     <main className="mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16">
@@ -30,28 +31,35 @@ export default function FilmsPage({ searchParams }: PageProps<"/films">) {
 
 async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchParams">) {
   const query = filmQuerySchema.parse(await searchParams);
-  const { films, total, choices } = await listFilms(query);
-  const filtered = isFiltered(query);
+  const [found, choices] = await Promise.all([findFilms(query, FILMS_PAGE_SIZE), getFilmChoices()]);
 
-  // No films at all, before any search. This is what the live site shows until the catalog is loaded.
-  if (total === 0 && !filtered) {
+  // Without the filters there is no page to draw, so the line stands alone.
+  if (!choices) return <FilmsDidNotLoad />;
+
+  if (!found.ok) {
     return (
-      <p className="mt-4 max-w-[46ch] text-soft">No films yet. The catalogue is still loading.</p>
+      <FilmFilters query={query} choices={choices}>
+        <FilmsDidNotLoad />
+      </FilmFilters>
     );
   }
 
+  const { films, total, more } = found;
+  const filtered = isFiltered(query);
+
   return (
     <FilmFilters query={query} choices={choices}>
-      <div className="mb-4 flex items-baseline justify-between gap-4">
+      {/* The line keeps its height when it has nothing to say, so the grid never moves. */}
+      <div className="mb-4 flex min-h-5 items-baseline justify-between gap-4">
         {/* Read out when the results change, for people who cannot see the grid update. */}
         <p role="status" className="text-sm text-soft tabular-nums">
-          {countLine(total, filtered)}
+          {films.length === 0 ? "No films match" : total === null ? <span className="sr-only">{shownLine(films.length)}</span> : countLine(total, filtered)}
         </p>
         {/* When nothing matches, the one below is the only way out, so this one steps aside. */}
-        {filtered && total > 0 && <ClearFilters look="text" />}
+        {filtered && films.length > 0 && <ClearFilters look="text" />}
       </div>
 
-      {total === 0 ? (
+      {films.length === 0 ? (
         <div>
           <p className="text-soft">Try a shorter search or fewer filters.</p>
           <div className="mt-3">
@@ -66,11 +74,13 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
         </ul>
       )}
 
-      {films.length < total && (
+      {more && (
         <div className="mt-10 flex flex-col items-center gap-3">
-          <p className="text-sm text-soft tabular-nums">
-            {formatCount(films.length)} of {formatCount(total)}
-          </p>
+          {total !== null && (
+            <p className="text-sm text-soft tabular-nums">
+              {formatCount(films.length)} of {formatCount(total)}
+            </p>
+          )}
           <Link
             href={filmsAddress({ ...query, page: query.page + 1 }) as Route}
             replace
@@ -81,17 +91,23 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
           </Link>
         </div>
       )}
+
+      {found.fromTmdb && <TmdbNotice />}
     </FilmFilters>
   );
 }
 
 function countLine(total: number, filtered: boolean): string {
-  if (total === 0) return "No films match";
   const films = total === 1 ? "1 film" : `${formatCount(total)} films`;
   return filtered ? `${films} ${total === 1 ? "matches" : "match"}` : films;
 }
 
-function FilmCard({ film }: { film: Film }) {
+/** For a screen reader, when how many films match in all is not known. */
+function shownLine(shown: number): string {
+  return shown === 1 ? "1 film shown" : `${formatCount(shown)} films shown`;
+}
+
+function FilmCard({ film }: { film: ListedFilm }) {
   return (
     <li>
       <Lean>
@@ -105,11 +121,36 @@ function FilmCard({ film }: { film: Film }) {
           transitionName={`poster-${film.id}`}
         />
       </Lean>
-      {/* The Your taste score will sit at the start of this line, before the Everyone score. */}
-      <p className="mt-2 text-right text-sm leading-snug">
-        <EveryoneScore film={film} />
+      {/* The poster's link already says both, so a screen reader is not told twice. */}
+      <p aria-hidden="true" className="mt-2 flex items-baseline gap-2 text-sm leading-snug">
+        <span className="truncate">{film.title}</span>
+        <span className="ml-auto shrink-0 text-soft tabular-nums">{film.year}</span>
       </p>
     </li>
+  );
+}
+
+/** TMDB cannot be asked. Nothing stands in for its films. */
+function FilmsDidNotLoad() {
+  return (
+    <div className="mt-4">
+      <p role="status" className="text-soft">
+        Films didn&rsquo;t load.
+      </p>
+      <div className="mt-3">
+        <TryAgain />
+      </div>
+    </div>
+  );
+}
+
+/** TMDB's terms ask for their logo next to this notice. */
+function TmdbNotice() {
+  return (
+    <p className="mt-14 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-soft">
+      <Image src="/tmdb.svg" alt="TMDB" width={77} height={10} className="shrink-0" />
+      <span>Film details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+    </p>
   );
 }
 

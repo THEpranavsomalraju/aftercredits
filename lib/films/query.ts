@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   FILM_PLACE_MAX_CHARS,
+  FILMS_MAX_PAGES,
   FILMS_PAGE_SIZE,
   RUNTIME_LONG_OVER_MINUTES,
   RUNTIME_SHORT_UNDER_MINUTES,
@@ -10,7 +11,12 @@ import { filmMatcher } from "./match";
 import { formatRuntime } from "@/lib/format";
 import type { Film } from "./types";
 
+/**
+ * The orders the Films page can be in. "popular" is the one it opens with. With no search and no filter
+ * that is the films that matter now (see findFilms in lib/films/search.ts).
+ */
 export const SORTS = [
+  { value: "popular", label: "Popular" },
   { value: "everyone", label: "Highest rated" },
   { value: "newest", label: "Newest" },
   { value: "title", label: "Title, A to Z" },
@@ -34,13 +40,13 @@ export type RuntimeRange = (typeof RUNTIME_RANGES)[number]["value"];
  */
 export const filmQuerySchema = z.object({
   q: z.string().trim().max(SEARCH_MAX_CHARS).catch(""),
-  sort: z.enum(["everyone", "newest", "title"]).catch("everyone"),
+  sort: z.enum(["popular", "everyone", "newest", "title"]).catch("popular"),
   genre: z.string().trim().max(40).catch(""),
   country: z.string().trim().max(FILM_PLACE_MAX_CHARS).catch(""),
   language: z.string().trim().max(FILM_PLACE_MAX_CHARS).catch(""),
   /** One of the RUNTIME_RANGES, or "" for any runtime. */
   runtime: z.enum(["", "short", "feature", "long"]).catch(""),
-  page: z.coerce.number().int().min(1).max(1000).catch(1),
+  page: z.coerce.number().int().min(1).max(FILMS_MAX_PAGES).catch(1),
 });
 
 export type FilmQuery = z.infer<typeof filmQuerySchema>;
@@ -53,15 +59,18 @@ export type FilmResults = {
 };
 
 /**
- * Search, filter, sort, and page a list of films.
+ * Search, filter, sort, and page a list of films we hold in full. Only the made-up demo films are read this
+ * way, on a laptop with no TMDB token. Every other search goes to TMDB (lib/films/search.ts).
  *
  * Search forgives typos, missing accents and punctuation (see lib/films/match.ts), and the
  * best matches come first: with a search, films are ordered by how well they match, and the
  * chosen sort only orders films that match equally well. The query always carries a sort
- * (the default is "everyone"), so there is no telling a chosen sort from the default one,
+ * (the default is "popular"), so there is no telling a chosen sort from the default one,
  * and a search for "alien" should open with "Alien" under any of them.
+ *
+ * "pageSize" is how many films one page holds: the Films page and the film pickers differ.
  */
-export function queryFilms(all: Film[], query: FilmQuery): FilmResults {
+export function queryFilms(all: Film[], query: FilmQuery, pageSize: number = FILMS_PAGE_SIZE): FilmResults {
   // Without a search every film is in the same tier, so only the sort decides the order.
   const tierOf = query.q === "" ? () => 0 : filmMatcher(query.q);
 
@@ -79,12 +88,14 @@ export function queryFilms(all: Film[], query: FilmQuery): FilmResults {
   const bySort = (a: Film, b: Film) => {
     if (query.sort === "newest") return b.year - a.year;
     if (query.sort === "title") return a.title.localeCompare(b.title);
-    return b.everyoneScore - a.everyoneScore;
+    if (query.sort === "everyone") return b.everyoneScore - a.everyoneScore;
+    // "Popular" is the films with the most ratings.
+    return b.ratingCount - a.ratingCount;
   };
   const sorted = matching.sort((a, b) => a.tier - b.tier || bySort(a.film, b.film)).map((match) => match.film);
 
   // "Show more" raises the page number, and each page adds to what is already shown.
-  return { films: sorted.slice(0, query.page * FILMS_PAGE_SIZE), total: sorted.length };
+  return { films: sorted.slice(0, query.page * pageSize), total: sorted.length };
 }
 
 /** Every genre in a list of films, in alphabetical order, each once. */
@@ -133,7 +144,7 @@ export function runtimeRangesOf(films: Film[]): RuntimeRange[] {
 export function filmsAddress(query: Partial<FilmQuery>): string {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
-  if (query.sort && query.sort !== "everyone") params.set("sort", query.sort);
+  if (query.sort && query.sort !== "popular") params.set("sort", query.sort);
   if (query.genre) params.set("genre", query.genre);
   if (query.country) params.set("country", query.country);
   if (query.language) params.set("language", query.language);

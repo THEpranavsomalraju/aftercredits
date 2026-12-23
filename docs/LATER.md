@@ -14,7 +14,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Give Wikidata a contact address in `WIKIDATA_USER_AGENT`, such as a team mailbox or the site's address. Without one it allows about 10 requests a minute, with one about 200. Wikipedia asks for the same. Matters more now that each film page asks Wikidata and Wikipedia for its awards (#149), and that films are saved one by one as people open them (#9): a film saved while Wikidata refuses us has no aspect ratio or awards until a day later
 - Say which aspect ratio is which when a film has several (IMAX scenes, a flashback), from Wikidata's "applies to part" notes
 - Each crew name on a film page links to that person's other films (TMDB person movie credits, filtered by job)
-- Filter the Films page by country, language and runtime, once #89 adds that data
 - Mood and pace votes on each film, shown as percentages. What readers most often praise in book trackers. Needs saved votes
 - Community content notes on a film. Needs saved votes
 - A yearly top-ten ballot with a comment per person, printed in full like a critics' poll
@@ -54,7 +53,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Show a person's double bills to other people, and count how often two films are paired by everyone, once the database exists (#4) (#145)
 - Put double bills into "Download everything". For now the download holds logs, Want to watch and lists (#145)
 - Change one film of a double bill without removing the bill. For now the line and the order can change, and a different film means a new bill (#145)
-- One film picker shared by the log window and the double bill window. For now each has its own copy of the same search (#145)
 - A line on the empty Home that leads to the import screen. For now importing is reached from the profile, and from the history page before sign-in (#187)
 - Check whether a username is taken as it is typed, with a pause between checks. For now it is asked once, when the form is sent (#144)
 - Start the name field with the name from the person's Google account (#144)
@@ -137,3 +135,15 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Show the TMDB logo and notice on every screen with film posters, or on one "About" page that every screen links to. For now they are on the film and crew pages only (#9)
 - Bring the TMDB notice in line with their terms, which now word it "uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB". Ours is the wording in their FAQ (#9)
 - Link the films on a crew screen that are not in our catalogue to their page at `/films/tmdb-<id>`. For now they are dimmed and go nowhere (#9)
+- A region setting for "in cinemas". The Films page opens with films in cinemas in every country at once, because TMDB is not told where the person is (#15)
+- Save popular films ahead of time, so the first person to open one does not wait (#168). For now every film in the grid is saved when somebody opens or logs it (#15)
+- Narrow or sort a search on the Films page. TMDB's search takes no filter and no order, so the sort and the filters wait while there is a search (#15)
+- Say how many films match on the Films page. TMDB's count includes films we leave out (adult films, films with no release date) and stops at 20,000, so no number is shown (#15)
+- Go past page `FILMS_MAX_PAGES` on the Films page. Each "Show more" draws every film so far again. Loading only the next page would lift the limit (#15)
+- Forgive typos in a search. TMDB's search does not, and the forgiving matcher in `lib/films/match.ts` now only reads the demo films (#15)
+- The poster colour for a film in the grid that has no poster picture. It is the default one until the film is opened, because reading a colour means downloading the poster (#15)
+- "Highest rated" on the Films page orders by TMDB's public average, among films with `TMDB_RATED_MIN_VOTES` votes. Order by the Everyone score once films have one (#192, #15)
+- Decide whether to leave out the films TMDB marks "softcore". Only the ones it marks adult are left out now (#15)
+- The crew screen on the live site. A director's name in a search finds their films there, but the screen a film page's crew names link to is still for laptops and preview links only (#15)
+- Limit how often one person can search, together with the other rate limits. Each new search is up to `SEARCH_DIRECTORS_MAX` + 2 questions to TMDB, and TMDB allows about 40 a second for the whole site (#15)
+- Find a film by an actor's or a cinematographer's name. A search reads titles and directors only (#15)
