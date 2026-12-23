@@ -69,6 +69,24 @@ describe("logSchema", () => {
   });
 });
 
+describe("logSchema, the character a database cannot keep", () => {
+  it("takes U+0000 out of everything written, before trimming and before the length is counted", () => {
+    const log = logSchema.parse({
+      filmId: "orbit",
+      rating: 4,
+      text: ` \u0000 ${"a".repeat(REVIEW_MAX_CHARS)}\u0000`,
+      where: "Prism\u0000 Cinema",
+      watchedWith: "\u0000",
+      spoilers: true,
+    });
+    expect(log.text).toBe("a".repeat(REVIEW_MAX_CHARS));
+    expect(log.where).toBe("Prism Cinema");
+    expect(log.watchedWith).toBeUndefined();
+    // Words made only of that character are no words, so there is nothing to cover.
+    expect(logSchema.parse({ filmId: "orbit", rating: 4, text: "\u0000", spoilers: true })).toMatchObject({ text: "", spoilers: false });
+  });
+});
+
 describe("logSchema, written details", () => {
   const base = { filmId: "orbit", rating: 4, text: "" };
 

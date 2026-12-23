@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { LOGS_API_PAGE_MAX_CHARS, LOGS_API_PAGE_SIZE, LOGS_MAX, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
+import { LOGS_API_PAGE_MAX_CHARS, LOGS_API_PAGE_SIZE, LOGS_MAX, LOGS_TOTAL_CHARS_MAX, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
 import { logs } from "@/lib/db/schema";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { myLogSchema } from "./mine";
@@ -47,6 +47,22 @@ async function rowOf(logId: string): Promise<string> {
   const [found] = await sql<{ row: string }>("select to_jsonb(logs)::text as row from logs where id = $1", [logId]);
   return found?.row ?? "no row";
 }
+
+/** Fills a person's reviews until only `left` characters of room remain, with logs of the longest review there is. */
+async function fillReviews(person: string, left: number): Promise<void> {
+  const whole = LOGS_TOTAL_CHARS_MAX / LOG_STORED_TEXT_MAX_CHARS;
+  await sql("insert into profiles (id) values ($1) on conflict do nothing", [person]);
+  await sql("insert into logs (user_id, film_id, review) select $1, $2, repeat('a', $3) from generate_series(1, $4)", [
+    person,
+    solaris,
+    LOG_STORED_TEXT_MAX_CHARS,
+    whole - 1,
+  ]);
+  await sql("insert into logs (user_id, film_id, review) values ($1, $2, repeat('a', $3))", [person, solaris, LOG_STORED_TEXT_MAX_CHARS - left]);
+}
+
+const totalChars = async (person: string) =>
+  (await sql<{ chars: number }>("select coalesce(sum(char_length(review)), 0)::int as chars from logs where user_id = $1", [person]))[0].chars;
 
 /** A log as the log window sends it, checked the way the route checks it. */
 const windowLog = (n: number, more: Record<string, unknown> = {}) =>
@@ -142,9 +158,35 @@ describe("addLog", () => {
     expect(await sql("select user_id from logs")).toEqual([{ user_id: MARA }]);
   });
 
-  it("refuses a film we do not have, and saves nothing", async () => {
+  it("refuses a film we do not have, and saves nothing, not even the person's row", async () => {
     expect(await addLog(TESS, windowLog(1, { tmdbId: NO_SUCH_FILM }))).toBe("film-not-found");
     expect(await sql("select id from logs")).toEqual([]);
+    expect(await sql("select id from profiles")).toEqual([]);
+  });
+
+  it("looks at the film before the id, so an id is only ever asked about by really adding a log", async () => {
+    await addLog(MARA, windowLog(1));
+    await addLog(TESS, windowLog(2));
+    // Someone else's id, her own id and a free id all get the one answer when the film is not one we have.
+    for (const n of [1, 2, 3]) expect(await addLog(TESS, windowLog(n, { tmdbId: NO_SUCH_FILM }))).toBe("film-not-found");
+    const inBatch = await saveBatch(TESS, batch({ add: [1, 2, 3].map((n) => fileLog(n, { tmdbId: NO_SUCH_FILM })) }));
+    expect(inBatch).toEqual({ saved: [], removed: [], notSaved: [1, 2, 3].map((n) => ({ id: id(n), reason: "film-not-found" })) });
+  });
+
+  it("refuses the review that takes a person past the most one account may hold, also when two arrive together", async () => {
+    await addLog(MARA, windowLog(1, { text: "Mara has all her room." }));
+    await fillReviews(TESS, 10);
+
+    const outcomes = await Promise.all([addLog(TESS, windowLog(2, { text: "Six ch" })), addLog(TESS, windowLog(3, { text: "Six, 2" }))]);
+    expect(outcomes.filter((outcome) => outcome === "too-much-text")).toHaveLength(1);
+    expect(outcomes.filter((outcome) => typeof outcome === "object" && outcome.made)).toHaveLength(1);
+    expect(await totalChars(TESS)).toBe(LOGS_TOTAL_CHARS_MAX - 4);
+
+    // A log with fewer words, or none, still fits. One person's full account takes no room from another's.
+    expect(await addLog(TESS, windowLog(4, { text: "Four" }))).toMatchObject({ made: true });
+    expect(await addLog(TESS, windowLog(5, { text: "" }))).toMatchObject({ made: true });
+    expect(await addLog(TESS, windowLog(6, { text: "x" }))).toBe("too-much-text");
+    expect(await addLog(MARA, windowLog(7, { text: "x".repeat(5000) }))).toMatchObject({ made: true });
   });
 
   it("refuses the log over the limit, also when two arrive together, and never counts another person's logs", async () => {
@@ -249,9 +291,43 @@ describe("changeLog", () => {
     const cleared = await changeLog(
       TESS,
       id(1),
-      change({ watchedOn: null, howWatched: null, cut: null, versionNote: null, where: "", watchedWith: null, onlyMe: false }),
+      change({ howWatched: null, cut: null, versionNote: null, where: "", watchedWith: null, onlyMe: false }),
     );
-    expect(cleared).toEqual({ id: id(1), film: expect.any(Object), rating: 4, text: "Quiet and exact.", loggedAt: expect.any(String) });
+    expect(cleared).toEqual({
+      id: id(1),
+      film: expect.any(Object),
+      watchedOn: "2026-12-20",
+      rating: 4,
+      text: "Quiet and exact.",
+      loggedAt: expect.any(String),
+    });
+  });
+
+  it("keeps the watch date of a log made in the log window, and lets a file's log lose its date", async () => {
+    await addLog(TESS, windowLog(1));
+    const before = await rowOf(id(1));
+    expect(await changeLog(TESS, id(1), change({ watchedOn: null, text: "New words." }))).toBe("needs-date");
+    expect(await rowOf(id(1))).toBe(before);
+    expect(await changeLog(TESS, id(1), change({ watchedOn: "2026-12-19" }))).toMatchObject({ watchedOn: "2026-12-19" });
+
+    // A file's log may have no date, so one that has a date may lose it, and one without is changed as usual.
+    await saveBatch(TESS, batch({ add: [fileLog(2, { importId: id(900), watchedOn: "2019-04-02" }), fileLog(3, { importId: id(900) })] }));
+    expect(await changeLog(TESS, id(2), change({ watchedOn: null }))).not.toHaveProperty("watchedOn");
+    expect(await changeLog(TESS, id(3), change({ onlyMe: true }))).toMatchObject({ onlyMe: true });
+  });
+
+  it("refuses a review that grows past the most one account may hold, and still lets it shrink or stay", async () => {
+    await fillReviews(TESS, 10);
+    await addLog(TESS, windowLog(1, { text: "Ten chars." }));
+    const before = await rowOf(id(1));
+    expect(await changeLog(TESS, id(1), change({ text: "Eleven char" }))).toBe("too-much-text");
+    expect(await rowOf(id(1))).toBe(before);
+    expect(await changeLog(TESS, id(1), change({ onlyMe: true }))).toMatchObject({ onlyMe: true, text: "Ten chars." });
+    expect(await changeLog(TESS, id(1), change({ text: "Also ten.." }))).toMatchObject({ text: "Also ten.." });
+    expect(await changeLog(TESS, id(1), change({ text: "Short." }))).toMatchObject({ text: "Short." });
+    // What the shorter review gave back is room again, and not a character more.
+    expect(await changeLog(TESS, id(1), change({ text: "Ten again." }))).toMatchObject({ text: "Ten again." });
+    expect(await totalChars(TESS)).toBe(LOGS_TOTAL_CHARS_MAX);
   });
 
   it("drops the spoiler mark when the words go, and keeps it while there are words", async () => {
@@ -388,6 +464,52 @@ describe("saveBatch", () => {
     expect(again.saved).toMatchObject([{ id: id(3), importId }]);
     expect(await sql("select id, user_id, status from imports")).toEqual([{ id: importId, user_id: TESS, status: "done" }]);
     expect(await sql("select count(*)::int as logs from logs where import_id = $1", [importId])).toEqual([{ logs: 3 }]);
+  });
+
+  it("makes no import row, and no profile row, for a batch none of whose logs is saved", async () => {
+    const answer = await saveBatch(
+      TESS,
+      batch({ add: [fileLog(1, { tmdbId: NO_SUCH_FILM, importId: id(900) }), fileLog(2, { tmdbId: NO_SUCH_FILM, importId: id(901) })] }),
+    );
+    expect(answer.notSaved.map((one) => one.reason)).toEqual(["film-not-found", "film-not-found"]);
+    expect(await sql("select id from imports")).toEqual([]);
+    expect(await sql("select id from profiles")).toEqual([]);
+  });
+
+  it("makes a row only for an import that a saved log names", async () => {
+    const answer = await saveBatch(
+      TESS,
+      batch({ add: [fileLog(1, { importId: id(900) }), fileLog(2, { tmdbId: NO_SUCH_FILM, importId: id(901) }), fileLog(3, { importId: id(900) })] }),
+    );
+    expect(answer.saved.map((log) => log.id)).toEqual([id(1), id(3)]);
+    expect(await sql("select id from imports")).toEqual([{ id: id(900) }]);
+  });
+
+  it("names the logs whose words do not fit in the account, saves the rest, and counts what it removes and shortens", async () => {
+    await fillReviews(TESS, 10);
+    await addLog(TESS, windowLog(1, { text: "Six ch" }));
+
+    const over = await saveBatch(
+      TESS,
+      batch({ add: [fileLog(2, { text: "Five." }), fileLog(3, { text: "Four" }), fileLog(4)], change: [{ id: id(1), text: "Six chars and more." }] }),
+    );
+    expect(over.notSaved).toEqual([
+      { id: id(1), reason: "too-much-text" },
+      { id: id(2), reason: "too-much-text" },
+    ]);
+    expect(over.saved.map((log) => log.id)).toEqual([id(3), id(4)]);
+    expect(await totalChars(TESS)).toBe(LOGS_TOTAL_CHARS_MAX);
+
+    // Removing one log and shortening another makes exactly that much room, in the same batch.
+    const swapped = await saveBatch(TESS, batch({ add: [fileLog(5, { text: "Nine char" })], change: [{ id: id(1), text: "S" }], remove: [id(3)] }));
+    expect(swapped.notSaved).toEqual([]);
+    expect(await totalChars(TESS)).toBe(LOGS_TOTAL_CHARS_MAX);
+  });
+
+  it("keeps the moment a log says it was made, back to the first films, and reads it back as itself", async () => {
+    const moments = ["1888-01-01T00:00:00.000Z", "1901-06-15T12:30:45.123Z", "1969-12-31T23:59:59.999Z", "2019-04-03T08:00:00.000Z"];
+    const { saved } = await saveBatch(TESS, batch({ add: moments.map((loggedAt, n) => fileLog(n + 1, { loggedAt })) }));
+    expect(saved.map((log) => log.loggedAt)).toEqual(moments);
   });
 
   it("refuses a log that names someone else's import, and saves the rest", async () => {

@@ -1,6 +1,6 @@
 import "server-only";
 import { and, count, desc, eq, gt, inArray, isNotNull, not, sql, type SQL } from "drizzle-orm";
-import { LOGS_API_PAGE_MAX_CHARS, LOGS_API_PAGE_SIZE, LOGS_MAX, TMDB_POSTER_SIZE } from "@/lib/config";
+import { LOGS_API_PAGE_MAX_CHARS, LOGS_API_PAGE_SIZE, LOGS_MAX, LOGS_TOTAL_CHARS_MAX, TMDB_POSTER_SIZE } from "@/lib/config";
 import { getDatabase, type DatabaseOrTransaction, type Transaction } from "@/lib/db";
 import { films, imports, logs, peopleCredits, profiles } from "@/lib/db/schema";
 import { ensureProfileRow } from "@/lib/profile/saved";
@@ -47,7 +47,9 @@ const LOG_COLUMNS = {
   onlyMe: logs.onlyMe,
   tags: logs.tags,
   importId: logs.importId,
-  createdAt: logs.createdAt,
+  // As the screens read a moment: "2026-12-22T19:30:00.000Z". Made by the database, so it is the same from every
+  // driver and for every year, where JavaScript reading Postgres's own "0099-01-01 00:00:00+00" would guess a century.
+  loggedAt: sql<string>`to_char(${logs.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
   filmRowId: films.id,
   tmdbId: films.tmdbId,
   title: films.title,
@@ -60,6 +62,7 @@ const LOG_COLUMNS = {
 type LogRow = Pick<typeof logs.$inferSelect, Extract<keyof typeof LOG_COLUMNS, keyof typeof logs.$inferSelect>> &
   Pick<typeof films.$inferSelect, "tmdbId" | "title" | "year" | "posterPath" | "accentHex"> & {
     filmRowId: string;
+    loggedAt: string;
     director: string | null;
   };
 
@@ -98,8 +101,7 @@ function toMyLog(row: LogRow): MyLog {
     ...(row.tags.length > 0 && { tags: row.tags }),
     ...(row.reviewPrivate && { unpublished: true as const }),
     ...(row.importId !== null && { importId: row.importId }),
-    // Postgres writes a moment as "2026-12-22 19:30:00+00". The screens read "2026-12-22T19:30:00.000Z".
-    loggedAt: new Date(row.createdAt).toISOString(),
+    loggedAt: row.loggedAt,
   };
 }
 
@@ -171,14 +173,34 @@ export async function listLogs(userId: string, after?: string): Promise<LogsPage
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * Makes the person's profile row if it is missing, and holds it until the transaction ends. Every write that can
- * add a log starts here, so two of one person's writes never run at the same moment. That is what makes the
- * LOGS_MAX check true when two logs arrive together: the second waits, and then counts the first.
+ * Holds the person's profile row until the transaction ends. Every write that adds a log or makes a review longer
+ * starts here, so two of one person's writes never run at the same moment. That is what makes the LOGS_MAX and
+ * LOGS_TOTAL_CHARS_MAX checks true when two requests arrive together: the second waits, and then counts the first.
+ *
+ * "No key update" is the weakest hold that still makes the second wait. A plain "for update" would also make
+ * every other table's foreign-key check on this person wait (a follow, a report), and those have nothing to do with logs.
  */
 async function holdPerson(transaction: Transaction, userId: string): Promise<void> {
-  await ensureProfileRow(userId, transaction);
-  await transaction.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, userId)).for("update");
+  await transaction.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, userId)).for("no key update");
 }
+
+/** How much more one person's log may hold. A write takes from it as it goes, so one batch cannot pass either limit. */
+type Room = { logs: number; chars: number };
+
+/** The room the person has left, counted inside the transaction that holds them. */
+async function roomOf(transaction: Transaction, userId: string): Promise<Room> {
+  const [held] = await transaction
+    .select({ logs: count(), chars: sql<number>`coalesce(sum(char_length(${logs.review})), 0)`.mapWith(Number) })
+    .from(logs)
+    .where(eq(logs.userId, userId));
+  return { logs: LOGS_MAX - held.logs, chars: LOGS_TOTAL_CHARS_MAX - held.chars };
+}
+
+/**
+ * How many characters a review takes from the room. JavaScript counts an emoji as two where Postgres counts one,
+ * so this is never less than what the database will hold, and the limit can only be the stricter for it.
+ */
+const charsOf = (review: string) => review.length;
 
 /** A log to add: one from the log window, or one from a batch, which may carry the four things only a file has. */
 type LogToAdd = Omit<BatchAdd, "rewatch" | "tags" | "importId" | "loggedAt"> &
@@ -200,11 +222,13 @@ function notInTheFuture(loggedAt: string, now: Date): string {
 }
 
 /**
- * Adds logs for one person, inside a transaction that holds them (holdPerson). `filmRows` says which row each
- * TMDB film is. Each log is added, or found to be there already, or named in `notSaved` with the reason.
+ * Adds logs for one person, inside a transaction that holds them (holdPerson), taking from `room`.
+ * `filmRows` says which row each TMDB film is. Each log is added, or found to be there already, or named in
+ * `notSaved` with the reason.
  */
-async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd[], filmRows: Map<number, string>): Promise<Added> {
+async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd[], filmRows: Map<number, string>, room: Room): Promise<Added> {
   const outcome: Added = { added: [], alreadyThere: [], notSaved: [] };
+  const refuse = (log: LogToAdd, reason: NotSavedReason) => void outcome.notSaved.push({ id: log.id, reason });
   if (toAdd.length === 0) return outcome;
 
   // Ids that are in use. Sending a log twice must save it once, so the person's own are "already there".
@@ -213,38 +237,46 @@ async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd
     .select({ id: logs.id, userId: logs.userId })
     .from(logs)
     .where(inArray(logs.id, toAdd.map((log) => log.id)));
-  const owner = new Map(inUse.map((log) => [log.id, log.userId]));
+  const logOwner = new Map(inUse.map((log) => [log.id, log.userId]));
 
-  // Each import a log names gets its row, unless it has one. Then only the person's own imports may be pointed at.
+  // The imports these logs name that already have a row, and whose each one is.
   const importIds = [...new Set(toAdd.flatMap((log) => (log.importId === undefined ? [] : [log.importId])))];
-  const myImports = new Set<string>();
-  if (importIds.length > 0) {
-    await transaction
-      .insert(imports)
-      .values(importIds.map((id) => ({ id, userId, status: "done" })))
-      .onConflictDoNothing({ target: imports.id });
-    const mine = await transaction
-      .select({ id: imports.id })
-      .from(imports)
-      .where(and(eq(imports.userId, userId), inArray(imports.id, importIds)));
-    for (const { id } of mine) myImports.add(id);
-  }
+  const known = importIds.length === 0 ? [] : await transaction.select({ id: imports.id, userId: imports.userId }).from(imports).where(inArray(imports.id, importIds));
+  const importOwner = new Map(known.map((one) => [one.id, one.userId]));
 
-  const [{ held }] = await transaction.select({ held: count() }).from(logs).where(eq(logs.userId, userId));
-  let room = LOGS_MAX - held;
-
-  const fits: { log: LogToAdd; filmId: string }[] = [];
+  let fits: { log: LogToAdd; filmId: string }[] = [];
   for (const log of toAdd) {
     const filmId = filmRows.get(log.tmdbId);
-    if (owner.get(log.id) === userId) outcome.alreadyThere.push(log.id);
-    else if (owner.has(log.id)) outcome.notSaved.push({ id: log.id, reason: "not-found" });
-    else if (filmId === undefined) outcome.notSaved.push({ id: log.id, reason: "film-not-found" });
-    else if (log.importId !== undefined && !myImports.has(log.importId)) outcome.notSaved.push({ id: log.id, reason: "not-found" });
-    else if (room <= 0) outcome.notSaved.push({ id: log.id, reason: "full" });
+    // The film comes first. Whether an id is in use is then only ever answered to a request that would
+    // otherwise have added a real log to the asker's own account.
+    if (filmId === undefined) refuse(log, "film-not-found");
+    else if (logOwner.get(log.id) === userId) outcome.alreadyThere.push(log.id);
+    else if (logOwner.has(log.id)) refuse(log, "not-found");
+    else if (log.importId !== undefined && (importOwner.get(log.importId) ?? userId) !== userId) refuse(log, "not-found");
+    else if (room.logs <= 0) refuse(log, "full");
+    else if (charsOf(log.text) > room.chars) refuse(log, "too-much-text");
     else {
       fits.push({ log, filmId });
-      room--;
+      room.logs--;
+      room.chars -= charsOf(log.text);
     }
+  }
+
+  // Only now does an import get its row, and only an import that a log about to be saved names. So a request
+  // whose logs are all refused leaves nothing behind.
+  const newImports = [...new Set(fits.flatMap(({ log }) => (log.importId === undefined || importOwner.has(log.importId) ? [] : [log.importId])))];
+  if (newImports.length > 0) {
+    const made = await transaction
+      .insert(imports)
+      .values(newImports.map((id) => ({ id, userId, status: "done" })))
+      // Someone else can make an import with this id between the question above and this insert. Theirs is left alone.
+      .onConflictDoNothing({ target: imports.id })
+      .returning({ id: imports.id });
+    const mine = new Set(made.map((one) => one.id));
+    for (const { log } of fits) {
+      if (log.importId !== undefined && newImports.includes(log.importId) && !mine.has(log.importId)) refuse(log, "not-found");
+    }
+    fits = fits.filter(({ log }) => log.importId === undefined || !newImports.includes(log.importId) || mine.has(log.importId));
   }
   if (fits.length === 0) return outcome;
 
@@ -282,7 +314,7 @@ async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd
   const madeIds = new Set(made.map((log) => log.id));
   for (const { log } of fits) {
     if (madeIds.has(log.id)) outcome.added.push(log.id);
-    else outcome.notSaved.push({ id: log.id, reason: "not-found" });
+    else refuse(log, "not-found");
   }
   return outcome;
 }
@@ -290,19 +322,23 @@ async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd
 /**
  * What came of adding one log. `made` is false when a log with that id was the person's already: the row that was
  * there comes back, untouched, so sending a log again after no answer is safe.
- * "taken" is an id that cannot be used, "full" is a log at LOGS_MAX, and "film-not-found" is a film we do not have.
+ * "taken" is an id that cannot be used, "full" is a log at LOGS_MAX, "too-much-text" is reviews at
+ * LOGS_TOTAL_CHARS_MAX, and "film-not-found" is a film we do not have.
  */
-export type AddedLog = { log: MyLog; made: boolean } | "taken" | "full" | "film-not-found";
+export type AddedLog = { log: MyLog; made: boolean } | "taken" | "full" | "too-much-text" | "film-not-found";
 
 /** Adds one log to the person's own log, and gives it back as the database saved it. */
 export async function addLog(userId: string, log: NewLog): Promise<AddedLog> {
   const filmRows = await filmRowsFor([log.tmdbId]);
+  // Nothing is written for a film we do not have: not a profile row, and no question about the id.
+  if (!filmRows.has(log.tmdbId)) return "film-not-found";
 
   return getDatabase().transaction(async (transaction) => {
+    await ensureProfileRow(userId, transaction);
     await holdPerson(transaction, userId);
-    const { added, notSaved } = await addMany(transaction, userId, [log], filmRows);
+    const { added, notSaved } = await addMany(transaction, userId, [log], filmRows, await roomOf(transaction, userId));
     const [refused] = notSaved;
-    if (refused) return refused.reason === "full" || refused.reason === "film-not-found" ? refused.reason : "taken";
+    if (refused) return refused.reason === "not-found" || refused.reason === "film-unavailable" ? "taken" : refused.reason;
 
     const [saved] = await readLogsById(transaction, userId, [log.id]);
     return { log: saved, made: added.length > 0 };
@@ -365,24 +401,47 @@ function lacksRating(log: Pick<Changeable, "rating" | "didNotFinish">): boolean 
   return !log.didNotFinish && log.rating === null;
 }
 
-type ChangeOutcome = "changed" | "not-found" | "needs-rating";
+/**
+ * Which of the log window's own rules a change would break, or null. The window never saves a finished film
+ * with no rating, or a log with no watch date. A change is refused only when it is what breaks the rule:
+ * - A log a file brought with no rating can still be changed in every other way.
+ * - A log a file brought (it has an import) may lose its date, because a file's log may have none. A log made
+ *   in the log window may not.
+ */
+export function brokenWindowRule(stored: Changeable & { importId: string | null }, next: Changeable): "needs-rating" | "needs-date" | null {
+  if (lacksRating(next) && !lacksRating(stored)) return "needs-rating";
+  if (next.watchedOn === null && stored.watchedOn !== null && stored.importId === null) return "needs-date";
+  return null;
+}
+
+type ChangeOutcome = "changed" | "not-found" | "needs-rating" | "needs-date" | "too-much-text";
 
 /**
- * Changes one of the person's own logs, inside a transaction. "not-found" is a log that does not exist or is
- * someone else's, and nothing is written.
+ * Changes one of the person's own logs, inside a transaction that holds them (holdPerson), taking from `room`
+ * when the review grows. "not-found" is a log that does not exist or is someone else's, and nothing is written.
+ * A review may always get shorter or stay as it is. "too-much-text" is a longer one that does not fit.
  *
- * With `ratingRule`, a change that would leave a finished film with no rating is refused as "needs-rating".
- * A log that came from a file with no rating can still be changed in every other way, because the change is
- * not what took the rating away.
+ * `windowRules` is for a change made on the site. A batch carries a file's logs and what an undo puts back, and
+ * a file's log may have no rating and no date, so a batch does not apply them.
  */
-async function changeOne(transaction: Transaction, userId: string, id: string, change: Change, ratingRule: boolean): Promise<ChangeOutcome> {
+async function changeOne(transaction: Transaction, userId: string, id: string, change: Change, room: Room, windowRules: boolean): Promise<ChangeOutcome> {
   const mine = and(eq(logs.id, id), eq(logs.userId, userId));
-  // Held until the transaction ends, so two changes to one log are laid over each other in turn.
-  const [stored] = await transaction.select(CHANGEABLE_COLUMNS).from(logs).where(mine).for("update");
-  if (!stored) return "not-found";
+  const [found] = await transaction
+    .select({ ...CHANGEABLE_COLUMNS, importId: logs.importId, chars: sql<number>`char_length(${logs.review})`.mapWith(Number) })
+    .from(logs)
+    .where(mine)
+    // Held until the transaction ends, so the log cannot be removed between this and the answer being read back.
+    .for("update");
+  if (!found) return "not-found";
 
+  const { chars, ...stored } = found;
   const next = withChange(stored, change);
-  if (ratingRule && lacksRating(next) && !lacksRating(stored)) return "needs-rating";
+  const broken = windowRules ? brokenWindowRule(stored, next) : null;
+  if (broken) return broken;
+
+  const grows = charsOf(next.review) - chars;
+  if (grows > 0 && grows > room.chars) return "too-much-text";
+  room.chars -= grows;
 
   await transaction
     .update(logs)
@@ -409,14 +468,16 @@ async function changeOne(transaction: Transaction, userId: string, id: string, c
 
 /**
  * Changes one of the person's own logs and gives it back as the database saved it. Null when there is no such
- * log or it is someone else's: the two are never told apart. "needs-rating" when the change would take the
- * rating off a film they finished, and nothing was changed.
+ * log or it is someone else's: the two are never told apart. Any other word is why the change was refused,
+ * and nothing was changed.
  */
-export async function changeLog(userId: string, id: string, change: LogChange): Promise<MyLog | null | "needs-rating"> {
+export async function changeLog(userId: string, id: string, change: LogChange): Promise<MyLog | null | Exclude<ChangeOutcome, "changed" | "not-found">> {
   return getDatabase().transaction(async (transaction) => {
-    const outcome = await changeOne(transaction, userId, id, change, true);
+    // A person with a log has a profile row, so there is none to make. With no row there is nothing to hold, and no log.
+    await holdPerson(transaction, userId);
+    const outcome = await changeOne(transaction, userId, id, change, await roomOf(transaction, userId), true);
     if (outcome === "not-found") return null;
-    if (outcome === "needs-rating") return outcome;
+    if (outcome !== "changed") return outcome;
 
     const [saved] = await readLogsById(transaction, userId, [id]);
     return saved;
@@ -451,6 +512,8 @@ export async function saveBatch(userId: string, batch: LogBatch): Promise<BatchA
   const filmRows = await filmRowsFor(batch.add.map((log) => log.tmdbId));
 
   return getDatabase().transaction(async (transaction) => {
+    // The row is made only when a log may really be added, so a batch of nothing but refusals leaves nothing behind.
+    if (batch.add.some((log) => filmRows.has(log.tmdbId))) await ensureProfileRow(userId, transaction);
     await holdPerson(transaction, userId);
     const notSaved: NotSaved[] = [];
 
@@ -459,15 +522,16 @@ export async function saveBatch(userId: string, batch: LogBatch): Promise<BatchA
       if (!removed.includes(id)) notSaved.push({ id, reason: "not-found" });
     }
 
+    // Counted after the removals, so what a batch removes makes room for what it changes and adds.
+    const room = await roomOf(transaction, userId);
     const changed: string[] = [];
     for (const { id, ...change } of batch.change) {
-      // A file may hold a finished film with no rating, so the rating rule is the log window's alone.
-      const outcome = await changeOne(transaction, userId, id, change, false);
+      const outcome = await changeOne(transaction, userId, id, change, room, false);
       if (outcome === "changed") changed.push(id);
-      else notSaved.push({ id, reason: "not-found" });
+      else notSaved.push({ id, reason: outcome === "too-much-text" ? outcome : "not-found" });
     }
 
-    const added = await addMany(transaction, userId, batch.add, filmRows);
+    const added = await addMany(transaction, userId, batch.add, filmRows, room);
     notSaved.push(...added.notSaved);
 
     const saved = await readLogsById(transaction, userId, [...changed, ...added.added, ...added.alreadyThere]);

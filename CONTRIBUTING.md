@@ -76,35 +76,51 @@ The database will not catch a forgotten check. Row-level security is on for ever
 So every route under `app/api/` checks for itself, in this order:
 
 ```ts
-// app/api/v1/films/[id]/log/route.ts
+// app/api/v1/me/logs/[id]/route.ts
 import { z } from "zod";
+import { check, refuse, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
-import { REVIEW_MAX_CHARS } from "@/lib/config";
+import { answerWithLogs, DATE_NEEDED, logNotFound, refuseChangedAccount, tooMuchText } from "@/lib/logs/answers";
+import { RATING_NEEDED } from "@/lib/logs/log";
+import { changeLog } from "@/lib/logs/saved";
+import { idSchema, logChangeSchema, type LogAnswer } from "@/lib/logs/wire";
 
-const paramsSchema = z.object({ id: z.coerce.number().int().positive() });
-const bodySchema = z.object({ review: z.string().trim().max(REVIEW_MAX_CHARS) });
+const paramsSchema = z.object({ id: idSchema });
+type Context = { params: Promise<{ id: string }> };
 
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+/** Changes one of the signed-in person's own logs. Only the fields that are sent change. */
+export async function PATCH(request: Request, { params }: Context) {
   // 1. Who is asking? Signed out gets a 401.
   const user = await requireUser();
   if (user instanceof Response) return user;
 
-  // 2. Is what they sent valid? This covers the address and the body.
-  const film = paramsSchema.safeParse(await params);
-  const body = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!film.success || !body.success) {
-    return Response.json({ error: "Check what you sent." }, { status: 400 });
-  }
+  // 2. Is this browser still showing the log of the person who is signed in?
+  const changedAccount = refuseChangedAccount(request, user.id);
+  if (changedAccount) return changedAccount;
 
-  // 3. Do the work, as user.id.
-  const log = { userId: user.id, filmId: film.data.id, review: body.data.review };
-  // Save the log to the database here.
-  return Response.json(log);
+  // 3. Is what they sent valid? This covers the address and the body.
+  const log = check(paramsSchema, await params);
+  if (log instanceof Response) return log;
+  const change = check(logChangeSchema, await sentBody(request));
+  if (change instanceof Response) return change;
+
+  // 4. Do the work, as user.id. A log that is someone else's is not found, like one that does not exist.
+  return answerWithLogs(async () => {
+    const changed = await changeLog(user.id, log.id, change);
+    if (changed === null) return logNotFound();
+    if (changed === "needs-rating") return refuse(400, RATING_NEEDED);
+    if (changed === "needs-date") return refuse(400, DATE_NEEDED);
+    if (changed === "too-much-text") return tooMuchText();
+    return Response.json({ log: changed } satisfies LogAnswer);
+  });
 }
 ```
 
 - Take the user's id from `requireUser()`. Never take it from the address, the body, or a header. The browser can send any id it likes.
-- `requireUser()` says who is asking, not what they may see. When you load something private, also check that it belongs to `user.id`.
+- `requireUser()` says who is asking, not what they may see. When you load something private, also check that it belongs to `user.id`. `changeLog` does that by putting `user_id = user.id` in the statement itself.
+- "Not found" and "not yours" get the same 404, so nobody can learn that someone else's log exists.
+- Step 2 is only for routes that write what a page read earlier. The page sends back the id `GET /api/v1/me/logs` gave it, in the `X-Signed-In-As` header. It is a check before the write, never who the write is for.
+- `lib/api/answers.ts` has the answers every route shares: `check` for a body of the wrong shape, and `answerWith` for a database that fails or is not there.
 - Without Supabase keys there are no users, so these routes answer 401 on your laptop. Add the keys and sign in to try them.
 
 ## Contributing from outside the team

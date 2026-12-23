@@ -24,9 +24,23 @@ export function toPickedFilm(film: Film): PickedFilm {
   return { id, title, year, director, accent, poster, tmdbId };
 }
 
+/**
+ * Text without the character U+0000. Postgres cannot keep that character in any text, nobody types it, and it
+ * shows as nothing, so a line asking a person to remove it would ask for something they cannot see. It is taken
+ * out before anything else is checked, wherever a log's text is read: the log window and every route.
+ */
+export function withoutNul(text: string): string {
+  return text.replaceAll("\u0000", "");
+}
+
+/** The start of every rule for text a log keeps: the character above taken out, then trimmed. */
+export function logText() {
+  return z.string().overwrite(withoutNul).trim();
+}
+
 /** The words of one short written detail: trimmed, and at most `max` characters. */
 export function shortText(name: string, max: number) {
-  return z.string().trim().max(max, `${name} can be at most ${max} characters.`);
+  return logText().max(max, `${name} can be at most ${max} characters.`);
 }
 
 /** One short written detail, left out when nothing is written. */
@@ -52,7 +66,7 @@ export const RATING_NEEDED = "Pick a rating.";
  */
 export const logFields = {
   rating: z.number().refine(isValidRating, RATING_NEEDED).optional(),
-  text: z.string().trim().max(REVIEW_MAX_CHARS, `A review can be at most ${REVIEW_MAX_CHARS} characters.`),
+  text: logText().max(REVIEW_MAX_CHARS, `A review can be at most ${REVIEW_MAX_CHARS} characters.`),
   howWatched: howWatchedSchema.optional(),
   cut: cutSchema.optional(),
   /** Three short details in the person's own words. Each is left out when empty. */

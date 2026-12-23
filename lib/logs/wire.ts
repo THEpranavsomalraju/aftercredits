@@ -1,14 +1,16 @@
 import { z } from "zod";
 import {
+  LOG_BATCH_IMPORTS_MAX,
   LOG_BATCH_MAX,
   LOG_BATCH_MAX_CHARS,
+  LOGGED_AT_EARLIEST,
   LOG_STORED_TEXT_MAX_CHARS,
   LOG_TAG_MAX_CHARS,
   LOG_TAGS_MAX,
   TMDB_ID_MAX,
   WATCHED_ON_MAX_DAYS_AHEAD,
 } from "@/lib/config";
-import { cutSchema, howWatchedSchema, logFields, marksSpoilers, SHORT_DETAILS, shortText, withLogRules } from "./log";
+import { cutSchema, howWatchedSchema, logFields, logText, marksSpoilers, SHORT_DETAILS, shortText, withLogRules } from "./log";
 import { myLogSchema, tidyTags } from "./mine";
 
 // What travels between the browser and the routes under /api/v1/me/logs: the bodies a request may carry, and the
@@ -18,6 +20,14 @@ import { myLogSchema, tidyTags } from "./mine";
 //
 // Who the log belongs to is in none of these. The server takes that from the sign-in and from nowhere else,
 // and a body that names a person has the name dropped (or, where a body is strict, is refused).
+
+/**
+ * GET /me/logs says who the server took the person to be, and every write sends that id back in this header.
+ * When it is not who is signed in now, the write is refused. Without it, a tab that still shows one person's log
+ * would write that log into another person's account after they sign in from a second tab.
+ * It is a check before the write and nothing more. Who the write is for always comes from the sign-in.
+ */
+export const SIGNED_IN_AS_HEADER = "X-Signed-In-As";
 
 const MS_IN_A_DAY = 24 * 60 * 60 * 1000;
 
@@ -44,15 +54,18 @@ const watchedOnSchema = z
   .refine((day) => day <= latestWatchDay(new Date()), "Pick a date that isn’t in the future.");
 
 /** An id the browser made. Lower case, because that is how the database gives it back. */
-const idSchema = z.uuid().toLowerCase();
+export const idSchema = z.uuid().toLowerCase();
+
+/** What GET /me/logs reads from its address: the id the last page gave as `next`. Left out for the first page. */
+export const logsPageSchema = z.object({ after: idSchema.optional() });
 
 const tmdbIdSchema = z.number().int().positive().max(TMDB_ID_MAX);
 
 /** What a log may hold when it came from a file: longer than a review written here may be. */
-const storedTextSchema = z.string().trim().max(LOG_STORED_TEXT_MAX_CHARS);
+const storedTextSchema = logText().max(LOG_STORED_TEXT_MAX_CHARS);
 
 /** Tags as a log keeps them. Only a file brings tags. */
-const tagsSchema = z.array(z.string().max(LOG_TAG_MAX_CHARS)).max(LOG_TAGS_MAX).transform(tidyTags);
+const tagsSchema = z.array(logText().max(LOG_TAG_MAX_CHARS)).max(LOG_TAGS_MAX).transform(tidyTags);
 
 /** What every new log says, whichever route it comes through. */
 const newLogFields = {
@@ -81,8 +94,14 @@ export const batchAddSchema = z
     rewatch: z.boolean().default(false),
     tags: tagsSchema.default([]),
     importId: idSchema.optional(),
-    /** When the log was first made. The server never keeps a moment later than its own clock. */
-    loggedAt: z.iso.datetime().optional(),
+    /**
+     * When the log was first made. Not before LOGGED_AT_EARLIEST. The server never keeps a moment later than its
+     * own clock: a later one is kept as that clock, because a browser's clock that runs fast is not an error.
+     */
+    loggedAt: z.iso
+      .datetime()
+      .refine((moment) => Date.parse(moment) >= Date.parse(LOGGED_AT_EARLIEST))
+      .optional(),
   })
   // With nothing written there is nothing to cover.
   .transform((log) => ({ ...log, spoilers: marksSpoilers(log) }));
@@ -138,7 +157,8 @@ export type BatchChange = z.infer<typeof batchChangeSchema>;
 
 /**
  * The body of POST /me/logs/batch: logs to add, to change and to remove, in one request that is saved together.
- * It is held to LOG_BATCH_MAX logs and LOG_BATCH_MAX_CHARS of words in all, and no log may be named twice.
+ * It is held to LOG_BATCH_MAX logs and LOG_BATCH_MAX_CHARS of words in all, no log may be named twice, and its
+ * logs may name at most LOG_BATCH_IMPORTS_MAX imports.
  */
 export const logBatchSchema = z
   .object({
@@ -154,7 +174,8 @@ export const logBatchSchema = z
   .refine(({ add, change, remove }) => {
     const ids = [...add.map((log) => log.id), ...change.map((log) => log.id), ...remove];
     return new Set(ids).size === ids.length;
-  });
+  })
+  .refine(({ add }) => new Set(add.flatMap((log) => (log.importId === undefined ? [] : [log.importId]))).size <= LOG_BATCH_IMPORTS_MAX);
 
 export type LogBatch = z.infer<typeof logBatchSchema>;
 
@@ -191,9 +212,10 @@ export type RemovedAnswer = z.infer<typeof removedAnswerSchema>;
  * - "not-found": there is no such log, or it is someone else's, or it names someone else's log or import. These are never told apart.
  * - "film-not-found": the film is not one we have.
  * - "film-unavailable": the film could not be loaded just now. Nothing gives this reason until films are saved from TMDB (#198).
- * - "full": the person's log holds as many logs as it may.
+ * - "full": the person's log holds as many logs as it may (LOGS_MAX).
+ * - "too-much-text": the person's reviews hold as many characters as they may in all (LOGS_TOTAL_CHARS_MAX).
  */
-export const notSavedReasonSchema = z.enum(["not-found", "film-not-found", "film-unavailable", "full"]);
+export const notSavedReasonSchema = z.enum(["not-found", "film-not-found", "film-unavailable", "full", "too-much-text"]);
 
 export type NotSavedReason = z.infer<typeof notSavedReasonSchema>;
 
