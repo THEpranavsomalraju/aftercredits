@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FILM_PREMIERE_NOTE_MAX_LENGTH } from "@/lib/config";
-import { festivalName, festivalPremiere, type Release } from "./premiere";
+import { checkedPremiere, confirmedPremiere, earliestPremiere, festivalName, festivalPremiere, type Release } from "./premiere";
 
 const PREMIERE = 1;
 const LIMITED = 2;
@@ -97,7 +97,7 @@ describe("festivalPremiere", () => {
       { type: IN_CINEMAS, date: "2014-10-10", note: "" },
     ];
     expect(festivalPremiere(releases)).toEqual({
-      festival: "Sundance Film Festival",
+      place: "Sundance Film Festival",
       date: "2014-01-16",
     });
   });
@@ -151,8 +151,87 @@ describe("festivalPremiere", () => {
       { type: PREMIERE, date: "2014-01-16", note: "Sundance" },
     ];
     expect(festivalPremiere(releases)).toEqual({
-      festival: "Sundance Film Festival",
+      place: "Sundance Film Festival",
       date: "2014-01-16",
     });
+  });
+});
+
+describe("earliestPremiere", () => {
+  it("gives the earliest premiere with its note, at a festival or not", () => {
+    const releases: Release[] = [
+      { type: IN_CINEMAS, date: "1954-08-01", note: "" },
+      { type: PREMIERE, date: "1954-08-22", note: "Venice Film Festival" },
+      { type: PREMIERE, date: "1954-08-04", note: " New York City, New York " },
+    ];
+    expect(earliestPremiere(releases)).toEqual({ place: "New York City, New York", date: "1954-08-04" });
+  });
+
+  it("gives an empty place for a note too long to be one", () => {
+    const note = "x".repeat(FILM_PREMIERE_NOTE_MAX_LENGTH + 1);
+    expect(earliestPremiere([{ type: PREMIERE, date: "1954-08-04", note }])).toEqual({ place: "", date: "1954-08-04" });
+  });
+
+  it("gives nothing when no release is a premiere", () => {
+    expect(earliestPremiere([])).toBeUndefined();
+    expect(earliestPremiere([{ type: IN_CINEMAS, date: "1980-05-23", note: "Cannes" }])).toBeUndefined();
+  });
+});
+
+describe("confirmedPremiere", () => {
+  const newYork = { place: "New York City, New York", date: "1954-08-04" };
+
+  it("is TMDB's earliest premiere when Wikipedia's first release is the same day", () => {
+    expect(confirmedPremiere(newYork, { date: "1954-08-04", place: "New York City" })).toEqual(newYork);
+  });
+
+  it("is nothing when the two days differ, or either source is missing", () => {
+    expect(confirmedPremiere(newYork, { date: "1954-08-05", place: "New York City" })).toBeUndefined();
+    expect(confirmedPremiere(newYork, undefined)).toBeUndefined();
+    expect(confirmedPremiere(undefined, { date: "1954-08-04", place: "New York City" })).toBeUndefined();
+  });
+
+  it("names the festival when either source names one", () => {
+    const day = "2017-09-01";
+    expect(confirmedPremiere({ place: "Telluride Film Festival", date: day }, { date: day, place: "" })?.place).toBe("Telluride Film Festival");
+    expect(confirmedPremiere({ place: "Colorado", date: day }, { date: day, place: "Telluride" })?.place).toBe("Telluride Film Festival");
+  });
+
+  it("uses what Wikipedia writes when TMDB has no note, and is nothing when neither names a place", () => {
+    const day = "1962-12-10";
+    expect(confirmedPremiere({ place: "", date: day }, { date: day, place: "Odeon Leicester Square" })).toEqual({
+      place: "Odeon Leicester Square",
+      date: day,
+    });
+    expect(confirmedPremiere({ place: "", date: day }, { date: day, place: "" })).toBeUndefined();
+  });
+});
+
+describe("checkedPremiere", () => {
+  const toronto = { place: "Toronto International Film Festival", date: "2020-09-11" };
+
+  it("keeps the festival premiere when Wikipedia is missing, or gives another day", () => {
+    expect(checkedPremiere(toronto, toronto, undefined)).toEqual(toronto);
+    expect(checkedPremiere(toronto, toronto, { date: "2020-09-12", place: "Venice" })).toEqual(toronto);
+  });
+
+  it("names Wikipedia's festival when a film played two on its first day", () => {
+    expect(checkedPremiere(toronto, toronto, { date: "2020-09-11", place: "Venice" })).toEqual({
+      place: "Venice Film Festival",
+      date: "2020-09-11",
+    });
+  });
+
+  it("keeps TMDB's festival when Wikipedia names a place that is not a festival, or the same festival less exactly", () => {
+    expect(checkedPremiere(toronto, toronto, { date: "2020-09-11", place: "Canada" })).toEqual(toronto);
+    const week = { place: "Critics' Week, Cannes", date: "2016-05-14" };
+    expect(checkedPremiere(week, week, { date: "2016-05-14", place: "Cannes" })).toEqual(week);
+  });
+
+  it("with no festival premiere, is the premiere the two sources agree on", () => {
+    const newYork = { place: "New York City, New York", date: "1954-08-04" };
+    expect(checkedPremiere(undefined, newYork, { date: "1954-08-04", place: "New York City" })).toEqual(newYork);
+    expect(checkedPremiere(undefined, newYork, { date: "1954-09-01", place: "New York City" })).toBeUndefined();
+    expect(checkedPremiere(undefined, undefined, undefined)).toBeUndefined();
   });
 });

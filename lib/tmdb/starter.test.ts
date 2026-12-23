@@ -80,6 +80,16 @@ describe("overlayFilm", () => {
     expect(film.details).toEqual({ ...real.details, awards, registryYear: 2007 });
   });
 
+  it("keeps the Wikidata id and the Wikipedia article's title, which the fuller awards are found by", () => {
+    const film = overlayFilm(demo, real, null, { aspectRatio: "", colour: "", wikipediaTitle: "Real Film (1999 film)" });
+    expect(film.wikidataId).toBe("Q101");
+    expect(film.wikipediaTitle).toBe("Real Film (1999 film)");
+
+    const without = overlayFilm(demo, { ...real, wikidataId: "" }, null, { aspectRatio: "", colour: "" });
+    expect(without).not.toHaveProperty("wikidataId");
+    expect(without).not.toHaveProperty("wikipediaTitle");
+  });
+
   it("keeps the TMDB id and the directors as people, so the crew screen can link both ways", () => {
     expect(overlayFilm(demo, real, "#abcdef")).toMatchObject({
       tmdbId: 101,
