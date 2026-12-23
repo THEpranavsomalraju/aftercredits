@@ -47,6 +47,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Find the export when the folder that was dropped has it one level down (#127)
 - Keep the films an import set aside, and what it added, in the database (#4), so they follow the person to another device
 - Find the films for a signed-out visitor on the public history screen, with a limit on how often. For now finding needs sign-in (#137)
-- A card of the history figures that a visitor can share (#137)
 - Show the held file again when a visitor comes back to the public history screen from the join page. For now the screen starts empty, and the held file is still taken up after sign-in (#137)
 - Throw a held file away on a timer, not only when a screen next looks at it. For now one that is never used stays in the browser until the public screen or the import screen is opened again (#137)
+- Hours watched and the top rated decade in the history figures and on the picture. They need runtimes, so they wait on finding the films (#141)
+- Check "Share" on a real phone. It is only shown where the browser can share a file, and no test browser here can (#141)

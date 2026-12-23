@@ -319,3 +319,23 @@ export const EXPORT_JSON_NAME = "halation.json";
 export const EXPORT_FORMAT_VERSION = 1;
 /** The most characters of a film's title used in the name of a review file. */
 export const EXPORT_FILE_TITLE_MAX_CHARS = 40;
+
+/** Where the site lives, as a person would type it. It is printed on the history picture. */
+export const APP_ADDRESS = "halation-pi.vercel.app";
+
+/**
+ * "Save as a picture" under the history figures: the PNG a person gets. It is four wide by five tall, which most
+ * feeds show whole. Every size is in the picture's own pixels.
+ */
+export const HISTORY_PICTURE_FILE_NAME = "halation-history.png";
+export const HISTORY_PICTURE_WIDTH = 1080;
+export const HISTORY_PICTURE_HEIGHT = 1350;
+/** The empty edge on every side. */
+export const HISTORY_PICTURE_MARGIN = 96;
+/** The picture's type sizes: the film count, the other figures, the heading and the site name, and everything else. */
+export const HISTORY_PICTURE_TYPE = { count: 184, figure: 64, heading: 36, text: 28 } as const;
+/** The most rows the decade chart has. With more decades than this, the oldest share one "Before" row. */
+export const HISTORY_PICTURE_DECADES_MAX = 10;
+/** The tallest a decade row gets, and how thick its bar is. Rows get shorter to fit when there are many. */
+export const HISTORY_PICTURE_ROW_MAX_HEIGHT = 52;
+export const HISTORY_PICTURE_BAR_HEIGHT = 14;
