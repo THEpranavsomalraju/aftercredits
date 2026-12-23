@@ -276,24 +276,25 @@ describe("reviewHint", () => {
   });
 
   it("says when the review is ready", () => {
-    expect(reviewHint("a".repeat(REVIEW_MIN_CHARS))).toMatch(/^Ready to publish/);
+    expect(reviewHint("a".repeat(REVIEW_MIN_CHARS))).toBe("Long enough to publish.");
   });
 });
 
 describe("reviewHint, did not finish and private", () => {
   it("never promises a score for a film that was not finished", () => {
-    expect(reviewHint("", unfinished)).toBe("Optional. Only full reviews are published.");
-    expect(reviewHint("Short.", unfinished)).toMatch(/more characters to publish\. Until then this is a private note\.$/);
-    expect(reviewHint(full, unfinished)).toBe("Ready to publish. A film you did not finish does not count toward any score.");
+    expect(reviewHint("", unfinished)).toBe("Optional");
+    expect(reviewHint("Short.", unfinished)).toMatch(/more characters to publish\. Until then it’s a private note\.$/);
+    expect(reviewHint(full, unfinished)).toBe("Long enough to publish.");
+    for (const text of ["", "Short.", full]) {
+      expect(reviewHint(text, unfinished)).not.toMatch(/score/);
+    }
   });
 
   it("never says a private log will be published", () => {
     for (const choices of [hidden, both]) {
-      expect(reviewHint("", choices)).toBe("Optional. Only you will see what you write here.");
-      expect(reviewHint("Short.", choices)).toBe("Only you can see this. It will not be published.");
-      expect(reviewHint(full, choices)).toBe("Only you can see this. It will not be published.");
+      // The tick that makes the log private says who can see it, so the hint has nothing to add.
       for (const text of ["", "Short.", full]) {
-        expect(reviewHint(text, choices)).not.toMatch(/to publish|counts toward/);
+        expect(reviewHint(text, choices)).toBe("");
       }
     }
   });
@@ -308,18 +309,18 @@ describe("reviewHint, did not finish and private", () => {
 describe("savedLine", () => {
   it("says whether a finished, public rating counts", () => {
     expect(savedLine(plain, true)).toBe("Your rating counts toward the Everyone score.");
-    expect(savedLine(plain, false)).toBe("Write a full review any time and your rating joins the Everyone score.");
+    expect(savedLine(plain, false)).toBe("Your rating counts toward the Everyone score once it has a review long enough to publish.");
   });
 
-  it("says a film that was not finished counts toward no score", () => {
-    expect(savedLine(unfinished, false)).toBe("A film you did not finish does not count toward any score.");
-    expect(savedLine(both, false)).toBe(
-      "A film you did not finish does not count toward any score. Only you can see this log.",
-    );
+  it("never says a film that was not finished counts toward a score", () => {
+    // The "Did not finish" tick already said it counts toward none.
+    expect(savedLine(unfinished, false)).toBe("");
+    expect(savedLine(both, false)).toBe("");
   });
 
-  it("says a private log is private", () => {
-    expect(savedLine(hidden, false)).toBe("Only you can see this log. It does not count toward the Everyone score.");
+  it("never says a private log counts toward a score", () => {
+    expect(savedLine(hidden, false)).toBe("");
+    expect(savedLine(hidden, true)).toBe("");
   });
 });
 

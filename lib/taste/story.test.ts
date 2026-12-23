@@ -420,14 +420,14 @@ describe("films we know little about", () => {
     expect(story?.style).toEqual({
       rule: DEFAULT_STYLE.name,
       line: DEFAULT_STYLE.line,
-      detail: `That is across the ${TASTE_STYLE_MIN_FILMS + 1} films you have finished.`,
+      detail: `Across the ${TASTE_STYLE_MIN_FILMS + 1} films you’ve finished.`,
     });
   });
 
   it("never calls someone a watcher of long films from the runtimes of only some of them", () => {
     const numbers: StyleNumbers = { ...plain, averageRuntime: null };
     expect(pickStyle(numbers).rule).toBe(DEFAULT_STYLE.name);
-    expect(pickStyle(numbers).detail).toBe(`That is across the ${plain.filmCount} films you have finished.`);
+    expect(pickStyle(numbers).detail).toBe(`Across the ${plain.filmCount} films you’ve finished.`);
 
     const films: FilmForStory[] = [...plainFilms(TASTE_STYLE_MIN_FILMS, { runtime: TASTE_LONG_MIN_AVERAGE_MINUTES * 2 }), unknown("x")];
     expect(buildTasteStory(logEach(films as Film[]), films)?.style?.rule).toBe(DEFAULT_STYLE.name);
@@ -444,7 +444,7 @@ describe("films we know little about", () => {
     const logs: LogForStory[] = films.map((one, index) => ({ id: `plain${index}`, filmId: one.id, text: "" }));
     const story = buildTasteStory(logs, films);
     expect(story).toMatchObject({ filmCount: TASTE_STYLE_MIN_FILMS, hours: 0, didNotFinishCount: 0, topGenre: null, slides: ["watched", "style", "card"] });
-    expect(story?.style?.detail).toBe(`That is across the ${TASTE_STYLE_MIN_FILMS} films you have finished.`);
+    expect(story?.style?.detail).toBe(`Across the ${TASTE_STYLE_MIN_FILMS} films you’ve finished.`);
     expect(story?.topFilms).toHaveLength(Math.min(TASTE_CARD_POSTERS, TASTE_STYLE_MIN_FILMS));
   });
 

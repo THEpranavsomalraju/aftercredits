@@ -14,13 +14,15 @@ import { StarRatingInput } from "@/components/star-rating";
 import {
   FILM_CUTS,
   HOW_WATCHED,
+  LOGS_MAX,
   LOG_VERSION_NOTE_MAX_CHARS,
   LOG_WATCHED_WITH_MAX_CHARS,
   LOG_WHERE_MAX_CHARS,
+  RATING_MAX,
   REVIEW_MAX_CHARS,
   SEARCH_MAX_CHARS,
 } from "@/lib/config";
-import { formatScore } from "@/lib/format";
+import { formatCount, formatScore } from "@/lib/format";
 import { findFilmsToLog, saveLog, type SaveLogResult } from "@/lib/logs/actions";
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
 import { chosenDetailsLine, marksSpoilers, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
@@ -82,7 +84,7 @@ const stepGrid =
 type Saved = Extract<SaveLogResult, { ok: true }>;
 
 /** What the last step says where logs cannot be scored yet (see `scored` in lib/logs/actions.ts). */
-const NOT_SCORED_YET = "Your log is kept on this device for now, so it does not count toward any score yet.";
+const NOT_SCORED_YET = "Logs don’t count toward any score yet.";
 
 /**
  * The log window, in three steps: pick a film, rate it (a review is optional),
@@ -181,7 +183,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
       // The log goes into the person's own log, as the server checked it (lib/logs/store.ts).
       await logStore.ready();
       const logs = logStore.read();
-      if (isLogFull(logs)) return setProblem("Your log is full for now, so this could not be saved.");
+      if (isLogFull(logs)) return setProblem(`Your log is full at ${formatCount(LOGS_MAX)}. This one wasn’t saved.`);
       const now = new Date();
       const log: MyLog = {
         ...result.log,
@@ -289,7 +291,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                   }}
                 />
               </label>
-              <p id="log-review-hint" className="mt-1.5 text-sm text-soft tabular-nums">
+              <p id="log-review-hint" className="mt-1.5 text-sm text-soft tabular-nums empty:hidden">
                 {reviewHint(text, choices)}
               </p>
 
@@ -354,7 +356,6 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                     name="watchedWith"
                     value={watchedWith}
                     maxLength={LOG_WATCHED_WITH_MAX_CHARS}
-                    placeholder="Who you saw it with"
                     onChange={(next) => {
                       setWatchedWith(next);
                       keepDraft({ watchedWith: next });
@@ -364,7 +365,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                 <div>
                   <CheckRow
                     label="Did not finish"
-                    explanation="No rating needed. It will not count toward any score."
+                    explanation="No rating needed. It won’t count toward any score."
                     checked={didNotFinish}
                     onChange={(next) => {
                       setDidNotFinish(next);
@@ -401,7 +402,6 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
               <Button type="submit" variant="accent" disabled={(rating === null && !didNotFinish) || saving} className="mt-3.5">
                 {saving ? "Saving" : "Save"}
               </Button>
-              <p className="mt-3 text-sm text-soft">Scores stay hidden until you rate.</p>
             </div>
           </form>
         )}
@@ -423,7 +423,7 @@ type DetailFieldProps = {
   name: string;
   value: string;
   maxLength: number;
-  placeholder: string;
+  placeholder?: string;
   onChange: (next: string) => void;
 };
 
@@ -501,7 +501,7 @@ function PickStep({ onPick }: { onPick: (film: PickedFilm) => void }) {
       />
       <div aria-live="polite" className="mt-3.5 min-h-40">
         {failed ? (
-          <p className="text-soft">The search did not load. Check your connection and type again.</p>
+          <p className="text-soft">The search didn’t load. Try again.</p>
         ) : films === null ? (
           <p className="sr-only">Loading films</p>
         ) : films.length === 0 ? (
@@ -556,7 +556,7 @@ function Reveal({
           </div>
           <div>
             {saved.everyoneScore === null ? (
-              <dd className="max-w-[12ch] text-xl leading-tight text-soft">Not enough reviews yet</dd>
+              <dd className="max-w-[12ch] text-xl leading-tight text-soft">Not enough ratings yet</dd>
             ) : (
               <dd className={`${numberClass} text-everyone`}>
                 <CountUp to={saved.everyoneScore} />
@@ -580,12 +580,12 @@ function Reveal({
           />
         </div>
 
-        <p className="mt-5 text-sm text-soft">{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
+        <p className="mt-5 text-sm text-soft empty:hidden">{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
         <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-4`}>
           Read reviews
         </Link>
         <p className="sr-only">
-          You rated {film.title} {formatScore(rating)} out of 5.
+          You rated {film.title} {formatScore(rating)} out of {RATING_MAX}.
         </p>
       </div>
     </div>
@@ -599,7 +599,7 @@ function SavedWithoutRating({ film, choices, saved, onClose }: { film: PickedFil
       <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} decorative />
       <div>
         <p className="mt-1 text-xl leading-tight font-semibold">Did not finish</p>
-        <p className="mt-2 text-sm text-soft">{saved.scored ? savedLine(choices, false) : NOT_SCORED_YET}</p>
+        <p className="mt-2 text-sm text-soft empty:hidden">{saved.scored ? savedLine(choices, false) : NOT_SCORED_YET}</p>
         <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-4`}>
           Read reviews
         </Link>

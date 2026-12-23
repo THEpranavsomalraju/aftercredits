@@ -135,9 +135,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               reviews.length > 0 ? (
                 <FilmReviews key={film.id} reviews={reviews} people={people} />
               ) : (
-                <p className="max-w-[46ch] py-[22px] text-soft">
-                  No reviews yet. The first one will show here as soon as someone writes it.
-                </p>
+                <p className="max-w-[46ch] py-[22px] text-soft">No reviews yet</p>
               )
             }
           />
@@ -306,7 +304,7 @@ async function Scores({ film }: { film: Film }) {
   const breakdown = await getScoreBreakdown(film);
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
   const score = <span className={`${scoreClass} text-everyone`}>{formatScore(film.everyoneScore)}</span>;
-  const notEnough = "Not enough reviews yet";
+  const notEnough = "Not enough ratings yet";
 
   return (
     <dl className="mt-6 flex flex-wrap gap-x-[clamp(24px,5vw,52px)] gap-y-5">
@@ -356,7 +354,7 @@ async function Scores({ film }: { film: Film }) {
       </div>
       <div>
         <dt className="text-sm text-soft">Your taste</dt>
-        <dd className="mt-1.5 max-w-[16ch] text-xl leading-tight text-soft">Unlocks as more people join</dd>
+        <dd className="mt-1.5 max-w-[16ch] text-xl leading-tight text-soft">Not enough people yet</dd>
       </div>
     </dl>
   );

@@ -61,7 +61,7 @@ describe("myTasteStory", () => {
     expect(story?.hours).toBe(0);
     expect(story?.topGenre).toBeNull();
     expect(story?.slides).toEqual(["watched", "style", "card"]);
-    expect(story?.style?.detail).toBe(`That is across the ${count + 1} films you have finished.`);
+    expect(story?.style?.detail).toBe(`Across the ${count + 1} films you’ve finished.`);
   });
 
   it("works with no catalogue at all, from what each log carries of its film", () => {

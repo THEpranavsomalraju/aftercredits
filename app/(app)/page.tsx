@@ -48,12 +48,7 @@ async function HomeFeed() {
           {feed.justWatched.length > 0 ? (
             <JustWatched entries={feed.justWatched} people={feed.people} />
           ) : (
-            <>
-              <p className="text-soft">Follow a few people to see what they watch.</p>
-              <Link href="/people" className={`${buttonClass("quiet")} mt-3`}>
-                Find people
-              </Link>
-            </>
+            <p className="text-soft">Nobody yet.</p>
           )}
         </section>
 
@@ -74,9 +69,9 @@ async function HomeFeed() {
 function HomeEmpty() {
   return (
     <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">Nothing to show yet</h1>
+      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">Nothing here yet</h1>
       <p className="max-w-[46ch] text-soft">
-        This page fills with films the people you follow love. Find some films, or find some people.
+        Films loved by people you follow turn up here.
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-3">
         <Link href="/films" className={buttonClass("white")}>

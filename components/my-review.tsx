@@ -109,15 +109,14 @@ function WhoCanRead({ log, onChange }: { log: MyLog; onChange?: (publish: boolea
   const full = canPublish(log.text);
   const left = charsToPublish(log.text);
 
+  // The same words a row in the log uses for this log (logStatus in lib/logs/log.ts).
   const line = log.onlyMe
-    ? "This whole log is private, so only you can see what you wrote."
+    ? "Private"
     : !full
-      ? `A private note. Only you can see it. It is ${left} ${left === 1 ? "character" : "characters"} short of a review that can be published.`
+      ? `Private note. ${left} ${left === 1 ? "character" : "characters"} short of a review.`
       : log.unpublished
-        ? "Private. Only you can see this review, and your rating does not count toward the Everyone score."
-        : onChange
-          ? "Published."
-          : "Published. Your rating counts toward the Everyone score.";
+        ? "Private review"
+        : "Published";
 
   return (
     <div className="mt-6 max-w-[65ch] text-sm text-soft">
@@ -125,12 +124,9 @@ function WhoCanRead({ log, onChange }: { log: MyLog; onChange?: (publish: boolea
         {line}
       </p>
       {onChange && full && !log.onlyMe && (
-        <>
-          <Button variant="quiet" className="mt-3" onClick={() => onChange(Boolean(log.unpublished))}>
-            {log.unpublished ? "Publish this review" : "Make this review private"}
-          </Button>
-          <p className="mt-3">Your log is kept on this device for now, so nobody else can open it and no score counts it yet.</p>
-        </>
+        <Button variant="quiet" className="mt-3" onClick={() => onChange(Boolean(log.unpublished))}>
+          {log.unpublished ? "Publish this review" : "Make this review private"}
+        </Button>
       )}
     </div>
   );
@@ -140,8 +136,8 @@ function WhoCanRead({ log, onChange }: { log: MyLog; onChange?: (publish: boolea
 function ReviewMissing() {
   return (
     <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">We do not have that review</h1>
-      <p className="max-w-[46ch] text-soft">The link may be old, or the review may have been removed. Your own log is kept on the device you made it on.</p>
+      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">No review here</h1>
+      <p className="max-w-[46ch] text-soft">The link may be old, or the review was deleted. Your own reviews only open in the browser you wrote them in.</p>
       <Link href="/" className={`${buttonClass("white")} mt-2`}>
         Go home
       </Link>

@@ -32,7 +32,7 @@ export function FilmSections({ reviews }: { reviews: ReactNode }) {
     <section className="mt-10">
       <Tabs id="film" label="Film sections" tabs={tabs} selected={tab} onSelect={setTab} />
       <TabPanel tabsId="film" tabId={tab}>
-        {tab === "reviews" ? reviews : <p className="py-[22px] text-soft">No threads yet.</p>}
+        {tab === "reviews" ? reviews : <p className="py-[22px] text-soft">No discussion yet</p>}
       </TabPanel>
     </section>
   );
