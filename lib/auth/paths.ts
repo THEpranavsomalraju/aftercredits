@@ -24,13 +24,8 @@ function isWelcomePath(path: string): boolean {
   return path === WELCOME_PATH || path.startsWith(`${WELCOME_PATH}?`);
 }
 
-/**
- * Where sign-in ends: the welcome step, carrying the page the person was going to.
- * Every sign-in passes through it, because the profile is kept in the browser for now and the
- * server cannot tell a first sign-in from a later one. The welcome step sends a person who
- * already has a profile straight on. When profiles are saved (#58), decide it here instead.
- */
-export function afterSignInPath(next: string | null | undefined): string {
+/** The address of the welcome step, carrying the page the person was going to. */
+export function welcomePath(next: string | null | undefined): string {
   const safe = safeNextPath(next);
   if (isWelcomePath(safe)) return safe;
   return safe === "/" ? WELCOME_PATH : `${WELCOME_PATH}?next=${encodeURIComponent(safe)}`;

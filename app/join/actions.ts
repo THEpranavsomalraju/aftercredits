@@ -3,7 +3,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { credentialsSchema } from "@/lib/auth/credentials";
-import { afterSignInPath, safeNextPath } from "@/lib/auth/paths";
+import { afterSignInPath } from "@/lib/auth/after-sign-in";
+import { safeNextPath } from "@/lib/auth/paths";
 import { supabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,13 +27,13 @@ export async function submitEmailForm(_previous: EmailFormState, formData: FormD
   const supabase = await createClient();
 
   if (mode === "sign-in") {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     // One message for every failure, so nobody can test which emails have accounts.
     if (error) return { message: "That email and password do not match an account." };
-    redirect(afterSignInPath(next));
+    redirect(await afterSignInPath(data.user.id, next));
   }
 
-  // The confirmation email links back to our callback, which signs the person in and sends them on by way of the welcome step.
+  // The confirmation email links back to our callback, which signs the person in and sends them on.
   const origin = (await headers()).get("origin") ?? "";
   const callback = `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
@@ -50,7 +51,7 @@ export async function submitEmailForm(_previous: EmailFormState, formData: FormD
   }
 
   // With email confirmation turned off in Supabase, the person is signed in right away.
-  if (data.session) redirect(afterSignInPath(next));
+  if (data.session) redirect(await afterSignInPath(data.session.user.id, next));
 
   return {
     sent: true,

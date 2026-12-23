@@ -137,9 +137,14 @@ Match `design/demo.html` for layout and motion.
 
 ### Welcome
 - A screen at `/welcome`, with no header, where a new person chooses a username, a name, and an optional one-line "about". One main button, "Continue", and a quiet "Do this later"
-- The username is checked as it is typed, against one schema the server will reuse (`lib/profile/username.ts`): lowercase letters, numbers and underscores, lengths from `lib/config.ts`, and a short list of reserved names. A refused one gets a plain reason under the field
+- Everyone ends up with a username. A person types one, or presses "Pick a random one", which puts a random username in the field, and again for another. A person who presses "Do this later" is given a random username by the server, with a name made from it ("Grainy Projector"). The screen says so before they press it, and they can change both with "Edit profile"
+- A random username is an adjective and a word from film-making or the cinema, such as `grainy_projector`. When that one is taken it gets a number, `grainy_projector_42`. The words are in `lib/profile/random-username.ts`, and a test checks every combination against the username rules
+- The username is checked as it is typed, against the same schema the server uses (`lib/profile/username.ts`): lowercase letters, numbers and underscores, lengths from `lib/config.ts`, and a short list of reserved names. A refused one gets a plain reason under the field. Whether someone else has it is decided by the database's unique index when the form is sent, so two people can never get the same one
 - The step after offers "Bring your films with you" (to the import screen) or "Start fresh". A person holding a file from `/try` skips that step and goes straight to the import screen, where the file is waiting
-- Every sign-in ends here (`afterSignInPath` in `lib/auth/paths.ts`), and a person who already has a profile passes straight through. The profile is kept in the browser until the database exists (#58), on the same kind of store as "Want to watch", so it is only on the device it was made on. "Is this username taken" is one function, `isUsernameTaken`, that answers "free" until then
+- A first sign-in ends here (`afterSignInPath` in `lib/auth/after-sign-in.ts`) and makes the person's row in `profiles`. A person who leaves without finishing is sent back here the next time they open any signed-in page, and then on to the page they were going to (`components/welcome-gate.tsx`). A returning person with a username never sees this screen
+- Profiles are saved in the database, so they follow the person to every device. A person whose profile is still in their browser from before finds the form filled in with it
+- When the database does not answer, the screens say so and nothing is shown as saved. The person can still use the rest of the site, and is not sent here until the database has answered
+- A copy of the site with no `DATABASE_URL` keeps the profile in the browser instead, on the same kind of store as "Want to watch". There every sign-in passes through this screen, "Do this later" gives no username, and nobody is sent back
 
 ### Home
 1. Poster carousel, "Loved by people you follow." Films rated 4 or higher by people the user follows, ranked by number of those people, then by Helpful votes. The page color follows the centered film. With no follows, show "Loved this week."
@@ -183,7 +188,7 @@ Match `design/demo.html` for layout and motion.
 - Match percent, a short reason, five films in common, Follow button
 
 ### Profile
-- At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens the same three fields in a window. Until a username is chosen, the profile and the home page each show one quiet line that leads to the welcome step
+- At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens the same three fields in a window. On a copy of the site with no database, the profile and the home page each show one quiet line that leads to the welcome step until a username is chosen
 - Counts, shelf, taste card, "Your log" grouped by month, "Play my taste," "Copy compare link"
 - "Want to watch": the saved films as posters, ordered by date saved, runtime or year, each with a way to remove it. Films not out yet sit apart under "Looking forward to" with their release dates, and move up on the day. "Pick one for tonight" asks how much time there is and suggests one film. Kept in the browser until the database exists (#4)
 - "Double bills": instead of a fixed row of favourites, a person programmes up to six double bills, the way a repertory cinema does. Each is two films set side by side as one object, their titles and years, and one line in the person's words on why they belong together (required, at most 140 characters, drawn as text). It is how they say what they love and what they recommend in one move. "Programme a double bill" picks the first film, then the second, then asks for the line. "Pair this film" on a film page starts one with that film in place, and the film page then says "You paired this with" and names the other film. A bill can be edited, turned around, removed, and reordered with "Move earlier" and "Move later" or by dragging. A film cannot be paired with itself, and the same two films are kept once whichever plays first. Kept in the browser until the database exists (#4), on the same kind of store as lists, so nobody else sees them yet
@@ -418,7 +423,7 @@ Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contra
 | Database | Postgres on Supabase |
 | Auth | Supabase Auth: Google and email link |
 | Schema | SQL migrations in `db/migrations/`, run by a small Go program |
-| Queries | Drizzle ORM. Its TypeScript types are pulled from the database (`drizzle-kit pull`) when the first query needs them |
+| Queries | Drizzle ORM. Its TypeScript types are pulled from the migrated tables with `npm run db:types`. It never makes migrations |
 | Validation | Zod on every input |
 | Jobs | Start with a jobs table and a scheduled worker |
 | Tests | Vitest for logic, Playwright for main flows |
@@ -445,6 +450,8 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `GET /people/matches` | People with your taste |
 | `PUT` and `DELETE /people/:id/follow` | Follow |
 | `PUT` and `DELETE /people/:id/block` | Block |
+| `GET /me/profile`, `PUT /me/profile` | Your own username, name and about line |
+| `POST /me/profile/skip` | Get a random username, for a person who skips the welcome step |
 | `GET /me/taste` | Taste card and story data |
 | `POST /reports` | Report content |
 | `GET /me/export`, `DELETE /me` | Data export, account deletion |

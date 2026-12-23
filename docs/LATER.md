@@ -10,7 +10,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Sign in with Apple. Dropped from sprint 0 to keep sign-in to one provider. It needs a paid Apple Developer account, and so does the iOS app
 - Sign in with Letterboxd, which would also let us import without a file. Only possible if Letterboxd approves our API application (#59)
 - Store TMDB films in the database once #4 lands, replacing the development starter set. Until then real films only show on laptops and preview links that have a TMDB token
-- Hide scores until you have watched the film, as an opt-in setting. Needs saved settings (#58)
+- Hide scores until you have watched the film, as an opt-in setting. Needs settings saved in the database
 - Free personal stats with crew breakdowns: most-watched cinematographers, countries, decades. Needs real logs (#21)
 - Give Wikidata a contact address in `WIKIDATA_USER_AGENT`, such as a team mailbox or the site's address. Without one it allows about 10 requests a minute, with one about 200. Matters once films are stored in the database (#4) and fetched one by one
 - Say which aspect ratio is which when a film has several (IMAX scenes, a flashback), from Wikidata's "applies to part" notes
@@ -51,7 +51,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Put double bills into "Download everything". For now the download holds logs, Want to watch and lists (#145)
 - Change one film of a double bill without removing the bill. For now the line and the order can change, and a different film means a new bill (#145)
 - One film picker shared by the log window and the double bill window. For now each has its own copy of the same search (#145)
-- Decide on the server whether a sign-in is the first, and skip the welcome step for everyone else. For now every sign-in passes through it and the browser decides (#144)
 - Check whether a username is taken as it is typed, with a pause between checks. For now it is asked once, when the form is sent (#144)
 - Start the name field with the name from the person's Google account (#144)
 - Let a person choose the color of their mark (#144)
@@ -85,3 +84,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Run the browser tests on a port of their own, so they never pick up another copy of the app already open on port 3000 (#42)
 - Check the signed-in screens with axe when sign-in keys are present. For now a signed-out test browser only sees the join page (#42)
 - Run the accessibility pass over what merged while it was being done: the Everyone score panel (its button is 38px tall on phones), the "set up your profile" line on Home (it sits outside the page's main area), the welcome and profile-editing screens, double bills and the share picture (#42)
+- Limit how often one person can change their username or skip, together with the other rate limits (#58)
+- Tell an open tab when the profile was changed in another one. For now it shows the old name until the page is opened again (#58)
+- Decide the page to open on the server for a person who left the welcome step unfinished. For now the page they asked for shows for a moment before they are sent there (#58)

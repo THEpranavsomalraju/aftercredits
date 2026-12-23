@@ -59,7 +59,7 @@ export const EVERYONE_LOW_MAX_RATING = 1;
 
 /**
  * The cookie that remembers "Hide scores until I ask", and how long the browser keeps it, in seconds.
- * A cookie for now. Saved settings (#58) will replace it.
+ * A cookie for now. Settings saved in the database will replace it.
  */
 export const HIDE_SCORES_COOKIE = "hide-scores";
 export const HIDE_SCORES_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
@@ -375,6 +375,16 @@ export const USERNAME_MIN_CHARS = 3;
 export const USERNAME_MAX_CHARS = 20;
 export const DISPLAY_NAME_MAX_CHARS = 40;
 export const PROFILE_ABOUT_MAX_CHARS = 120;
+
+/**
+ * A random username is two words, such as "grainy_projector". When that is taken it gets a number between
+ * these two at the end. The longest pair of words with a number must still fit in USERNAME_MAX_CHARS.
+ */
+export const RANDOM_USERNAME_NUMBER_MIN = 10;
+export const RANDOM_USERNAME_NUMBER_MAX = 99;
+
+/** How many random usernames the server tries for one person before it gives up and says so. */
+export const RANDOM_USERNAME_MAX_TRIES = 10;
 
 /**
  * The server's connections to the database. On Vercel many copies of the server run at once and share one

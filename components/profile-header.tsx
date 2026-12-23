@@ -6,25 +6,46 @@ import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { ProfileForm } from "@/components/profile-form";
 import { SetUpProfileLine } from "@/components/set-up-profile-line";
-import { useProfileDetails } from "@/lib/profile/use-profile";
+import { useMyProfile } from "@/lib/profile/use-profile";
 
 /**
  * The top of the person's own profile: their mark, name, @username and about line, with
- * "Edit profile". Until a username is chosen it is the plain heading and one quiet line
- * that points at the welcome step. The profile is kept in the browser, so the server and
- * the first moment in the browser draw the plain heading too.
+ * "Edit profile". While that is on its way there are gray boxes in its place. When it could not
+ * be read, or on a copy of the site with no database when no username was chosen yet, it is
+ * the plain heading and one line on what to do.
  */
 export function ProfileHeader() {
-  const { details, ready, save } = useProfileDetails();
+  const { status, details, save, retry } = useMyProfile();
   const [editing, setEditing] = useState(false);
   // Counts how many times the edit window has been opened. Each opening starts from the profile as it is.
   const [editOpening, setEditOpening] = useState(0);
 
-  if (!ready || !details) {
+  if (status === "loading") {
+    return (
+      <div aria-busy="true" aria-label="Loading your name" className="flex items-start gap-4">
+        <div className="mt-0.5 size-[46px] rounded-full bg-raised" />
+        <div className="grid gap-2.5">
+          <div className="mt-1 h-9 w-48 rounded-button bg-raised" />
+          <div className="h-5 w-28 rounded-button bg-raised" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!details) {
     return (
       <>
         <h1 className="text-4xl leading-tight font-bold tracking-tight">Your profile</h1>
-        <SetUpProfileLine next="/profile" className="mt-2" />
+        {status === "failed" ? (
+          <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="text-soft">We could not load your name and username just now.</p>
+            <Button variant="quiet" onClick={retry}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <SetUpProfileLine next="/profile" className="mt-2" />
+        )}
       </>
     );
   }
