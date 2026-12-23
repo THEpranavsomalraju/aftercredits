@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { buttonClass } from "@/components/button";
 import { ImportDropTarget } from "@/components/import-drop-target";
 import { ImportStatsView } from "@/components/import-stats";
-import { APP_NAME, GUESS_MIN_RATINGS, IMPORT_HELD_MAX_AGE_MS, TASTE_READ_LOOKUP_MAX } from "@/lib/config";
+import { APP_NAME, GUESS_MIN_RATINGS, IMPORT_HELD_MAX_AGE_MS, TASTE_READ_LOOKUP_MAX, TASTE_SCORE_SHOWN } from "@/lib/config";
 import { FILES_TAKEN, UNZIPPED_HINT } from "@/lib/import/words";
 import { clearHeld, clearStaleHeld, holdFile, type HoldResult } from "@/lib/import/held-store";
 import { readPicked } from "@/lib/import/sources/detect";
@@ -194,8 +194,14 @@ export function TryScreen() {
           >
             <section aria-label="Keep these films" className="mt-10 max-w-[60ch]">
               <p>
-                Keep these films as your log, with your ratings, dates and reviews. With {GUESS_MIN_RATINGS} rated films,{" "}
-                {APP_NAME} guesses what you’ll give a film you haven’t seen.
+                Keep these films as your log, with your ratings, dates and reviews.
+                {/* Said only while the site does make that guess (the Your taste score). */}
+                {TASTE_SCORE_SHOWN && (
+                  <>
+                    {" "}
+                    With {GUESS_MIN_RATINGS} rated films, {APP_NAME} guesses what you’ll give a film you haven’t seen.
+                  </>
+                )}
               </p>
               <Link href={SIGN_IN} prefetch={false} className={`${buttonClass("white")} mt-4`}>
                 Sign in to keep these films

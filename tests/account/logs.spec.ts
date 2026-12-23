@@ -243,3 +243,59 @@ test("two people on one browser never see each other's log", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Edit profile" })).toBeVisible();
   await expect(yourLog(page).getByRole("heading", { name: "Salt Road" })).toHaveCount(0);
 });
+
+test("a log changed after a save whose answer was lost is saved as the form holds it", async ({ page }) => {
+  const film = await addFilm(910007, "Glass Harbour");
+  await join(page, "petra@example.com", film);
+
+  // Every try reaches the server, and every answer is lost on the way back. The first try saves the log.
+  await page.route("**/api/v1/me/logs", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch();
+    await route.abort();
+  });
+  await fillInLog(page, "First thoughts.");
+  await save(page);
+  const window = page.getByRole("dialog");
+  await expect(window.getByRole("alert")).toHaveText("The site didn’t answer, so this may not be saved. Check your connection and try again.");
+  expect(await sql`select review from logs where film_id = (select id from films where tmdb_id = 910007)`).toEqual([{ review: "First thoughts." }]);
+
+  // The person changes the form and saves again. The account already holds a log with this id.
+  await page.unroute("**/api/v1/me/logs");
+  await window.getByRole("radio", { name: "2 stars" }).check({ force: true });
+  await window.getByLabel("Your review").fill("On reflection, no.");
+  await save(page);
+  await expect(page.getByRole("heading", { name: "Saved to your log" })).toBeVisible();
+
+  // One log, and it says what the form said at the second press.
+  expect(await sql`select review, rating::float as rating from logs where film_id = (select id from films where tmdb_id = 910007)`).toEqual([
+    { review: "On reflection, no.", rating: 2 },
+  ]);
+  await page.goto("/profile");
+  await yourLog(page).getByRole("link", { name: /Reviewed/ }).click();
+  await expect(page.getByText("On reflection, no.")).toBeVisible();
+});
+
+test("a tab forgets one person's log when another person signs in from a second tab", async ({ page, context }) => {
+  const film = await addFilm(910008, "Night Ferry");
+  await join(page, "quinn@example.com", film);
+  await fillInLog(page, "");
+  await save(page);
+  await expect(page.getByRole("heading", { name: "Saved to your log" })).toBeVisible();
+  await page.goto("/profile");
+  await expect(yourLog(page).getByRole("heading", { name: "Night Ferry" })).toBeVisible();
+
+  // In a second tab of the same browser, the first person signs out and another signs in.
+  const second = await context.newPage();
+  await second.goto("/profile");
+  await second.getByRole("button", { name: "Sign out" }).click();
+  await join(second, "rosa@example.com", "/profile");
+  await expect(second.getByText("@rosa")).toBeVisible();
+
+  // The first tab was open all along. When it is looked at again, the first person's log is not on it.
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(yourLog(page).getByRole("heading", { name: "Night Ferry" })).toHaveCount(0);
+  // The other person's log is read in its place, and it is empty.
+  await expect(yourLog(page).getByText("Your log didn’t load.")).toHaveCount(0);
+});

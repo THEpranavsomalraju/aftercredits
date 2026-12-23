@@ -3,7 +3,7 @@ import { isLiveSite } from "@/lib/env";
 import { demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
 import { openFilm } from "./database";
-import { moreLikeThis, reviewsOf } from "./detail";
+import { reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
 import type { Reader } from "@/lib/people/reader";
 import { getReader } from "@/lib/people/source";
@@ -46,18 +46,16 @@ export type FilmPage = {
   people: Person[];
   /** Who the reader follows and whose taste is close to theirs, for the order of the reviews. Null when not known. */
   reader: Reader | null;
-  moreLikeThis: Film[];
 };
 
 /** Everything the film page shows, or null when there is no film with that id. */
 export async function getFilmPage(id: string): Promise<FilmPage | null> {
-  const films = await allFilms();
   const film = await getFilm(id);
   if (!film) return null;
 
   const reviews = reviewsOf(demoReviews, film.id);
   const people = demoPeople.filter((person) => reviews.some((review) => review.author === person.name));
-  return { film, reviews, people, reader: await getReader(), moreLikeThis: moreLikeThis(films, film) };
+  return { film, reviews, people, reader: await getReader() };
 }
 
 export type ReviewPage = {

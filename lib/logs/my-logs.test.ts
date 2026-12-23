@@ -344,7 +344,7 @@ describe("adding one log to the account", () => {
     const saved = log(5, { text: "Slow, and right to be.", where: "Prism Cinema", onlyMe: true, loggedAt: "2026-12-22T10:00:01.000Z" });
     answer.settle({ ok: true, log: saved });
     // No score is claimed for a log kept in the account.
-    expect(await adding).toEqual({ ok: true, log: saved, shown: { everyoneScore: null, ratingCount: 0, counted: false, scored: false } });
+    expect(await adding).toEqual({ ok: true, log: saved, shown: { everyoneScore: null, everyoneFromTmdb: false, ratingCount: 0, counted: false, scored: false } });
     expect(store.read()).toEqual([log(1), saved]);
     expect(store.read()[1]).toBe(saved);
     expect(store.isSaving()).toBe(false);

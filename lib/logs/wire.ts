@@ -62,7 +62,8 @@ export const idSchema = z.uuid().toLowerCase();
 /** What GET /me/logs reads from its address: the id the last page gave as `next`. Left out for the first page. */
 export const logsPageSchema = z.object({ after: idSchema.optional() });
 
-const tmdbIdSchema = z.number().int().positive().max(TMDB_ID_MAX);
+/** A film's id on TMDB, as a log names it. Checked before anything is looked up or TMDB is asked. */
+export const tmdbIdSchema = z.number().int().positive().max(TMDB_ID_MAX);
 
 /** What a log may hold when it came from a file: longer than a review written here may be. */
 const storedTextSchema = logText().max(LOG_STORED_TEXT_MAX_CHARS);
@@ -213,8 +214,8 @@ export type RemovedAnswer = z.infer<typeof removedAnswerSchema>;
 /**
  * Why one log of a batch was not saved, while the rest was.
  * - "not-found": there is no such log, or it is someone else's, or it names someone else's log or import. These are never told apart.
- * - "film-not-found": the film is not one we have.
- * - "film-unavailable": the film could not be loaded just now. Nothing gives this reason until films are saved from TMDB (#198).
+ * - "film-not-found": TMDB has no such film, so sending the log again will not help.
+ * - "film-unavailable": we do not have the film yet and TMDB did not give it in time. Sending the log again may work.
  * - "full": the person's log holds as many logs as it may (LOGS_MAX).
  * - "too-much-text": the person's reviews hold as many characters as they may in all (LOGS_TOTAL_CHARS_MAX).
  */

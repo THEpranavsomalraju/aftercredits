@@ -129,7 +129,10 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
         const saved = logAnswerSchema.safeParse(answer.body);
         if (answer.ok && saved.success) return { ok: true, made: answer.status === 201, log: saved.data.log };
         const reason = answer.ok ? null : refusal(answer.body);
-        if (reason !== null) return { ok: false, reason, ...(notThem(answer.status, reason) && { someoneElse: true }) };
+        // 503 is a film that did not load in time (filmUnavailable in lib/logs/answers.ts). It may load on the next
+        // try, so the log is sent again. After the last try the person gets the server's own line.
+        const mayLoadYet = answer.status === 503 && tries < LOG_SAVE_TRIES;
+        if (reason !== null && !mayLoadYet) return { ok: false, reason, ...(notThem(answer.status, reason) && { someoneElse: true }) };
       }
       if (tries >= LOG_SAVE_TRIES) return { ok: false, reason: NO_ANSWER };
       await wait(LOG_SAVE_RETRY_WAIT_MS);

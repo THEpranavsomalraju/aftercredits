@@ -84,7 +84,7 @@ export type LogToSave = {
 };
 
 /** What the log window shows beside a saved rating. See CheckLogResult in lib/logs/actions.ts for each part. */
-export type ShownAfterSaving = Pick<Extract<CheckLogResult, { ok: true }>, "everyoneScore" | "ratingCount" | "counted" | "scored">;
+export type ShownAfterSaving = Pick<Extract<CheckLogResult, { ok: true }>, "everyoneScore" | "everyoneFromTmdb" | "ratingCount" | "counted" | "scored">;
 
 /** What came of adding a log: the log as it was kept, or why it was not, in words for the person. */
 export type AddOutcome = { ok: true; log: MyLog; shown: ShownAfterSaving } | { ok: false; reason: string };
@@ -238,8 +238,8 @@ export function createLogStore(keeper: LogKeeper, older: OlderLogs = NO_OLDER_LO
       const director = film.director || checked.director;
       const log: MyLog = { ...checked.log, id, film: { ...film, ...(director && { director }) }, watchedOn, loggedAt };
       write(addLog(logs, log));
-      const { everyoneScore, ratingCount, counted, scored } = checked;
-      return { ok: true, log, shown: { everyoneScore, ratingCount, counted, scored } };
+      const { everyoneScore, everyoneFromTmdb, ratingCount, counted, scored } = checked;
+      return { ok: true, log, shown: { everyoneScore, everyoneFromTmdb, ratingCount, counted, scored } };
     },
     status: () => (isReady ? "ready" : "loading"),
     retry() {},
@@ -358,7 +358,7 @@ const KEPT: WriteOutcome = { kept: true, notSaved: 0, tryAgain: false };
 const DROPPED: WriteOutcome = { kept: false, notSaved: 0, tryAgain: false };
 
 /** What the log window shows where logs are kept in the account: no score is claimed before scores are built (#192). */
-const NOT_SCORED: ShownAfterSaving = { everyoneScore: null, ratingCount: 0, counted: false, scored: false };
+const NOT_SCORED: ShownAfterSaving = { everyoneScore: null, everyoneFromTmdb: false, ratingCount: 0, counted: false, scored: false };
 
 /** A log the rules refused without a line of their own. The window only sends what its own controls allow, so this is rare. */
 const NOT_SAVED = "That log wasn’t saved. Check it and try again.";

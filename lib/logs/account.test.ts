@@ -125,6 +125,18 @@ describe("adding one log", () => {
     expect(waits).toEqual([LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_RETRY_WAIT_MS]);
   });
 
+  it("sends the log again when the film did not load in time, and gives the server's line when it never does", async () => {
+    const unavailable = () => Response.json({ error: "That film didn’t load. Try again." }, { status: 503 });
+    server.mockResolvedValueOnce(unavailable()).mockResolvedValueOnce(Response.json({ log: log(1) }, { status: 201 }));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: true, log: log(1) });
+    expect(server).toHaveBeenCalledTimes(2);
+
+    server.mockReset();
+    server.mockImplementation(async () => unavailable());
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: "That film didn’t load. Try again." });
+    expect(server).toHaveBeenCalledTimes(LOG_SAVE_TRIES);
+  });
+
   it("stops after LOG_SAVE_TRIES with no answer, and does not claim the log is or is not saved", async () => {
     server.mockRejectedValue(new TypeError("Failed to fetch"));
     expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: NO_ANSWER });

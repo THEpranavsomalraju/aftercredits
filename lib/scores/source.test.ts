@@ -13,6 +13,10 @@ describe("getScoreBreakdown", () => {
     expect(await getScoreBreakdown(film("orbit"))).toBeNull();
   });
 
+  it("gives nothing for a film nobody has rated here, so no spread of ratings is made up for it", async () => {
+    expect(await getScoreBreakdown({ ...film("orbit"), everyoneScore: 0, ratingCount: 0 })).toBeNull();
+  });
+
   it("has as many ratings as the film says it has", async () => {
     for (const one of demoFilms) {
       const breakdown = await getScoreBreakdown(one);

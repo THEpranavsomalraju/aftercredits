@@ -1,16 +1,17 @@
-import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import type { Film } from "@/lib/films/types";
 import { CoveredScore } from "@/components/hide-scores";
-import { formatCount, formatScore } from "@/lib/format";
+import { everyonePlace } from "@/lib/scores/everyone";
 
 /**
  * The Everyone score, always in gray with a thin line in the film's color under the number, always with the number of ratings behind it
- * so people can judge how much to trust it. Films with too few ratings say so.
+ * so people can judge how much to trust it. A film with too few ratings here shows TMDB's average and says it is TMDB's,
+ * and a film with neither says so (see everyonePlace).
  * It stays covered for a person who chose "Hide scores until I ask".
  */
 export function EveryoneScore({ film, withCount = false }: { film: Film; withCount?: boolean }) {
-  if (film.ratingCount < EVERYONE_MIN_RATINGS) {
-    return <span className="text-soft">Not enough ratings yet</span>;
+  const place = everyonePlace(film);
+  if (place.kind === "none") {
+    return <span className="text-soft">{place.words}</span>;
   }
   return (
     <span className="text-everyone tabular-nums">
@@ -21,9 +22,11 @@ export function EveryoneScore({ film, withCount = false }: { film: Film; withCou
           className="font-semibold underline decoration-2 underline-offset-[5px]"
           style={{ textDecorationColor: film.accent }}
         >
-          {formatScore(film.everyoneScore)}
+          {place.score}
         </span>
-        {withCount && <span className="text-soft"> from {formatCount(film.ratingCount)}&nbsp;ratings</span>}
+        {/* Whose number it is goes with it always. Only the count of ratings made here is left to the caller. */}
+        {place.kind === "tmdb" && <span className="text-soft">, {place.shortSource}</span>}
+        {place.kind === "everyone" && withCount && <span className="text-soft"> from {place.ratings}&nbsp;ratings</span>}
       </CoveredScore>
     </span>
   );

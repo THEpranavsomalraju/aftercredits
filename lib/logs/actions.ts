@@ -1,7 +1,7 @@
 "use server";
 
 import { isSignedIn } from "@/lib/auth/session";
-import { EVERYONE_MIN_RATINGS } from "@/lib/config";
+import { toOneDecimal, usualRatingOf } from "@/lib/calls/guess";
 import { isLiveSite } from "@/lib/env";
 import { getFilm } from "@/lib/films/source";
 import { countsTowardEveryone, logSchema } from "./log";
@@ -13,8 +13,11 @@ export type CheckLogResult =
       /**
        * The Everyone score, shown only now that the person has rated.
        * Null when the film has too few ratings, or when they saved without a rating.
+       * It is the number the film's page shows: TMDB's average while too few people have rated the film here.
        */
       everyoneScore: number | null;
+      /** True when that number is TMDB's average, so the window can say whose it is. */
+      everyoneFromTmdb: boolean;
       ratingCount: number;
       /** True when the rating counts toward the Everyone score. See countsTowardEveryone. */
       counted: boolean;
@@ -52,15 +55,18 @@ export async function checkLog(input: unknown): Promise<CheckLogResult> {
 
   // On the live site nothing reaches a score yet, so no score is shown and none is claimed.
   if (isLiveSite()) {
-    return { ok: true, everyoneScore: null, ratingCount: 0, counted: false, scored: false, log: toCheckedLog(parsed.data), director: film.director };
+    return { ok: true, everyoneScore: null, everyoneFromTmdb: false, ratingCount: 0, counted: false, scored: false, log: toCheckedLog(parsed.data), director: film.director };
   }
 
   // Scores stay hidden until the person rates, so a log without a rating gets none back.
   const rated = parsed.data.rating !== undefined;
+  // The same question the film's page asks (everyonePlace), so the window and the page show one number.
+  const usual = rated ? usualRatingOf(film) : null;
 
   return {
     ok: true,
-    everyoneScore: rated && film.ratingCount >= EVERYONE_MIN_RATINGS ? film.everyoneScore : null,
+    everyoneScore: usual ? (usual.from === "tmdb" ? toOneDecimal(usual.value) : usual.value) : null,
+    everyoneFromTmdb: usual?.from === "tmdb",
     ratingCount: film.ratingCount,
     counted: countsTowardEveryone(parsed.data),
     scored: true,

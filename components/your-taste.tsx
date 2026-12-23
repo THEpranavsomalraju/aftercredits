@@ -4,10 +4,22 @@ import { useMemo, useRef, useState } from "react";
 import { CoveredScore } from "@/components/hide-scores";
 import { StarRatingInput } from "@/components/star-rating";
 import { guessLine, leftOutLine, noGuessLine, type SiteGuess, type UsualRating } from "@/lib/calls/guess";
-import { accuracyLine, accuracyOf, findEntry, isCall, isRecordFull, isSettled, keptLine, type Entry, type FrozenGuess } from "@/lib/calls/model";
+import {
+  accuracyLine,
+  accuracyOf,
+  CALL_IS,
+  CALL_IS_CHECKED,
+  findEntry,
+  isCall,
+  isRecordFull,
+  isSettled,
+  keptLine,
+  type Entry,
+  type FrozenGuess,
+} from "@/lib/calls/model";
 import { useRecord } from "@/lib/calls/use-record";
 import { useSiteGuess } from "@/lib/calls/use-site-guess";
-import { APP_NAME, RECORD_MAX } from "@/lib/config";
+import { APP_NAME, RECORD_MAX, TASTE_SCORE_SHOWN } from "@/lib/config";
 import { formatCount, formatFullDate, formatScore } from "@/lib/format";
 import type { PickedFilm } from "@/lib/logs/log";
 import { logsOfFilm, yourRating, type LogFilm, type MyLog } from "@/lib/logs/mine";
@@ -23,9 +35,18 @@ const lineClass = `${lineShape} text-soft`;
 const quietButton =
   "tap-room cursor-pointer rounded-xs text-sm text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
-// As tall as the entry is with a guess, its line and "Call it" under it, so the credits below
-// do not move when it arrives. The number's height follows the screen, as numberClass does.
-const roomClass = "min-h-[calc(clamp(38px,6vw,58px)+6.75rem)] min-w-0";
+// As tall as the entry is with a guess, its line, the line on what a call is and "Call it" under it, so the
+// credits below do not move when it arrives. The number's height follows the screen, as numberClass does.
+const roomWithGuess = "min-h-[calc(clamp(38px,6vw,58px)+11.0625rem)]";
+// Without the guess the entry is its label, the line on what a call is, and "Call it".
+const roomWithoutGuess = "min-h-[6.5rem]";
+// The entry is this wide before it arrives and after, whatever it holds. An empty box with no width would sit
+// beside the Everyone score on a phone and then drop under it when the words came, pushing the page down.
+const widthWithGuess = "w-[17.5rem] max-w-full min-w-0";
+const widthWithoutGuess = "w-[17rem] max-w-full min-w-0";
+// The line on what a call is. It keeps the height of two lines, which it takes at this width, so the
+// button under it stays put when the line changes after a call.
+const callLineClass = "block min-h-10 max-w-[30ch] text-sm text-pretty text-soft";
 
 /** The little of the film an entry keeps, so the record can draw its row. The same as a log keeps. */
 function toRecordFilm(film: PickedFilm): LogFilm {
@@ -51,6 +72,8 @@ type YourTasteProps = {
   usual: UsualRating | null;
   /** The stand-in logs (see getStandInLogs). */
   standIn: MyLog[];
+  /** False leaves the site's guess out, and the entry is the person's call alone. The one switch unless a test says. */
+  withGuess?: boolean;
 };
 
 /**
@@ -63,17 +86,26 @@ type YourTasteProps = {
  *
  * The logs and the record live in the browser, so this arrives a moment after the page. Its
  * room is kept until then. Only a film already rated with nothing on record gives the room back.
+ *
+ * While the Your taste score is hidden (TASTE_SCORE_SHOWN) the entry is named "Your call" and holds
+ * only that: the rating the person expects to give, and once they rate the film, the two side by side.
+ * No guess is worked out, shown or frozen, and one kept earlier stays unseen.
  */
-export function YourTaste({ film, usual, standIn }: YourTasteProps) {
+export function YourTaste({ film, usual, standIn, withGuess = TASTE_SCORE_SHOWN }: YourTasteProps) {
   const { logs, ready: logsReady } = useMyLogs(standIn);
   const { entries, ready: recordReady, call, takeBack } = useRecord();
   const filmRef = useMemo(() => ({ filmId: film.id, tmdbId: film.tmdbId }), [film.id, film.tmdbId]);
   const ready = logsReady && recordReady;
   const rated = useMemo(() => yourRating(logsOfFilm(logs, filmRef)) !== null, [logs, filmRef]);
-  const entry = findEntry(entries, filmRef);
+  const found = findEntry(entries, filmRef);
+  // Without the guess, an entry that is only a kept guess has nothing to show, the same as no entry.
+  const entry = withGuess || (found && isCall(found)) ? found : undefined;
+  const widthClass = withGuess ? widthWithGuess : widthWithoutGuess;
+  const roomClass = `${withGuess ? roomWithGuess : roomWithoutGuess} ${widthClass}`;
   // A rated film gets no guess. A film with a call shows its frozen one, and the guess as it
   // stands now is still kept ready, so taking the call back shows it at once.
-  const { guess, tryAgain } = useSiteGuess(usual, ready && !rated ? logs : null);
+  // With no logs to read, nothing is worked out and the server is not asked.
+  const { guess, tryAgain } = useSiteGuess(usual, withGuess && ready && !rated ? logs : null);
   // "Call it" was pressed, so the stars are out though no call is made yet.
   const [calling, setCalling] = useState(false);
   const stars = useRef<HTMLDivElement>(null);
@@ -85,7 +117,8 @@ export function YourTaste({ film, usual, standIn }: YourTasteProps) {
 
   const call_ = entry && isCall(entry) ? entry : null;
   const open = call_ !== null && !isSettled(call_);
-  const canCall = !rated && !entry && guess !== undefined && guess !== null;
+  // With the guess shown, a call waits for it, so the guess is frozen beside the call.
+  const canCall = !rated && !entry && (!withGuess || (guess !== undefined && guess !== null));
 
   function takeItBack() {
     takeBack(filmRef);
@@ -95,16 +128,20 @@ export function YourTaste({ film, usual, standIn }: YourTasteProps) {
   }
 
   return (
-    <div className={rated ? "min-w-0" : roomClass}>
-      <dt className="text-sm text-soft">Your taste</dt>
+    <div className={rated ? widthClass : roomClass}>
+      <dt className="text-sm text-soft">{withGuess ? "Your taste" : "Your call"}</dt>
       <dd className="mt-1.5">
-        {entry ? (
-          <Kept entry={entry} filmTitle={film.title} />
-        ) : (
-          guess !== undefined && <Guess guess={guess} accuracy={accuracy} filmTitle={film.title} onTryAgain={tryAgain} />
-        )}
+        {withGuess &&
+          (entry ? (
+            <Kept entry={entry} filmTitle={film.title} />
+          ) : (
+            guess !== undefined && <Guess guess={guess} accuracy={accuracy} filmTitle={film.title} onTryAgain={tryAgain} />
+          ))}
 
-        {entry && isSettled(entry) && <p className={lineShape}>{keptLine(entry)}</p>}
+        {entry && isSettled(entry) && <p className={`${lineShape} ${withGuess ? "" : "mt-0"}`}>{keptLine(entry, withGuess)}</p>}
+
+        {/* What a call is, before one is made, and what happens to it, after. Gone once the film is rated. */}
+        {(canCall || open) && <p className={`${callLineClass} ${withGuess ? "mt-3" : ""}`}>{open ? CALL_IS_CHECKED : CALL_IS}</p>}
 
         {canCall && !calling && (
           <p className="mt-2">
@@ -129,15 +166,15 @@ export function YourTaste({ film, usual, standIn }: YourTasteProps) {
 
         {/* The stars stay in one place from before a call to after it, so the keyboard keeps its place. */}
         {((canCall && calling) || open) && (
-          <div ref={stars} className="mt-3">
-            {/* Room for the ring the stars get from the keyboard. */}
-            <p className="mb-1.5 text-sm text-soft">Your call</p>
+          <div ref={stars} className="mt-2">
+            {/* Under the guess the stars say whose they are. Without it the entry's own name already does. */}
+            {withGuess && <p className="mb-1.5 text-sm text-soft">Your call</p>}
             <StarRatingInput
               name="call"
               size="small"
               label={`Your call on ${film.title}: the rating you expect to give`}
               value={call_?.mine ?? null}
-              onChange={(mine) => call(toRecordFilm(film), mine, frozen(guess))}
+              onChange={(mine) => call(toRecordFilm(film), mine, withGuess ? frozen(guess) : null)}
             />
           </div>
         )}

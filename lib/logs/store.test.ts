@@ -350,7 +350,7 @@ describe("createLogStore", () => {
 
 describe("adding one log where the browser keeps it", () => {
   const typed = { id: "new", film: halogen, watchedOn: "2026-03-02", loggedAt: NOW, rating: 4, text: " Bright. ", versionNote: "", where: "", watchedWith: "", didNotFinish: false, onlyMe: false, spoilers: false };
-  const checked = { ok: true as const, everyoneScore: 3.9, ratingCount: 12, counted: true, scored: true, log: { rating: 4, text: "Bright." }, director: "Ines Varga" };
+  const checked = { ok: true as const, everyoneScore: 3.9, everyoneFromTmdb: false, ratingCount: 12, counted: true, scored: true, log: { rating: 4, text: "Bright." }, director: "Ines Varga" };
 
   it("keeps the log as the server checked it, with the director the server found, and hands back what the window shows", async () => {
     const keeper = fakeKeeper([log("a")]);
@@ -359,7 +359,7 @@ describe("adding one log where the browser keeps it", () => {
 
     const outcome = await store.add(typed);
     const kept = { id: "new", film: { ...halogen, director: "Ines Varga" }, watchedOn: "2026-03-02", loggedAt: NOW, rating: 4, text: "Bright." };
-    expect(outcome).toEqual({ ok: true, log: kept, shown: { everyoneScore: 3.9, ratingCount: 12, counted: true, scored: true } });
+    expect(outcome).toEqual({ ok: true, log: kept, shown: { everyoneScore: 3.9, everyoneFromTmdb: false, ratingCount: 12, counted: true, scored: true } });
     expect(store.read()).toEqual([log("a"), kept]);
     expect(await store.kept()).toBe(true);
     expect(keeper.stored).toEqual([log("a"), kept]);
