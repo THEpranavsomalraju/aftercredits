@@ -1,24 +1,11 @@
 "use server";
 
-import { z } from "zod";
 import { isSignedIn } from "@/lib/auth/session";
-import { EVERYONE_MIN_RATINGS, LOG_PICK_COUNT, SEARCH_MAX_CHARS } from "@/lib/config";
+import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import { isLiveSite } from "@/lib/env";
-import { filmQuerySchema } from "@/lib/films/query";
-import { getFilm, listFilms } from "@/lib/films/source";
-import { countsTowardEveryone, logSchema, toPickedFilm, type LogInput, type PickedFilm } from "./log";
+import { getFilm } from "@/lib/films/source";
+import { countsTowardEveryone, logSchema, type LogInput } from "./log";
 import type { MyLog } from "./mine";
-
-const searchSchema = z.string().trim().max(SEARCH_MAX_CHARS);
-
-/** Films to offer in the log window for what the person has typed. No scores are sent. */
-export async function findFilmsToLog(search: unknown): Promise<PickedFilm[]> {
-  const q = searchSchema.safeParse(search);
-  if (!q.success || !(await isSignedIn())) return [];
-
-  const { films } = await listFilms(filmQuerySchema.parse({ q: q.data, sort: "title" }));
-  return films.slice(0, LOG_PICK_COUNT).map(toPickedFilm);
-}
 
 export type SaveLogResult =
   | {
@@ -38,6 +25,8 @@ export type SaveLogResult =
       scored: boolean;
       /** The log as it was checked here. The browser keeps exactly this, and nothing it was not sent back. */
       log: CheckedLog;
+      /** Who directed the film, or "" when nobody is credited. The log keeps it beside the title. */
+      director: string;
     }
   | { ok: false; message: string };
 
@@ -76,7 +65,9 @@ export async function saveLog(input: unknown): Promise<SaveLogResult> {
   if (!film) return { ok: false, message: "That film wasn’t found. Pick it again." };
 
   // On the live site nothing reaches a score yet, so no score is shown and none is claimed.
-  if (isLiveSite()) return { ok: true, everyoneScore: null, ratingCount: 0, counted: false, scored: false, log: toCheckedLog(parsed.data) };
+  if (isLiveSite()) {
+    return { ok: true, everyoneScore: null, ratingCount: 0, counted: false, scored: false, log: toCheckedLog(parsed.data), director: film.director };
+  }
 
   // Scores stay hidden until the person rates, so a log without a rating gets none back.
   const rated = parsed.data.rating !== undefined;
@@ -88,5 +79,6 @@ export async function saveLog(input: unknown): Promise<SaveLogResult> {
     counted: countsTowardEveryone(parsed.data),
     scored: true,
     log: toCheckedLog(parsed.data),
+    director: film.director,
   };
 }

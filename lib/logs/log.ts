@@ -10,10 +10,10 @@ import {
   type HowWatched,
 } from "@/lib/config";
 import { canPublish, isValidRating } from "@/lib/reviews";
-import type { Film } from "@/lib/films/types";
+import type { Film, ListedFilm } from "@/lib/films/types";
 
 /** The few film details the log window needs. It leaves the scores out, because they stay hidden until the person rates. */
-export type PickedFilm = Pick<Film, "id" | "title" | "year" | "director" | "accent" | "poster" | "tmdbId">;
+export type PickedFilm = ListedFilm;
 
 /** The ids a log may carry for each optional detail. */
 export const howWatchedSchema = z.enum(HOW_WATCHED.map((option) => option.id));

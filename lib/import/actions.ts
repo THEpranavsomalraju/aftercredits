@@ -3,9 +3,11 @@
 import { z } from "zod";
 import { isSignedIn } from "@/lib/auth/session";
 import { IMPORT_FIX_RESULTS, IMPORT_MATCH_CHUNK_SIZE, SEARCH_MAX_CHARS } from "@/lib/config";
+import { filmQuerySchema } from "@/lib/films/query";
+import { findFilms } from "@/lib/films/search";
 import { tmdbToken } from "@/lib/tmdb/client";
 import { filmToMatchSchema } from "./film-schema";
-import { findMatch, toMatchedFilm, type MatchedFilm } from "./match";
+import { findMatch, type MatchedFilm } from "./match";
 import { searchTmdb } from "./tmdb";
 
 const chunkSchema = z.array(filmToMatchSchema).min(1).max(IMPORT_MATCH_CHUNK_SIZE);
@@ -66,8 +68,15 @@ export async function searchFilmsToFix(input: unknown): Promise<FixSearchResult>
 
   if (tmdbToken() === "") return { ...UNAVAILABLE, message: "Search isn’t available right now." };
 
-  const candidates = await searchTmdb(query.data, null);
-  if (candidates === null) return FAILED;
+  // The same search as the Films page and the log window, so a director's name finds their films here too.
+  const found = await findFilms(filmQuerySchema.parse({ q: query.data }), IMPORT_FIX_RESULTS);
+  if (!found.ok) return FAILED;
 
-  return { ok: true, films: candidates.slice(0, IMPORT_FIX_RESULTS).map(toMatchedFilm) };
+  return {
+    ok: true,
+    // With a token every film found is TMDB's, so each has its TMDB id.
+    films: found.films.flatMap((film) =>
+      film.tmdbId === undefined ? [] : [{ tmdbId: film.tmdbId, title: film.title, year: film.year, ...(film.poster && { poster: film.poster }) }],
+    ),
+  };
 }

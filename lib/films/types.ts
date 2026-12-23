@@ -37,6 +37,19 @@ export type Film = {
   details?: FilmDetails;
 };
 
+/**
+ * A film as a list, a search or a film picker shows it: enough to draw its poster and open it.
+ * "director" is "" for a film found on TMDB, whose lists do not name one. The film's own page has it.
+ */
+export type ListedFilm = Pick<Film, "id" | "title" | "year" | "director" | "accent" | "poster" | "tmdbId">;
+
+/** What /api/v1/films answers the film search in the log window and the film pickers with. */
+export type FilmSearchAnswer = {
+  films: ListedFilm[];
+  /** True when the next page would add films. */
+  more: boolean;
+};
+
 /** What the public gave a film on TMDB: the average, from 0 to TMDB_AVERAGE_MAX in lib/config.ts, and how many people voted. */
 export type TmdbRating = { average: number; votes: number };
 

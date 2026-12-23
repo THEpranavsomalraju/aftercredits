@@ -2,16 +2,6 @@ import { databaseConfigured } from "@/lib/db";
 import { isLiveSite } from "@/lib/env";
 import { demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
-import {
-  countriesOf,
-  genresOf,
-  languagesOf,
-  queryFilms,
-  runtimeRangesOf,
-  type FilmQuery,
-  type FilmResults,
-  type RuntimeRange,
-} from "./query";
 import { openFilm } from "./database";
 import { moreLikeThis, reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
@@ -21,39 +11,12 @@ import { getTmdbFilm, tmdbIdOf } from "./tmdb-film";
 import type { Film, Person, Review } from "./types";
 
 /**
- * Where pages get their films.
- *
- * For now this is the development films (real ones from TMDB when there is a
- * token, the demo's made-up ones when there is not), on laptops and preview
- * links only. The live site gets an empty list, because made-up films and
- * scores must never ship as real content. The Films API (#15) replaces the inside of this file, and the
- * pages that call it stay the same.
+ * The development films: real ones from TMDB when there is a token, the demo's made-up ones when there is
+ * not, on laptops and preview links only. They carry the made-up scores and reviews, so the live site gets
+ * none of them. Looking for a film does not go through here: see findFilms in lib/films/search.ts.
  */
 async function allFilms(): Promise<Film[]> {
   return isLiveSite() ? [] : getDevFilms();
-}
-
-/**
- * What the Films page filters can offer. Each list is built from every film there is,
- * so a choice is only offered when at least one film has it.
- */
-export type FilmChoices = {
-  genres: string[];
-  /** Empty when no film has details, as with the demo films. */
-  countries: string[];
-  languages: string[];
-  runtimes: RuntimeRange[];
-};
-
-export async function listFilms(query: FilmQuery): Promise<FilmResults & { choices: FilmChoices }> {
-  const films = await allFilms();
-  const choices = {
-    genres: genresOf(films),
-    countries: countriesOf(films),
-    languages: languagesOf(films),
-    runtimes: runtimeRangesOf(films),
-  };
-  return { ...queryFilms(films, query), choices };
 }
 
 /**

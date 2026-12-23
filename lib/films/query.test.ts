@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FILM_PLACE_MAX_CHARS,
+  FILMS_MAX_PAGES,
   FILMS_PAGE_SIZE,
   RUNTIME_LONG_OVER_MINUTES,
   RUNTIME_SHORT_UNDER_MINUTES,
@@ -53,7 +54,7 @@ describe("filmQuerySchema", () => {
   it("falls back to defaults when nothing is given", () => {
     expect(defaults).toEqual({
       q: "",
-      sort: "everyone",
+      sort: "popular",
       genre: "",
       country: "",
       language: "",
@@ -88,16 +89,30 @@ describe("filmQuerySchema", () => {
     }
   });
 
+  it("stops at the last page there is", () => {
+    expect(filmQuerySchema.parse({ page: String(FILMS_MAX_PAGES) }).page).toBe(FILMS_MAX_PAGES);
+    expect(filmQuerySchema.parse({ page: String(FILMS_MAX_PAGES + 1) }).page).toBe(1);
+  });
+
   it("reads the page number from text", () => {
     expect(filmQuerySchema.parse({ page: "3" }).page).toBe(3);
   });
 });
 
 describe("queryFilms", () => {
-  it("returns every film, highest rated first, by default", () => {
+  it("returns every film, the one with the most ratings first, by default", () => {
     const { films, total } = queryFilms(demoFilms, defaults);
     expect(total).toBe(12);
-    expect(films[0].title).toBe("Red Kite Summer");
+    expect(films[0].ratingCount).toBe(Math.max(...demoFilms.map((film) => film.ratingCount)));
+  });
+
+  it("sorts highest rated first", () => {
+    expect(queryFilms(demoFilms, { ...defaults, sort: "everyone" }).films[0].title).toBe("Red Kite Summer");
+  });
+
+  it("cuts a page to the size it is given", () => {
+    expect(queryFilms(demoFilms, defaults, 5).films).toHaveLength(5);
+    expect(queryFilms(demoFilms, { ...defaults, page: 2 }, 5).films).toHaveLength(10);
   });
 
   it("searches titles without caring about capitals", () => {
@@ -154,7 +169,7 @@ describe("queryFilms with a forgiving search", () => {
   ];
 
   it("puts better matches first, whatever their scores", () => {
-    expect(titles(queryFilms(shelf, { ...defaults, q: "kite" }).films)).toEqual([
+    expect(titles(queryFilms(shelf, { ...defaults, q: "kite", sort: "everyone" }).films)).toEqual([
       "The Kite", // exact, and rated above the other exact match
       "Kite", // exact
       "Kitefall", // title starts with it

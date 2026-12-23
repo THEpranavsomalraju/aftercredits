@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import type { Route } from "next";
-import { useEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { Button, buttonClass, type ButtonVariant } from "@/components/button";
 import { CheckRow } from "@/components/check-row";
 import { ChoiceChips } from "@/components/choice-chips";
 import { CountUp } from "@/components/count-up";
 import { Dialog } from "@/components/dialog";
 import { Textarea, TextInput } from "@/components/field";
+import { FilmSearch } from "@/components/film-picker";
 import { Poster } from "@/components/poster";
 import { StarRatingInput } from "@/components/star-rating";
 import {
@@ -20,13 +21,12 @@ import {
   LOG_WHERE_MAX_CHARS,
   RATING_MAX,
   REVIEW_MAX_CHARS,
-  SEARCH_MAX_CHARS,
 } from "@/lib/config";
 import { formatCount, formatScore } from "@/lib/format";
 import { keepRecordSoon } from "@/lib/calls/keep";
 import { findEntry, isSettled, resultLine, type Entry, type Settled } from "@/lib/calls/model";
 import { recordStore } from "@/lib/calls/store";
-import { findFilmsToLog, saveLog, type SaveLogResult } from "@/lib/logs/actions";
+import { saveLog, type SaveLogResult } from "@/lib/logs/actions";
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
 import { chosenDetailsLine, marksSpoilers, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
 import { starFillPercent } from "@/lib/ratings";
@@ -34,9 +34,6 @@ import { addLog, isLogFull, type MyLog } from "@/lib/logs/mine";
 import { logStore } from "@/lib/logs/store";
 import { localDay } from "@/lib/saved/model";
 import { forgetSavedFilm } from "@/lib/saved/store";
-
-// How long to wait after the last keystroke before searching, in milliseconds.
-const TYPING_PAUSE = 250;
 
 type LogFilmButtonProps = {
   /** The film to log. Without one, the window starts by asking which film. */
@@ -199,7 +196,8 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
           year: film.year,
           accent: film.accent,
           ...(film.tmdbId !== undefined && { tmdbId: film.tmdbId }),
-          ...(film.director && { director: film.director }),
+          // A film found by searching comes without its director. The server looked the film up, and says who.
+          ...((film.director || result.director) && { director: film.director || result.director }),
           ...(film.poster && { poster: film.poster }),
         },
         // The day on the person's own calendar, not the server's.
@@ -463,78 +461,19 @@ function DetailField({ label, note, name, value, maxLength, placeholder, onChang
 
 /** Step one: search for the film and pick it. */
 function PickStep({ onPick }: { onPick: (film: PickedFilm) => void }) {
-  // null means the first list has not arrived yet.
-  const [films, setFilms] = useState<PickedFilm[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // Each search gets a number, so a slow old answer cannot replace a newer one.
-  const latest = useRef(0);
-
-  async function search(q: string) {
-    const mine = ++latest.current;
-    try {
-      const found = await findFilmsToLog(q);
-      if (mine !== latest.current) return;
-      setFilms(found);
-      setFailed(false);
-    } catch {
-      if (mine === latest.current) setFailed(true);
-    }
-  }
-
-  // The window opens with a first list of films, before the person types anything.
-  useEffect(() => {
-    findFilmsToLog("").then(
-      (found) => {
-        // Skip it when the person has already searched for something.
-        if (latest.current === 0) setFilms(found);
-      },
-      () => {
-        if (latest.current === 0) setFailed(true);
-      },
-    );
-    return () => clearTimeout(typingTimer.current);
-  }, []);
-
   return (
-    <div ref={focusStep}>
-      <TextInput
-        type="search"
-        aria-label="Search films to log"
-        placeholder="Search films"
-        maxLength={SEARCH_MAX_CHARS}
-        autoComplete="off"
-        onChange={(event) => {
-          const q = event.target.value;
-          clearTimeout(typingTimer.current);
-          typingTimer.current = setTimeout(() => void search(q), TYPING_PAUSE);
-        }}
-      />
-      <div aria-live="polite" className="mt-3.5 min-h-40">
-        {failed ? (
-          <p className="text-soft">The search didn&rsquo;t load. Type it again.</p>
-        ) : films === null ? (
-          <p className="sr-only">Loading films</p>
-        ) : films.length === 0 ? (
-          <p className="text-soft">No film with that title.</p>
-        ) : (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-3">
-            {films.map((film) => (
-              <li key={film.id}>
-                <button
-                  type="button"
-                  aria-label={`${film.title} (${film.year})`}
-                  onClick={() => onPick(film)}
-                  className="block w-full cursor-pointer rounded-poster text-left transition-[scale] duration-150 ease-out active:scale-[0.97]"
-                >
-                  <Poster title={film.title} src={film.poster} color={film.accent} sizes="120px" decorative />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
+    <FilmSearch label="Search films to log">
+      {(film) => (
+        <button
+          type="button"
+          aria-label={`${film.title} (${film.year})`}
+          onClick={() => onPick(film)}
+          className="block w-full cursor-pointer rounded-poster text-left transition-[scale] duration-150 ease-out active:scale-[0.97]"
+        >
+          <Poster title={film.title} src={film.poster} color={film.accent} sizes="120px" decorative />
+        </button>
+      )}
+    </FilmSearch>
   );
 }
 
