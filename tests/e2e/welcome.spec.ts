@@ -13,7 +13,7 @@ test("a new person picks a random username and sees it on their profile", async 
 
   await page.getByLabel("Name", { exact: true }).fill("Tess");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText(`You are @${username}.`)).toBeVisible();
+  await expect(page.getByText(`You’re @${username}.`)).toBeVisible();
 
   await page.goto("/profile");
   await expect(page.getByText(`@${username}`)).toBeVisible();
