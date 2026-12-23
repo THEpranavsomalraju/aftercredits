@@ -231,6 +231,13 @@ export const LOGS_TOTAL_CHARS_MAX = 10_000_000;
 export const LOG_BATCH_IMPORTS_MAX = 5;
 
 /**
+ * How long the profile's line about where things are kept waits to learn whether this browser holds logs from
+ * before accounts kept them, so the card about them can arrive with the line and move nothing. Counting them takes a
+ * few milliseconds. A browser that does not answer in this time gets the line without the card, and the card when it does.
+ */
+export const LEFT_HERE_COUNT_WAIT_MS = 1_500;
+
+/**
  * The earliest moment a log may say it was made. No log was made before there were films, and the first film
  * that survives is from 1888. It keeps out years the database cannot hold (year 0) and years that do not read
  * back as themselves.

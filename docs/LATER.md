@@ -172,6 +172,9 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Set the batch route's own time limit on Vercel (`maxDuration`) from a number in `lib/config.ts`. Next.js wants that number written in the route file itself, so for now `FILMS_FOR_LOGS_BUDGET_MS` is kept well under the shortest limit Vercel gives (#198)
 - Complete the films an import saved in a hurry without waiting for somebody to open each one, a few at a time after the import is done. Until then a log's line has the default colour (#198)
 - Taste joins the "More like this" ranking: put the films this person is likely to rate highest first. For now the row is in TMDB's order, the same for everyone (#209)
+- The card that moves a browser's logs remembers a "yes" to its first question. For now a reload before the second question asks the first again, and pressing it adds nothing (#201)
+- Show a person the logs a browser holds that could not be added to their account (no TMDB id, or the account has a different log under the same id or of that film on that day), and let them choose. For now the card only counts them and they stay in the browser (#201)
+- Move Want to watch, lists and the import trail a browser holds into the account, with the same two questions (#21)
 - Tell a writer that an admin removed their review, on their own log. For now the words stay on their pages with no sign that nobody else can read them (#35)
 - A review that was removed can be logged again as a new log with the same words. Suspending the writer is the answer to that, and it needs a column first (#35)
 - Give a film's score cache a tag, so a change an admin makes that does move a score (suspending a person, when that exists) shows at once and not after a minute

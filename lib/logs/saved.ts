@@ -8,7 +8,7 @@ import { tmdbImageUrl } from "@/lib/tmdb/client";
 import { filmRowsFor, type FilmRowIds } from "./films";
 import { cutSchema, howWatchedSchema } from "./log";
 import { filmIdForTmdb, type MyLog } from "./mine";
-import type { BatchAdd, BatchAnswer, BatchChange, LogBatch, LogChange, NewLog, NotSavedReason } from "./wire";
+import { notInTheFuture, type BatchAdd, type BatchAnswer, type BatchChange, type LogBatch, type LogChange, type NewLog, type NotSavedReason } from "./wire";
 
 // A person's logs in the database. One row of the logs table is one viewing.
 //
@@ -215,11 +215,6 @@ type Added = {
   alreadyThere: string[];
   notSaved: NotSaved[];
 };
-
-/** The moment a log says it was made, but never later than the server's own clock. */
-function notInTheFuture(loggedAt: string, now: Date): string {
-  return Date.parse(loggedAt) > now.getTime() ? now.toISOString() : loggedAt;
-}
 
 /**
  * Adds logs for one person, inside a transaction that holds them (holdPerson), taking from `room`.
