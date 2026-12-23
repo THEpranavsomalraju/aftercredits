@@ -16,7 +16,9 @@ export default function JoinPage() {
       <div>
         <p className="text-xl font-bold tracking-tight">{APP_NAME}</p>
         <h1 className="mt-6 text-3xl leading-tight font-bold tracking-tight text-balance">
-          What was the film going for? Did it get there?
+          {/* Each question keeps to its own line or lines, so the break never falls inside "going for". */}
+          <span className="block">What was the film going for?</span>
+          <span className="block">Did it get there?</span>
         </h1>
         <p className="mt-4 text-pretty text-soft">Reviews here answer that. No one-liners, no ads.</p>
       </div>
