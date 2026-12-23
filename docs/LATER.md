@@ -25,7 +25,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Awards that Wikidata keeps on a person's page and not the film's (an actor's or cinematographer's award "for work" on the film). Reading them needs a request per person, which waits on the contact address above
 - More awards on the film page than the short list in `lib/wikidata/recognition.ts`: acting prizes at Cannes, Venice and Berlin, the other BAFTA and César categories, critics' circles
 - Look in our own films before asking TMDB when matching an import (#27), once films are stored in the database (#4)
-- Show imported films on the profile, with their ratings. For now the profile only counts them (#122)
 - Fill the Tags column of the downloaded `logs.csv` from how a film was watched and which cut ("70mm", "restoration"), so that detail survives an import elsewhere
 - Check the downloaded `logs.csv` against Letterboxd's importer with a real import. Its help page could not be read while building #121, so the columns are from memory
 - Put the day in the download's file name, so two downloads do not overwrite each other
@@ -47,9 +46,34 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Find the export when the folder that was dropped has it one level down (#127)
 - Keep the films an import set aside, and what it added, in the database (#4), so they follow the person to another device
 - Find the films for a signed-out visitor on the public history screen, with a limit on how often. For now finding needs sign-in (#137)
-- A card of the history figures that a visitor can share (#137)
 - Show the held file again when a visitor comes back to the public history screen from the join page. For now the screen starts empty, and the held file is still taken up after sign-in (#137)
 - Throw a held file away on a timer, not only when a screen next looks at it. For now one that is never used stays in the browser until the public screen or the import screen is opened again (#137)
+- Show a person's double bills to other people, and count how often two films are paired by everyone, once the database exists (#4) (#145)
+- Put double bills into "Download everything". For now the download holds logs, Want to watch and lists (#145)
+- Change one film of a double bill without removing the bill. For now the line and the order can change, and a different film means a new bill (#145)
+- One film picker shared by the log window and the double bill window. For now each has its own copy of the same search (#145)
+- Decide on the server whether a sign-in is the first, and skip the welcome step for everyone else. For now every sign-in passes through it and the browser decides (#144)
+- Check whether a username is taken as it is typed, with a pause between checks. For now it is asked once, when the form is sent (#144)
+- Start the name field with the name from the person's Google account (#144)
+- Let a person choose the color of their mark (#144)
+- Keep a changed username's old address pointing at the person for a while (#144)
+- Hours watched and the top rated decade in the history figures and on the picture. They need runtimes, so they wait on finding the films (#141)
+- Check "Share" on a real phone. It is only shown where the browser can share a file, and no test browser here can (#141)
+- Open a film's page from its poster under "Brought over" on the profile, once imported films are looked up in our own films. For now the poster is a plain picture (#140)
+- Show the watch date on each film under "Brought over". For now it only decides the order (#140)
+- Show the films an import could not find under "Brought over" too, by title and year. For now they are only behind the "still to find" link (#140)
+- On a big screen the browser's own zoom does nothing until it passes the enlarging the page already has (160% on a 2560px screen). After that it works as before. CSS cannot tell the two apart (#147)
+- Ask for sharper poster pictures on a big screen. The `sizes` hints are in laptop pixels, so an enlarged poster can be drawn from a slightly small picture (#147)
+- Decide whether a screen wider than 2800px should keep enlarging. For now it stops at 1.75 times and the sides grow (#147)
+- Taste story and taste card with far more in them and choices for the person: which slides to include, which figures to lead with, and a look they pick. Wait until the fundamentals are in
+- Show a list's description on its row on the profile, and let "Create and add" on a film page take one. For now the description is typed in "New list" on the profile or "Edit list" on the list page
+- Ratings over time, and by country or age, in the Everyone score panel. They need many real people (#148)
+- Mark every log a person has of a film on the Everyone score panel's chart. For now it marks their newest rating (#148)
+- Let a phone close the Everyone score panel by dragging it down or pressing outside it. For now it closes with "Close" or Escape, like every other window (#148)
+- A sheet from the bottom of a phone for every window, in `components/dialog.tsx`. For now only the Everyone score panel is one (#148)
+- A seasoned-viewers figure in the Everyone score panel: what people with many logged films gave it. It needs real data (#155)
+- Ratings by the year they were given, in the Everyone score panel. It needs real data (#155)
+- Set the numbers behind Agreed, Mixed and Divided again from real ratings. They were tuned on made-up charts (#155)
 - Give form fields an edge that stands out more. A field's fill and border are close to the page color (under 3:1), so its shape is faint. Needs a design decision (#42)
 - Decide how dark a film still should be behind the top of a film or review page. Text over it now passes 4.5:1 on our twelve films, but a brighter still could bring the gray lines under it (#42)
 - Make crew names and other links inside a sentence easier to tap on phones. They are one line of text tall, about 21px, and a link in a sentence cannot grow without moving the words (#42)

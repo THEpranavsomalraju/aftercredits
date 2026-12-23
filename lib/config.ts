@@ -28,6 +28,36 @@ export const RATING_STEP = 0.5;
 export const EVERYONE_MIN_RATINGS = 3;
 
 /**
+ * The closer look at an Everyone score (the panel a film page opens) says in one word how people's ratings sit:
+ * "Agreed", "Mixed" or "Divided". The word comes from the shape of the chart, in lib/scores/breakdown.ts.
+ * Every number here is a starting guess. Set them again from real ratings (#23).
+ */
+
+/** A film with fewer ratings than this gets no word. A chart of so few has no shape to speak of. */
+export const EVERYONE_SHAPE_MIN_RATINGS = 30;
+
+/**
+ * "Divided" means two camps: two peaks in the chart with a dip between them.
+ * Each camp holds at least this share of all ratings, from 0 to 1.
+ */
+export const EVERYONE_CAMP_MIN_SHARE = 0.2;
+/** The two peaks are at least this many half stars apart: 3 is a star and a half. */
+export const EVERYONE_CAMPS_MIN_HALF_STARS_APART = 3;
+/** The lowest bar between the two peaks is at most this part of the smaller peak. */
+export const EVERYONE_CAMPS_MAX_DIP = 0.6;
+
+/**
+ * "Agreed" means most ratings sit close to the rating most people gave:
+ * at least this share of them, from 0 to 1, within this many half stars of it.
+ */
+export const EVERYONE_AGREED_MIN_SHARE = 0.65;
+export const EVERYONE_AGREED_WITHIN_HALF_STARS = 1;
+
+/** The panel gives the share of people who rated a film this high or higher, and this low or lower. */
+export const EVERYONE_HIGH_MIN_RATING = 4.5;
+export const EVERYONE_LOW_MAX_RATING = 1;
+
+/**
  * The cookie that remembers "Hide scores until I ask", and how long the browser keeps it, in seconds.
  * A cookie for now. Saved settings (#58) will replace it.
  */
@@ -62,6 +92,9 @@ export const IMPORT_FIX_RESULTS = 6;
 
 /** The most imported films kept in the browser. It keeps the browser's storage small. */
 export const IMPORT_KEPT_FILMS_MAX = 10_000;
+
+/** How many imported films the profile shows before "Show more", and how many each press adds. */
+export const IMPORTED_FILMS_PAGE_SIZE = 24;
 
 /**
  * Ratings from other places come on other scales. A file's scale is the smallest of these that holds its largest
@@ -250,6 +283,15 @@ export const LIST_NOTE_MAX_CHARS = 280;
 export const LIST_STACK_POSTERS = 4;
 
 /**
+ * Double bills: two films a person programmes together, with one line on why.
+ * A profile holds only a few, so they stay a selection and not a collection.
+ */
+/** The most double bills one profile holds. */
+export const DOUBLE_BILLS_MAX = 6;
+/** The longest line on why two films belong together. One sentence, not a review. */
+export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
+
+/**
  * "Pick one for tonight" asks how much time there is. The short choice reuses RUNTIME_SHORT_UNDER_MINUTES.
  * The middle choice takes films up to this many minutes. Keep it a whole number of hours, because the label says hours.
  */
@@ -323,3 +365,32 @@ export const EXPORT_JSON_NAME = "halation.json";
 export const EXPORT_FORMAT_VERSION = 1;
 /** The most characters of a film's title used in the name of a review file. */
 export const EXPORT_FILE_TITLE_MAX_CHARS = 40;
+
+/**
+ * A person's profile: the username in their address, the name shown beside what they write,
+ * and one optional line about them. Lengths are in characters, after trimming.
+ */
+export const USERNAME_MIN_CHARS = 3;
+export const USERNAME_MAX_CHARS = 20;
+export const DISPLAY_NAME_MAX_CHARS = 40;
+export const PROFILE_ABOUT_MAX_CHARS = 120;
+
+/** Where the site lives, as a person would type it. It is printed on the history picture. */
+export const APP_ADDRESS = "halation-pi.vercel.app";
+
+/**
+ * "Save as a picture" under the history figures: the PNG a person gets. It is four wide by five tall, which most
+ * feeds show whole. Every size is in the picture's own pixels.
+ */
+export const HISTORY_PICTURE_FILE_NAME = "halation-history.png";
+export const HISTORY_PICTURE_WIDTH = 1080;
+export const HISTORY_PICTURE_HEIGHT = 1350;
+/** The empty edge on every side. */
+export const HISTORY_PICTURE_MARGIN = 96;
+/** The picture's type sizes: the film count, the other figures, the heading and the site name, and everything else. */
+export const HISTORY_PICTURE_TYPE = { count: 184, figure: 64, heading: 36, text: 28 } as const;
+/** The most rows the decade chart has. With more decades than this, the oldest share one "Before" row. */
+export const HISTORY_PICTURE_DECADES_MAX = 10;
+/** The tallest a decade row gets, and how thick its bar is. Rows get shorter to fit when there are many. */
+export const HISTORY_PICTURE_ROW_MAX_HEIGHT = 52;
+export const HISTORY_PICTURE_BAR_HEIGHT = 14;

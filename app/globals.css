@@ -46,6 +46,33 @@ body {
   line-height: 1.55;
 }
 
+/*
+ * Big screens. Up to --page-full-width the page is laid out as it always was.
+ * On a wider screen it is laid out as if the screen were that wide, and then the
+ * whole page is enlarged to fill the real one: type, posters, spacing and the
+ * page column grow together. The enlarging stops at --page-scale-most.
+ *
+ * These two numbers are the only ones. `zoom` wants a plain number and CSS cannot
+ * yet divide one length by another in every browser, so tan(atan2(a, b)) does
+ * the dividing: it is a / b. A browser that does not know `zoom` or these
+ * functions drops the rule and shows the page at its usual size.
+ *
+ * Inside an enlarged page, vw and vh lengths are enlarged too, so "100vw" is
+ * wider than the screen. Size full-screen things with percentages, or divide by
+ * the scale: calc(30vh / var(--page-scale)). Script that compares pointer
+ * positions with sizes reads the scale from lib/page-scale.ts.
+ */
+:root {
+  --page-full-width: 1600px;
+  --page-scale-most: 1.75;
+  /* 1 up to the full width, then screen width / full width, up to the most. */
+  --page-scale: clamp(1, tan(atan2(100vw, var(--page-full-width))), var(--page-scale-most));
+}
+
+html {
+  zoom: var(--page-scale);
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -128,6 +155,13 @@ body {
   background: linear-gradient(90deg, var(--accent) var(--fill), var(--star-empty) 0);
   -webkit-mask: var(--star-shape) 0 / 1em 1em repeat-x;
   mask: var(--star-shape) 0 / 1em 1em repeat-x;
+}
+
+/* A bar in the ratings chart grows from its start, once, when the chart opens. See components/score-breakdown.tsx. */
+@keyframes grow {
+  from {
+    scale: 0 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
