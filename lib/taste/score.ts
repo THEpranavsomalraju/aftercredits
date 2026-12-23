@@ -39,14 +39,35 @@ export function buildTasteLayers(ratings: TasteRating[]): TasteLayers | null {
  * A person or film with no ratings adds nothing, so the guess falls back to what is known.
  */
 export function guessRating(layers: TasteLayers, userId: string, filmId: string): number {
-  const guess = layers.usual + (layers.filmLifts.get(filmId) ?? 0) + (layers.personLifts.get(userId) ?? 0);
-  return Math.min(Math.max(guess, RATING_MIN), RATING_MAX);
+  return guessFromUsual(layers.usual + (layers.filmLifts.get(filmId) ?? 0), layers.personLifts.get(userId) ?? 0);
 }
 
 /**
- * The average difference for each id, pulled toward 0 when there are few behind it.
- * TASTE_SCORE_DOUBT acts like that many extra ratings that are exactly average.
+ * The same guess when the film's usual rating is already known: that rating plus how tough a grader the person is,
+ * kept from RATING_MIN to RATING_MAX and not rounded to half stars.
  */
+export function guessFromUsual(filmUsual: number, personLift: number): number {
+  return Math.min(Math.max(filmUsual + personLift, RATING_MIN), RATING_MAX);
+}
+
+/**
+ * Layer 2 for one person on their own: how far their ratings sit above or below what those films usually get.
+ * Each difference is one of their ratings minus that film's usual rating. A tough grader is below 0, and
+ * a person with few ratings is pulled toward 0 the same way buildTasteLayers pulls everyone.
+ */
+export function personLiftFrom(differences: number[]): number {
+  return pulledAverage(
+    differences.reduce((total, difference) => total + difference, 0),
+    differences.length,
+  );
+}
+
+/** An average pulled toward 0. TASTE_SCORE_DOUBT acts like that many extra ratings that are exactly average. */
+function pulledAverage(total: number, count: number): number {
+  return total / (count + TASTE_SCORE_DOUBT);
+}
+
+/** The average difference for each id, pulled toward 0 when there are few behind it. */
 function averageLifts(differences: [id: string, difference: number][]): Map<string, number> {
   const groups = new Map<string, { total: number; count: number }>();
   for (const [id, difference] of differences) {
@@ -56,7 +77,7 @@ function averageLifts(differences: [id: string, difference: number][]): Map<stri
 
   const lifts = new Map<string, number>();
   for (const [id, { total, count }] of groups) {
-    lifts.set(id, total / (count + TASTE_SCORE_DOUBT));
+    lifts.set(id, pulledAverage(total, count));
   }
   return lifts;
 }

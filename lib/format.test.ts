@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatFilmCount,
   formatFullDate,
+  formatRating,
   formatRuntime,
   runtimeInWords,
 } from "@/lib/format";
@@ -55,5 +56,13 @@ describe("formatFilmCount", () => {
     expect(formatFilmCount(1)).toBe("1\u00a0film");
     expect(formatFilmCount(0)).toBe("0\u00a0films");
     expect(formatFilmCount(1204)).toBe("1,204\u00a0films");
+  });
+});
+
+describe("formatRating", () => {
+  it("writes a rating the way a person says it", () => {
+    expect(formatRating(4)).toBe("4");
+    expect(formatRating(3.5)).toBe("3.5");
+    expect(formatRating(0.5)).toBe("0.5");
   });
 });
