@@ -16,7 +16,7 @@ func TestAppDriver(t *testing.T) {
 	runForTheApp(t, "vitest", "run", "lib/db/driver.test.ts")
 }
 
-// Signing in and choosing a name. "npm run test:account" runs it.
+// Signing in, choosing a name and logging a film. "npm run test:account" runs it.
 func TestAppAccounts(t *testing.T) {
 	if !*inBrowser {
 		t.Skip("run it with: npm run test:account")

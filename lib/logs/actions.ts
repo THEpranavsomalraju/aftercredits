@@ -4,10 +4,10 @@ import { isSignedIn } from "@/lib/auth/session";
 import { toOneDecimal, usualRatingOf } from "@/lib/calls/guess";
 import { isLiveSite } from "@/lib/env";
 import { getFilm } from "@/lib/films/source";
-import { countsTowardEveryone, logSchema, type LogInput } from "./log";
-import type { MyLog } from "./mine";
+import { countsTowardEveryone, logSchema } from "./log";
+import { toCheckedLog, type CheckedLog } from "./mine";
 
-export type SaveLogResult =
+export type CheckLogResult =
   | {
       ok: true;
       /**
@@ -33,30 +33,16 @@ export type SaveLogResult =
     }
   | { ok: false; message: string };
 
-/** A checked log in the shape the person's own log keeps it: a choice that is "no" is left out. */
-export type CheckedLog = Pick<MyLog, "rating" | "text" | "howWatched" | "cut" | "versionNote" | "where" | "watchedWith" | "didNotFinish" | "onlyMe" | "spoilers">;
-
-function toCheckedLog(log: LogInput): CheckedLog {
-  const { filmId, didNotFinish, onlyMe, spoilers, ...rest } = log;
-  void filmId;
-  // Left out, not set to undefined, so the log reads the same before and after it is kept.
-  const kept = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)) as typeof rest;
-  return {
-    ...kept,
-    ...(didNotFinish && { didNotFinish: true as const }),
-    ...(onlyMe && { onlyMe: true as const }),
-    ...(spoilers && { spoilers: true as const }),
-  };
-}
-
 /**
- * Checks a person's log of one film: a rating, unless they did not finish it, and what they wrote.
+ * Checks a person's log of one film, for a copy of the site where the browser keeps the log: a rating, unless they
+ * did not finish it, and what they wrote. Nothing is stored here. The server hands the checked log back, and the
+ * browser keeps it (lib/logs/store.ts).
  *
- * The film is saved in our database, where there is one (getFilm). The log itself is not stored yet: the server
- * hands the checked log back, and the browser keeps it in the person's own log (lib/logs/store.ts), where the
- * Log API (#21) will take over.
+ * Where logs are kept in the account this is not called: POST /api/v1/me/logs checks with the same rules and saves.
+ *
+ * The film is saved in our database, where there is one (getFilm).
  */
-export async function saveLog(input: unknown): Promise<SaveLogResult> {
+export async function checkLog(input: unknown): Promise<CheckLogResult> {
   if (!(await isSignedIn())) return { ok: false, message: "Sign in again to save this." };
 
   const parsed = logSchema.safeParse(input);

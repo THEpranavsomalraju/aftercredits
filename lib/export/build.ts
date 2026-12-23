@@ -63,6 +63,8 @@ export type ExportData = {
   lists: FilmList[];
   /** A full date and time: "2026-12-22T19:30:00.000Z". */
   exportedAt: string;
+  /** Where the logs were read from. Left out, it is this browser. The readme says which. */
+  logsKeptIn?: "account" | "browser";
 };
 
 /**
@@ -253,7 +255,15 @@ export function exportJson(data: ExportData): string {
 }
 
 /** The short note that says what each file is. */
-export function readmeText(exportedAt: string): string {
+export function readmeText(exportedAt: string, logsKeptIn: "account" | "browser" = "browser"): string {
+  // Where things are kept, as true of the code: see createMyLogs in lib/logs/store.ts.
+  const whereKept =
+    logsKeptIn === "account"
+      ? `- Your log comes from your account. Want to watch and your lists come from
+  the browser you downloaded this in, the only place they're kept.`
+      : `- Your log, Want to watch and your lists come from the browser you downloaded
+  this in, the only place they're kept.`;
+
   return `${APP_NAME}: your data
 Downloaded ${exportedAt}
 
@@ -286,8 +296,7 @@ Things to know
 - Logs marked "Only you can see this" and your private reviews are in these
   files. Take them out of logs.csv before you give it to another site, or
   they may be shown there.
-- Your log, Want to watch and your lists come from the browser you downloaded
-  this in, the only place they're kept.
+${whereKept}
 - In the CSV files, text that starts with =, +, - or @ has a single quote put
   in front. That stops a spreadsheet running it as a formula.
   ${EXPORT_JSON_NAME} and the review files have your words exactly as written.
@@ -306,7 +315,7 @@ export function exportZipName(now: Date): string {
  */
 export function buildExportFiles(data: ExportData): Record<string, string> {
   return {
-    "README.txt": readmeText(data.exportedAt),
+    "README.txt": readmeText(data.exportedAt, data.logsKeptIn),
     "logs.csv": logsCsv(data.logs),
     "want-to-watch.csv": wantToWatchCsv(data.wantToWatch),
     "lists.csv": listsCsv(data.lists),

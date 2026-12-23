@@ -1,17 +1,26 @@
+import { databaseConfigured } from "@/lib/db";
 import { demoLogs } from "@/lib/demo/logs";
 import { demoFollowing } from "@/lib/demo/people";
 import { isLiveSite } from "@/lib/env";
 import { getDevFilms } from "@/lib/films/dev";
+import { supabaseConfigured } from "@/lib/supabase/env";
 import { tmdbToken } from "@/lib/tmdb/client";
 import type { MyLog } from "./mine";
 import { toCatalogueFilm, type CatalogueFilm } from "./view";
 
 // What the server hands the screens that show a person's own logs.
 //
-// The logs themselves are not here. They live in the person's browser until the Log API
-// (#21) exists, behind the one seam in lib/logs/store.ts, and the screens read them there.
-// The server only gives what the browser cannot know: the films we have pages for, and the
-// made-up log that stands in on laptops and preview links.
+// The logs themselves are not here. The browser reads them through the one seam in lib/logs/store.ts, from the
+// person's account or from the browser itself. This file only gives what the browser cannot know: the films we
+// have pages for, and the made-up log that stands in on laptops and preview links.
+
+/**
+ * True on a copy of the site where a person's logs are kept in their account: it has sign-in and a database.
+ * It is the same test GET /api/v1/me/logs answers by, for a page that is drawn before anybody has signed in.
+ */
+export function logsKeptInAccount(): boolean {
+  return supabaseConfigured && databaseConfigured();
+}
 
 /** The moment every stand-in log says it was made. A fixed one, so the page is the same on every draw. */
 const STAND_IN_MADE = "2025-12-20T12:00:00.000Z";
