@@ -144,8 +144,8 @@ test("a film with more reviews than one page holds shows the rest when asked", a
 });
 
 test("a review from the database has the film's real reviews either side, more from its writer, and a thank", async ({ page }) => {
-  const film = await addFilm(920003, "Three Rooms");
-  await addFilm(920004, "The Other House");
+  const film = await addFilm(921003, "Three Rooms");
+  await addFilm(921004, "The Other House");
   // Three writers with one public review each, a day apart. Nora did not finish hers and left it unrated.
   // Nora also wrote about another film twice: once for anyone, once only for herself.
   await sql`
@@ -153,16 +153,16 @@ test("a review from the database has the film's real reviews either side, more f
       insert into auth.users (id) select gen_random_uuid() from generate_series(1, 3) returning id
     ), named as (
       insert into profiles (id, username)
-      select id, (array['lior', 'nora', 'odile'])[row_number() over ()] from people returning id, username
+      select id, (array['lior', 'nora', 'ottilie'])[row_number() over ()] from people returning id, username
     ), about_three_rooms as (
       insert into logs (user_id, film_id, watched_on, rating, did_not_finish, review)
-      select id, (select id from films where tmdb_id = 920003),
+      select id, (select id from films where tmdb_id = 921003),
         date '2026-11-01' + (case username when 'lior' then 3 when 'nora' then 2 else 1 end),
         case username when 'nora' then null else 4 end, username = 'nora', 'What ' || username || ' made of the three rooms.'
       from named
     )
     insert into logs (user_id, film_id, watched_on, rating, review, only_me)
-    select id, (select id from films where tmdb_id = 920004), date '2026-10-01' + n, 3,
+    select id, (select id from films where tmdb_id = 921004), date '2026-10-01' + n, 3,
       case n when 1 then 'Nora on the other house, for anyone.' else 'Nora on the other house, for herself.' end, n = 2
     from named, generate_series(1, 2) as n where username = 'nora'`;
   const [{ id: noras }] = await sql`select id from logs where review = 'What nora made of the three rooms.'`;
@@ -175,7 +175,7 @@ test("a review from the database has the film's real reviews either side, more f
   // Newest first, so the newer review is the previous one and the older the next. Nora's own has no rating to draw.
   const others = page.getByRole("navigation", { name: "Other reviews of Three Rooms" });
   await expect(others.getByRole("link", { name: /^Previous review lior/ })).toContainText("What lior made of the three rooms.");
-  await expect(others.getByRole("link", { name: /^Next review odile/ })).toContainText("What odile made of the three rooms.");
+  await expect(others.getByRole("link", { name: /^Next review ottilie/ })).toContainText("What ottilie made of the three rooms.");
   await expect(page.getByRole("link", { name: "All reviews of Three Rooms" })).toBeVisible();
 
   // More from her: the review anyone may read, and nothing of the one that is only hers.
@@ -192,10 +192,10 @@ test("a review from the database has the film's real reviews either side, more f
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: /^Not for me/ }).click();
   await expect(page.getByText("You’ll see fewer reviews from nora.")).toBeVisible();
-  await expect(others.getByRole("link", { name: /^Previous review odile/ })).toBeVisible();
+  await expect(others.getByRole("link", { name: /^Previous review ottilie/ })).toBeVisible();
   await expect(others.getByRole("link", { name: /^Next review/ })).toHaveCount(0);
 
   // The right arrow key has nowhere to go from the last review. The left one opens the review before it.
   await page.keyboard.press("ArrowLeft");
-  await expect(article.getByText("What odile made of the three rooms.")).toBeVisible();
+  await expect(article.getByText("What ottilie made of the three rooms.")).toBeVisible();
 });
