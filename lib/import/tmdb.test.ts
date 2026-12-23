@@ -27,6 +27,13 @@ describe("toCandidates", () => {
     ]);
   });
 
+  it("picks out the public rating and its votes when TMDB sends both", () => {
+    const voted = { results: [{ id: 2, title: "Halogen", release_date: "2022-03-04", vote_average: 7.2, vote_count: 410 }] };
+    expect(toCandidates(voted)[0]).toMatchObject({ voteAverage: 7.2, voteCount: 410 });
+    const half = { results: [{ id: 2, title: "Halogen", release_date: "2022-03-04", vote_average: 7.2 }] };
+    expect(toCandidates(half)[0]).not.toHaveProperty("voteAverage");
+  });
+
   it("throws on an answer that is not a search answer", () => {
     expect(() => toCandidates({ status_message: "Invalid API key" })).toThrow();
   });
