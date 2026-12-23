@@ -667,6 +667,11 @@ export const LIST_NAME_MAX_CHARS = 80;
 export const LIST_DESCRIPTION_MAX_CHARS = 500;
 /** The longest note on one film in a list. */
 export const LIST_NOTE_MAX_CHARS = 280;
+/**
+ * How many lists one answer of GET /api/v1/me/lists carries, each with all its films. Twenty full lists with
+ * notes are about 3.5 MB, close to the 4.5 MB the host allows one answer, so they come a few at a time.
+ */
+export const LISTS_API_PAGE_SIZE = 5;
 /** How many of a list's first posters make the small stack on the profile. */
 export const LIST_STACK_POSTERS = 4;
 
@@ -973,7 +978,13 @@ export const RATE_LIMITS = {
    */
   "follows-write": { max: 60, seconds: 60 },
   /**
-   * Films the site fetches from TMDB because a log, or a film saved to Want to watch, names one we do not have (lib/films/quick.ts). Counted in films,
+   * Making, changing and deleting a list, and setting a list's films. Every move of a film in a list is one
+   * request that carries the whole list, so this is two a second, kept up for a minute: more than a person
+   * reordering by hand, and an import of LISTS_MAX lists is two requests for each.
+   */
+  "lists-write": { max: 120, seconds: 60 },
+  /**
+   * Films the site fetches from TMDB because a log, a film saved to Want to watch or a film put in a list names one we do not have (lib/films/quick.ts). Counted in films,
    * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
    * so nobody importing a real history reaches it, and a film we already have costs nothing. At the limit one
    * account asks TMDB under six questions a second, averaged over the hour.

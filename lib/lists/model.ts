@@ -53,7 +53,7 @@ export function tidyName(name: string): string {
 }
 
 /** A description or a note as it is kept: no space at either end, cut to `maxChars`. Line breaks inside stay. */
-function tidyText(text: string, maxChars: number): string {
+export function tidyText(text: string, maxChars: number): string {
   return text.trim().slice(0, maxChars).trim();
 }
 
