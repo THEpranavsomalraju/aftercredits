@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
 import { buttonClass } from "@/components/button";
 import { HideScoresProvider } from "@/components/hide-scores";
+import { KeepRecord } from "@/components/keep-record";
 import { WelcomeGate } from "@/components/welcome-gate";
 import { readHideScores } from "@/lib/preferences/source";
 
@@ -28,6 +29,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <div id="content" tabIndex={-1} className="flex flex-1 flex-col max-sm:pb-[84px]">
         {children}
       </div>
+      <KeepRecord />
     </HideScoresProvider>
   );
 }
