@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
-import { accountKeeper, ID_USED, NO_ANSWER, toBatches } from "./account";
+import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
+import { accountKeeper, ID_USED, NO_ANSWER, retryAfterMs, toBatches } from "./account";
 import type { LogChanges } from "./changes";
 import type { MyLog } from "./mine";
 import { logBatchSchema, logChangeSchema, newLogSchema, SIGNED_IN_AS_HEADER, SIGNED_IN_AS_SOMEONE_ELSE } from "./wire";
@@ -151,7 +151,7 @@ describe("sending changes", () => {
     const to = { ...from, rating: 4.5, where: undefined, unpublished: undefined };
     server.mockResolvedValueOnce(Response.json({ saved: [added, to], removed: [id(3)], notSaved: [] }));
 
-    expect(await keeper.save(TESS, changes({ added: [added], changed: [{ from, to }], removed: [id(3)] }))).toEqual({ saved: [added, to], notSaved: 0, tryAgain: false, someoneElse: false });
+    expect(await keeper.save(TESS, changes({ added: [added], changed: [{ from, to }], removed: [id(3)] }))).toEqual({ saved: [added, to], notSaved: 0, tryAgain: false, someoneElse: false, left: changes({}), refused: {} });
     expect(server).toHaveBeenCalledWith("/api/v1/me/logs/batch", expect.objectContaining({ method: "POST" }));
     expect(sentAs(0)).toBe(TESS);
     const body = sentBody(0);
@@ -166,7 +166,7 @@ describe("sending changes", () => {
   it("sends nothing for a log whose film details alone are different", async () => {
     const from = log(1);
     const to = { ...from, film: { ...from.film, director: "Ines Varga" } };
-    expect(await keeper.save(TESS, changes({ changed: [{ from, to }] }))).toEqual({ saved: [], notSaved: 0, tryAgain: false, someoneElse: false });
+    expect(await keeper.save(TESS, changes({ changed: [{ from, to }] }))).toEqual({ saved: [], notSaved: 0, tryAgain: false, someoneElse: false, left: changes({}), refused: {} });
     expect(server).not.toHaveBeenCalled();
   });
 
@@ -208,7 +208,8 @@ describe("sending changes", () => {
       .mockResolvedValueOnce(Response.json({ error: "You’re signed in as someone else in this browser now. Reload the page." }, { status: 409 }));
 
     const outcome = await keeper.save(TESS, changes({ added }));
-    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX, tryAgain: false, someoneElse: true });
+    // Everything that was not saved is counted: the request that was refused, and the one that was never sent.
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX + 1, tryAgain: false, someoneElse: true, left: changes({}) });
     expect(outcome.saved).toHaveLength(LOG_BATCH_MAX);
     expect(server).toHaveBeenCalledTimes(2);
   });
@@ -220,7 +221,7 @@ describe("sending changes", () => {
     server.mockResolvedValueOnce(Response.json({ saved: [log(4)], removed: [], notSaved: [] }));
 
     const outcome = await keeper.save(TESS, changes({ added: [noTmdb, oldId, oldImport, log(4)], removed: ["kept-1"] }));
-    expect(outcome).toEqual({ saved: [log(4)], notSaved: 3, tryAgain: false, someoneElse: false });
+    expect(outcome).toEqual({ saved: [log(4)], notSaved: 3, tryAgain: false, someoneElse: false, left: changes({}), refused: { other: 3 } });
     expect(sentBody(0).add.map((one: { id: string }) => one.id)).toEqual([id(4)]);
     // An id of another kind was never in the account, so nothing is asked to be removed.
     expect(sentBody(0).remove).toEqual([]);
@@ -275,7 +276,7 @@ describe("who is signed in now", () => {
     expect(await keeper.add(TESS, newLog)).toMatchObject({ ok: false, someoneElse: true });
 
     server.mockResolvedValueOnce(Response.json({ error: "Sign in first." }, { status: 401 }));
-    expect(await keeper.save(TESS, changes({ added: [log(1)] }))).toEqual({ saved: [], notSaved: 1, tryAgain: false, someoneElse: true });
+    expect(await keeper.save(TESS, changes({ added: [log(1)] }))).toEqual({ saved: [], notSaved: 1, tryAgain: false, someoneElse: true, left: changes({}), refused: { other: 1 } });
   });
 });
 
@@ -348,5 +349,208 @@ describe("an import the account does not take all of", () => {
     expect(setAside).toBe(0);
     expect(batches.map((batch) => batch.add.length)).toEqual([LOG_BATCH_IMPORTS_MAX, 2]);
     for (const batch of batches) expect(logBatchSchema.safeParse(batch).success).toBe(true);
+  });
+});
+
+describe("how far sending changes has got", () => {
+  const echo = async (_route: string, init: RequestInit) =>
+    Response.json({ saved: JSON.parse(init.body as string).add.map((one: { id: string }) => log(Number(one.id.slice(-12)))), removed: [], notSaved: [] });
+
+  it("is told after every request: how many are saved, of how many", async () => {
+    const added = Array.from({ length: LOG_BATCH_MAX * 2 + 1 }, (_, n) => log(n + 1));
+    server.mockImplementation(echo);
+    const progress: { done: number; total: number }[] = [];
+
+    await keeper.save(TESS, changes({ added }), (now) => progress.push(now));
+    const total = added.length;
+    expect(progress).toEqual([{ done: LOG_BATCH_MAX, total }, { done: LOG_BATCH_MAX * 2, total }, { done: total, total }]);
+  });
+
+  it("does not count a log the server did not save, or a request that failed", async () => {
+    const added = Array.from({ length: LOG_BATCH_MAX * 2 }, (_, n) => log(n + 1));
+    server
+      .mockResolvedValueOnce(Response.json({ saved: [], removed: [], notSaved: [{ id: id(1), reason: "full" }] }))
+      .mockResolvedValueOnce(Response.json({ error: "That didn’t save. Try again." }, { status: 500 }));
+    const progress: { done: number; total: number }[] = [];
+
+    await keeper.save(TESS, changes({ added }), (now) => progress.push(now));
+    expect(progress).toEqual([{ done: LOG_BATCH_MAX - 1, total: LOG_BATCH_MAX * 2 }]);
+  });
+});
+
+describe("what is left to send again", () => {
+  const echo = async (_route: string, init: RequestInit) =>
+    Response.json({ saved: JSON.parse(init.body as string).add.map((one: { id: string }) => log(Number(one.id.slice(-12)))), removed: [], notSaved: [] });
+
+  it("is exactly the request the server failed on, and none of the logs that were saved", async () => {
+    const added = Array.from({ length: LOG_BATCH_MAX * 3 }, (_, n) => log(n + 1));
+    server
+      .mockImplementationOnce(echo)
+      .mockResolvedValueOnce(Response.json({ error: "That didn’t save. Try again." }, { status: 503 }))
+      .mockImplementation(echo);
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(server).toHaveBeenCalledTimes(3);
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX, tryAgain: true, refused: {} });
+    expect(outcome.left).toEqual(changes({ added: added.slice(LOG_BATCH_MAX, LOG_BATCH_MAX * 2) }));
+    expect(outcome.saved).toHaveLength(LOG_BATCH_MAX * 2);
+
+    // Trying again is sending `left`, which is one request of those logs and no others.
+    server.mockClear();
+    const again = await keeper.save(TESS, outcome.left);
+    expect(server).toHaveBeenCalledTimes(1);
+    expect(sentBody(0).add.map((one: { id: string }) => one.id)).toEqual(added.slice(LOG_BATCH_MAX, LOG_BATCH_MAX * 2).map((one) => one.id));
+    expect(again).toMatchObject({ notSaved: 0, tryAgain: false, left: changes({}) });
+  });
+
+  it("is everything from the request that got no answer on, with its changes and removals", async () => {
+    const added = Array.from({ length: LOG_BATCH_MAX }, (_, n) => log(n + 1));
+    const [from, to] = [log(900), log(900, { rating: 2 })];
+    server.mockImplementationOnce(echo).mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const outcome = await keeper.save(TESS, changes({ added, changed: [{ from, to }], removed: [id(901)] }));
+    expect(outcome.left).toEqual(changes({ changed: [{ from, to }], removed: [id(901)] }));
+    expect(outcome).toMatchObject({ notSaved: 2, tryAgain: true });
+  });
+
+  it("holds nothing the server refused for good, which is counted by its reason", async () => {
+    const added = [log(1), log(2), log(3), log(4), log(5)];
+    server.mockResolvedValueOnce(
+      Response.json({
+        saved: [log(5)],
+        removed: [],
+        notSaved: [
+          { id: id(1), reason: "film-not-found" },
+          { id: id(2), reason: "full" },
+          { id: id(3), reason: "too-much-text" },
+          { id: id(4), reason: "not-found" },
+        ],
+      }),
+    );
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(outcome).toMatchObject({ notSaved: 4, tryAgain: false, left: changes({}) });
+    expect(outcome.refused).toEqual({ "film-not-found": 1, full: 1, "too-much-text": 1, other: 1 });
+  });
+
+  it("counts a request the server refuses outright as refused for good, and one it failed on as left", async () => {
+    const added = Array.from({ length: LOG_BATCH_MAX + 1 }, (_, n) => log(n + 1));
+    server
+      .mockResolvedValueOnce(Response.json({ error: "Check what you sent." }, { status: 400 }))
+      .mockResolvedValueOnce(new Response("<html>Bad gateway</html>", { status: 502 }));
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(outcome.refused).toEqual({ other: LOG_BATCH_MAX });
+    expect(outcome.left).toEqual(changes({ added: added.slice(LOG_BATCH_MAX) }));
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX + 1, tryAgain: true });
+  });
+
+  it("does not count a log to remove that the account no longer holds: it is gone, as asked", async () => {
+    server.mockResolvedValueOnce(Response.json({ saved: [], removed: [id(1)], notSaved: [{ id: id(2), reason: "not-found" }] }));
+    const progress: { done: number; total: number }[] = [];
+
+    const outcome = await keeper.save(TESS, changes({ removed: [id(1), id(2)] }), (now) => progress.push(now));
+    expect(outcome).toMatchObject({ notSaved: 0, tryAgain: false, refused: {} });
+    expect(progress).toEqual([{ done: 2, total: 2 }]);
+  });
+});
+
+describe("a film that did not load in time", () => {
+  it("has its log sent once more after every other request, and then it is saved", async () => {
+    const added = Array.from({ length: LOG_BATCH_MAX + 1 }, (_, n) => log(n + 1));
+    server
+      .mockResolvedValueOnce(
+        Response.json({ saved: added.slice(2, LOG_BATCH_MAX), removed: [], notSaved: [{ id: id(1), reason: "film-unavailable" }, { id: id(2), reason: "film-unavailable" }] }),
+      )
+      .mockResolvedValueOnce(Response.json({ saved: added.slice(LOG_BATCH_MAX), removed: [], notSaved: [] }))
+      .mockResolvedValueOnce(Response.json({ saved: added.slice(0, 2), removed: [], notSaved: [] }));
+    const progress: number[] = [];
+
+    const outcome = await keeper.save(TESS, changes({ added }), ({ done }) => progress.push(done));
+    expect(server).toHaveBeenCalledTimes(3);
+    // The third request holds the two logs whose film did not load, and nothing that was saved.
+    expect(sentBody(2).add.map((one: { id: string }) => one.id)).toEqual([id(1), id(2)]);
+    expect(outcome).toMatchObject({ notSaved: 0, tryAgain: false, left: changes({}), refused: {} });
+    expect(outcome.saved).toHaveLength(LOG_BATCH_MAX + 1);
+    expect(progress).toEqual([LOG_BATCH_MAX - 2, LOG_BATCH_MAX - 1, LOG_BATCH_MAX + 1]);
+  });
+
+  it("is sent LOG_BATCH_FILM_TRIES times and no more, and is then left for the person to try again", async () => {
+    server.mockImplementation(async () => Response.json({ saved: [], removed: [], notSaved: [{ id: id(1), reason: "film-unavailable" }] }));
+
+    const outcome = await keeper.save(TESS, changes({ added: [log(1)] }));
+    expect(server).toHaveBeenCalledTimes(LOG_BATCH_FILM_TRIES);
+    expect(outcome).toMatchObject({ notSaved: 1, tryAgain: true, refused: {} });
+    expect(outcome.left).toEqual(changes({ added: [log(1)] }));
+  });
+});
+
+describe("a server that asks the browser to slow down, or times out", () => {
+  const echo = async (_route: string, init: RequestInit) =>
+    Response.json({ saved: JSON.parse(init.body as string).add.map((one: { id: string }) => log(Number(one.id.slice(-12)))), removed: [], notSaved: [] });
+  const slowDown = (retryAfter?: string) =>
+    new Response("Too many requests", { status: 429, headers: retryAfter === undefined ? {} : { "Retry-After": retryAfter } });
+  const added = Array.from({ length: LOG_BATCH_MAX * 3 }, (_, n) => log(n + 1));
+
+  it("waits as long as a short Retry-After says, sends the same request again, and carries on by itself", async () => {
+    server.mockImplementationOnce(echo).mockResolvedValueOnce(slowDown("7")).mockImplementation(echo);
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(waits).toEqual([7000]);
+    expect(server).toHaveBeenCalledTimes(4);
+    // The request that was told to wait is the one sent again, log for log.
+    expect(sentBody(2)).toEqual(sentBody(1));
+    expect(outcome).toMatchObject({ notSaved: 0, tryAgain: false, left: changes({}), refused: {} });
+    expect(outcome.askedToWaitMs).toBeUndefined();
+    expect(outcome.saved).toHaveLength(added.length);
+  });
+
+  it("stops at a wait longer than LOG_BATCH_WAIT_MAX_MS, keeps everything not yet saved to send again, and says how long", async () => {
+    const long = LOG_BATCH_WAIT_MAX_MS / 1000 + 240;
+    server.mockImplementationOnce(echo).mockResolvedValueOnce(slowDown(String(long)));
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(waits).toEqual([]);
+    // The third request is not sent: it would be told the same.
+    expect(server).toHaveBeenCalledTimes(2);
+    expect(outcome.left).toEqual(changes({ added: added.slice(LOG_BATCH_MAX) }));
+    // Never refused for good: trying again later adds them.
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX * 2, tryAgain: true, refused: {}, askedToWaitMs: long * 1000 });
+  });
+
+  it("stops, with no time to give, when it is told to slow down and not for how long", async () => {
+    server.mockResolvedValueOnce(slowDown());
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(server).toHaveBeenCalledTimes(1);
+    expect(outcome).toMatchObject({ notSaved: added.length, tryAgain: true, refused: {}, askedToWaitMs: null });
+    expect(outcome.left).toEqual(changes({ added }));
+  });
+
+  it("waits at most LOG_BATCH_WAITS_MAX times for one write, and then stops", async () => {
+    server.mockImplementation(async () => slowDown("1"));
+    const outcome = await keeper.save(TESS, changes({ added: [log(1)] }));
+    expect(waits).toHaveLength(LOG_BATCH_WAITS_MAX);
+    expect(server).toHaveBeenCalledTimes(LOG_BATCH_WAITS_MAX + 1);
+    expect(outcome).toMatchObject({ notSaved: 1, tryAgain: true, refused: {}, askedToWaitMs: 1000 });
+  });
+
+  it("keeps the logs of a request that timed out (408) to send again, and still sends the rest", async () => {
+    server.mockImplementationOnce(echo).mockResolvedValueOnce(new Response("Request Timeout", { status: 408 })).mockImplementation(echo);
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(server).toHaveBeenCalledTimes(3);
+    expect(outcome.left).toEqual(changes({ added: added.slice(LOG_BATCH_MAX, LOG_BATCH_MAX * 2) }));
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX, tryAgain: true, refused: {} });
+  });
+
+  it("reads Retry-After as seconds or as a date", () => {
+    const now = Date.parse("2026-12-23T10:00:00.000Z");
+    expect(retryAfterMs("120", now)).toBe(120_000);
+    expect(retryAfterMs("0", now)).toBe(0);
+    expect(retryAfterMs("Wed, 23 Dec 2026 10:05:00 GMT", now)).toBe(300_000);
+    // A date that has passed asks for no wait.
+    expect(retryAfterMs("Wed, 23 Dec 2026 09:00:00 GMT", now)).toBe(0);
+    expect(retryAfterMs(null, now)).toBeNull();
+    expect(retryAfterMs("", now)).toBeNull();
+    expect(retryAfterMs("soon", now)).toBeNull();
   });
 });
