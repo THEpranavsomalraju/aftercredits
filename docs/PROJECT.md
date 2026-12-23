@@ -167,7 +167,17 @@ Match `design/demo.html` for layout and motion.
 ### Films
 - Poster grid with both scores under each poster. Until scores are in the grid (#192) each poster has its title and year under it
 - Every film on TMDB can be found, on the live site too. Search by title or director, as the person types. Sort by Your taste, Everyone, Most debated, Newest. Filter by genre, country, original language and runtime. TMDB answers every search, sort and filter (`findFilms` in `lib/films/search.ts`), so a search cannot be sorted or filtered: the other fields wait while there is one
-- With nothing typed or chosen, the grid opens on films that matter now: films in cinemas and films widely watched this week, in turn, then the most widely seen films. It is one grid with no headings
+- With nothing typed or chosen, the page is in layers (#265), and anything typed or chosen swaps them for the films that fit, at the same address. In order:
+  - **Want to watch**: the signed-in person's saved films, newest first. Left out for a visitor and for a person with none
+  - **In cinemas**: TMDB's "now playing" list for one country (`FILMS_IN_CINEMAS_REGION`), without films that are not out yet and films older than `FILMS_IN_CINEMAS_MAX_AGE_DAYS`. "Everything showing" opens all of it at `/films/showing`
+  - **Director of the day**: one director and their features, oldest first. It says "every feature" only when each film was checked and none left out
+  - **Double bill of the day**: two films and one plain line that says what links them
+  - **Fifty years on**: the films of the year 25, 50, 75 or 100 years back, taking turns by the day
+  - **A place and time**: one country and a run of years
+  - **Every film**: the grid as before, opening on films that matter now: films in cinemas and films widely watched this week, in turn, then the most widely seen films
+- The day's director, double bill and place are picked from the pools in `lib/films/programme-pools.ts` by `lib/films/programme.ts`: a plain function of the day in UTC, the same for everyone, with no random number, no database and nobody tending it. Nothing comes back until its pool has been through once. Check the pools against TMDB with `node scripts/check-programme.mjs` after changing them
+- Every layer is TMDB's films, by TMDB id, so nothing made up can show in one. A layer TMDB fails for, or that comes back with fewer than `FILMS_ROW_SIZE` films, is left out that day and nothing fills it. With no TMDB token there are no layers
+- On a phone a row is a strip the thumb moves, nothing moves by itself, and the sort and the filters fold behind a "Filters" button
 - The log window, the film pickers (favourites, double bills) and the import's search ask the same function
 - A film found this way goes by `tmdb-<id>`, and is saved in the database when somebody opens or logs it. Adult films are left out. When TMDB cannot be asked, the page says "Films didn't load." with "Try again". The made-up demo films show only on a laptop with no TMDB token, never on the live site
 

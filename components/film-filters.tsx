@@ -22,6 +22,10 @@ type FilmFiltersProps = {
 
 // The fields that narrow the films. "Clear filters" empties these and leaves the sort alone.
 const FILTER_FIELDS = ["q", "genre", "country", "language", "runtime"] as const;
+// The filters that fold behind the "Filters" button on a phone, with the sort.
+const FOLDED_FIELDS = ["genre", "country", "language", "runtime"] as const;
+
+const FOLD_ID = "film-filters";
 
 type ClearFiltersAction = {
   /** The page with no filters, in the same order as now. */
@@ -46,6 +50,10 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
   // A search of every film cannot be narrowed or sorted, so the other fields wait while there is one.
   const [searching, setSearching] = useState(query.q !== "");
   const waiting = searching && !choices.narrowsSearch;
+  // On a phone the sort and the filters fold behind one button, so the films start on the first screen.
+  // They open already when one of them is in use, so a choice is never out of sight.
+  const [open, setOpen] = useState(query.sort !== "popular" || FOLDED_FIELDS.some((name) => query[name] !== ""));
+  const folded = open ? "" : "max-sm:hidden";
 
   useEffect(() => () => clearTimeout(typingTimer.current), []);
 
@@ -86,7 +94,7 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
           showResults();
         }}
       >
-        <label className="relative block flex-[2_1_220px]">
+        <label className="relative block flex-[1_1_60%] sm:flex-[2_1_220px]">
           <span className="sr-only">Search films</span>
           <MagnifyingGlassIcon
             aria-hidden="true"
@@ -104,91 +112,103 @@ export function FilmFilters({ query, choices, children }: FilmFiltersProps) {
           />
         </label>
 
-        <Select
-          name="sort"
-          disabled={waiting}
-          aria-label="Sort by"
-          defaultValue={query.sort}
-          className="flex-[1_1_150px]"
-          onChange={showResults}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={FOLD_ID}
+          onClick={() => setOpen(!open)}
+          className="min-h-11 flex-none cursor-pointer rounded-button border border-line bg-raised px-3.5 text-base text-ink transition-colors duration-150 ease-out hover:border-soft/60 sm:hidden"
         >
-          {SORTS.map((sort) => (
-            <option key={sort.value} value={sort.value}>
-              {sort.label}
-            </option>
-          ))}
-        </Select>
+          Filters
+        </button>
 
-        <Select
-          name="genre"
-          disabled={waiting}
-          aria-label="Genre"
-          defaultValue={query.genre}
-          className="flex-[1_1_150px]"
-          onChange={showResults}
-        >
-          <option value="">All genres</option>
-          {choices.genres.map((genre) => (
-            <option key={genre.value} value={genre.value}>
-              {genre.label}
-            </option>
-          ))}
-        </Select>
-
-        {choices.countries.length > 0 && (
+        <div id={FOLD_ID} className={`contents ${folded}`}>
           <Select
-            name="country"
+            name="sort"
             disabled={waiting}
-            aria-label="Country"
-            defaultValue={query.country}
-            // A little wider than the others, because country names run long.
-            className="flex-[1_1_175px]"
+            aria-label="Sort by"
+            defaultValue={query.sort}
+            className="max-sm:flex-[1_1_40%] sm:flex-[1_1_150px]"
             onChange={showResults}
           >
-            <option value="">All countries</option>
-            {choices.countries.map((country) => (
-              <option key={country.value} value={country.value}>
-                {country.label}
+            {SORTS.map((sort) => (
+              <option key={sort.value} value={sort.value}>
+                {sort.label}
               </option>
             ))}
           </Select>
-        )}
 
-        {choices.languages.length > 0 && (
           <Select
-            name="language"
+            name="genre"
             disabled={waiting}
-            aria-label="Original language"
-            defaultValue={query.language}
-            className="flex-[1_1_150px]"
+            aria-label="Genre"
+            defaultValue={query.genre}
+            className="max-sm:flex-[1_1_40%] sm:flex-[1_1_150px]"
             onChange={showResults}
           >
-            <option value="">All languages</option>
-            {choices.languages.map((language) => (
-              <option key={language.value} value={language.value}>
-                {language.label}
+            <option value="">All genres</option>
+            {choices.genres.map((genre) => (
+              <option key={genre.value} value={genre.value}>
+                {genre.label}
               </option>
             ))}
           </Select>
-        )}
 
-        {runtimes.length > 0 && (
-          <Select
-            name="runtime"
-            disabled={waiting}
-            aria-label="Runtime"
-            defaultValue={query.runtime}
-            className="flex-[1_1_150px]"
-            onChange={showResults}
-          >
-            <option value="">Any runtime</option>
-            {runtimes.map((range) => (
-              <option key={range.value} value={range.value}>
-                {range.label}
-              </option>
-            ))}
-          </Select>
-        )}
+          {choices.countries.length > 0 && (
+            <Select
+              name="country"
+              disabled={waiting}
+              aria-label="Country"
+              defaultValue={query.country}
+              // A little wider than the others, because country names run long.
+              className="max-sm:flex-[1_1_40%] sm:flex-[1_1_175px]"
+              onChange={showResults}
+            >
+              <option value="">All countries</option>
+              {choices.countries.map((country) => (
+                <option key={country.value} value={country.value}>
+                  {country.label}
+                </option>
+              ))}
+            </Select>
+          )}
+
+          {choices.languages.length > 0 && (
+            <Select
+              name="language"
+              disabled={waiting}
+              aria-label="Original language"
+              defaultValue={query.language}
+              className="max-sm:flex-[1_1_40%] sm:flex-[1_1_150px]"
+              onChange={showResults}
+            >
+              <option value="">All languages</option>
+              {choices.languages.map((language) => (
+                <option key={language.value} value={language.value}>
+                  {language.label}
+                </option>
+              ))}
+            </Select>
+          )}
+
+          {runtimes.length > 0 && (
+            <Select
+              name="runtime"
+              disabled={waiting}
+              aria-label="Runtime"
+              defaultValue={query.runtime}
+              className="max-sm:flex-[1_1_40%] sm:flex-[1_1_150px]"
+              onChange={showResults}
+            >
+              <option value="">Any runtime</option>
+              {runtimes.map((range) => (
+                <option key={range.value} value={range.value}>
+                  {range.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </div>
       </form>
 
       <div aria-busy={loading} className={`transition-opacity duration-150 ease-out ${loading ? "opacity-50" : ""}`}>
