@@ -257,7 +257,7 @@ export function readmeText(exportedAt: string): string {
   return `${APP_NAME}: your data
 Downloaded ${exportedAt}
 
-This folder holds everything you have put into ${APP_NAME}.
+Everything you've put into ${APP_NAME}.
 
 logs.csv
   Every film you logged, one row each, newest first. The columns are the ones
@@ -268,28 +268,28 @@ logs.csv
 
 reviews/
   One plain text file for each log you wrote something on, long or short.
-  The first lines say which film, when, and your rating. Your words follow.
+  The first lines give the film, the date and your rating. Your words follow.
 
 want-to-watch.csv
-  The films you saved to watch later.
+  Your Want to watch films.
 
 lists.csv
-  Your own lists, one row per film per list, with its position and your note.
+  Your lists, one row per film per list, with its position and your note.
 
 ${EXPORT_JSON_NAME}
-  Everything above in one file, plus what the CSV files cannot hold: how you
+  Everything above in one file, plus what the CSV files can't hold: how you
   watched a film, which cut, did not finish, only you can see this, gives
-  away the plot, and whether you keep a review private.
+  away the plot, and whether a review is private.
 
 Things to know
 
-- Logs you marked "Only you can see this" and your private notes are in these
-  files, because this download is yours. Take them out of logs.csv before you
-  hand it to another site, or they may be shown there.
-- Your log, Want to watch and your lists are read from the browser you downloaded
-  this in. For now that is the only place they are kept.
-- In the CSV files, text that starts with =, +, - or @ has a single quote put in
-  front, so a spreadsheet shows it and does not run it as a formula.
+- Logs marked "Only you can see this" and your private notes are in these
+  files. Take them out of logs.csv before you give it to another site, or
+  they may be shown there.
+- Your log, Want to watch and your lists come from the browser you downloaded
+  this in, the only place they're kept.
+- In the CSV files, text that starts with =, +, - or @ has a single quote put
+  in front. That stops a spreadsheet running it as a formula.
   ${EXPORT_JSON_NAME} and the review files have your words exactly as written.
 `;
 }

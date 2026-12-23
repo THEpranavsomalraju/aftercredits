@@ -14,7 +14,7 @@ export type PickedFile = { name: string; size: number };
  */
 export function problemWithFile(file: PickedFile): string | null {
   if (!file.name.toLowerCase().endsWith(".zip")) {
-    return "That is not a zip file. Choose the export from Letterboxd as it came, without unzipping it.";
+    return "That isn’t a zip file. Choose the export from Letterboxd as it came.";
   }
   if (file.size === 0) return "That file is empty. Download your export from Letterboxd again.";
   if (file.size > IMPORT_MAX_ZIP_BYTES) {
@@ -30,7 +30,7 @@ export function problemWithFile(file: PickedFile): string | null {
 export function readExport(zip: Uint8Array): ParsedExport {
   const parsed = parseLetterboxdExport(zip);
   if (parsed.films.length === 0) {
-    throw new ImportError("That export has no films in it, so there is nothing to bring over.");
+    throw new ImportError("That export has no films in it.");
   }
   return parsed;
 }

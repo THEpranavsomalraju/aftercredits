@@ -144,7 +144,7 @@ describe("parseLetterboxdExport", () => {
       makeZip({ "ratings.csv": "Date,Name,Year,Letterboxd URI,Rating\n2026-01-05,Halogen,2022,x,7\n" }),
     );
     expect(result.films).toEqual([{ title: "Halogen", year: 2022, rating: null, review: null, undatedReview: null }]);
-    expect(result.warnings).toEqual(["1 ratings were not between 0.5 and 5, so they were skipped."]);
+    expect(result.warnings).toEqual(["1 rating wasn’t between 0.5 and 5 and was skipped."]);
   });
 
   it("accepts a film with no year, and ignores rows with no title", () => {
@@ -185,7 +185,7 @@ describe("parseLetterboxdExport", () => {
       makeZip({ "ratings.csv": RATINGS, "watched.csv": "Title,Year\nHalogen,2022\n" }),
     );
     expect(result.films).toHaveLength(2);
-    expect(result.warnings).toEqual(["watched.csv has no Name column, so it was skipped."]);
+    expect(result.warnings).toEqual(["watched.csv has no Name column and was skipped."]);
   });
 
   it("refuses a zip with none of the expected files", () => {

@@ -77,7 +77,7 @@ describe("matchImportedFilms", () => {
     vi.stubEnv("TMDB_READ_TOKEN", "");
     const result = await matchImportedFilms([{ title: "Halogen", year: 2022 }]);
     expect(result).toMatchObject({ ok: false, reason: "unavailable" });
-    expect(result.ok === false && result.message).toMatch(/not available right now/);
+    expect(result.ok === false && result.message).toMatch(/can’t be matched right now/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

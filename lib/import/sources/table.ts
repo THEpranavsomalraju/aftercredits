@@ -11,6 +11,9 @@ export type Table = {
   cut: boolean;
 };
 
+/** What the person is told when `cut` is true. */
+export const ROWS_CUT = `Only the first ${IMPORT_MAX_ROWS_PER_FILE.toLocaleString("en-US")} rows were read.`;
+
 /** A column name in the form names are compared in: "Your Rating", "your_rating" and "YourRating" are all "yourrating". */
 export function columnKey(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "");

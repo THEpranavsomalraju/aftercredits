@@ -34,16 +34,16 @@ export async function matchImdbFilms(input: unknown): Promise<MatchChunkResult> 
   if (!(await isSignedIn())) return { ok: false, reason: "signed-out", message: "Sign in again to match your films." };
 
   const films = chunkSchema.safeParse(input);
-  if (!films.success) return { ok: false, reason: "invalid", message: "Those films could not be read. Choose the file again." };
+  if (!films.success) return { ok: false, reason: "invalid", message: "Those films couldn’t be read. Choose the file again." };
 
   if (tmdbToken() === "") {
-    return { ok: false, reason: "unavailable", message: "Matching films is not available right now, so nothing can be kept yet." };
+    return { ok: false, reason: "unavailable", message: "Films can’t be matched right now. Try again later." };
   }
 
   const outcomes = await Promise.all(films.data.map(matchOne));
   // One lookup that failed says nothing about the film, so the whole group is asked again.
   if (outcomes.some((outcome) => outcome.status === "failed")) {
-    return { ok: false, reason: "failed", message: "We could not reach the film database. Try again in a moment." };
+    return { ok: false, reason: "failed", message: "The film database didn’t answer. Try again." };
   }
 
   return { ok: true, matches: outcomes.map((outcome) => (outcome.status === "matched" ? outcome.film : null)) };
