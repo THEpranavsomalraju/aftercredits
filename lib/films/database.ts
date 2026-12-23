@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { after, connection } from "next/server";
 import { cache } from "react";
 import { ZodError } from "zod";
@@ -16,6 +16,7 @@ import { fetchTmdbFilm, isNotOnTmdb, tmdbToken, type TmdbFilm } from "@/lib/tmdb
 import { posterAccent } from "@/lib/tmdb/poster-color";
 import { fetchFilmFacts, type FilmFacts } from "@/lib/wikidata/film";
 import {
+  castOnlyNames,
   extrasNotAsked,
   isIncomplete,
   refreshTriedAt,
@@ -60,7 +61,7 @@ export const openFilm = cache(async (tmdbId: number): Promise<SavedFilm | null> 
   await connection();
 
   const saved = await fromDatabase(() => readFilm(tmdbId));
-  if (saved && !needsRefresh(saved.film)) return toSavedFilm(tmdbId, saved);
+  if (saved && !needsRefresh(saved.film, hasCastNames(saved.credits))) return toSavedFilm(tmdbId, saved);
 
   // Without a token this machine cannot ask TMDB for anything. It still shows the films it has.
   const canAsk = tmdbToken() !== "";
@@ -77,16 +78,23 @@ export const openFilm = cache(async (tmdbId: number): Promise<SavedFilm | null> 
   return toSavedFilm(tmdbId, await fromDatabase(() => saveFilm(tmdbId, fetched)));
 });
 
+/** True when the credits table has any cast for a film. */
+function hasCastNames(credits: FilmRows["credits"]): boolean {
+  return credits.some((credit) => credit.role === "cast");
+}
+
 function toSavedFilm(tmdbId: number, rows: FilmRows): SavedFilm {
   return { rowId: rows.film.id, film: toFilm(tmdbId, rows) };
 }
 
 /** True when a saved copy is old enough to fetch again, and we have not just tried. */
-function needsRefresh(film: FilmRows["film"]): boolean {
+function needsRefresh(film: FilmRows["film"], castNames: boolean): boolean {
   const now = Date.now();
   const days = isIncomplete(film) ? FILM_INCOMPLETE_REFRESH_AFTER_DAYS : FILM_REFRESH_AFTER_DAYS;
   // A film saved in a hurry for a log is due at once: nobody has asked for its color or its facts yet.
-  if (!extrasNotAsked(film) && now - Date.parse(film.updatedAt) <= days * 24 * 60 * 60 * 1000) return false;
+  // So is a film saved when we kept only the names of its cast, however new its copy is: see castOnlyNames.
+  const dueAtOnce = extrasNotAsked(film) || castOnlyNames(film, castNames);
+  if (!dueAtOnce && now - Date.parse(film.updatedAt) <= days * 24 * 60 * 60 * 1000) return false;
   const tried = refreshTriedAt(film);
   return tried === null || now - tried > FILM_REFRESH_RETRY_AFTER_MINUTES * 60 * 1000;
 }
@@ -123,7 +131,13 @@ async function claimRefresh(tmdbId: number): Promise<boolean> {
   return getDatabase().transaction(async (tx) => {
     // The lock makes two servers look one after the other, so the second sees what the first wrote.
     const [film] = await tx.select().from(films).where(eq(films.tmdbId, tmdbId)).for("no key update");
-    if (!film || !needsRefresh(film)) return false;
+    if (!film) return false;
+    const [castName] = await tx
+      .select({ position: peopleCredits.position })
+      .from(peopleCredits)
+      .where(and(eq(peopleCredits.filmId, film.id), eq(peopleCredits.role, "cast")))
+      .limit(1);
+    if (!needsRefresh(film, castName !== undefined)) return false;
     await tx
       .update(films)
       .set({ facts: sql`jsonb_set(${films.facts}, '{refreshTriedAt}', to_jsonb(now()))` })

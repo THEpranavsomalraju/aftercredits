@@ -444,7 +444,7 @@ export const MORE_LIKE_THIS_COUNT = 6;
 /** The most names a film page lists for one crew role (cinematography, editing, music, writing). */
 export const FILM_CREW_PER_ROLE = 3;
 
-/** How many top-billed cast names a film page lists. */
+/** How many of the top-billed cast a film page shows. */
 export const FILM_CAST_SHOWN = 5;
 
 /** How many films the log window offers at once while a person searches. */
@@ -484,6 +484,34 @@ export const LOG_VERSION_NOTE_MAX_CHARS = 80;
 export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";
 
+/**
+ * The still at the top of a film page. It is asked for at TMDB's full size, and Next.js makes each screen a copy
+ * of the width it needs. The fixed size above was half the width of a large screen, so the still was soft there.
+ */
+export const TMDB_STILL_SIZE = "original";
+/** The narrowest still worth showing across a page, in pixels. A narrower one is soft on a common large screen. */
+export const STILL_MIN_WIDTH = 1920;
+/**
+ * When a film has no still that wide, its default picture stands in if it is at least this wide.
+ * A narrower one is left out and the page has a plain top, because stretched across a screen it is a blur.
+ */
+export const STILL_FALLBACK_MIN_WIDTH = 1280;
+/** The size of a made-up demo film's picture, in pixels. Real films carry the size TMDB gives. */
+export const DEMO_STILL_SIZE = { width: 1280, height: 720 };
+/**
+ * How TMDB's votes on a still are weighed. A still starts with this many made-up votes at this average, so
+ * one with a high average from a handful of votes does not beat one that many people liked.
+ */
+export const STILL_PRIOR_VOTES = 10;
+export const STILL_PRIOR_AVERAGE = 5;
+
+/**
+ * TMDB's size for a photo of a person. It offers "w45", "w185", "h632" and "original", and every photo is a 2:3 portrait.
+ * This one is 632 pixels tall, so 421 wide: enough for a photo drawn up to 140 pixels wide on the densest screens.
+ * Nothing is drawn larger, so "original" is never asked for.
+ */
+export const TMDB_PHOTO_SIZE = "h632";
+
 /** The small poster we read a film's accent color from. Tiny, because only its main color matters. */
 export const TMDB_SWATCH_SIZE = "w92";
 
@@ -514,6 +542,8 @@ export const FILMS_BROWSE_CACHE = { revalidate: 6 * HOUR, expire: 7 * DAY };
 export const FILMS_SEARCH_CACHE = { revalidate: DAY, expire: 7 * DAY };
 /** The films TMDB recommends beside one film, and the films it calls similar. */
 export const MORE_LIKE_THIS_CACHE = { revalidate: DAY, expire: 7 * DAY };
+/** The stills TMDB has for one film. People add them and vote on them slowly. */
+export const FILM_STILL_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 /** The genres, countries and languages the filters offer. */
 export const FILM_CHOICES_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 
@@ -586,8 +616,20 @@ export const ACCENT_SAMPLE_HEIGHT = 48;
 /** An accent is made at least this vivid (0 to 1), so a muted poster still gives a real color. */
 export const ACCENT_MIN_SATURATION = 0.45;
 
-/** The most films a crew member's screen shows for one role. The newest are kept. */
+/** The most films a person's screen shows for one role. The newest are kept, or the best known of the films they acted in. */
 export const CREW_FILMS_SHOWN = 60;
+
+/**
+ * How much of a person's biography their screen shows before "More", in characters. It is cut at the last end of a
+ * sentence inside this, so what is shown is usually a little shorter.
+ */
+export const PERSON_BIO_SHOWN_CHARS = 280;
+
+/**
+ * A biography is shown only when at least this share of its letters (0 to 1) are in the Latin alphabet. TMDB is asked
+ * for the English one, and sometimes the text it keeps under English is in another script.
+ */
+export const PERSON_BIO_LATIN_SHARE = 0.8;
 
 /** The most films a crew member's screen shows as not released yet, for one role. The soonest are kept. */
 export const CREW_UPCOMING_SHOWN = 12;
@@ -752,6 +794,13 @@ export const RECORD_SURPRISE_MIN_STARS = 1;
 /** How many surprises the record on the profile shows, and how many of the person's own calls. The rest are counted. */
 export const RECORD_SURPRISES_SHOWN = 8;
 export const RECORD_CALLS_SHOWN = 10;
+
+/**
+ * How a call landed, by its distance in stars from the rating given. Up to the first it was close,
+ * and from the second on it was far out. The line for a close call says "Half a star", so it is true only at 0.5.
+ */
+export const CALL_CLOSE_STARS = 0.5;
+export const CALL_FAR_STARS = 2;
 
 /** How long the log window waits to learn what the site had guessed before it shows the saved log anyway, in milliseconds. */
 export const RECORD_WAIT_MS = 2000;

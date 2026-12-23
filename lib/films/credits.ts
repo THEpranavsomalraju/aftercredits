@@ -13,7 +13,7 @@ export type CreditRow = {
 };
 
 /**
- * The credits block of a film page, top to bottom.
+ * The credits block of a film page, top to bottom. The cast is not in it: it has its own block, with photos.
  * A row with nothing to say is left out, so a film with no details gives no rows.
  */
 export function creditRows(details: FilmDetails | undefined): CreditRow[] {
@@ -24,7 +24,6 @@ export function creditRows(details: FilmDetails | undefined): CreditRow[] {
     crewRow("Editing", "editing", details.editing),
     crewRow("Music", "music", details.music),
     crewRow("Written by", "writing", details.writing),
-    { label: "Cast", value: details.cast.join(", ") },
     { label: details.countries.length > 1 ? "Countries" : "Country", value: details.countries.join(", ") },
     { label: "Language", value: details.language },
     { label: "Original title", value: details.originalTitle },
