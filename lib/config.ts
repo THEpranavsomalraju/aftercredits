@@ -592,11 +592,17 @@ export const CREW_FILMS_SHOWN = 60;
 /** The most films a crew member's screen shows as not released yet, for one role. The soonest are kept. */
 export const CREW_UPCOMING_SHOWN = 12;
 
-/** The most films a person can keep under "Want to watch". It keeps the browser's storage small. */
+/** The most films a person can keep under "Want to watch". In the account the server holds the limit, and in a browser it keeps the storage small. */
 export const SAVED_FILMS_MAX = 500;
 
 /** The longest film title kept with a saved film. Real titles are far shorter. */
 export const SAVED_TITLE_MAX_CHARS = 300;
+
+/**
+ * The most people one person can follow. Far above what a person reads, and it bounds the list every review order
+ * and feed is built from.
+ */
+export const FOLLOWS_MAX = 2_000;
 
 /**
  * A person's own lists. They live in the browser until the database exists (#4),
