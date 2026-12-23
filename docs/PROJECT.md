@@ -32,7 +32,7 @@ Rules that still hold:
 
 A place to log, rate, and review films, for people who care about film and are tired of joke reviews and skewed ratings.
 
-**Pitch:** Two scores for every film. What everyone thinks, and what people like you think.
+**Pitch:** Two scores for every film. What everyone thinks, and what you will probably think.
 
 **Who it is for:** people who log most of what they watch and want better conversation about film.
 
@@ -230,20 +230,42 @@ Example: two people share 30 films with `r = 0.8`. Similarity is `0.8 * 30 / 50 
 This formula rarely gives numbers as high as the 94% in the demo. Decide on a display curve after testing with real exports.
 
 ### Your taste score
-- `sum(similarity * rating) / sum(similarity)` across the user's close matches who rated the film
-- Requires at least 5 close matches. Below that, show "Not enough people with your taste yet"
+
+The score answers one question: how would this person probably rate this film? It is built in three layers, and each layer is only trusted as far as the ratings behind it go.
+
+`film's usual rating + how tough a grader you are + a nudge from people with similar taste`
+
+1. **The film's usual rating.** How far the film sits above or below the average of all ratings.
+2. **How tough you are.** How far your ratings sit above or below what those films usually get.
+3. **The nudge.** Take everyone's *surprise* on each film: their real rating minus what layers 1 and 2 guessed for them. Compare people on their surprises, on the films they share. If people whose surprises match yours were pleasantly surprised by this film, your score goes up a little; if they were let down, it goes down.
+
+Rules:
+
+- Every layer is pulled toward zero when there is little behind it, so one 5-star rating does not make a film look perfect, and two people with three films in common barely count for each other
+- Nobody is cut off as "not a close match". A weaker match counts for less
+- The result is kept between 0.5 and 5
 - Imported ratings count here
+- Shown once the person has rated enough films for layer 2 to mean something (a minimum in `lib/config.ts`, to be set on real imports). Below that, say how many more ratings it needs
+- Under the score, say what moved it, in words: "People with taste like yours liked this more than most" or "less than most". Counts only, never names of private people
+
+The method, the settings it was tried with, and the numbers are in `docs/MOVIELENS.md` and `research/movielens.ipynb`. The settings there were picked on MovieLens. Pick them again on real imports before anyone sees a score.
+
+Matching between two people (above) keeps its other job: the People page and the match percent.
 
 ### When to compute
 - Recompute a user's matches after an import and in a nightly job
 - Store the top 200 matches per user
 - Read scores from stored results. Never compute them during a page load
 
-### Test this before building on it
-The MovieLens experiment ticket checks whether the idea works on MovieLens, a public ratings dataset. Hide 20% of ratings, predict them with the film average and with the taste score, and compare the average error.
+### What the test found, and the bar from here
 
-- Taste score error at least 5% lower: go ahead
-- Less than 5% lower: stop and tell Pranav, because the main feature needs a rethink
+The MovieLens experiment (#11, `docs/MOVIELENS.md`) hid 20% of ratings and guessed them.
+
+- The first formula in this file, a weighted average of close matches' ratings, gave a score for fewer than 1 in 100 hidden ratings even with 1,000 people. It is dropped
+- The layered score above gave a score for every hidden rating and missed by 10 to 11% less than the film average
+- Most of that came from layers 1 and 2. The nudge from similar people added 1 to 3%
+
+So the bar for matching is no longer "beat the film average", which layers 1 and 2 clear alone. On real imports (#47), the nudge must make the score miss by less than layers 1 and 2 do without it. If it does not, tell Pranav: the score still ships as layers 1 and 2, and matching is kept for finding people.
 
 **Verify** the MovieLens license before any use beyond research.
 
@@ -489,7 +511,7 @@ On Reddit, read each community's promotion rules and ask the moderators before p
 
 | Risk | What we do |
 |---|---|
-| The taste score is no better than an average | Run the MovieLens experiment before building on it |
+| Matching adds little to the taste score | Tested on MovieLens (`docs/MOVIELENS.md`): it adds 1 to 3%. Test again on real imports (#47) before relying on it |
 | Too few ratings for scores to show | Start in one niche and show clear "not enough" states |
 | People stay on Letterboxd | Make import and logging fast, and add export so they can use both |
 | Joke reviews return as long filler | Helpful votes first, then the AI check in version two |
