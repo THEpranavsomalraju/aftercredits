@@ -71,3 +71,22 @@ test("a film with too few ratings still shows TMDB’s average, named as TMDB’
   await expect(page.getByText("3.5", { exact: true })).toBeVisible();
   await expect(page.getByText(/from \d+ ratings/)).toHaveCount(0);
 });
+
+test("the log window shows the film’s score beside a new rating, and says the rating counts", async ({ page }) => {
+  const film = await addFilm(880103, "Logged Here");
+  for (const rating of [4.5, 4.5, 5]) await addRating(film, rating);
+
+  await signIn(page, "hana@example.com", "/films/tmdb-880103");
+  await page.getByRole("button", { name: "Log this film" }).click();
+  await page.getByRole("radio", { name: "4 stars" }).check({ force: true });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  const window = page.getByRole("dialog");
+  await expect(window.getByText("Your rating counts toward the Everyone score.")).toBeVisible();
+  await expect(window.getByText("3.9", { exact: true })).toBeVisible();
+  await expect(window.getByText("Logs don’t count toward any score yet.")).toHaveCount(0);
+
+  // The rating is in the database, where the score is worked out from.
+  const [{ ratings }] = await sql`select count(*)::int as ratings from logs where film_id = ${film} and rating is not null`;
+  expect(ratings).toBe(4);
+});

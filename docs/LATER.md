@@ -58,6 +58,15 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Start the name field with the name from the person's Google account (#144)
 - Let a person choose the color of their mark (#144)
 - Keep a changed username's old address pointing at the person for a while (#144)
+- Read a person's logs by screen, not all at once. For now every page load reads the whole log from the account, `LOGS_API_PAGE_SIZE` at a time, which a long history will make slow (#199)
+- Say "couldn’t load" with "Try again" on every screen that draws logs. For now "Your log" and the review screen say it, and the film page, the counts and "Recently watched" draw nothing (#199)
+- Tell the import screen when the log could not be read. For now its main button only stays off (#199)
+- Send a database failure on saving a log again by itself, as a lost connection already is. For now the window shows the line and the person presses Save again (#199)
+- Say so when publishing one review from its own screen, or making it private, was not saved to the account. For now the review goes back to what it was without a line. "Publish them all" on "Your log" does say so (#199)
+- Show how far an import to the account has got, a way to send again only what was not saved, and an import that carries on after a reload. For now the import screen says "Saving to your account.", then how many logs were not saved (#200)
+- Say which logs of an import the account did not take, and why. For now only how many is said (#200)
+- Ask the sign-in who is there before every screen that hands logs over, not only the download. For now a tab finds out that another person signed in when it is looked at again, or when it next saves (#199)
+- Keep the log's id with the unfinished log, so a save whose answer was lost, followed by a reload, cannot save the log a second time (#199)
 - Hours watched and the top rated decade in the history figures and on the picture. They need runtimes, so they wait on finding the films (#141)
 - Check "Share" on a real phone. It is only shown where the browser can share a file, and no test browser here can (#141)
 - Show the films an import could not find on the profile itself, by title and year. For now they are only behind the "still to find" link (#140)
@@ -131,7 +140,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Save follows (#31), so following someone on the People page survives a reload and changes the order of reviews
 - How the site works out which reviews of a film are the good ones to show first, now that length is no test. Pranav is deciding, and it is likely a model that reads the review. Not part of #191
 - Whether a rating needs a review to count toward the Everyone score. Today it does not (#192). Pranav is deciding
-- The log window still says a rating counts "once it has a published review", and that a private log counts toward nothing. Both are from the old rule. Change them when the window saves to the account (#199)
+- Where the browser keeps the log (a copy of the site with no database), the log window still says a rating counts "once it has a published review" (`countsTowardEveryone` in `lib/logs/log.ts`). That is the old rule, and nothing kept in a browser reaches a score. Where the account keeps the log the window is right (#192)
 - A way for a person to let a held burst of ratings through early. `everyoneScoreOf` takes the moment (`burstReleasedAt`), and nothing stores or supplies one (#192)
 - Ratings given before a film's first day count from that day, at their rater's weight. A pile-on by many new accounts is delayed and weakened, not stopped. Telling one person's many accounts apart is not built (#192)
 - Sort the development Films page by the Everyone score from the database. Only the film page and the home carousel read it (#192)
@@ -152,4 +161,8 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - The crew screen on the live site. A director's name in a search finds their films there, but the screen a film page's crew names link to is still for laptops and preview links only (#15)
 - Limit how often one person can search, together with the other rate limits. Each new search is up to `SEARCH_DIRECTORS_MAX` + 2 questions to TMDB, and TMDB allows about 40 a second for the whole site (#15)
 - Find a film by an actor's or a cinematographer's name. A search reads titles and directors only (#15)
+- Limit how many new films one person can make the site fetch from TMDB by logging them, together with the other rate limits (#38). One batch can name `LOG_BATCH_MAX` new films, and TMDB allows about 40 questions a second for the whole site (#198)
+- Stop asking TMDB for the rest of a batch's films once it has failed for several in a row. For now each film is tried until `FILMS_FOR_LOGS_BUDGET_MS` runs out (#198)
+- Set the batch route's own time limit on Vercel (`maxDuration`) from a number in `lib/config.ts`. Next.js wants that number written in the route file itself, so for now `FILMS_FOR_LOGS_BUDGET_MS` is kept well under the shortest limit Vercel gives (#198)
+- Complete the films an import saved in a hurry without waiting for somebody to open each one, a few at a time after the import is done. Until then a log's line has the default colour (#198)
 - Taste joins the "More like this" ranking: put the films this person is likely to rate highest first. For now the row is in TMDB's order, the same for everyone (#209)

@@ -278,6 +278,36 @@ describe("fetchTmdbFilm", () => {
   });
 });
 
+describe("tmdbGet for a caller with little time", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("asks nothing when the time is already up", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ id: 101 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const refused = await tmdbGet("/movie/101", "token", "film 101", Date.now()).catch((error: unknown) => error);
+    expect(refused).toMatchObject({ message: "No time was left to ask TMDB for film 101", status: null });
+    expect(isNotOnTmdb(refused)).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not start a pause that would end after the time is up", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const refused = tmdbGet("/movie/101", "token", "film 101", Date.now() + TMDB_RETRY_WAIT_MS).catch((error: unknown) => error);
+    await vi.runAllTimersAsync();
+    expect(await refused).toMatchObject({ status: 503 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives one try no longer than the time that is left", async () => {
+    const timeouts = vi.spyOn(AbortSignal, "timeout");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ id: 101 })));
+    await tmdbGet("/movie/101", "token", "film 101", Date.now() + 1200);
+    expect(timeouts).toHaveBeenCalledWith(1200);
+  });
+});
+
 describe("tmdbGet when TMDB fails", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());

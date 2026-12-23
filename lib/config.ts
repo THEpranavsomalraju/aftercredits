@@ -500,6 +500,20 @@ export const FILM_REFRESH_RETRY_AFTER_MINUTES = 30;
 /** How long the first person to open a film waits for those two, in milliseconds. The film is saved without them after that. */
 export const FILM_EXTRAS_TIMEOUT_MS = 3_000;
 
+/**
+ * Saving the films a person's logs name that we do not have yet (lib/films/quick.ts). One request asks TMDB for at
+ * most this many films at the same moment, the same number an import matches at a time.
+ */
+export const FILMS_FOR_LOGS_AT_ONCE = IMPORT_MATCH_CHUNK_SIZE;
+
+/**
+ * How long one request may spend asking TMDB for those films, in milliseconds. A film not fetched by then is
+ * answered "film-unavailable", the rest of the request is saved, and the browser sends that log again.
+ * A function on Vercel can be stopped after as little as ten seconds, and the database still needs its share of that.
+ * A full batch (LOG_BATCH_MAX new films) takes about two seconds when TMDB answers as it usually does.
+ */
+export const FILMS_FOR_LOGS_BUDGET_MS = 6_000;
+
 /** The page color an accent has to be readable on. Keep it the same as --bg in app/globals.css. */
 export const ACCENT_PAGE_COLOR = "#191919";
 

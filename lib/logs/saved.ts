@@ -5,7 +5,7 @@ import { getDatabase, type DatabaseOrTransaction, type Transaction } from "@/lib
 import { films, imports, logs, peopleCredits, profiles } from "@/lib/db/schema";
 import { ensureProfileRow } from "@/lib/profile/saved";
 import { tmdbImageUrl } from "@/lib/tmdb/client";
-import { filmRowsFor } from "./films";
+import { filmRowsFor, type FilmRowIds } from "./films";
 import { cutSchema, howWatchedSchema } from "./log";
 import { filmIdForTmdb, type MyLog } from "./mine";
 import type { BatchAdd, BatchAnswer, BatchChange, LogBatch, LogChange, NewLog, NotSavedReason } from "./wire";
@@ -223,10 +223,10 @@ function notInTheFuture(loggedAt: string, now: Date): string {
 
 /**
  * Adds logs for one person, inside a transaction that holds them (holdPerson), taking from `room`.
- * `filmRows` says which row each TMDB film is. Each log is added, or found to be there already, or named in
- * `notSaved` with the reason.
+ * `filmRows` says which row each TMDB film is, and which films could not be loaded. Each log is added, or found
+ * to be there already, or named in `notSaved` with the reason.
  */
-async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd[], filmRows: Map<number, string>, room: Room): Promise<Added> {
+async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd[], filmRows: FilmRowIds, room: Room): Promise<Added> {
   const outcome: Added = { added: [], alreadyThere: [], notSaved: [] };
   const refuse = (log: LogToAdd, reason: NotSavedReason) => void outcome.notSaved.push({ id: log.id, reason });
   if (toAdd.length === 0) return outcome;
@@ -246,10 +246,10 @@ async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd
 
   let fits: { log: LogToAdd; filmId: string }[] = [];
   for (const log of toAdd) {
-    const filmId = filmRows.get(log.tmdbId);
+    const filmId = filmRows.rows.get(log.tmdbId);
     // The film comes first. Whether an id is in use is then only ever answered to a request that would
     // otherwise have added a real log to the asker's own account.
-    if (filmId === undefined) refuse(log, "film-not-found");
+    if (filmId === undefined) refuse(log, filmRows.unavailable.has(log.tmdbId) ? "film-unavailable" : "film-not-found");
     else if (logOwner.get(log.id) === userId) outcome.alreadyThere.push(log.id);
     else if (logOwner.has(log.id)) refuse(log, "not-found");
     else if (log.importId !== undefined && (importOwner.get(log.importId) ?? userId) !== userId) refuse(log, "not-found");
@@ -323,22 +323,24 @@ async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd
  * What came of adding one log. `made` is false when a log with that id was the person's already: the row that was
  * there comes back, untouched, so sending a log again after no answer is safe.
  * "taken" is an id that cannot be used, "full" is a log at LOGS_MAX, "too-much-text" is reviews at
- * LOGS_TOTAL_CHARS_MAX, and "film-not-found" is a film we do not have.
+ * LOGS_TOTAL_CHARS_MAX, "film-not-found" is a film TMDB does not have, and "film-unavailable" is a film that
+ * could not be loaded from TMDB just now.
  */
-export type AddedLog = { log: MyLog; made: boolean } | "taken" | "full" | "too-much-text" | "film-not-found";
+export type AddedLog = { log: MyLog; made: boolean } | "taken" | "full" | "too-much-text" | "film-not-found" | "film-unavailable";
 
 /** Adds one log to the person's own log, and gives it back as the database saved it. */
 export async function addLog(userId: string, log: NewLog): Promise<AddedLog> {
+  // Before the transaction, because a film we do not have is fetched from TMDB, and nobody is held while that waits.
   const filmRows = await filmRowsFor([log.tmdbId]);
-  // Nothing is written for a film we do not have: not a profile row, and no question about the id.
-  if (!filmRows.has(log.tmdbId)) return "film-not-found";
+  // Nothing of the person's is written without a film: not a profile row, and no question about the id.
+  if (!filmRows.rows.has(log.tmdbId)) return filmRows.unavailable.has(log.tmdbId) ? "film-unavailable" : "film-not-found";
 
   return getDatabase().transaction(async (transaction) => {
     await ensureProfileRow(userId, transaction);
     await holdPerson(transaction, userId);
     const { added, notSaved } = await addMany(transaction, userId, [log], filmRows, await roomOf(transaction, userId));
     const [refused] = notSaved;
-    if (refused) return refused.reason === "not-found" || refused.reason === "film-unavailable" ? "taken" : refused.reason;
+    if (refused) return refused.reason === "not-found" ? "taken" : refused.reason;
 
     const [saved] = await readLogsById(transaction, userId, [log.id]);
     return { log: saved, made: added.length > 0 };
@@ -509,11 +511,12 @@ export async function removeLog(userId: string, id: string): Promise<string | nu
  * `saved` is read back from the database, so it is what was saved and not what was sent.
  */
 export async function saveBatch(userId: string, batch: LogBatch): Promise<BatchAnswer> {
+  // Before the transaction, because the films we do not have are fetched from TMDB, and nobody is held while that waits.
   const filmRows = await filmRowsFor(batch.add.map((log) => log.tmdbId));
 
   return getDatabase().transaction(async (transaction) => {
     // The row is made only when a log may really be added, so a batch of nothing but refusals leaves nothing behind.
-    if (batch.add.some((log) => filmRows.has(log.tmdbId))) await ensureProfileRow(userId, transaction);
+    if (batch.add.some((log) => filmRows.rows.has(log.tmdbId))) await ensureProfileRow(userId, transaction);
     await holdPerson(transaction, userId);
     const notSaved: NotSaved[] = [];
 

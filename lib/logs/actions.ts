@@ -4,10 +4,12 @@ import { isSignedIn } from "@/lib/auth/session";
 import { toOneDecimal, usualRatingOf } from "@/lib/calls/guess";
 import { isLiveSite } from "@/lib/env";
 import { getFilm } from "@/lib/films/source";
-import { countsTowardEveryone, logSchema, type LogInput } from "./log";
-import type { MyLog } from "./mine";
+import type { Film } from "@/lib/films/types";
+import { countsTowardEveryone, logSchema } from "./log";
+import { toCheckedLog, type CheckedLog } from "./mine";
+import { tmdbIdSchema } from "./wire";
 
-export type SaveLogResult =
+export type CheckLogResult =
   | {
       ok: true;
       /**
@@ -33,30 +35,16 @@ export type SaveLogResult =
     }
   | { ok: false; message: string };
 
-/** A checked log in the shape the person's own log keeps it: a choice that is "no" is left out. */
-export type CheckedLog = Pick<MyLog, "rating" | "text" | "howWatched" | "cut" | "versionNote" | "where" | "watchedWith" | "didNotFinish" | "onlyMe" | "spoilers">;
-
-function toCheckedLog(log: LogInput): CheckedLog {
-  const { filmId, didNotFinish, onlyMe, spoilers, ...rest } = log;
-  void filmId;
-  // Left out, not set to undefined, so the log reads the same before and after it is kept.
-  const kept = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)) as typeof rest;
-  return {
-    ...kept,
-    ...(didNotFinish && { didNotFinish: true as const }),
-    ...(onlyMe && { onlyMe: true as const }),
-    ...(spoilers && { spoilers: true as const }),
-  };
-}
-
 /**
- * Checks a person's log of one film: a rating, unless they did not finish it, and what they wrote.
+ * Checks a person's log of one film, for a copy of the site where the browser keeps the log: a rating, unless they
+ * did not finish it, and what they wrote. Nothing is stored here. The server hands the checked log back, and the
+ * browser keeps it (lib/logs/store.ts).
  *
- * The film is saved in our database, where there is one (getFilm). The log itself is not stored yet: the server
- * hands the checked log back, and the browser keeps it in the person's own log (lib/logs/store.ts), where the
- * Log API (#21) will take over.
+ * Where logs are kept in the account this is not called: POST /api/v1/me/logs checks with the same rules and saves.
+ *
+ * The film is saved in our database, where there is one (getFilm).
  */
-export async function saveLog(input: unknown): Promise<SaveLogResult> {
+export async function checkLog(input: unknown): Promise<CheckLogResult> {
   if (!(await isSignedIn())) return { ok: false, message: "Sign in again to save this." };
 
   const parsed = logSchema.safeParse(input);
@@ -74,17 +62,46 @@ export async function saveLog(input: unknown): Promise<SaveLogResult> {
 
   // Scores stay hidden until the person rates, so a log without a rating gets none back.
   const rated = parsed.data.rating !== undefined;
-  // The same question the film's page asks (everyonePlace), so the window and the page show one number.
-  const usual = rated ? usualRatingOf(film) : null;
 
   return {
     ok: true,
-    everyoneScore: usual ? (usual.from === "tmdb" ? toOneDecimal(usual.value) : usual.value) : null,
-    everyoneFromTmdb: usual?.from === "tmdb",
+    ...(rated ? everyoneShown(film) : NO_EVERYONE),
     ratingCount: film.ratingCount,
     counted: countsTowardEveryone(parsed.data),
     scored: true,
     log: toCheckedLog(parsed.data),
     director: film.director,
   };
+}
+
+/** The number under "Everyone" in the log window's last step, and whose it is. */
+export type EveryoneShown = Pick<Extract<CheckLogResult, { ok: true }>, "everyoneScore" | "everyoneFromTmdb" | "ratingCount">;
+
+const NO_EVERYONE: EveryoneShown = { everyoneScore: null, everyoneFromTmdb: false, ratingCount: 0 };
+
+/** The same question the film's page asks (everyonePlace), so the window and the page show one number. */
+function everyoneShown(film: Film): EveryoneShown {
+  const usual = usualRatingOf(film);
+  return {
+    everyoneScore: usual ? toOneDecimal(usual.value) : null,
+    everyoneFromTmdb: usual?.from === "tmdb",
+    ratingCount: film.ratingCount,
+  };
+}
+
+/**
+ * What the log window shows under "Everyone" once a rating is saved to the account: the number the film's page
+ * shows. The log itself was saved by POST /api/v1/me/logs. The score is kept for a minute (lib/scores/saved.ts), so
+ * the rating just saved is not in it yet.
+ *
+ * Nothing here is about the person asking, so it answers anyone signed in, and gives no number when the film could
+ * not be looked up.
+ */
+export async function everyoneAfterSaving(tmdbId: unknown): Promise<EveryoneShown> {
+  if (!(await isSignedIn())) return NO_EVERYONE;
+  const parsed = tmdbIdSchema.safeParse(tmdbId);
+  if (!parsed.success) return NO_EVERYONE;
+
+  const film = await getFilm(`tmdb-${parsed.data}`).catch(() => null);
+  return film ? everyoneShown(film) : NO_EVERYONE;
 }
