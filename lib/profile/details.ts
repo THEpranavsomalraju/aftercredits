@@ -44,16 +44,12 @@ export type ProfileDetails = z.infer<typeof profileDetailsSchema>;
 /** A kept profile. A kept link that fails the check is dropped on its own, and the rest of the profile stays. */
 const keptProfileSchema = profileDetailsSchema.extend({ link: profileLinkSchema.default("").catch("") });
 
-/**
- * What GET, PUT and skip under /api/v1/me/profile answer with. `keptIn` says where profiles live:
- * - "account": in the database. `profile` is null until the person has a username.
- * - "browser": this copy of the site has no database, so the browser keeps the profile itself.
- */
+/** What the routes under /api/v1/me/profile answer with. "browser" is a copy of the site with no database. */
 export const profileAnswerSchema = z.discriminatedUnion("keptIn", [
   z.object({
     keptIn: z.literal("account"),
-    // Only the shape is checked, so a saved profile stays readable if a rule for new ones changes later. The link is
-    // the exception: it is drawn as a link people can press, so one that fails the check is dropped on its own.
+    // Null until the person has a username. Only the shape is checked, so a saved profile stays readable if a rule
+    // changes later. The link is the exception, because people can press it: a bad one is dropped on its own.
     profile: z
       .object({
         username: z.string(),

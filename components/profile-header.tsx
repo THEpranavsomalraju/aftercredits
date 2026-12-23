@@ -11,9 +11,8 @@ import { useMyProfile } from "@/lib/profile/use-profile";
 
 /**
  * The top of the person's own profile: their mark, name, @username and about line, with
- * "Edit profile", and their pronouns and a link when they gave them. While that is on its way there
- * are gray boxes in its place. When it could not be read, or on a copy of the site with no database
- * when no username was chosen yet, it is the plain heading and one line on what to do.
+ * "Edit profile", and their pronouns and a link when they gave them. When it could not be read, or no
+ * username was chosen yet, it is the plain heading and one line on what to do.
  */
 export function ProfileHeader() {
   const { status, details, save, retry } = useMyProfile();

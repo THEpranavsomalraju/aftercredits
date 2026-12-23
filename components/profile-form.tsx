@@ -12,8 +12,8 @@ import {
 } from "@/lib/config";
 import type { ProfileDetails, TypedProfileDetails } from "@/lib/profile/details";
 import { linkProblem, shownLink } from "@/lib/profile/link";
-import type { SaveResult } from "@/lib/profile/my-profile";
 import { randomUsername } from "@/lib/profile/random-username";
+import type { SaveResult } from "@/lib/profile/use-profile";
 import { usernameProblem } from "@/lib/profile/username";
 
 type ProfileFormProps = {
@@ -23,12 +23,10 @@ type ProfileFormProps = {
   action: string;
   /**
    * Also asks for the three optional extras: a link, pronouns, and whether the counts show.
-   * "Edit profile" does. The welcome step asks for as little as it can, so it does not.
+   * "Edit profile" does. The welcome step asks for as little as it can, and offers a random username instead.
    */
   extras?: boolean;
-  /** Offers a button that puts a random username in the field. */
-  offerRandom?: boolean;
-  /** Saves what was typed, or says why it was refused. See lib/profile/my-profile.ts. */
+  /** Saves what was typed, or says why it was refused. See lib/profile/use-profile.ts. */
   onSubmit: (typed: TypedProfileDetails) => Promise<SaveResult>;
   /** Called once the details are saved. The form stays busy until it is done. */
   onSaved: (details: ProfileDetails) => void | Promise<void>;
@@ -40,19 +38,10 @@ type ProfileFormProps = {
 
 /**
  * A username, a name and an optional line about the person. The welcome step and
- * "Edit profile" are both this form, and "Edit profile" adds the optional extras. The username is checked as it
- * is typed, against the same rules the server uses (lib/profile/username.ts).
+ * "Edit profile" are both this form, and "Edit profile" adds the optional extras. The username is checked as it is typed, against
+ * the same rules the server uses (lib/profile/username.ts).
  */
-export function ProfileForm({
-  start,
-  action,
-  extras = false,
-  offerRandom = false,
-  onSubmit,
-  onSaved,
-  busy = false,
-  children,
-}: ProfileFormProps) {
+export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, busy = false, children }: ProfileFormProps) {
   const [username, setUsername] = useState(start?.username ?? "");
   const [displayName, setDisplayName] = useState(start?.displayName ?? "");
   const [about, setAbout] = useState(start?.about ?? "");
@@ -62,7 +51,7 @@ export function ProfileForm({
   const [linkLeft, setLinkLeft] = useState(false);
   const [pronouns, setPronouns] = useState(start?.pronouns ?? "");
   const [showCounts, setShowCounts] = useState(start?.showCounts ?? true);
-  // Two reasons that only come back when saving: someone else has the username, or it could not be saved at all.
+  // The two reasons that only come back when saving: someone else has the username, or nothing could be saved.
   const [taken, setTaken] = useState("");
   const [failed, setFailed] = useState("");
   // The last random username, read out to a person who cannot see the field change.
@@ -151,7 +140,7 @@ export function ProfileForm({
           {reason ??
             `Lowercase letters, numbers and underscores, ${USERNAME_MIN_CHARS} to ${USERNAME_MAX_CHARS} characters.`}
         </p>
-        {offerRandom && (
+        {!extras && (
           <div>
             <Button variant="quiet" onClick={rollUsername} disabled={locked}>
               {rolled ? "Pick another" : "Pick a random one"}

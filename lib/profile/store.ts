@@ -1,18 +1,13 @@
 import { createBrowserStore, type Store } from "@/lib/browser-store";
 import { parseProfileDetails, type ProfileDetails } from "./details";
 
-/**
- * A profile kept in this browser only, on the same kind of store as "Want to watch" and Lists. Used only where
- * the site has no database.
- * Screens do not read it themselves. They ask lib/profile/my-profile.ts, which knows where the profile lives.
- * Null means no profile has been set up in this browser.
- */
-export type ProfileStore = Store<ProfileDetails | null>;
-
 /** The key carries a version. If the kept shape ever changes in a way old data cannot be read as, raise it. */
 export const PROFILE_KEY = "profile:v1";
 
-/** A store that keeps the profile in this browser. Everything read back is checked (see parseProfileDetails). */
-export function createProfileStore(): ProfileStore {
+/**
+ * A profile kept in this browser only, for a copy of the site with no database. Null means none has been set up.
+ * Screens do not read it themselves: lib/profile/use-profile.ts knows where the profile lives.
+ */
+export function createProfileStore(): Store<ProfileDetails | null> {
   return createBrowserStore<ProfileDetails | null>(PROFILE_KEY, parseProfileDetails, null);
 }

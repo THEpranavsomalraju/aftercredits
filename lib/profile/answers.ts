@@ -1,20 +1,23 @@
-import { logDatabaseFailure } from "@/lib/db";
-import type { ProfileAnswer } from "./details";
+import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
+import type { ProfileAnswer, ProfileDetails } from "./details";
+import { USERNAME_REASONS } from "./username";
 
-// The answers the routes under /api/v1/me/profile share.
-
-/** A successful answer. Its shape is what the browser checks with profileAnswerSchema. */
-export function profileAnswer(answer: ProfileAnswer): Response {
-  return Response.json(answer);
+/**
+ * Reads or writes a profile in the database and makes the route's answer, for every route under /api/v1/me/profile.
+ * When the database fails, the reason goes to the server's log and never to the person.
+ */
+export async function answerWith(work: () => Promise<ProfileDetails | null | "taken">): Promise<Response> {
+  if (!databaseConfigured()) return refuse(503, "Profiles cannot be saved on this copy of the site yet.");
+  try {
+    const profile = await work();
+    if (profile === "taken") return refuse(409, USERNAME_REASONS.taken);
+    return Response.json({ keptIn: "account", profile } satisfies ProfileAnswer);
+  } catch (error) {
+    logDatabaseFailure(error);
+    return refuse(503, "We could not reach your profile just now. Nothing was changed. Try again in a moment.");
+  }
 }
 
-/** For a write on a copy of the site with no database. Nothing was saved, so it does not say it was. */
-export function noDatabase(): Response {
-  return Response.json({ error: "Profiles cannot be saved on this copy of the site yet." }, { status: 503 });
-}
-
-/** For a database that did not answer, or refused. The reason goes to the server's log, never to the person. */
-export function databaseFailed(error: unknown): Response {
-  logDatabaseFailure(error);
-  return Response.json({ error: "We could not reach your profile just now. Nothing was changed. Try again in a moment." }, { status: 503 });
+function refuse(status: number, error: string): Response {
+  return Response.json({ error }, { status });
 }

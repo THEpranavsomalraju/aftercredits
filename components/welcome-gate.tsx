@@ -7,11 +7,8 @@ import { welcomePath } from "@/lib/auth/paths";
 import { useMyProfile } from "@/lib/profile/use-profile";
 
 /**
- * Sends a person who left the welcome step without finishing back to it, from any signed-in page, keeping the
- * page they were going to. It draws nothing.
- *
- * It only acts when the server has said this person has no username. While that is loading, or when it could
- * not be asked, everyone stays where they are, so a broken database never sends anyone round in circles.
+ * Sends a person who left the welcome step without finishing back to it, keeping the page they were going to.
+ * It only acts when the server has said they have no username, so a broken database never moves anyone.
  */
 export function WelcomeGate() {
   const router = useRouter();

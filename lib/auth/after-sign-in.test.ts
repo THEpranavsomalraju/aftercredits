@@ -1,68 +1,39 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { addAccount, testDatabase, type TestDatabase } from "@/lib/db/test-database";
-import { openProfile, saveProfile } from "@/lib/profile/saved";
+import { beforeEach, expect, it, vi } from "vitest";
 import { afterSignInPath } from "./after-sign-in";
 
-const test = vi.hoisted(() => ({ configured: true, broken: false }) as {
-  database: TestDatabase;
-  configured: boolean;
-  broken: boolean;
+const database = vi.hoisted(() => ({ databaseConfigured: vi.fn(), logDatabaseFailure: vi.fn() }));
+const profiles = vi.hoisted(() => ({ openProfile: vi.fn() }));
+vi.mock("@/lib/db", () => database);
+vi.mock("@/lib/profile/saved", () => profiles);
+
+beforeEach(() => {
+  database.databaseConfigured.mockReturnValue(true);
+  profiles.openProfile.mockReset().mockResolvedValue(null);
 });
 
-vi.mock("@/lib/db", async (original) => ({
-  ...(await original<typeof import("@/lib/db")>()),
-  databaseConfigured: () => test.configured,
-  getDatabase: () => {
-    if (test.broken) throw new Error("connect ECONNREFUSED");
-    return test.database;
-  },
-}));
-
-const TESS = "11111111-1111-4111-8111-111111111111";
-
-beforeAll(async () => {
-  test.database = await testDatabase();
-  await addAccount(test.database, TESS);
+it("ends on the welcome step until the person has a username, and opens their own profile", async () => {
+  expect(await afterSignInPath("tess-id", "/films?sort=newest")).toBe("/welcome?next=%2Ffilms%3Fsort%3Dnewest");
+  expect(profiles.openProfile).toHaveBeenCalledExactlyOnceWith("tess-id");
 });
 
-beforeEach(async () => {
-  test.configured = true;
-  test.broken = false;
-  await test.database.$client.query("delete from profiles");
+it.each([
+  ["/import", "/import"],
+  [null, "/"],
+  ["/welcome", "/"],
+  ["https://evil.example", "/"],
+])("sends a person with a username who was going to %s to %s", async (next, path) => {
+  profiles.openProfile.mockResolvedValue({ username: "tess" });
+  expect(await afterSignInPath("tess-id", next)).toBe(path);
 });
 
-afterEach(() => {
-  vi.restoreAllMocks();
+it("is the welcome step for everyone where there is no database, because only the browser knows", async () => {
+  database.databaseConfigured.mockReturnValue(false);
+  expect(await afterSignInPath("tess-id", "/import")).toBe("/welcome?next=%2Fimport");
+  expect(profiles.openProfile).not.toHaveBeenCalled();
 });
 
-describe("where sign-in ends", () => {
-  it("is the welcome step for a new person, who now has a row", async () => {
-    expect(await afterSignInPath(TESS, "/films?sort=newest")).toBe("/welcome?next=%2Ffilms%3Fsort%3Dnewest");
-    expect((await test.database.$client.query("select id from profiles")).rows).toEqual([{ id: TESS }]);
-  });
-
-  it("is still the welcome step for a person who left it without finishing", async () => {
-    await openProfile(TESS);
-    expect(await afterSignInPath(TESS, null)).toBe("/welcome");
-  });
-
-  it("is the page they were going to for a person with a username", async () => {
-    await saveProfile(TESS, { username: "tess", displayName: "Tess", about: "", link: "", pronouns: "", showCounts: true });
-    expect(await afterSignInPath(TESS, "/import")).toBe("/import");
-    expect(await afterSignInPath(TESS, null)).toBe("/");
-    expect(await afterSignInPath(TESS, "/welcome")).toBe("/");
-    expect(await afterSignInPath(TESS, "https://evil.com")).toBe("/");
-  });
-
-  it("is the welcome step for everyone where there is no database, because only the browser knows", async () => {
-    test.configured = false;
-    test.broken = true;
-    expect(await afterSignInPath(TESS, "/import")).toBe("/welcome?next=%2Fimport");
-  });
-
-  it("lets a person in when the database does not answer", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    test.broken = true;
-    expect(await afterSignInPath(TESS, "/import")).toBe("/import");
-  });
+it("lets a person in when the database does not answer", async () => {
+  profiles.openProfile.mockRejectedValue(new Error("connection lost"));
+  expect(await afterSignInPath("tess-id", "/import")).toBe("/import");
+  expect(database.logDatabaseFailure).toHaveBeenCalledOnce();
 });

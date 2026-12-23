@@ -13,8 +13,7 @@ type SetUpProfileLineProps = {
 
 /**
  * One quiet line for a person who has not chosen a username yet, pointing at the welcome step.
- * It is only for a copy of the site with no database, where the profile is kept in the browser. Everywhere else
- * nobody is without a username: WelcomeGate sends them to the welcome step. Until it is known which, it draws nothing.
+ * It is only for a copy of the site with no database. Everywhere else WelcomeGate sends them there.
  */
 export function SetUpProfileLine({ next, className = "" }: SetUpProfileLineProps) {
   const { details, keptIn } = useMyProfile();

@@ -16,17 +16,14 @@ const pageClass = "mx-auto flex w-full max-w-sm flex-1 flex-col justify-center g
 const quietLink =
   "flex min-h-11 cursor-pointer items-center rounded-xs text-sm text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink disabled:cursor-default disabled:opacity-40";
 
-/** Shows a person who is about to skip what a random username looks like. The one they get is another. */
-const EXAMPLE_USERNAME = "grainy_projector";
-
 /**
  * The welcome step: a new person chooses a username and a name, then says whether they
  * are bringing films with them. A first sign-in ends here (see afterSignInPath), and WelcomeGate sends back
  * anyone who left without finishing. The page the person was going to is in `next`.
  *
  * - Someone who already has a profile is sent straight on to `next`.
- * - Someone who does this later is given a random username by the server, so nobody is without one. Where the
- *   site has no database, the profile stays in the browser and they simply go on without a username.
+ * - Someone who does this later is given a random username by the server. Where the site has no database, they
+ *   simply go on without one.
  * - Someone who read a file on the public screen (/try) goes straight from the form to the
  *   import screen, where the held file is waiting. This step only looks at the held file.
  *   It never takes it, so it cannot be lost here.
@@ -35,16 +32,15 @@ export function WelcomeScreen() {
   const router = useRouter();
   const next = afterWelcomePath(useSearchParams().get("next")) as Route;
   const { status, details, keptIn, save, skip, retry } = useMyProfile();
-  // True once the person sends the form or skips on this visit, so the profile it makes is not read as one they came with.
-  const [submitted, setSubmitted] = useState(false);
+  // Set from the press of a button until it is refused, or the next screen is here. The profile it makes is
+  // then not read as one the person came with.
+  const [busy, setBusy] = useState<"saving" | "skipping" | null>(null);
   // Set when the form is saved and no file is held: the person is asked about their films.
   const [asking, setAsking] = useState<ProfileDetails | null>(null);
   const [held, setHeld] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [skipping, setSkipping] = useState(false);
   const [skipProblem, setSkipProblem] = useState("");
 
-  const cameWithProfile = details !== null && !submitted;
+  const cameWithProfile = details !== null && busy === null;
 
   useEffect(() => {
     if (cameWithProfile) router.replace(next);
@@ -67,17 +63,11 @@ export function WelcomeScreen() {
   }
 
   async function doThisLater() {
-    if (skipping || saving) return;
-    setSkipping(true);
+    setBusy("skipping");
     setSkipProblem("");
-    setSubmitted(true);
     const result = await skip();
-    if (result.ok) {
-      // It stays busy until the next page is here, so nothing can be pressed on the way out.
-      router.replace((await hasHeldFile()) ? "/import" : next);
-      return;
-    }
-    setSkipping(false);
+    if (result.ok) return router.replace((await hasHeldFile()) ? "/import" : next);
+    setBusy(null);
     setSkipProblem(result.reason);
   }
 
@@ -126,21 +116,18 @@ export function WelcomeScreen() {
 
       <ProfileForm
         action="Continue"
-        offerRandom
-        busy={skipping}
+        busy={busy !== null}
         onSubmit={async (typed) => {
-          setSubmitted(true);
+          setBusy("saving");
           setSkipProblem("");
-          setSaving(true);
           const result = await save(typed);
-          // After a save that worked it stays busy, because the next screen is on its way.
-          if (!result.ok) setSaving(false);
+          if (!result.ok) setBusy(null);
           return result;
         }}
         onSaved={onSaved}
       >
         {keptIn === "account" ? (
-          <button type="button" onClick={doThisLater} disabled={skipping || saving} aria-busy={skipping} className={quietLink}>
+          <button type="button" onClick={doThisLater} disabled={busy !== null} aria-busy={busy === "skipping"} className={quietLink}>
             Do this later
           </button>
         ) : (
@@ -152,7 +139,7 @@ export function WelcomeScreen() {
 
       {keptIn === "account" && (
         <p className="text-sm text-soft">
-          If you do this later, we give you a random username and name, such as @{EXAMPLE_USERNAME}. You can change both
+          If you do this later, we give you a random username and name, such as @grainy_projector. You can change both
           whenever you like, with &ldquo;Edit profile&rdquo; on your profile.
         </p>
       )}

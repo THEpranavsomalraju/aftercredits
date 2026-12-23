@@ -5,7 +5,7 @@ export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.includes(pathname);
 }
 
-/** Stands in for our own address, which this file does not know. A path that leaves it leaves our site too. */
+/** Stands in for our own address, which this file does not know. */
 const ANY_SITE = "https://site.invalid";
 
 /**
@@ -13,15 +13,9 @@ const ANY_SITE = "https://site.invalid";
  * allowed, so a crafted link cannot bounce a person to another website.
  */
 export function safeNextPath(next: string | null | undefined): string {
-  if (!next?.startsWith("/")) return "/";
-  // Read it the way a browser will. "//evil.com" and "/\evil.com" are other sites, and so is "/<tab>/evil.com",
-  // because a browser drops tabs and line breaks from an address.
-  let url: URL;
-  try {
-    url = new URL(next, ANY_SITE);
-  } catch {
-    return "/";
-  }
+  if (!next?.startsWith("/") || !URL.canParse(next, ANY_SITE)) return "/";
+  // Read it the way a browser will: "//evil.com", "/\evil.com" and "/<tab>/evil.com" are all another site.
+  const url = new URL(next, ANY_SITE);
   if (url.origin !== ANY_SITE) return "/";
   if (url.pathname === "/join" || url.pathname.startsWith("/auth/")) return "/";
   return next;
