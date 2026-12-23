@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { KeepSummary } from "./whole";
 import { IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, LOGS_TOTAL_CHARS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
-import { countsInWords, keptInBrowser, notSavedYet, nothingLeftOut, progressInWords, refusedInWords, savedSoFar, stillToFind, summaryInWords } from "./words";
+import { askedToWait, countsInWords, keptInBrowser, notSavedYet, nothingLeftOut, progressInWords, refusedInWords, savedSoFar, stillToFind, summaryInWords } from "./words";
 
 const nothing: KeepSummary = {
   films: { added: 0, logs: 0, published: 0, keptPrivate: 0, updated: 0, alreadyKept: 0, noRoom: 0, ratingsLeftOut: 0, skipped: 0 },
@@ -190,5 +190,18 @@ describe("keptInBrowser", () => {
     expect(keptInBrowser(withAdded(0, 0, 1))).toBe("The films set aside are kept in this browser.");
     expect(keptInBrowser(withAdded(4, 2, 0))).toBe("Want to watch and your lists are kept in this browser.");
     expect(keptInBrowser(withAdded(4, 2, 7))).toBe("Want to watch, your lists and the films set aside are kept in this browser.");
+  });
+});
+
+describe("askedToWait", () => {
+  it("says when to try again, in whole minutes, rounded up", () => {
+    expect(askedToWait(90_000)).toBe("The site asked for a pause. Try again in 2 minutes.");
+    expect(askedToWait(300_000)).toBe("The site asked for a pause. Try again in 5 minutes.");
+    expect(askedToWait(61_000)).toBe("The site asked for a pause. Try again in 2 minutes.");
+    expect(askedToWait(60_000)).toBe("The site asked for a pause. Try again in a minute.");
+  });
+
+  it("does not make up a time when the server gave none", () => {
+    expect(askedToWait(null)).toBe("The site asked for a pause. Try again in a few minutes.");
   });
 });

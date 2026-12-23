@@ -67,16 +67,28 @@ export function withChanges(logs: MyLog[], changes: LogChanges): MyLog[] {
 }
 
 /**
- * Of changes that were not saved, the ones `logs` shows are still to be made: a log to add that is not there,
- * a log to remove that still is, and a change to a log that is there. `logs` is the account as it was read after
- * the changes were sent, so a change that was saved while its answer was lost is not counted as not saved.
+ * Of changes that were not saved, the ones `logs` shows are still to be made. `logs` is the account as it was read
+ * after the changes were sent, so a change that was saved while its answer was lost is not counted as not saved:
+ * - a log to add that is there now is saved, and one that is not is still to add;
+ * - a log to remove that is gone is removed, and one that is there is still to remove;
+ * - a change to a log that now says what the change said is made (`differs` tells), and otherwise still to make,
+ *   from the log as the account holds it now.
+ *
+ * `gone` counts the changes to a log the account no longer holds. Nothing can make those, so they are not in
+ * `left`, and they are not saved either: whoever shows a count must count them as not saved.
  */
-export function stillToMake(changes: LogChanges, logs: MyLog[]): LogChanges {
-  const here = new Set(logs.map((log) => log.id));
+export function stillToMake(changes: LogChanges, logs: MyLog[], differs: (now: MyLog, to: MyLog) => boolean): { left: LogChanges; gone: number } {
+  const here = new Map(logs.map((log) => [log.id, log]));
+  const changed: LogChanges["changed"] = [];
+  let gone = 0;
+  for (const { to } of changes.changed) {
+    const now = here.get(to.id);
+    if (now === undefined) gone++;
+    else if (differs(now, to)) changed.push({ from: now, to });
+  }
   return {
-    added: changes.added.filter((log) => !here.has(log.id)),
-    changed: changes.changed.filter(({ to }) => here.has(to.id)),
-    removed: changes.removed.filter((id) => here.has(id)),
+    left: { added: changes.added.filter((log) => !here.has(log.id)), changed, removed: changes.removed.filter((id) => here.has(id)) },
+    gone,
   };
 }
 

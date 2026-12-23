@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useImport } from "@/lib/import/use-import";
-import { countsInWords, stillToFind, UNDO_NOT_FINISHED } from "@/lib/import/words";
+import { countsInWords, stillToFind, UNDO_NOT_FINISHED, UNDO_NOT_STARTED } from "@/lib/import/words";
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
@@ -21,7 +21,7 @@ export function ImportLine() {
   // Undoing removes things, so it asks once before it does.
   const [asking, setAsking] = useState(false);
   // An account answers a moment after the press. Until then the import is not called undone, and cannot be undone twice.
-  const [undoing, setUndoing] = useState<"no" | "waiting" | "failed">("no");
+  const [undoing, setUndoing] = useState<"no" | "waiting" | "failed" | "not-started">("no");
 
   const toFind = ready && aside.length > 0 && (
     <Link href="/import" className={`${quietLink} ${phoneHeight}`}>
@@ -43,6 +43,7 @@ export function ImportLine() {
     return (
       <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
         {undoing === "failed" && <span role="alert">{UNDO_NOT_FINISHED}</span>}
+        {undoing === "not-started" && <span role="alert">{UNDO_NOT_STARTED}</span>}
         <Link href="/import" className={`${quietLink} ${phoneHeight}`}>
           Import your films
         </Link>
@@ -54,6 +55,7 @@ export function ImportLine() {
   return (
     <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
       {undoing === "failed" && <span role="alert">{UNDO_NOT_FINISHED}</span>}
+        {undoing === "not-started" && <span role="alert">{UNDO_NOT_STARTED}</span>}
       {asking ? (
         <>
           <span role="status">Remove the {countsInWords(latest)} your last import added?</span>
@@ -63,7 +65,10 @@ export function ImportLine() {
             onClick={() => {
               setAsking(false);
               if (logsKeptIn === "account") setUndoing("waiting");
-              void undo(latest.importId).then((kept) => setUndoing(kept || logsKeptIn !== "account" ? "no" : "failed"));
+              void undo(latest.importId).then((came) => {
+                if (logsKeptIn !== "account" || came === "undone" || came === "someone-else") setUndoing("no");
+                else setUndoing(came === "not-started" ? "not-started" : "failed");
+              });
             }}
           >
             Remove them

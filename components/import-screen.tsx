@@ -21,11 +21,13 @@ import type { ChosenFile, SourceFilm } from "@/lib/import/sources/types";
 import { importStats, type ImportStats } from "@/lib/import/stats";
 import { unmatchedCsv } from "@/lib/import/unmatched-csv";
 import { useFileDrop } from "@/lib/import/use-file-drop";
-import { useImport } from "@/lib/import/use-import";
+import { afterTry, useImport } from "@/lib/import/use-import";
 import type { KeepSummary } from "@/lib/import/whole";
 import {
   FILES_TAKEN,
   UNDO_NOT_FINISHED,
+  UNDO_NOT_STARTED,
+  askedToWait,
   UNZIPPED_HINT,
   countsInWords,
   keptInBrowser,
@@ -40,7 +42,6 @@ import { filmKey, type NamedFilm } from "@/lib/letterboxd/extras";
 import { ImportError } from "@/lib/letterboxd/parse";
 import type { Refused, SaveProgress } from "@/lib/logs/account";
 import { countChanges, NO_CHANGES, type LogChanges } from "@/lib/logs/changes";
-import type { WriteOutcome } from "@/lib/logs/store";
 import { SIGNED_IN_AS_SOMEONE_ELSE } from "@/lib/logs/wire";
 import { useMyProfile } from "@/lib/profile/use-profile";
 
@@ -97,10 +98,12 @@ type Outcome = {
   person: string | null;
   /** True when someone else turned out to be signed in, so nothing more can be said or done about this import here. */
   someoneElse: boolean;
+  /** Set when the server asked for a pause before the rest is sent: how many milliseconds, or null when it did not say. */
+  askedToWaitMs?: number | null;
   /** Where the log is kept. */
   keptIn: "account" | "browser";
   /** Whether the import was taken back. An account answers a moment after the press, so it is "waiting" first. */
-  undone: "no" | "waiting" | "yes" | "failed";
+  undone: "no" | "waiting" | "yes" | "failed" | "not-started";
 };
 
 /**
@@ -290,10 +293,14 @@ export function ImportScreen() {
   }
 
   /** Takes the import back. In an account it is called undone only once the server has answered. */
-  function undoIt(importId: string, keptIn: Outcome["keptIn"]) {
+  function undoIt(importId: string, keptIn: Outcome["keptIn"], person: string | null) {
     setOutcome((now) => (now?.importId === importId ? { ...now, undone: keptIn === "account" ? "waiting" : "yes" } : now));
-    void undo(importId).then((kept) => {
-      setOutcome((now) => (now?.importId === importId ? { ...now, undone: kept ? "yes" : "failed" } : now));
+    void undo(importId, keptIn === "account" ? person : undefined).then((came) => {
+      setOutcome((now) => {
+        if (now?.importId !== importId) return now;
+        if (came === "someone-else") return { ...now, undone: "no", someoneElse: true };
+        return { ...now, undone: came === "undone" ? "yes" : came === "not-started" ? "not-started" : "failed" };
+      });
     });
   }
 
@@ -317,7 +324,7 @@ export function ImportScreen() {
         <Kept
           outcome={outcome}
           progress={logsProgress}
-          onUndo={() => undoIt(outcome.importId, outcome.keptIn)}
+          onUndo={() => undoIt(outcome.importId, outcome.keptIn, outcome.person)}
           onTryAgain={() => tryAgain(outcome.importId, outcome.left, outcome.person)}
         />
       ) : (
@@ -591,14 +598,6 @@ const WHAT_IS_SENT = {
 /** The store could not count what was not saved: the write was never sent, or the account could not be read after it. */
 const NOT_SAVED = "This wasn’t saved to your account. Reload the page and import the file again.";
 
-/** What one try at saving came to, laid over what the tries before it left. What is refused for good adds up. */
-function afterTry(before: Outcome, saved: WriteOutcome): Pick<Outcome, "kept" | "left" | "refused"> {
-  const refused: Refused = { ...before.refused };
-  for (const [reason, count] of Object.entries(saved.refused) as [keyof Refused, number][]) refused[reason] = (refused[reason] ?? 0) + count;
-  const allSaved = saved.kept && Object.keys(refused).length === 0;
-  return { kept: allSaved ? "yes" : "no", left: saved.left, refused };
-}
-
 type KeptProps = { outcome: Outcome; progress: SaveProgress | null; onUndo: () => void; onTryAgain: () => void };
 
 /** After the main button: what the import did, a way to take it back, and the films still to find. */
@@ -621,10 +620,10 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
 
   // Part of the import is gone and part is not, so what the import did is no longer true to say. Only what is
   // known is said: the undo did not finish, and it can be run again.
-  if (outcome.undone === "failed" && outcome.keptIn === "account") {
+  if ((outcome.undone === "failed" || outcome.undone === "not-started") && outcome.keptIn === "account") {
     return (
       <div className="mt-4 max-w-[60ch]">
-        <p role="alert">{UNDO_NOT_FINISHED}</p>
+        <p role="alert">{outcome.undone === "failed" ? UNDO_NOT_FINISHED : UNDO_NOT_STARTED}</p>
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
           <Button variant="quiet" onClick={onUndo}>
             Undo this import
@@ -684,6 +683,7 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
           </p>
           <div className="mt-1 grid gap-1 text-soft tabular-nums">
             {counted && left > 0 && <p>{notSavedYet(left)}</p>}
+            {counted && left > 0 && outcome.askedToWaitMs !== undefined && <p>{askedToWait(outcome.askedToWaitMs)}</p>}
             {counted && refused.map((line) => <p key={line}>{line}</p>)}
             {inBrowser && <p>{inBrowser}</p>}
             {undoFailed}

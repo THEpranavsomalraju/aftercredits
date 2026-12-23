@@ -86,15 +86,34 @@ describe("withChanges", () => {
 });
 
 describe("stillToMake", () => {
+  const differs = (now: MyLog, to: MyLog) => now.rating !== to.rating;
+
   it("drops what the account turned out to hold already, and keeps the rest", () => {
     const [a, b, c] = [log("a"), log("b"), log("c")];
     const notSaved = changes({ added: [b, c], changed: [{ from: a, to: { ...a, rating: 2 } }], removed: ["a", "gone"] });
     // The account as read again: b was saved though its answer was lost, c was not, and "gone" is gone.
-    expect(stillToMake(notSaved, [a, b])).toEqual(changes({ added: [c], changed: notSaved.changed, removed: ["a"] }));
+    expect(stillToMake(notSaved, [a, b], differs)).toEqual({ left: changes({ added: [c], changed: notSaved.changed, removed: ["a"] }), gone: 0 });
   });
 
   it("leaves nothing when the account holds it all", () => {
-    expect(countChanges(stillToMake(changes({ added: [log("b")], removed: ["a"] }), [log("b")]))).toBe(0);
+    const { left, gone } = stillToMake(changes({ added: [log("b")], removed: ["a"] }), [log("b")], differs);
+    expect(countChanges(left)).toBe(0);
+    expect(gone).toBe(0);
+  });
+
+  it("does not keep a change the account already shows, whose answer was lost", () => {
+    const a = log("a", { rating: 4 });
+    const change = { from: a, to: { ...a, rating: 2 } };
+    // The account, read again, says 2: the change was saved.
+    expect(stillToMake(changes({ changed: [change] }), [log("a", { rating: 2 })], differs)).toEqual({ left: changes({}), gone: 0 });
+    // It still says 4: the change is still to make, from the log as the account holds it.
+    const now = log("a", { rating: 4, text: "As the account has it." });
+    expect(stillToMake(changes({ changed: [change] }), [now], differs)).toEqual({ left: changes({ changed: [{ from: now, to: change.to }] }), gone: 0 });
+  });
+
+  it("counts a change to a log that is gone, which no try can make, and does not call it left or saved", () => {
+    const a = log("a", { rating: 4 });
+    expect(stillToMake(changes({ changed: [{ from: a, to: { ...a, rating: 2 } }] }), [], differs)).toEqual({ left: changes({}), gone: 1 });
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
-import { accountKeeper, ID_USED, NO_ANSWER, toBatches } from "./account";
+import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
+import { accountKeeper, ID_USED, NO_ANSWER, retryAfterMs, toBatches } from "./account";
 import type { LogChanges } from "./changes";
 import type { MyLog } from "./mine";
 import { logBatchSchema, logChangeSchema, newLogSchema, SIGNED_IN_AS_HEADER, SIGNED_IN_AS_SOMEONE_ELSE } from "./wire";
@@ -482,5 +482,75 @@ describe("a film that did not load in time", () => {
     expect(server).toHaveBeenCalledTimes(LOG_BATCH_FILM_TRIES);
     expect(outcome).toMatchObject({ notSaved: 1, tryAgain: true, refused: {} });
     expect(outcome.left).toEqual(changes({ added: [log(1)] }));
+  });
+});
+
+describe("a server that asks the browser to slow down, or times out", () => {
+  const echo = async (_route: string, init: RequestInit) =>
+    Response.json({ saved: JSON.parse(init.body as string).add.map((one: { id: string }) => log(Number(one.id.slice(-12)))), removed: [], notSaved: [] });
+  const slowDown = (retryAfter?: string) =>
+    new Response("Too many requests", { status: 429, headers: retryAfter === undefined ? {} : { "Retry-After": retryAfter } });
+  const added = Array.from({ length: LOG_BATCH_MAX * 3 }, (_, n) => log(n + 1));
+
+  it("waits as long as a short Retry-After says, sends the same request again, and carries on by itself", async () => {
+    server.mockImplementationOnce(echo).mockResolvedValueOnce(slowDown("7")).mockImplementation(echo);
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(waits).toEqual([7000]);
+    expect(server).toHaveBeenCalledTimes(4);
+    // The request that was told to wait is the one sent again, log for log.
+    expect(sentBody(2)).toEqual(sentBody(1));
+    expect(outcome).toMatchObject({ notSaved: 0, tryAgain: false, left: changes({}), refused: {} });
+    expect(outcome.askedToWaitMs).toBeUndefined();
+    expect(outcome.saved).toHaveLength(added.length);
+  });
+
+  it("stops at a wait longer than LOG_BATCH_WAIT_MAX_MS, keeps everything not yet saved to send again, and says how long", async () => {
+    const long = LOG_BATCH_WAIT_MAX_MS / 1000 + 240;
+    server.mockImplementationOnce(echo).mockResolvedValueOnce(slowDown(String(long)));
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(waits).toEqual([]);
+    // The third request is not sent: it would be told the same.
+    expect(server).toHaveBeenCalledTimes(2);
+    expect(outcome.left).toEqual(changes({ added: added.slice(LOG_BATCH_MAX) }));
+    // Never refused for good: trying again later adds them.
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX * 2, tryAgain: true, refused: {}, askedToWaitMs: long * 1000 });
+  });
+
+  it("stops, with no time to give, when it is told to slow down and not for how long", async () => {
+    server.mockResolvedValueOnce(slowDown());
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(server).toHaveBeenCalledTimes(1);
+    expect(outcome).toMatchObject({ notSaved: added.length, tryAgain: true, refused: {}, askedToWaitMs: null });
+    expect(outcome.left).toEqual(changes({ added }));
+  });
+
+  it("waits at most LOG_BATCH_WAITS_MAX times for one write, and then stops", async () => {
+    server.mockImplementation(async () => slowDown("1"));
+    const outcome = await keeper.save(TESS, changes({ added: [log(1)] }));
+    expect(waits).toHaveLength(LOG_BATCH_WAITS_MAX);
+    expect(server).toHaveBeenCalledTimes(LOG_BATCH_WAITS_MAX + 1);
+    expect(outcome).toMatchObject({ notSaved: 1, tryAgain: true, refused: {}, askedToWaitMs: 1000 });
+  });
+
+  it("keeps the logs of a request that timed out (408) to send again, and still sends the rest", async () => {
+    server.mockImplementationOnce(echo).mockResolvedValueOnce(new Response("Request Timeout", { status: 408 })).mockImplementation(echo);
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(server).toHaveBeenCalledTimes(3);
+    expect(outcome.left).toEqual(changes({ added: added.slice(LOG_BATCH_MAX, LOG_BATCH_MAX * 2) }));
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX, tryAgain: true, refused: {} });
+  });
+
+  it("reads Retry-After as seconds or as a date", () => {
+    const now = Date.parse("2026-12-23T10:00:00.000Z");
+    expect(retryAfterMs("120", now)).toBe(120_000);
+    expect(retryAfterMs("0", now)).toBe(0);
+    expect(retryAfterMs("Wed, 23 Dec 2026 10:05:00 GMT", now)).toBe(300_000);
+    // A date that has passed asks for no wait.
+    expect(retryAfterMs("Wed, 23 Dec 2026 09:00:00 GMT", now)).toBe(0);
+    expect(retryAfterMs(null, now)).toBeNull();
+    expect(retryAfterMs("", now)).toBeNull();
+    expect(retryAfterMs("soon", now)).toBeNull();
   });
 });

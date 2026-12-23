@@ -691,6 +691,55 @@ describe("what came of a write", () => {
     expect(store.read()).toEqual([log(1), log(2), log(3)]);
   });
 
+  it("does not count as not saved a change whose answer was lost but which the account shows", async () => {
+    const changed = log(1, { rating: 2 });
+    const account = fakeAccount(inAccount([log(1)]), inAccount([changed]));
+    const { store } = await open(account);
+    account.save.mockResolvedValueOnce({ ...notAllSaved([], []), notSaved: 1, tryAgain: true, left: { ...none(), changed: [{ from: log(1), to: changed }] } });
+
+    store.write([changed]);
+    expect(await store.outcome()).toEqual({ kept: true, notSaved: 0, tryAgain: false, total: 1, left: none(), refused: {} });
+  });
+
+  it("counts a change to a log that is gone from the account as refused for good, never as saved or as left", async () => {
+    const changed = log(1, { rating: 2 });
+    // Read again, the account no longer holds the log: another tab removed it.
+    const account = fakeAccount(inAccount([log(1)]), inAccount([]));
+    const { store } = await open(account);
+    account.save.mockResolvedValueOnce({ ...notAllSaved([], []), notSaved: 1, tryAgain: true, left: { ...none(), changed: [{ from: log(1), to: changed }] } });
+
+    store.write([changed]);
+    expect(await store.outcome()).toEqual({ kept: false, notSaved: 1, tryAgain: false, total: 1, left: none(), refused: { other: 1 } });
+    // What is on screen is the account as it was read again.
+    expect(store.read()).toEqual([]);
+  });
+
+  it("says so when the server found another person signed in, and when a write was never sent", async () => {
+    const account = fakeAccount(inAccount([log(1)]), inAccount([], MARA));
+    const { store } = await open(account);
+    account.save.mockResolvedValueOnce({ ...notAllSaved([], [], 2), someoneElse: true });
+    store.write([...store.read(), log(2), log(3)]);
+    expect(await store.outcome()).toMatchObject({ kept: false, someoneElse: true, dropped: true, notSaved: 2, left: none() });
+  });
+
+  it("marks a write as dropped when it waited behind one that failed, so nobody counts its logs as saved", async () => {
+    const account = fakeAccount(inAccount([log(1)]), inAccount([log(1)]));
+    const { store } = await open(account);
+    account.save.mockResolvedValueOnce(notAllSaved([], [log(2)]));
+    store.write([...store.read(), log(2)]);
+    store.write([...store.read(), log(3)]);
+    expect(await store.outcome()).toMatchObject({ kept: false, dropped: true, notSaved: 0, left: none() });
+    expect(account.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes on that the server asked for a pause, with what is left to send", async () => {
+    const account = fakeAccount(inAccount([log(1)]), inAccount([log(1)]));
+    const { store } = await open(account);
+    account.save.mockResolvedValueOnce({ ...notAllSaved([], [log(2)]), askedToWaitMs: 300_000 });
+    store.write([...store.read(), log(2)]);
+    expect(await store.outcome()).toMatchObject({ kept: false, tryAgain: true, askedToWaitMs: 300_000, left: { ...none(), added: [log(2)] } });
+  });
+
   it("still holds everything that was left when the account cannot be read again, so nothing is called done", async () => {
     // An undo: two logs to remove, neither confirmed, and then the account does not answer.
     const account = fakeAccount(inAccount([log(1), log(2)]), "failed");

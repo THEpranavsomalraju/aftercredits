@@ -16,7 +16,7 @@ import type { MatchedFilm } from "./match";
 import { readChosenFile } from "./sources/detect";
 import type { ChosenFile } from "./sources/types";
 import { NO_TRAIL } from "./store";
-import { keepImport, sendLeftAgain, undoImport, type ImportStores } from "./use-import";
+import { afterTry, keepImport, sendLeftAgain, undoImport, type ImportStores } from "./use-import";
 import type { Choice } from "./whole";
 
 // An import whose logs are kept in the account, from the file to the database and back: the real reader of a
@@ -116,12 +116,14 @@ const server = {
   batches: [] as { add: { id: string }[]; change: unknown[]; remove: string[] }[],
   /** Called for each batch request, counting from 0. A Response answers in place of the route. "lost" lets the route save and then loses its answer. */
   onBatch: (() => null) as (nth: number) => Response | "lost" | null,
+  /** Called for each read of the account. A Response answers in place of the route. */
+  onRead: (() => null) as () => Response | null,
   tmdb: testTmdb(),
   async fetch(address: string | URL | Request, init?: RequestInit): Promise<Response> {
     const url = String(address);
     if (!url.startsWith("/api/v1/me/logs")) return server.tmdb.fetch(address, init);
     const request = new Request(`http://localhost${url}`, init);
-    if (init?.method !== "POST") return GET(request);
+    if (init?.method !== "POST") return server.onRead() ?? GET(request);
     const nth = server.batches.length;
     server.batches.push(JSON.parse(init.body as string));
     const instead = server.onBatch(nth);
@@ -133,6 +135,7 @@ const server = {
   reset() {
     server.batches = [];
     server.onBatch = () => null;
+    server.onRead = () => null;
   },
 };
 
@@ -263,7 +266,7 @@ describe("a made-up Letterboxd export of 1,000 logs, kept in the account", () =>
     // The third request fails. The ones around it are still sent.
     server.onBatch = (nth) => (nth === 2 ? Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 }) : null);
 
-    expect(await undoImport(stores, importId)).toBe(false);
+    expect(await undoImport(stores, importId)).toBe("not-finished");
     expect(server.batches).toHaveLength(LOGS / LOG_BATCH_MAX);
     expect(await logCount(TESS)).toBe(LOG_BATCH_MAX + 2);
     // What is left is on screen again, and this browser still knows the import, so it can be undone again.
@@ -276,7 +279,7 @@ describe("a made-up Letterboxd export of 1,000 logs, kept in the account", () =>
     const stores = await openPage(browser);
     server.reset();
 
-    expect(await undoImport(stores, importId)).toBe(true);
+    expect(await undoImport(stores, importId)).toBe("undone");
     // Only what the first try left is sent.
     expect(server.batches).toHaveLength(1);
     expect(server.batches[0].remove).toHaveLength(LOG_BATCH_MAX);
@@ -325,7 +328,7 @@ describe("an import the account does not take all of", () => {
     expect(await sendLeftAgain(stores, outcome.left, TESS)).toMatchObject({ kept: true, notSaved: 0 });
     expect(server.batches).toEqual([]);
     expect(await logCount(TESS)).toBe(had + SMALL);
-    expect(await undoImport(stores, "77777777-7777-4777-8777-777777777777")).toBe(true);
+    expect(await undoImport(stores, "77777777-7777-4777-8777-777777777777")).toBe("undone");
     expect(await logCount(TESS)).toBe(had);
   });
 
@@ -346,7 +349,7 @@ describe("an import the account does not take all of", () => {
     expect(await sendLeftAgain(stores, outcome.left, TESS)).toMatchObject({ kept: true, notSaved: 0 });
     expect(server.batches).toHaveLength(1);
     expect(await logCount(TESS)).toBe(had + SMALL);
-    expect(await undoImport(stores, "88888888-8888-4888-8888-888888888888")).toBe(true);
+    expect(await undoImport(stores, "88888888-8888-4888-8888-888888888888")).toBe("undone");
   });
 
   it("names the logs trying again cannot save, by reason, and offers no second try for them", async () => {
@@ -364,7 +367,7 @@ describe("an import the account does not take all of", () => {
     expect(outcome).toMatchObject({ kept: false, notSaved: 3, tryAgain: false, refused: { "film-not-found": 3 } });
     expect(countChanges(outcome.left)).toBe(0);
     expect(await logCount(TESS)).toBe(had + SMALL - 3);
-    expect(await undoImport(stores, "99999999-9999-4999-8999-999999999999")).toBe(true);
+    expect(await undoImport(stores, "99999999-9999-4999-8999-999999999999")).toBe("undone");
     expect(await logCount(TESS)).toBe(had);
   });
 
@@ -385,5 +388,113 @@ describe("an import the account does not take all of", () => {
     expect(server.batches).toEqual([]);
     expect(await everyRowOf(MARA)).toEqual(before);
     test.signedInAs = TESS;
+  });
+});
+
+describe("an undo when what the account holds is not known", () => {
+  const SMALL = LOG_BATCH_MAX * 3;
+  const file = readChosenFile(madeUpExport(SMALL, SMALL, "A third made-up film"));
+  const choice = () => everyFilmFound(file, 800_000);
+  const DOWN = () => Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 });
+
+  it("does not start, says so, and keeps the import's record, when the log could not be read after a failed import", async () => {
+    const browser = thisBrowser();
+    const stores = await openPage(browser);
+    const had = await logCount(TESS);
+    const importId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    server.reset();
+    // The connection drops at the second request: it gets no answer, and neither does reading the account again.
+    server.onBatch = (nth) => {
+      if (nth === 0) return null;
+      server.onRead = DOWN;
+      throw new TypeError("Failed to fetch");
+    };
+
+    keepImport(stores, choice(), importId);
+    const outcome = await stores.logs.outcome();
+    expect(outcome).toMatchObject({ kept: false, notSaved: LOG_BATCH_MAX * 2, tryAgain: true });
+    // The store holds no logs at all now, though the account holds the first request's.
+    expect(stores.logs.status()).toBe("failed");
+    expect(stores.logs.read()).toHaveLength(0);
+    expect(await logCount(TESS)).toBe(had + LOG_BATCH_MAX);
+
+    // "No log of this import is here" is not the account saying so. Nothing is sent, nothing is called undone, and nothing is touched.
+    const before = { trail: stores.trail.read(), saved: stores.saved.read(), rows: await everyRowOf(TESS) };
+    expect(await undoImport(stores, importId, TESS)).toBe("not-started");
+    expect(stores.trail.read()).toBe(before.trail);
+    expect(stores.trail.read().imports.map((record) => record.importId)).toEqual([importId]);
+    expect(stores.saved.read()).toBe(before.saved);
+    expect(await everyRowOf(TESS)).toEqual(before.rows);
+
+    // Once the account can be read, the same press undoes it.
+    server.reset();
+    expect(await undoImport(stores, importId, TESS)).toBe("undone");
+    expect(server.batches).toHaveLength(1);
+    expect(server.batches[0].remove).toHaveLength(LOG_BATCH_MAX);
+    expect(await logCount(TESS)).toBe(had);
+    expect(stores.trail.read().imports).toEqual([]);
+  });
+
+  it("touches nothing when the logs on screen have become another person's", async () => {
+    const browser = thisBrowser();
+    const stores = await openPage(browser);
+    const importId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    server.reset();
+    keepImport(stores, choice(), importId);
+    expect(await stores.logs.outcome()).toMatchObject({ kept: true });
+    const tess = await everyRowOf(TESS);
+
+    // Mara signs in on this browser. Her page holds her logs, none of which is of Tess's import.
+    test.signedInAs = MARA;
+    const maras = await openPage(browser);
+    const mara = await everyRowOf(MARA);
+    server.reset();
+    expect(await undoImport(maras, importId, TESS)).toBe("someone-else");
+    expect(server.batches).toEqual([]);
+    expect(maras.trail.read().imports.map((record) => record.importId)).toEqual([importId]);
+    expect(maras.saved.read()).toHaveLength(WANTED);
+    expect(await everyRowOf(MARA)).toEqual(mara);
+
+    test.signedInAs = TESS;
+    expect(await everyRowOf(TESS)).toEqual(tess);
+    expect(await undoImport(await openPage(browser), importId, TESS)).toBe("undone");
+  });
+});
+
+describe("what the screen knows after a try", () => {
+  const SMALL = LOG_BATCH_MAX * 2;
+  const file = readChosenFile(madeUpExport(SMALL, SMALL, "A fourth made-up film"));
+
+  it("still counts the logs of a second try that another person's sign-in stopped, and offers nothing more", async () => {
+    const stores = await openPage(thisBrowser());
+    server.reset();
+    server.onBatch = (nth) => (nth === 1 ? Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 }) : null);
+    const importId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    keepImport(stores, everyFilmFound(file, 810_000), importId);
+    const first = afterTry({ left: { added: [], changed: [], removed: [] }, refused: {} }, await stores.logs.outcome());
+    expect(first).toMatchObject({ kept: "no", someoneElse: false });
+    expect(countChanges(first.left)).toBe(LOG_BATCH_MAX);
+
+    // On the second try the server says the page is showing another person's log.
+    server.reset();
+    server.onBatch = () => Response.json({ error: "You’re signed in as someone else in this browser now. Reload the page." }, { status: 409 });
+    expect(await sendLeftAgain(stores, first.left, TESS)).toBe("someone-else");
+    await undoImport(await openPage(thisBrowser()), importId);
+  });
+
+  it("keeps what was left when a try was dropped, so it is never counted as saved", () => {
+    const left = { added: [], changed: [], removed: ["00000000-0000-4000-8000-000000000001"] };
+    const dropped = { kept: false, notSaved: 0, tryAgain: false, total: 0, left: { added: [], changed: [], removed: [] }, refused: {}, dropped: true };
+    expect(afterTry({ left, refused: { full: 3 } }, dropped)).toEqual({ kept: "no", left, refused: { full: 3 }, someoneElse: false, askedToWaitMs: undefined });
+    expect(afterTry({ left, refused: {} }, { ...dropped, someoneElse: true })).toMatchObject({ kept: "no", someoneElse: true });
+  });
+
+  it("adds up what was refused over the tries, and is only kept when nothing ever was", () => {
+    const none = { added: [], changed: [], removed: [] };
+    const kept = { kept: true, notSaved: 0, tryAgain: false, total: 5, left: none, refused: {} };
+    expect(afterTry({ left: none, refused: {} }, kept)).toMatchObject({ kept: "yes" });
+    expect(afterTry({ left: none, refused: { full: 2 } }, { ...kept, kept: false, refused: { full: 1, other: 1 } })).toMatchObject({ kept: "no", refused: { full: 3, other: 1 } });
+    expect(afterTry({ left: none, refused: { full: 2 } }, kept)).toMatchObject({ kept: "no", refused: { full: 2 } });
+    expect(afterTry({ left: none, refused: {} }, { ...kept, kept: false, askedToWaitMs: 90_000 })).toMatchObject({ askedToWaitMs: 90_000 });
   });
 });

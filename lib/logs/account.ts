@@ -1,4 +1,4 @@
-import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES } from "@/lib/config";
+import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES } from "@/lib/config";
 import { countChanges, type LogChanges } from "./changes";
 import type { MyLog } from "./mine";
 import {
@@ -65,6 +65,11 @@ export type SavedChanges = {
   left: LogChanges;
   /** The ones that sending again cannot save, counted by reason. `notSaved` is these and `left` together. */
   refused: Refused;
+  /**
+   * Set when the server asked for a pause longer than this write waits by itself (429): how many milliseconds
+   * from now it said to wait, or null when it did not say. What was not sent is in `left`.
+   */
+  askedToWaitMs?: number | null;
 };
 
 /** The keeper for a log kept in the account. It is passed in, so the store's rules can be tested without a server. */
@@ -80,7 +85,16 @@ export type AccountKeeper = {
   save: (person: string, changes: LogChanges, onProgress?: (progress: SaveProgress) => void) => Promise<SavedChanges>;
 };
 
-type Answer = { answered: false } | { answered: true; ok: boolean; status: number; body: unknown };
+type Answer = { answered: false } | { answered: true; ok: boolean; status: number; body: unknown; retryAfterMs: number | null };
+
+/** How long a Retry-After header asks to wait, in milliseconds: it holds seconds, or a date. Null when it says neither. */
+export function retryAfterMs(header: string | null, now = Date.now()): number | null {
+  if (header === null || header.trim() === "") return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? null : Math.max(0, date - now);
+}
 
 /** Sends one request. Never throws: a lost connection, or an answer that is not JSON, is no answer. */
 async function ask(method: "GET" | "POST" | "PATCH", route: string, sent: { person?: string; body?: unknown } = {}): Promise<Answer> {
@@ -93,7 +107,10 @@ async function ask(method: "GET" | "POST" | "PATCH", route: string, sent: { pers
       },
       ...(sent.body !== undefined && { body: JSON.stringify(sent.body) }),
     });
-    return { answered: true, ok: response.ok, status: response.status, body: await response.json() };
+    const retryAfter = retryAfterMs(response.headers.get("Retry-After"));
+    // A refusal to slow down or a timeout may come from in front of our routes, with a body that is not JSON.
+    const body = response.status === 429 || response.status === 408 ? await response.json().catch(() => null) : await response.json();
+    return { answered: true, ok: response.ok, status: response.status, body, retryAfterMs: retryAfter };
   } catch {
     return { answered: false };
   }
@@ -194,6 +211,8 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
       const take = finder(changes);
       const refusedSoFar = () => Object.values(outcome.refused).reduce((sum, count) => sum + count, 0);
       let done = 0;
+      /** How many times this write has waited because the server asked it to slow down. */
+      let waits = 0;
 
       /** `notSaved` is always what was refused for good and what is left to send again, together. */
       const finish = (): SavedChanges => {
@@ -208,7 +227,21 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
         const filmsToCome = noChanges();
         // One request at a time, so the server never has two writes to one person's log to put in order.
         for (const [sent, batch] of batches.entries()) {
-          const answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
+          let answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
+          // Asked to slow down. A short wait is waited out here, and the same request is sent again.
+          while (answer.answered && answer.status === 429 && answer.retryAfterMs !== null && answer.retryAfterMs <= LOG_BATCH_WAIT_MAX_MS && waits < LOG_BATCH_WAITS_MAX) {
+            waits++;
+            await wait(answer.retryAfterMs);
+            answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
+          }
+          if (answer.answered && answer.status === 429) {
+            // A longer wait, or no word on how long. The requests after this one would be told the same, so none
+            // is sent. All of it is kept to send again, and the person is told when.
+            for (const one of batches.slice(sent)) take(one, outcome.left);
+            takeAll(filmsToCome, outcome.left);
+            outcome.askedToWaitMs = answer.retryAfterMs;
+            return finish();
+          }
           if (!answer.answered) {
             // The site cannot be reached, so the rest is not sent either. Sending all of that again may work.
             for (const one of batches.slice(sent)) take(one, outcome.left);
@@ -225,8 +258,9 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
               return finish();
             }
             // This request was refused. The ones after it are still sent: one refusal must not hold back the rest.
-            // A server that failed, or answered with something that is not an answer, may take the same request later.
-            if (answer.status >= 500 || answer.ok) take(batch, outcome.left);
+            // A server that failed, timed out (408), or answered with something that is not an answer, may take the
+            // same request later.
+            if (answer.status >= 500 || answer.status === 408 || answer.ok) take(batch, outcome.left);
             else refuse("other", sizeOfBatch(batch));
             continue;
           }
@@ -375,7 +409,7 @@ type Change = { text?: string; tags?: string[] } & { [Key in (typeof CAN_BE_EMPT
  * What is different between a log as it was and as it is now, as a batch changes it: only the parts that differ.
  * Null when none does. See batchChangeSchema in lib/logs/wire.ts.
  */
-function toChange(from: MyLog, to: MyLog): Change | null {
+export function toChange(from: MyLog, to: MyLog): Change | null {
   const change: Change = {};
   for (const part of CAN_BE_EMPTY) {
     if (from[part] !== to[part]) change[part] = to[part] ?? null;

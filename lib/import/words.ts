@@ -173,3 +173,18 @@ export function keptInBrowser(summary: KeepSummary): string {
 
 /** The account did not take the whole undo. What is left of the import is on screen again, and Undo is still there. */
 export const UNDO_NOT_FINISHED = "The undo didn’t finish. Some of what that import added is still in your account. Try again.";
+
+/** The person's log could not be read, so the undo did not start: nothing is known about what the import left there. */
+export const UNDO_NOT_STARTED = "Your log didn’t load, so nothing was undone. Try again.";
+
+const MS_IN_A_MINUTE = 60_000;
+
+/**
+ * The server asked for a pause before more logs are sent, longer than an import waits by itself
+ * (LOG_BATCH_WAIT_MAX_MS). `waitMs` is how long it said, or null when it did not say. It stands beside "Try again".
+ */
+export function askedToWait(waitMs: number | null): string {
+  if (waitMs === null) return "The site asked for a pause. Try again in a few minutes.";
+  const minutes = Math.ceil(waitMs / MS_IN_A_MINUTE);
+  return `The site asked for a pause. Try again in ${minutes <= 1 ? "a minute" : `${formatCount(minutes)} minutes`}.`;
+}
