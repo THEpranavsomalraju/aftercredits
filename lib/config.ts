@@ -339,11 +339,19 @@ export const LIST_NOTE_MAX_CHARS = 280;
 export const LIST_STACK_POSTERS = 4;
 
 /**
+ * Favourites: the films a person puts at the top of their profile, in their own order.
+ * Any number from one up to this many. No reason is asked for.
+ */
+export const FAVOURITES_MAX = 12;
+
+/**
  * Double bills: two films a person programmes together, with one line on why.
  * A profile holds only a few, so they stay a selection and not a collection.
  */
 /** The most double bills one profile holds. */
-export const DOUBLE_BILLS_MAX = 6;
+export const DOUBLE_BILLS_MAX = 12;
+/** How many double bills the profile shows before "Show all". */
+export const DOUBLE_BILLS_SHOWN = 6;
 /** The longest line on why two films belong together. One sentence, not a review. */
 export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
 
@@ -472,6 +480,12 @@ export const USERNAME_MIN_CHARS = 3;
 export const USERNAME_MAX_CHARS = 20;
 export const DISPLAY_NAME_MAX_CHARS = 40;
 export const PROFILE_ABOUT_MAX_CHARS = 120;
+/** The two optional extras on a profile: a link to the person's writing, and their pronouns. */
+export const PROFILE_LINK_MAX_CHARS = 200;
+export const PROFILE_PRONOUNS_MAX_CHARS = 30;
+
+/** How many of a person's newest logs sit near the top of their profile, above the long lists. */
+export const PROFILE_RECENT_LOGS = 4;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";

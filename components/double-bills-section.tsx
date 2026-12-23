@@ -3,41 +3,19 @@
 import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, DotsSixVerticalIcon } from "@phosphor-icons/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { BillPair } from "@/components/double-bill-pair";
 import { EditBillWindow, ProgrammeWindow } from "@/components/double-bill-window";
-import { DOUBLE_BILLS_MAX } from "@/lib/config";
-import { hasEveryBill, nearestPlace, type DoubleBill, type Point } from "@/lib/double-bills/model";
+import { DOUBLE_BILLS_MAX, DOUBLE_BILLS_SHOWN } from "@/lib/config";
+import { hasEveryBill, type DoubleBill } from "@/lib/double-bills/model";
 import { useDoubleBills } from "@/lib/double-bills/use-double-bills";
 import { formatCount } from "@/lib/format";
-import { pageScale } from "@/lib/page-scale";
 import type { FilmToSave } from "@/lib/saved/model";
-
-/** While a bill is dragged this close to the top or bottom of the window, in pixels, the page scrolls. */
-const SCROLL_EDGE_PX = 96;
-/** How far the page scrolls on each frame while it does. */
-const SCROLL_STEP_PX = 10;
+import { useDragOrder } from "@/lib/use-drag-order";
 
 /** The controls on a bill that focus can be sent to. */
 type BillControl = "edit" | "earlier" | "later";
-
-/** A bill being dragged. Positions count from 0. `dx` and `dy` are how far it has been carried, in pixels. */
-type Drag = { billId: string; from: number; to: number; dx: number; dy: number };
-
-/** Where a drag began. Places are measured from the top left of the page, so they still hold after scrolling. */
-type DragStart = {
-  billId: string;
-  from: number;
-  /** Where the pointer was. */
-  pointer: Point;
-  /** The middle of every bill, in order, before anything moved. */
-  middles: Point[];
-  /** The pointer's latest place in the window, for scrolling. */
-  client: Point;
-  /** The scrolling loop, so it can be stopped. */
-  frame: number;
-};
 
 const textControl =
   "min-h-11 cursor-pointer rounded-xs text-sm text-soft underline decoration-line underline-offset-4 " +
@@ -53,7 +31,7 @@ function nameOf(bill: DoubleBill): string {
 
 /**
  * The person's double bills, on their profile: pairs of films they would show
- * together, each with one line on why. A bill can be moved with its "Move
+ * together, each with one line on why. The first few show, and the rest open with "Show all". A bill can be moved with its "Move
  * earlier" and "Move later" buttons, or dragged by its handle with a mouse or a
  * finger. Every change is read out to a screen reader.
  */
@@ -70,10 +48,14 @@ export function DoubleBillsSection() {
   const [editOpening, setEditOpening] = useState(0);
   // What just happened, read out to a screen reader.
   const [said, setSaid] = useState("");
-  const [drag, setDrag] = useState<Drag | null>(null);
+  // A profile shows the first few bills. The rest wait behind "Show all".
+  const [askedForAll, setAskedForAll] = useState(false);
+  // A bill that must be on show whatever was asked: one just added, or one just moved past the first few.
+  const [mustShow, setMustShow] = useState<string | null>(null);
+  const showingAll = askedForAll || bills.findIndex((bill) => bill.id === mustShow) >= DOUBLE_BILLS_SHOWN;
+  const shown = showingAll ? bills : bills.slice(0, DOUBLE_BILLS_SHOWN);
 
   const sectionRef = useRef<HTMLElement>(null);
-  const dragStart = useRef<DragStart | null>(null);
   // The control to put focus on once the bills have been drawn again, after a move or a removal.
   const focusNext = useRef<{ billId: string; control: BillControl } | "programme" | null>(null);
 
@@ -102,92 +84,20 @@ export function DoubleBillsSection() {
     const to = from + places;
     moveBy(bill.id, places);
     announceMove(bill, to);
+    // A bill moved past the last one shown would vanish from under the keyboard, so the rest are shown.
+    setMustShow(bill.id);
     // At either end the button just pressed turns off, so focus goes to the other one.
     const control = to === 0 ? "later" : to === count - 1 ? "earlier" : places === -1 ? "earlier" : "later";
     focusNext.current = { billId: bill.id, control };
   }
 
-  /** The dragged bill's place and offset when the pointer is at `client`, a place in the window. */
-  function dragAt(start: DragStart, client: Point): Drag {
-    const dx = client.x + window.scrollX - start.pointer.x;
-    const dy = client.y + window.scrollY - start.pointer.y;
-    const middle = start.middles[start.from];
-    const to = nearestPlace(start.middles, { x: middle.x + dx, y: middle.y + dy });
-    return { billId: start.billId, from: start.from, to, dx, dy };
-  }
-
-  /** Runs on every frame of a drag. Scrolls the page while the pointer is held near its top or bottom. */
-  function scrollNearEdge() {
-    const start = dragStart.current;
-    if (!start) return;
-    const before = window.scrollY;
-    if (start.client.y < SCROLL_EDGE_PX) window.scrollBy({ top: -SCROLL_STEP_PX, behavior: "instant" });
-    if (start.client.y > window.innerHeight - SCROLL_EDGE_PX) window.scrollBy({ top: SCROLL_STEP_PX, behavior: "instant" });
-    // The pointer did not move, but the bills under it did.
-    if (window.scrollY !== before) setDrag(dragAt(start, start.client));
-    start.frame = requestAnimationFrame(scrollNearEdge);
-  }
-
-  function startDrag(event: PointerEvent<HTMLElement>, bill: DoubleBill, from: number) {
-    // Only the main mouse button, a finger or a pen starts a drag, and only one at a time.
-    const section = sectionRef.current;
-    if (event.button !== 0 || dragStart.current || !section) return;
-    // Keeps the mouse from selecting text on the way.
-    event.preventDefault();
-    // Every later move and the release now come to the handle, wherever the pointer goes.
-    event.currentTarget.setPointerCapture(event.pointerId);
-
-    const middles = [...section.querySelectorAll<HTMLElement>("[data-bill]")].map((one) => {
-      const box = one.getBoundingClientRect();
-      return { x: box.left + window.scrollX + box.width / 2, y: box.top + window.scrollY + box.height / 2 };
-    });
-    dragStart.current = {
-      billId: bill.id,
-      from,
-      pointer: { x: event.clientX + window.scrollX, y: event.clientY + window.scrollY },
-      middles,
-      client: { x: event.clientX, y: event.clientY },
-      frame: requestAnimationFrame(scrollNearEdge),
-    };
-    setDrag({ billId: bill.id, from, to: from, dx: 0, dy: 0 });
-  }
-
-  function moveDrag(event: PointerEvent<HTMLElement>) {
-    const start = dragStart.current;
-    if (!start) return;
-    start.client = { x: event.clientX, y: event.clientY };
-    setDrag(dragAt(start, start.client));
-  }
-
-  /** Ends a drag. The bill is only moved when `drop` is given: letting go drops it there, anything else puts it back. */
-  function endDrag(drop?: Point) {
-    const start = dragStart.current;
-    if (!start) return;
-    cancelAnimationFrame(start.frame);
-    dragStart.current = null;
-    setDrag(null);
-
-    const bill = bills[start.from];
-    const to = drop ? dragAt(start, drop).to : start.from;
-    if (!bill || to === start.from) return;
+  const { drag, handleProps } = useDragOrder(sectionRef, "data-bill", "grid", (from, to) => {
+    const bill = shown[from];
+    if (!bill) return;
     move(bill.id, to);
     announceMove(bill, to);
-  }
-
-  // While a bill is being dragged, the Escape key puts it back.
+  });
   const dragging = drag !== null;
-  useEffect(() => {
-    if (!dragging) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      const start = dragStart.current;
-      if (start) cancelAnimationFrame(start.frame);
-      dragStart.current = null;
-      setDrag(null);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [dragging]);
 
   return (
     <section ref={sectionRef} id="double-bills" aria-labelledby="double-bills-heading" className="mt-10 scroll-mt-20">
@@ -213,7 +123,7 @@ export function DoubleBillsSection() {
       {ready && count === 0 && (
         <>
           <p className="mt-2 max-w-[52ch] text-soft">
-            A double bill is two films you would show together, with one line on why they belong side by side.
+            A double bill is two films you would show together, with one line on what links them.
           </p>
           <Button variant="quiet" data-programme onClick={openProgramme} className="mt-4">
             Programme a double bill
@@ -223,10 +133,11 @@ export function DoubleBillsSection() {
 
       {ready && count > 0 && (
         <ul
+          id="double-bills-list"
           className={`mt-4 grid gap-x-10 gap-y-8 min-[640px]:grid-cols-2 min-[980px]:grid-cols-3 ${dragging ? "select-none" : ""}`}
         >
-          {bills.map((bill, at) => {
-            const carried = drag?.billId === bill.id;
+          {shown.map((bill, at) => {
+            const carried = drag?.from === at;
             const landsHere = drag !== null && drag.to === at && drag.to !== drag.from;
             return (
               <li
@@ -237,8 +148,6 @@ export function DoubleBillsSection() {
                   // The place a carried bill would take is marked with a line around it.
                   landsHere ? "outline-2 outline-offset-8 outline-ink" : ""
                 }`}
-                // The bill is drawn in the page's own pixels, which a big screen enlarges.
-                style={carried ? { transform: `translate(${drag.dx / pageScale()}px, ${drag.dy / pageScale()}px)` } : undefined}
               >
                 {/* On a phone the names sit beside the pair. From a tablet up they sit under it. */}
                 <div className="grid grid-cols-[136px_minmax(0,1fr)] items-start gap-x-4 sm:block">
@@ -256,10 +165,7 @@ export function DoubleBillsSection() {
                   <span
                     aria-hidden="true"
                     title="Drag to reorder"
-                    onPointerDown={(event) => startDrag(event, bill, at)}
-                    onPointerMove={moveDrag}
-                    onPointerUp={(event) => endDrag({ x: event.clientX, y: event.clientY })}
-                    onPointerCancel={() => endDrag()}
+                    {...handleProps(at)}
                     // touch-none keeps a finger on the handle from scrolling the page instead.
                     className={`-ml-2 grid size-11 shrink-0 touch-none place-items-center text-soft select-none [-webkit-touch-callout:none] hover:text-ink sm:size-9 ${
                       carried ? "cursor-grabbing text-ink" : "cursor-grab"
@@ -316,8 +222,23 @@ export function DoubleBillsSection() {
         </ul>
       )}
 
+      {ready && count > DOUBLE_BILLS_SHOWN && (
+        <button
+          type="button"
+          aria-expanded={showingAll}
+          aria-controls="double-bills-list"
+          onClick={() => {
+            setAskedForAll(!showingAll);
+            setMustShow(null);
+          }}
+          className={`${textControl} mt-4 min-h-11! pointer-fine:min-h-9!`}
+        >
+          {showingAll ? `Show the first ${formatCount(DOUBLE_BILLS_SHOWN)}` : `Show all ${formatCount(count)}`}
+        </button>
+      )}
+
       {ready && full && (
-        <p className="mt-4 max-w-[52ch] text-sm text-soft">
+        <p className="mt-2 max-w-[52ch] text-sm text-soft">
           That is every double bill a profile holds. Remove one to programme another.
         </p>
       )}
@@ -335,6 +256,8 @@ export function DoubleBillsSection() {
           onAdded={(billId, first, second) => {
             setSaid(`${first.title} and ${second.title} added to your double bills.`);
             // The new bill is last, which can be far from the button, so focus goes to it.
+            // When it is past the first few, the rest open so it is there to go to.
+            setMustShow(billId);
             focusNext.current = { billId, control: "edit" };
           }}
         />

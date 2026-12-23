@@ -24,7 +24,7 @@ Open http://localhost:3000. You should see the app name on a dark page.
 |---|---|---|
 | Supabase, `halation-dev` | Database and sign-in for laptops and preview links | Ask Pranav for an invite to the Supabase organization |
 | Supabase, `halation-prod` | Database and sign-in for the live site | Same invite. Its keys live in Vercel only |
-| Vercel, `halation` | Hosts the live site and a preview link for each pull request | Nothing to do. Links appear on your pull request |
+| Vercel, `halation` | Hosts the live site and preview links | Nothing to set up. See "Deploying" in `CONTRIBUTING.md` |
 
 To look a key up yourself: Supabase dashboard, pick the project, then Project Settings, API Keys. Only the URL and the publishable key may be committed. A secret key goes in your own `.env.local` and nowhere else.
 
@@ -37,11 +37,12 @@ To look a key up yourself: Supabase dashboard, pick the project, then Project Se
 | `npm run test:watch` | Re-run tests as you edit |
 | `npm run test:e2e` | Open a real browser and click through the app. The first time, run `npx playwright install chromium` |
 | `npm run db:migrate` | Bring the database up to date. See [Change the database](#change-the-database) |
-| `npm run db:test` | Test the database rules on a temporary Postgres |
+| `npm run db:test` | Test the database rules, and the programs that change it, on a temporary Postgres |
+| `npm run seed` | Fill a development database with the demo's made-up films, people and reviews. See [Fill the database](#fill-the-database) |
 
 ## Change the database
 
-You only need this when your ticket adds or changes a table. The tables are written in SQL, in numbered files in `db/migrations/`. A small [Go](https://go.dev/dl/) program runs the ones a database does not have yet. Go is needed for these two commands and nothing else.
+You only need this when your ticket adds or changes a table. The tables are written in SQL, in numbered files in `db/migrations/`. A small [Go](https://go.dev/dl/) program runs the ones a database does not have yet. Go is needed for `db:migrate`, `db:test` and `seed`, and nothing else.
 
 To add a migration:
 
@@ -53,6 +54,18 @@ To add a migration:
 **All four of us share `halation-dev`.** Step 4 changes it for everyone, and there is no undo command. Always do step 3 first, and tell the group chat before you do step 4.
 
 A few numbers from `lib/config.ts`, such as the review minimum, are also written in the SQL, because the database enforces them itself. Changing one in `lib/config.ts` needs a migration too. `npm run db:test` fails when the two differ.
+
+## Fill the database
+
+`npm run seed` puts the demo's 12 films, 6 people and their reviews in a database, so there is something to look at. All of it is made up, so it only runs on a Supabase on your own computer or on `halation-dev`. It refuses every other address, the live site's included.
+
+1. Run the migrations first, as in [Change the database](#change-the-database). The seed uses the same `DATABASE_URL`, and needs Go too.
+2. Tell the group chat, because all four of us share `halation-dev`.
+3. Run `npm run seed`. It names the database, then what it added.
+
+It only adds. Running it again leaves every row that is already there as it is. When a real person has the username of a made-up one, that made-up person and their reviews are left out. Nobody can sign in as a made-up person.
+
+The data is a copy of `lib/demo`, in `db/seed/demo.json`. Change both together: `npm run check` fails when they differ.
 
 ## Start here
 
@@ -66,6 +79,6 @@ The full product brief is in [docs/PROJECT.md](docs/PROJECT.md).
 
 ## Built with
 
-Next.js, React, TypeScript, Tailwind CSS, and Vitest. Supabase holds the database and sign-in. The database tables are SQL migrations, run by a small Go program.
+Next.js, React, TypeScript, Tailwind CSS, and Vitest. Supabase holds the database and sign-in. The database tables are SQL migrations, run by a small Go program. Another one fills them with made-up data.
 
 Film data will come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
