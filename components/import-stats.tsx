@@ -68,7 +68,7 @@ export function ImportStatsView({ whole, stats, wanted = 0, lists = 0, asTheyWer
             <Figure label="Ratings" value={formatCount(stats.ratings)} />
             <Figure label="Reviews" value={formatCount(stats.reviews)} />
             <Figure label="Average rating" value={stats.averageRating === null ? "None yet" : formatScore(stats.averageRating)} />
-            {wanted > 0 && <Figure label="For Want to watch" value={formatCount(wanted)} />}
+            {wanted > 0 && <Figure label="Want to watch" value={formatCount(wanted)} />}
             {lists > 0 && <Figure label={lists === 1 ? "List" : "Lists"} value={formatCount(lists)} />}
           </dl>
 
@@ -100,8 +100,8 @@ export function ImportStatsView({ whole, stats, wanted = 0, lists = 0, asTheyWer
               {stats.filmsWithoutYear > 0 && (
                 <p className="mt-2 text-sm text-soft">
                   {stats.filmsWithoutYear === 1
-                    ? "1 film has no year in your file, so it is not in the chart."
-                    : `${formatCount(stats.filmsWithoutYear)} films have no year in your file, so they are not in the chart.`}
+                    ? "1 film has no year in your file and isn’t in the chart."
+                    : `${formatCount(stats.filmsWithoutYear)} films have no year in your file and aren’t in the chart.`}
                 </p>
               )}
             </>
@@ -140,5 +140,5 @@ function reviewLine(stats: ImportStats, asTheyWere: boolean): string {
         : "Your review is too short to publish here"
       : `${formatCount(stats.publishableReviews)} of your ${formatCount(stats.reviews)} reviews ${stats.publishableReviews === 1 ? "is" : "are"} long enough to publish here`;
   const takes = `${longEnough}, which takes ${REVIEW_MIN_CHARS} characters.`;
-  return asTheyWere ? takes : `${takes} You choose whether they are published or kept private.`;
+  return asTheyWere ? takes : `${takes} You choose whether they’re published or kept private.`;
 }

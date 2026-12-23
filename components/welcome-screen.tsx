@@ -71,8 +71,8 @@ export function WelcomeScreen() {
         <p className="text-xl font-bold tracking-tight">{APP_NAME}</p>
         <h1 className="mt-6 text-4xl leading-none font-bold tracking-tight text-balance">Choose your name</h1>
         <p className="mt-4 text-soft">
-          This is how people will know you here. You can change it later.
-          {held && " Your films are held, and come straight after."}
+          You can change it later.
+          {held && " Your films come next."}
         </p>
       </div>
 
@@ -98,20 +98,20 @@ function FilmsStep({ details, next }: { details: ProfileDetails; next: Route }) 
     <main className={pageClass}>
       <div>
         <p className="text-xl font-bold tracking-tight">{APP_NAME}</p>
-        <h1 className="mt-6 text-4xl leading-none font-bold tracking-tight text-balance wrap-anywhere">
-          Welcome, {details.displayName}
+        <h1 className="mt-6 text-4xl leading-none font-bold tracking-tight text-balance">
+          Your films
         </h1>
         <p role="status" className="mt-4 text-soft">
-          You are @{details.username}. If you kept a log somewhere else, it can come with you.
+          You&rsquo;re @{details.username}. If you kept a log somewhere else, import it.
         </p>
       </div>
 
       <div className="grid gap-3">
         <Link href="/import" className={buttonClass("white")}>
-          Bring your films with you
+          Import your films
         </Link>
         <Link href={next} className={buttonClass("quiet")}>
-          Start fresh
+          Start with an empty log
         </Link>
       </div>
     </main>

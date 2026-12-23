@@ -7,7 +7,7 @@ import { ImportAside } from "@/components/import-aside";
 import { ImportDropTarget } from "@/components/import-drop-target";
 import { ImportStatsView } from "@/components/import-stats";
 import { UnmatchedFilm, type Fix } from "@/components/import-unmatched";
-import { APP_NAME, IMPORT_MATCH_CHUNK_SIZE, IMPORT_UNMATCHED_CSV_NAME } from "@/lib/config";
+import { IMPORT_MATCH_CHUNK_SIZE, IMPORT_UNMATCHED_CSV_NAME } from "@/lib/config";
 import { saveFile } from "@/lib/export/save-file";
 import { formatCount } from "@/lib/format";
 import type { MatchChunkResult } from "@/lib/import/actions";
@@ -23,7 +23,7 @@ import { unmatchedCsv } from "@/lib/import/unmatched-csv";
 import { useFileDrop } from "@/lib/import/use-file-drop";
 import { useImport } from "@/lib/import/use-import";
 import type { KeepSummary } from "@/lib/import/whole";
-import { countsInWords, nothingLeftOut, reviewsInWords, summaryInWords } from "@/lib/import/words";
+import { FILES_TAKEN, countsInWords, nothingLeftOut, reviewsInWords, summaryInWords } from "@/lib/import/words";
 import { filmKey, type NamedFilm } from "@/lib/letterboxd/extras";
 import { ImportError } from "@/lib/letterboxd/parse";
 import { canPublish } from "@/lib/reviews";
@@ -115,7 +115,7 @@ export function ImportScreen() {
         // Our own download carries its films' ids, so it can be put back even when nothing can be looked up.
         result = await matchSourceChunk(chunk, kind === "halation" ? "leave-out" : "stop");
       } catch {
-        result = { ok: false, reason: "failed", message: "Matching stopped because the connection dropped. Try again." };
+        result = { ok: false, reason: "failed", message: "Matching stopped when the connection dropped." };
       }
       if (pick.current !== picked) return;
 
@@ -157,7 +157,7 @@ export function ImportScreen() {
       void matchFrom(all, source.kind, 0, picked);
     } catch (error) {
       if (pick.current !== picked) return;
-      setProblem(error instanceof ImportError ? error.message : "That could not be read. Choose it again.");
+      setProblem(error instanceof ImportError ? error.message : "The file didn’t open. Choose it again.");
     } finally {
       if (pick.current === picked) setReading(false);
     }
@@ -244,12 +244,12 @@ export function ImportScreen() {
   /** Why a film that was not found is in the export, when it is not one the person logged. */
   function whereFrom(index: number): string | undefined {
     if (!loaded || index < loggedCount) return undefined;
-    return loaded.wanted.has(filmKey(all[index])) ? "Saved for later" : "In a list";
+    return loaded.wanted.has(filmKey(all[index])) ? "For Want to watch" : "In a list";
   }
 
   return (
     <main className="mx-auto w-full max-w-[760px] px-4 pt-7 pb-16">
-      <h1 className="text-4xl leading-tight font-bold tracking-tight">Bring your films with you</h1>
+      <h1 className="text-4xl leading-tight font-bold tracking-tight">Import your films</h1>
 
       {outcome ? (
         <Kept
@@ -263,17 +263,9 @@ export function ImportScreen() {
         <>
           {!loaded && (
             <div className="mt-2.5 grid max-w-[60ch] gap-2 text-soft">
+              <p>{FILES_TAKEN}</p>
               <p>
-                Choose the file of your films, or drop it anywhere on this page. It can be an export from Letterboxd, your
-                ratings from IMDb, a download from {APP_NAME}, or any spreadsheet saved as CSV with a column of titles. We work
-                out which it is.
-              </p>
-              <p>
-                Letterboxd&rsquo;s export page gives you a zip. If your browser unzipped it, drop the folder. On IMDb, open
-                Your ratings and choose Export.
-              </p>
-              <p>
-                The file is read on this device. Only film titles, years and IMDb ids are sent, to find each film. Nothing is
+                The file is read in this browser. Only film titles, years and IMDb ids are sent, to find each film. Nothing is
                 kept until you say so.
               </p>
             </div>
@@ -349,12 +341,10 @@ export function ImportScreen() {
                 {matching.status === "stopped" && (
                   <div className="mt-3 max-w-[60ch]">
                     <p role="alert">{matching.message}</p>
-                    {matching.canRetry ? (
+                    {matching.canRetry && (
                       <Button variant="quiet" className="mt-3" onClick={() => void matchFrom(all, loaded.source.kind, matches.length, pick.current)}>
                         Try again
                       </Button>
-                    ) : (
-                      <p className="mt-1 text-soft">The numbers above come from your file alone, so they are still right.</p>
                     )}
                   </div>
                 )}
@@ -363,13 +353,8 @@ export function ImportScreen() {
               {unmatched.length > 0 && (
                 <section aria-labelledby="import-unmatched" className="mt-10">
                   <h2 id="import-unmatched" className="text-xl leading-tight font-semibold tabular-nums">
-                    {unmatched.length === 1 ? "1 film we could not find" : `${formatCount(unmatched.length)} films we could not find`}
+                    {unmatched.length === 1 ? "1 film not found" : `${formatCount(unmatched.length)} films not found`}
                   </h2>
-                  <p className="mt-1 max-w-[60ch] text-soft">
-                    Find each one now, skip it, or leave it. The ones you leave are set aside, and you can find them on a later
-                    visit.
-                    {undecided < unmatched.length && ` ${formatCount(undecided)} still to look at.`}
-                  </p>
                   <button type="button" className={`${quietLink} mt-1 min-h-11 text-sm sm:min-h-9`} onClick={saveUnmatched}>
                     Save {unmatched.length === 1 ? "this one" : "these"} as a CSV file
                   </button>
@@ -405,7 +390,6 @@ export function ImportScreen() {
                     />
                   )}
                   <p className="max-w-[60ch] tabular-nums">{keepLine(ready, undecided, skipped.size)}</p>
-                  <p className="mt-1 text-sm text-soft">Nothing is kept until you press the button. Then your films are in your log.</p>
                   <Button className="mt-4" disabled={nothingToKeep || !storesRead} onClick={keepThem}>
                     {ready.films === 0 && undecided === 0 && extras ? "Put these back" : "Keep these films"}
                   </Button>
@@ -421,13 +405,13 @@ export function ImportScreen() {
   );
 }
 
-/** "37 films, 9 films for Want to watch and 2 lists are ready to keep. 3 films not found yet will be set aside." */
+/** "37 films, 9 films for Want to watch and 2 lists are ready to keep. 3 films not found will be set aside to find later." */
 function keepLine(ready: { films: number; want: number; lists: number }, undecided: number, skipped: number): string {
   const total = ready.films + ready.want + ready.lists;
   const films = (count: number) => (count === 1 ? "1 film" : `${formatCount(count)} films`);
   const lines = [
-    total === 0 ? "None of these films were found yet." : `${countsInWords(ready)} ${total === 1 ? "is" : "are"} ready to keep.`,
-    ...(undecided > 0 ? [`${films(undecided)} not found yet will be set aside, so you can find ${undecided === 1 ? "it" : "them"} later.`] : []),
+    total === 0 ? "None of these films were found." : `${countsInWords(ready)} ${total === 1 ? "is" : "are"} ready to keep.`,
+    ...(undecided > 0 ? [`${films(undecided)} not found will be set aside to find later.`] : []),
     ...(skipped > 0 ? [`${films(skipped)} you skipped will be left out.`] : []),
   ];
   return lines.join(" ");
@@ -437,19 +421,19 @@ type ReviewChoicesProps = { choice: ReviewChoice; onChoose: (choice: ReviewChoic
 
 /**
  * The one choice about the reviews in a file, made before anything is kept: publish them, or
- * keep them private for now. It says how many are long enough to publish and how many are not.
+ * keep them private. It says how many are long enough to publish and how many are not.
  */
 function ReviewChoices({ choice, onChoose, publishable, short }: ReviewChoicesProps) {
   const options: { id: ReviewChoice; label: string; explanation: string }[] = [
     {
       id: "private",
-      label: "Keep my reviews private for now",
-      explanation: "Only you can read them. You can publish them later, one at a time or all at once.",
+      label: "Keep my reviews private",
+      explanation: "Publish them later, one at a time or all at once.",
     },
     {
       id: "publish",
       label: "Publish my reviews",
-      explanation: "Each keeps the date you watched the film. Nobody is told, and nothing shows up as new.",
+      explanation: "Each keeps its watch date. Nobody is told, and nothing shows up as new.",
     },
   ];
 
@@ -518,7 +502,7 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
   if (outcome.undone) {
     return (
       <div className="mt-4 max-w-[60ch]">
-        <p role="status">That import is undone. Everything it added is gone, and nothing you added yourself was touched.</p>
+        <p role="status">That import is undone. What it added is gone, and nothing else was touched.</p>
         <p className="mt-5">
           <Link href="/profile" className={quietLink}>
             Back to your profile
@@ -549,9 +533,9 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
           {complete && <p>{complete}</p>}
           {changed &&
             (outcome.onDevice ? (
-              <p>Your log is kept on this device for now.</p>
+              <p>Your log is kept in this browser and nowhere else.</p>
             ) : (
-              <p>This browser would not store them, so they are only here until you close this page.</p>
+              <p>This browser wouldn&rsquo;t store them. They&rsquo;re gone when you close this page.</p>
             ))}
         </div>
 

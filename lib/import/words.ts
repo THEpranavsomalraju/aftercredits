@@ -1,8 +1,11 @@
-import { IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, REVIEW_MIN_CHARS, SAVED_FILMS_MAX } from "@/lib/config";
+import { APP_NAME, IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import type { KeepSummary } from "./whole";
 
 // The sentences that say what an import did. Plain functions, so the wording is tested.
+
+/** The kinds of file the import reads, said before one is chosen on the import screen and the history page. */
+export const FILES_TAKEN = `Choose your Letterboxd export, your IMDb ratings, a ${APP_NAME} download or any CSV with a column of titles.`;
 
 /** "1 film", "1,204 films". */
 function count(n: number, one: string, many = `${one}s`): string {
@@ -47,64 +50,64 @@ export function summaryInWords(summary: KeepSummary): { headline: string; detail
   const details: string[] = [];
 
   if (films.logs > films.added && !again) {
-    details.push(`That is ${count(films.logs, "log")}: a film you watched more than once has a log for each time.`);
+    details.push(`That’s ${count(films.logs, "log")}: each rewatch has its own.`);
   }
   if (films.published > 0) details.push(`${count(films.published, "review")} ${are(films.published)} published.`);
   if (films.keptPrivate > 0) {
     details.push(
-      `${count(films.keptPrivate, "review")} ${are(films.keptPrivate)} private. You can publish ${films.keptPrivate === 1 ? "it" : "them"} from your log whenever you like.`,
+      `${count(films.keptPrivate, "review")} ${are(films.keptPrivate)} private. You can publish ${films.keptPrivate === 1 ? "it" : "them"} from your log.`,
     );
   }
   if (films.notes > 0) {
     details.push(
-      `${count(films.notes, "shorter piece")} of writing ${are(films.notes)} kept as ${films.notes === 1 ? "a private note on its log" : "private notes on their logs"}.`,
+      `${count(films.notes, "shorter piece")} of writing ${are(films.notes)} kept as ${films.notes === 1 ? "a private note" : "private notes"}.`,
     );
   }
   details.push(...did.slice(1));
   if (films.logs > 0 && films.updated > 0) {
-    details.push(`${count(films.updated, "log")} that had no watch date ${have(films.updated)} one now, from this file.`);
+    details.push(`${count(films.updated, "log")} that had no watch date ${have(films.updated)} one now.`);
   }
   if (changed && films.alreadyKept > 0) {
-    details.push(`${count(films.alreadyKept, "log")} ${were(films.alreadyKept)} in your log already and ${have(films.alreadyKept)} not changed.`);
+    details.push(`${count(films.alreadyKept, "log")} ${were(films.alreadyKept)} in your log already and ${films.alreadyKept === 1 ? "hasn’t" : "haven’t"} changed.`);
   }
   if (want.alreadyLogged > 0) {
     details.push(
-      `${count(want.alreadyLogged, "film")} you saved for later ${want.alreadyLogged === 1 ? "is one" : "are ones"} you have logged, so ${want.alreadyLogged === 1 ? "it was" : "they were"} left out of Want to watch.`,
+      `${count(want.alreadyLogged, "film")} for Want to watch ${want.alreadyLogged === 1 ? "is" : "are"} already in your log and ${were(want.alreadyLogged)} left out.`,
     );
   }
   if (changed && want.alreadySaved > 0) details.push(`${count(want.alreadySaved, "film")} ${were(want.alreadySaved)} in Want to watch already.`);
   if (changed && lists.alreadyHere > 0) {
-    details.push(`${count(lists.alreadyHere, "list")} ${were(lists.alreadyHere)} here already, so ${lists.alreadyHere === 1 ? "it was" : "they were"} left as ${lists.alreadyHere === 1 ? "it is" : "they are"}.`);
+    details.push(`${count(lists.alreadyHere, "list")} ${were(lists.alreadyHere)} here already and ${were(lists.alreadyHere)} left as ${lists.alreadyHere === 1 ? "it is" : "they are"}.`);
   }
 
   // What did not come over, each said plainly.
   const leftOut: string[] = [];
   if (films.ratingsLeftOut > 0) {
     leftOut.push(
-      `${count(films.ratingsLeftOut, "film")} ${have(films.ratingsLeftOut)} one rating in the file\u2019s list of ratings and another on ${films.ratingsLeftOut === 1 ? "its" : "their"} latest dated viewing. The viewing\u2019s rating was kept and the other was left out.`,
+      `${count(films.ratingsLeftOut, "film")} ${have(films.ratingsLeftOut)} two ratings in the file. The one from the latest dated viewing was kept.`,
     );
   }
   if (films.skipped > 0) leftOut.push(`${count(films.skipped, "film")} you skipped ${were(films.skipped)} left out.`);
-  if (films.noRoom > 0) leftOut.push(`${count(films.noRoom, "log")} did not fit. Your log holds up to ${formatCount(LOGS_MAX)} for now.`);
-  if (want.noRoom > 0) leftOut.push(`${count(want.noRoom, "film")} did not fit in Want to watch, which holds up to ${formatCount(SAVED_FILMS_MAX)}.`);
-  if (lists.noRoom > 0) leftOut.push(`${count(lists.noRoom, "list")} did not fit. You can have up to ${formatCount(LISTS_MAX)} lists.`);
-  if (lists.filmsNoRoom > 0) leftOut.push(`${count(lists.filmsNoRoom, "film")} did not fit in ${lists.added === 1 ? "the list" : "their lists"}. A list holds up to ${formatCount(LIST_FILMS_MAX)} films.`);
+  if (films.noRoom > 0) leftOut.push(`${count(films.noRoom, "log")} didn’t fit. Your log holds ${formatCount(LOGS_MAX)}.`);
+  if (want.noRoom > 0) leftOut.push(`${count(want.noRoom, "film")} didn’t fit in Want to watch, which holds ${formatCount(SAVED_FILMS_MAX)}.`);
+  if (lists.noRoom > 0) leftOut.push(`${count(lists.noRoom, "list")} didn’t fit. You can have ${formatCount(LISTS_MAX)} lists.`);
+  if (lists.filmsNoRoom > 0) leftOut.push(`${count(lists.filmsNoRoom, "film")} didn’t fit in ${lists.added === 1 ? "the list" : "their lists"}. A list holds ${formatCount(LIST_FILMS_MAX)} films.`);
   if (aside.added > 0) {
-    leftOut.push(`${count(aside.added, "film")} could not be found yet. ${aside.added === 1 ? "It is" : "They are"} set aside, and you can find ${aside.added === 1 ? "it" : "them"} whenever you like.`);
+    leftOut.push(`${count(aside.added, "film")} ${aside.added === 1 ? "wasn’t" : "weren’t"} found. ${aside.added === 1 ? "It’s" : "They’re"} set aside to find later.`);
   }
-  if (aside.noRoom > 0) leftOut.push(`${count(aside.noRoom, "more film")} could not be found and did not fit in the ones set aside, which holds up to ${formatCount(IMPORT_ASIDE_MAX)}.`);
+  if (aside.noRoom > 0) leftOut.push(`${count(aside.noRoom, "more film")} ${aside.noRoom === 1 ? "wasn’t" : "weren’t"} found and didn’t fit with the ones set aside, which hold ${formatCount(IMPORT_ASIDE_MAX)}.`);
 
   return { headline, details: [...details, ...leftOut] };
 }
 
 /**
  * The line that closes the result when nothing was left out. `warnings` are what the reader of
- * the file skipped. It only speaks of what we read: a file can hold things we do not read at all.
+ * the file skipped. It only speaks of what was read: a file can hold things the import does not read at all.
  */
 export function nothingLeftOut(summary: KeepSummary, warnings: number): string {
   const { films, want, lists, aside } = summary;
   const left = films.ratingsLeftOut + films.skipped + films.noRoom + want.noRoom + lists.noRoom + lists.filmsNoRoom + aside.added + aside.noRoom + warnings;
-  return left === 0 && films.logs > 0 ? "Every rating, watch date, rewatch, tag and review we read in the file is on its log." : "";
+  return left === 0 && films.logs > 0 ? "Every rating, watch date, rewatch, tag and review read from the file is on its log." : "";
 }
 
 /** What a file's reviews are, before anything is kept: how many can be published, and how many are too short. */
@@ -112,11 +115,11 @@ export function reviewsInWords(publishable: number, short: number): string {
   const long =
     publishable === 0
       ? ""
-      : `${count(publishable, "review")} in this file ${publishable === 1 ? "is" : "are"} long enough to publish, which takes ${formatCount(REVIEW_MIN_CHARS)} characters.`;
+      : `${count(publishable, "review")} ${publishable === 1 ? "is" : "are"} long enough to publish.`;
   const shorter =
     short === 0
       ? ""
-      : `${count(short, "shorter one")} ${short === 1 ? "stays a private note on its log" : "stay private notes on their logs"} either way.`;
+      : `${count(short, "shorter one")} ${short === 1 ? "stays a private note" : "stay private notes"} either way.`;
   return [long, shorter].filter(Boolean).join(" ");
 }
 

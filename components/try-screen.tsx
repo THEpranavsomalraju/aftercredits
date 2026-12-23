@@ -6,6 +6,7 @@ import { buttonClass } from "@/components/button";
 import { ImportDropTarget } from "@/components/import-drop-target";
 import { ImportStatsView } from "@/components/import-stats";
 import { APP_NAME, IMPORT_HELD_MAX_AGE_MS, TASTE_READ_LOOKUP_MAX } from "@/lib/config";
+import { FILES_TAKEN } from "@/lib/import/words";
 import { clearHeld, clearStaleHeld, holdFile, type HoldResult } from "@/lib/import/held-store";
 import { readPicked } from "@/lib/import/sources/detect";
 import type { ChosenFile } from "@/lib/import/sources/types";
@@ -19,8 +20,8 @@ const EXPORT_PAGE = "https://letterboxd.com/settings/data/";
 /** Where the main button leads: the join page, which sends the person on to the import screen once they are signed in. */
 const SIGN_IN = `/join?next=${encodeURIComponent("/import")}`;
 
-/** What leaves the device, said before a file is chosen and again under what the file showed. */
-const WHAT_IS_SENT = `Your file is read on this device. Only the titles and years of up to ${TASTE_READ_LOOKUP_MAX} of your films are sent, to find their posters and public ratings.`;
+/** What leaves the browser, said before a file is chosen. */
+const WHAT_IS_SENT = `Your file is read in this browser. Only the titles and years of up to ${TASTE_READ_LOOKUP_MAX} of your films are sent, to find their posters and public ratings.`;
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
@@ -35,10 +36,10 @@ function holdLine(hold: HoldResult): string {
   if (hold === "held") {
     const minutes = Math.round(IMPORT_HELD_MAX_AGE_MS / 60_000);
     const howLong = minutes === 60 ? "an hour" : `${minutes} minutes`;
-    return `What was read stays in this browser for ${howLong}, so you will not choose the file again after signing in.`;
+    return `Kept in this browser for ${howLong}, for when you sign in.`;
   }
-  if (hold === "too-big") return "This file is too big to hold on to, so you will choose it again after signing in.";
-  return "This browser would not hold on to your file, so you will choose it again after signing in.";
+  if (hold === "too-big") return "This file is too big to keep here. You’ll choose it again after signing in.";
+  return "This browser wouldn’t keep your file. You’ll choose it again after signing in.";
 }
 
 /**
@@ -86,7 +87,7 @@ export function TryScreen() {
       setLoaded((before) => before && { ...before, hold });
     } catch (error) {
       if (pick.current !== picked) return;
-      setProblem(error instanceof ImportError ? error.message : "That could not be read. Choose it again.");
+      setProblem(error instanceof ImportError ? error.message : "The file didn’t open. Choose it again.");
     } finally {
       if (pick.current === picked) setReading(false);
     }
@@ -119,16 +120,8 @@ export function TryScreen() {
       {/* Once a file is read, the words about choosing one give way to what it says. */}
       {!loaded && (
         <div className="mt-4 grid max-w-[60ch] gap-2 text-soft">
-          <p>
-            Choose the file of your films, or drop it anywhere on this page. It can be an export from Letterboxd, your
-            ratings from IMDb, a download from {APP_NAME}, or any spreadsheet saved as CSV with a column of titles. We work out
-            which it is.
-          </p>
-          <p>
-            Letterboxd&rsquo;s export page gives you a zip. If your browser unzipped it, drop the folder. On IMDb, open Your
-            ratings and choose Export.
-          </p>
-          <p>{WHAT_IS_SENT} You do not need an account.</p>
+          <p>{FILES_TAKEN} No account needed.</p>
+          <p>{WHAT_IS_SENT}</p>
         </div>
       )}
 
@@ -185,17 +178,17 @@ export function TryScreen() {
             wanted={loaded.source.whole.wanted.length + (extras?.wantToWatch.length ?? 0)}
             lists={loaded.source.whole.lists.length + (extras?.lists.length ?? 0)}
             footer={
-              <div className="mt-8 grid max-w-[60ch] gap-1 text-sm text-soft">
-                {loaded.source.whole.warnings.map((warning) => (
-                  <p key={warning}>{warning}</p>
-                ))}
-                <p>{WHAT_IS_SENT}</p>
-              </div>
+              loaded.source.whole.warnings.length > 0 && (
+                <div className="mt-8 grid max-w-[60ch] gap-1 text-sm text-soft">
+                  {loaded.source.whole.warnings.map((warning) => (
+                    <p key={warning}>{warning}</p>
+                  ))}
+                </div>
+              )
             }
           >
             <section aria-label="Keep these films" className="mt-10 max-w-[60ch]">
-              <p>Keep these films as your log, with your ratings, dates and reviews.</p>
-              <Link href={SIGN_IN} prefetch={false} className={`${buttonClass("white")} mt-4`}>
+              <Link href={SIGN_IN} prefetch={false} className={buttonClass("white")}>
                 Sign in to keep these films
               </Link>
               <p role="status" className="mt-3 text-sm text-soft empty:hidden">

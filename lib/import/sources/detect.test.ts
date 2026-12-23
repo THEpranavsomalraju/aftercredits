@@ -83,7 +83,7 @@ describe("readChosenFile", () => {
     expect(read.kind).toBe("letterboxd");
     expect(read.whole.films).toEqual([{ title: "Orbit", year: 2019, rating: 4, review: null, undatedReview: null }]);
     expect(read.whole.wanted).toEqual([]);
-    expect(read.about).toEqual(["This is an export from Letterboxd."]);
+    expect(read.about).toEqual(["Read as a Letterboxd export."]);
   });
 
   it("reads our own download from its zip", () => {
@@ -144,7 +144,7 @@ describe("readPicked", () => {
   it("sends loose files with a Letterboxd export's names down the Letterboxd path, not the plain CSV one", async () => {
     const one = await readPicked([pick("ratings.csv", LB_RATINGS)]);
     expect(one.kind).toBe("letterboxd");
-    expect(one.about).toEqual(["This is an export from Letterboxd."]);
+    expect(one.about).toEqual(["Read as a Letterboxd export."]);
 
     const several = await readPicked([pick("ratings.csv", LB_RATINGS), pick("watchlist.csv", LB_SAVED), pick("notes.txt", strToU8("hello"))]);
     expect(several.kind).toBe("letterboxd");

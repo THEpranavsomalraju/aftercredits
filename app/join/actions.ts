@@ -12,7 +12,7 @@ export type EmailFormState = { message: string; sent?: boolean };
 
 /** Signs a person in, or creates their account, with an email and password. */
 export async function submitEmailForm(_previous: EmailFormState, formData: FormData): Promise<EmailFormState> {
-  if (!supabaseConfigured) return { message: "Sign-in is not set up on this copy of the app yet." };
+  if (!supabaseConfigured) return { message: "Sign-in isn’t set up on this copy." };
 
   const parsed = credentialsSchema.safeParse({
     mode: formData.get("mode"),
@@ -28,7 +28,7 @@ export async function submitEmailForm(_previous: EmailFormState, formData: FormD
   if (mode === "sign-in") {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     // One message for every failure, so nobody can test which emails have accounts.
-    if (error) return { message: "That email and password do not match an account." };
+    if (error) return { message: "That email and password don’t match an account." };
     redirect(afterSignInPath(next));
   }
 
@@ -44,9 +44,9 @@ export async function submitEmailForm(_previous: EmailFormState, formData: FormD
   if (error) {
     // Supabase limits how many confirmation emails it sends per hour.
     if (error.code === "over_email_send_rate_limit") {
-      return { message: "Too many sign-ups right now, so we could not send your email. Try again in a little while." };
+      return { message: "Too many sign-ups right now, and your email wasn’t sent. Try again in an hour." };
     }
-    return { message: "We could not create that account. Try again, or sign in if you already have one." };
+    return { message: "That account wasn’t created. Try again, or sign in if you have one." };
   }
 
   // With email confirmation turned off in Supabase, the person is signed in right away.
@@ -57,7 +57,7 @@ export async function submitEmailForm(_previous: EmailFormState, formData: FormD
     // Supabase gives this same answer when the email already has an account, and
     // sends nothing, so the message has to cover that case too.
     message:
-      "Check your inbox and open the link we sent, in this browser, to finish. " +
-      "No email? You may already have an account: try signing in, or Continue with Google.",
+      "Check your inbox and open the link in this browser. " +
+      "No email? You may already have an account: sign in, or use Continue with Google.",
   };
 }

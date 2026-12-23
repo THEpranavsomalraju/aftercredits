@@ -1,6 +1,6 @@
 import { IMDB_FILM_TITLE_TYPES, IMDB_RATING_SCALE } from "@/lib/config";
 import { ImportError } from "@/lib/letterboxd/parse";
-import { columnKey, readYear, type Table } from "./table";
+import { columnKey, readYear, ROWS_CUT, type Table } from "./table";
 import { toHalfStars } from "./rating";
 import type { ChosenFile, SourceFilm } from "./types";
 
@@ -34,7 +34,7 @@ export function readImdbRatings(table: Table): ChosenFile {
   // A list or watchlist from IMDb has the same columns with a Position in front. Its films are not all watched.
   if (table.columns.includes("position") || !table.columns.includes("yourrating")) {
     throw new ImportError(
-      "That is a list from IMDb, not your ratings. A list can hold films you have not watched, so it is not brought over. Choose your ratings file.",
+      "That’s an IMDb list, not your ratings. A list can hold films you haven’t watched, and isn’t imported. Choose your ratings file.",
     );
   }
 
@@ -68,25 +68,25 @@ export function readImdbRatings(table: Table): ChosenFile {
   if (films.size === 0) {
     throw new ImportError(
       notFilms > 0
-        ? "That IMDb file has no films in it, only series and episodes, so there is nothing to bring over."
-        : "That IMDb file has no films in it, so there is nothing to bring over.",
+        ? "That IMDb file has no films in it, only series and episodes."
+        : "That IMDb file has no films in it.",
     );
   }
 
-  const about = ["This is a ratings file from IMDb. Its ratings are out of 10, so each one is halved: 7 becomes 3.5 stars."];
+  const about = ["Read as an IMDb ratings file. Its ratings are out of 10 and are halved: 7 becomes 3.5 stars."];
   if (notFilms > 0) {
     about.push(
       notFilms === 1
-        ? "1 row is a series, an episode or something else that is not a film, so it is left out."
-        : `${notFilms.toLocaleString("en-US")} rows are series, episodes or other things that are not films, so they are left out.`,
+        ? "1 row isn’t a film (a series, an episode or the like) and is left out."
+        : `${notFilms.toLocaleString("en-US")} rows aren’t films (series, episodes and the like) and are left out.`,
     );
   }
 
   const warnings: string[] = [];
-  if (table.cut) warnings.push("That file has more rows than we read, so the extra rows were skipped.");
+  if (table.cut) warnings.push(ROWS_CUT);
   if (noId > 0) {
     warnings.push(
-      noId === 1 ? "1 film has no IMDb id, so it is looked up by its title." : `${noId.toLocaleString("en-US")} films have no IMDb id, so they are looked up by title.`,
+      noId === 1 ? "1 film has no IMDb id and is looked up by title." : `${noId.toLocaleString("en-US")} films have no IMDb id and are looked up by title.`,
     );
   }
 

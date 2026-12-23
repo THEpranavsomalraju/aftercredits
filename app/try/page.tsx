@@ -4,7 +4,7 @@ import { APP_NAME } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: `See your film history: ${APP_NAME}`,
-  description: "Choose the file of your films and see your history at once. It is read on your device, with no account.",
+  description: "Choose your Letterboxd export or your IMDb ratings and see your film history. The file is read in your browser, and no account is needed.",
 };
 
 // A public page: signed-out visitors can open it (see lib/auth/paths.ts).
