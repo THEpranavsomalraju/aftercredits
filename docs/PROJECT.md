@@ -406,12 +406,18 @@ Each film page takes its color from the poster. When a film is added:
 | `people_credits` | film_id, role, position, name, tmdb_person_id (empty for cast). Unique on film, role and position |
 | `film_genres` | film_id, genre, position. The app shows the first genre |
 | `logs` | id (the browser chooses it), user_id, film_id, watched_on (empty when a file gives no day), rewatch, rating (may be empty), review (`''` when nothing was written, kept trimmed), review_private, spoilers, review_removed_at (set when an admin takes the words down), how_watched, cut, version_note, place, watched_with (only the author sees it), did_not_finish, only_me, tags, import_id (empty for a log made in the log window), created_at (when the log says it was made), received_at (when our server got it), updated_at. One row per viewing, so a film watched twice has two rows, each with its own rating and review |
-| `follows` | follower_id, followee_id, created_at. Unique together |
+| `saved_films` | user_id, film_id, saved_at. Want to watch: a film is saved once, and only its owner ever reads it |
+| `lists` | id (the browser chooses it), user_id, name, description (`''` when none), ranked, only_me (true until the owner says otherwise), created_at, updated_at |
+| `list_films` | list_id, film_id, position (from 0, one film to a place), note (`''` when none), added_at. A film is in a list once |
+| `favourites` | user_id, film_id, position (from 0, below `FAVOURITES_MAX`, one film to a place), created_at. A film is a favourite once |
+| `follows` | follower_id, followee_id, created_at. Unique together. Who a person follows is theirs alone to read |
 | `blocks` | blocker_id, blocked_id, created_at. Unique together |
 | `reports` | id, reporter_id, target_type (`review`, `person`), target_id, reason, status (`open`, `closed`), created_at |
 | `taste_matches` | user_id, match_id, similarity, shared_count, computed_at |
 | `user_film_scores` | user_id, film_id, taste_avg, taste_count |
 | `imports` | id, user_id, status (`waiting`, `running`, `done`, `failed`), total, matched, unmatched, error, created_at |
+
+`saved_films`, `lists`, `list_films` and `favourites` have their tables, and Want to watch and follows can be saved and read on the server (`lib/saved/database.ts`, `lib/people/follows.ts`), but no route or screen uses any of them yet: all four are still kept in the browser, or not at all, until the steps of #229 turn them on.
 
 `taste_matches` and `user_film_scores` do not exist yet. The Everyone score has no table: it is worked out from `logs` (section 5). The tickets that need them add them.
 

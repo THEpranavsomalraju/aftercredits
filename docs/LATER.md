@@ -112,7 +112,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Hold the taste read's reveal until its poster images have loaded. On a slow connection the tiles rise in empty and the pictures follow (#175)
 - The matcher takes the film whose year is exactly right over a far better known film one year off, so "Crash" (2004) becomes an obscure film of that name and not the one released in 2005. Seen while testing the taste read, where the vote count then leaves it out of the splits (#175)
 - TMDB's search finds nothing for some long titles written exactly as an export has them, such as "Jeanne Dielman, 23, quai du Commerce, 1080 Bruxelles". Try a shorter form of the title when the full one finds nothing (#175)
-- A table for favourites, when the browser stores move to the database (#154)
 - Decide whether "Show my counts" off should also hide the film count on each list and under "Want to watch" once other people can see a profile (#154)
 - The link in "Edit profile" is checked when the person leaves the field. Check it against a list of known bad sites on the server when profiles are public (#154)
 - Let a person choose how many recent logs their profile shows, or hide the row (#154)
@@ -166,3 +165,5 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Set the batch route's own time limit on Vercel (`maxDuration`) from a number in `lib/config.ts`. Next.js wants that number written in the route file itself, so for now `FILMS_FOR_LOGS_BUDGET_MS` is kept well under the shortest limit Vercel gives (#198)
 - Complete the films an import saved in a hurry without waiting for somebody to open each one, a few at a time after the import is done. Until then a log's line has the default colour (#198)
 - Taste joins the "More like this" ranking: put the films this person is likely to rate highest first. For now the row is in TMDB's order, the same for everyone (#209)
+- A private profile: people ask to follow, and only the ones let in read the profile, its lists and its reviews. It needs a request state on `follows` and one more clause in every "is this public" test. For the beta each thing has its own switch and there is no private profile (#229)
+- Tell a person that someone followed them, or show them who does. Left out on purpose for now: nobody is ranked or counted by followers (#229)
