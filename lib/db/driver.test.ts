@@ -1,27 +1,25 @@
 import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DATABASE_RECONNECT_SECONDS, FILM_REFRESH_AFTER_DAYS } from "@/lib/config";
 import { openFilm } from "@/lib/films/database";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
 import { getDatabase, isAlreadyTaken } from "./index";
-import { profiles } from "./schema";
+import { filmGenres, films, peopleCredits, profiles } from "./schema";
 
 // The other tests use a small Postgres inside Node, through another driver. These use the driver the live site uses,
 // because the errors it gives and the way it reconnects are its own. "npm run db:test" starts a full, temporary
 // Postgres for them and sets TEST_DATABASE_URL. Without it, as in "npm run check", they are skipped.
 const address = process.env.TEST_DATABASE_URL;
 
-// Opening a film asks who is signed in, reads the poster, and leaves work for after the page is sent. None of that is
-// the driver's, so it is stood in for here. TMDB is stood in for in the tests themselves.
-const later = vi.hoisted(() => [] as (() => Promise<void>)[]);
-vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => true }));
-vi.mock("@/lib/tmdb/poster-color", () => ({ posterAccent: async () => "#abcdef" }));
+// What opening a film needs around it. Nothing here reaches TMDB.
+const page = vi.hoisted(() => ({ later: [] as (() => Promise<void>)[], accent: () => null as string | null }));
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
   connection: async () => {},
-  after: (work: () => Promise<void>) => void later.push(work),
+  after: (work: () => Promise<void>) => void page.later.push(work),
 }));
-vi.mock("next/cache", () => ({ cacheLife: () => {} }));
+vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => true }));
+vi.mock("@/lib/tmdb/poster-color", () => ({ posterAccent: async () => page.accent() }));
 
 const mara = { username: "mara", displayName: "Mara", about: "", link: "https://mara.example/", pronouns: "she / her", showCounts: false };
 
@@ -80,74 +78,61 @@ describe.skipIf(!address)("the driver the live site uses", () => {
     expect(isAlreadyTaken(refused, "profiles_username_key")).toBe(false);
   });
 
-  describe("saving a film", () => {
-    // A made-up film, as TMDB would answer. Wikidata is not asked, because the film names no page there.
-    const film = (id: number) => ({
-      id,
-      title: "A Quiet Orbit",
-      release_date: "2019-03-08",
-      runtime: 164,
-      overview: "",
-      genres: [{ name: "Science Fiction" }, { name: "Drama" }],
-      poster_path: "/poster.jpg",
-      backdrop_path: null,
-      credits: {
-        crew: [
-          { id: 10, job: "Director", name: "Ines Valdarno" },
-          { id: 12, job: "Editor", name: "Ed Page" },
-        ],
-        cast: [{ name: "First Name", order: 0 }],
-      },
-    });
-    const sql = () => getDatabase().$client;
-
-    /** Stands in for TMDB, slowly enough that every request is on its way before the first answer comes. */
-    function tmdbAnswers(id: number) {
-      const tmdb = vi.fn(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        return Response.json(film(id));
+  describe("many people opening one film at the same moment", () => {
+    // Each answer names other people, so a film made from two answers would show.
+    const tmdb = vi.fn(async () => {
+      const answer = tmdb.mock.calls.length;
+      const cast = Array.from({ length: 1 + (answer % 3) }, (_, order) => ({ name: `Actor ${order} of answer ${answer}`, order }));
+      return Response.json({
+        id: 101,
+        title: `Answer ${answer}`,
+        release_date: "2019-03-08",
+        runtime: 100,
+        overview: "",
+        genres: [{ name: "Drama" }],
+        poster_path: "/poster.jpg",
+        backdrop_path: null,
+        credits: { cast, crew: [] },
       });
+    });
+    const openMany = () => Promise.all(Array.from({ length: 20 }, () => openFilm(101)));
+
+    beforeAll(() => {
       vi.stubEnv("TMDB_READ_TOKEN", "test-token");
       vi.stubGlobal("fetch", tmdb);
-      return tmdb;
-    }
+    });
+    afterAll(() => void vi.unstubAllGlobals());
 
-    afterEach(() => {
-      vi.unstubAllGlobals();
-      later.length = 0;
+    it("saves a new film once, with the cast of one answer", async () => {
+      const opened = await openMany();
+      expect(new Set(opened.map((film) => film?.rowId)).size).toBe(1);
+
+      const [film, ...others] = await getDatabase().select().from(films);
+      expect(others).toEqual([]);
+      const cast = await getDatabase().select().from(peopleCredits);
+      expect(cast).toHaveLength(1 + (Number(film.title.split(" ")[1]) % 3));
+      for (const { name } of cast) expect(name).toMatch(new RegExp(`of answer ${film.title.split(" ")[1]}$`));
+      expect(await getDatabase().select().from(filmGenres)).toHaveLength(1);
     });
 
-    it("saves one film, with one set of credits and genres, when many people open a new one at the same moment", async () => {
-      const id = 900_001;
-      tmdbAnswers(id);
-      const opened = await Promise.all(Array.from({ length: 12 }, () => openFilm(id)));
-
-      // Everyone gets the same film, and it points at the one row.
-      const rows = await sql()`select id from films where tmdb_id = ${id}`;
-      expect(rows).toHaveLength(1);
-      for (const one of opened) expect(one).toEqual(opened[0]);
-      expect(opened[0]).toMatchObject({ rowId: rows[0].id, film: { title: "A Quiet Orbit", director: "Ines Valdarno", genre: "Science Fiction" } });
-      expect(await sql()`select 1 from people_credits where film_id = ${rows[0].id}`).toHaveLength(3);
-      expect(await sql()`select 1 from film_genres where film_id = ${rows[0].id}`).toHaveLength(2);
-
-      // Read back from the tables, in one query, it is the same film.
-      expect(await openFilm(id)).toEqual(opened[0]);
+    it("keeps the color that only one of them got from the poster", async () => {
+      // Which one gets it differs per round, because the harm needs two saves to overlap in one order.
+      for (let lucky = 1; lucky <= 20; lucky++) {
+        await getDatabase().$client`delete from films`;
+        let asked = 0;
+        page.accent = () => (++asked === lucky ? "#abcdef" : null);
+        await openMany();
+        expect((await getDatabase().select().from(films))[0].accentHex).toBe("#abcdef");
+      }
     });
 
-    it("asks TMDB once when many people open an old copy at the same moment", async () => {
-      const id = 900_002;
-      const tmdb = tmdbAnswers(id);
-      await openFilm(id);
-      await sql()`update films set updated_at = now() - make_interval(days => ${FILM_REFRESH_AFTER_DAYS + 1}) where tmdb_id = ${id}`;
-
-      await Promise.all(Array.from({ length: 12 }, () => openFilm(id)));
-      expect(later).toHaveLength(12);
-      await Promise.all(later.splice(0).map((work) => work()));
-      expect(tmdb).toHaveBeenCalledTimes(2);
-
-      // The copy is new again, so the next person sets off nothing.
-      await openFilm(id);
-      expect(later).toEqual([]);
+    it("refreshes an old copy once", async () => {
+      await getDatabase().$client`update films set updated_at = now() - make_interval(days => ${FILM_REFRESH_AFTER_DAYS + 1})`;
+      tmdb.mockClear();
+      await openMany();
+      expect(page.later).toHaveLength(20);
+      await Promise.all(page.later.splice(0).map((work) => work()));
+      expect(tmdb).toHaveBeenCalledTimes(1);
     });
   });
 
