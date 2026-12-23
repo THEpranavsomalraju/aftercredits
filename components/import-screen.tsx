@@ -323,6 +323,7 @@ export function ImportScreen() {
 
               <ImportStatsView
                 stats={loaded.stats}
+                asTheyWere={isDownload}
                 wanted={loaded.whole.wanted.length + (extras?.wantToWatch.length ?? 0)}
                 lists={loaded.whole.lists.length + (extras?.lists.length ?? 0)}
               />

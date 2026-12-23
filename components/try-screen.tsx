@@ -170,6 +170,7 @@ export function TryScreen() {
 
           <ImportStatsView
             stats={loaded.stats}
+            asTheyWere={loaded.source.kind === "halation"}
             wanted={loaded.source.whole.wanted.length + (extras?.wantToWatch.length ?? 0)}
             lists={loaded.source.whole.lists.length + (extras?.lists.length ?? 0)}
           />

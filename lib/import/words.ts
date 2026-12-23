@@ -31,9 +31,13 @@ export function summaryInWords(summary: KeepSummary): { headline: string; detail
   const were = (n: number) => (n === 1 ? "was" : "were");
   const have = (n: number) => (n === 1 ? "has" : "have");
 
+  const again = films.alreadyKept > 0;
+
   // What the import did, most important first. The first is the headline.
   const did = [
-    ...(films.logs > 0 ? [`${count(films.added, "film")} ${are(films.added)} in your log.`] : []),
+    // A file brought again adds to a log that is already there, so it counts new logs, not films.
+    ...(films.logs > 0 && !again ? [`${count(films.added, "film")} ${are(films.added)} in your log.`] : []),
+    ...(films.logs > 0 && again ? [`${count(films.logs, "new log")} ${are(films.logs)} in your log.`] : []),
     ...(films.logs === 0 && films.updated > 0 ? [`${count(films.updated, "log")} in your log ${have(films.updated)} a watch date now.`] : []),
     ...(want.added > 0 ? [`${count(want.added, "film")} ${are(want.added)} in Want to watch.`] : []),
     ...(lists.added > 0 ? [`${count(lists.added, "list")} ${are(lists.added)} with your lists.`] : []),
@@ -42,7 +46,7 @@ export function summaryInWords(summary: KeepSummary): { headline: string; detail
   const headline = did[0] ?? "Everything in this file is here already. Nothing changed.";
   const details: string[] = [];
 
-  if (films.logs > films.added) {
+  if (films.logs > films.added && !again) {
     details.push(`That is ${count(films.logs, "log")}: a film you watched more than once has a log for each time.`);
   }
   if (films.published > 0) details.push(`${count(films.published, "review")} ${are(films.published)} published.`);

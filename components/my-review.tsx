@@ -115,7 +115,9 @@ function WhoCanRead({ log, onChange }: { log: MyLog; onChange?: (publish: boolea
       ? `A private note. Only you can see it. It is ${left} ${left === 1 ? "character" : "characters"} short of a review that can be published.`
       : log.unpublished
         ? "Private. Only you can see this review, and your rating does not count toward the Everyone score."
-        : "Published. Your rating counts toward the Everyone score.";
+        : onChange
+          ? "Published."
+          : "Published. Your rating counts toward the Everyone score.";
 
   return (
     <div className="mt-6 max-w-[65ch] text-sm text-soft">
@@ -127,7 +129,7 @@ function WhoCanRead({ log, onChange }: { log: MyLog; onChange?: (publish: boolea
           <Button variant="quiet" className="mt-3" onClick={() => onChange(Boolean(log.unpublished))}>
             {log.unpublished ? "Publish this review" : "Make this review private"}
           </Button>
-          <p className="mt-3">Your log is kept on this device for now, so nobody else can open it yet.</p>
+          <p className="mt-3">Your log is kept on this device for now, so nobody else can open it and no score counts it yet.</p>
         </>
       )}
     </div>

@@ -29,11 +29,8 @@ describe("summaryInWords", () => {
 
   it("says how many were new and how many were here already", () => {
     const { headline, details } = summaryInWords({ ...nothing, films: { ...nothing.films, added: 2, logs: 3, alreadyKept: 25 } });
-    expect(headline).toBe("2 films are in your log.");
-    expect(details).toEqual([
-      "That is 3 logs: a film you watched more than once has a log for each time.",
-      "25 logs were in your log already and have not changed.",
-    ]);
+    expect(headline).toBe("3 new logs are in your log.");
+    expect(details).toEqual(["25 logs were in your log already and have not changed."]);
   });
 
   it("says what happened to the writing: published, kept private, and the shorter notes", () => {

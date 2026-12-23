@@ -17,6 +17,11 @@ export type ReviewChoice = "private" | "publish";
 // The parsers tell films apart by title and year, so the diary is looked up the same way.
 const key = (film: { title: string; year: number | null }) => `${film.title.toLowerCase()}|${film.year ?? ""}`;
 
+/** The dated viewings of one film, out of what diaryByFilm made. */
+export function viewingsOf(byFilm: Map<string, ImportedDiaryEntry[]>, film: { title: string; year: number | null }): ImportedDiaryEntry[] {
+  return byFilm.get(key(film)) ?? [];
+}
+
 /** Every film's dated viewings, by the film's title and year, in the diary's own order (oldest first). */
 export function diaryByFilm(diary: ImportedDiaryEntry[]): Map<string, ImportedDiaryEntry[]> {
   const byFilm = new Map<string, ImportedDiaryEntry[]>();
