@@ -1,7 +1,9 @@
 import { check, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured } from "@/lib/db";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLogs, filmNotFound, filmUnavailable, idTaken, logFull, refuseChangedAccount, tooMuchText } from "@/lib/logs/answers";
+import { filmsToFetch } from "@/lib/logs/films";
 import { addLog, listLogs } from "@/lib/logs/saved";
 import { logsPageSchema, newLogSchema, type LogAnswer, type LogsAnswer } from "@/lib/logs/wire";
 
@@ -14,6 +16,9 @@ export async function GET(request: Request) {
   if (user instanceof Response) return user;
 
   if (!databaseConfigured()) return Response.json({ keptIn: "browser" } satisfies LogsAnswer);
+
+  const over = await refuseOverLimit("me-read", user.id);
+  if (over) return over;
 
   const page = check(logsPageSchema, { after: new URL(request.url).searchParams.get("after") ?? undefined });
   if (page instanceof Response) return page;
@@ -32,6 +37,9 @@ export async function POST(request: Request) {
   const user = await requireUser();
   if (user instanceof Response) return user;
 
+  const over = await refuseOverLimit("logs-write", user.id);
+  if (over) return over;
+
   const changedAccount = refuseChangedAccount(request, user.id);
   if (changedAccount) return changedAccount;
 
@@ -39,6 +47,10 @@ export async function POST(request: Request) {
   if (log instanceof Response) return log;
 
   return answerWithLogs(async () => {
+    // A film we do not have is fetched from TMDB, and that has a limit of its own.
+    const overFilms = await refuseOverLimit("films-fetch", user.id, { cost: await filmsToFetch([log.tmdbId]) });
+    if (overFilms) return overFilms;
+
     const added = await addLog(user.id, log);
     if (added === "film-not-found") return filmNotFound();
     if (added === "film-unavailable") return filmUnavailable();

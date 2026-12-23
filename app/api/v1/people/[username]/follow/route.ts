@@ -1,5 +1,6 @@
 import { refuseChangedAccount } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithFollows, cannotFollowYourself, followingFull, personNotFound } from "@/lib/people/answers";
 import { follow, unfollow } from "@/lib/people/follows";
 import { followAddressSchema, type FollowedAnswer, type UnfollowedAnswer } from "@/lib/people/wire";
@@ -17,6 +18,9 @@ export async function PUT(request: Request, { params }: Context) {
   // 1. Who is asking? Signed out gets a 401.
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  const over = await refuseOverLimit("follows-write", user.id);
+  if (over) return over;
 
   // 2. Is this browser still showing the page of the person who is signed in?
   const changedAccount = refuseChangedAccount(request, user.id);
@@ -43,6 +47,9 @@ export async function PUT(request: Request, { params }: Context) {
 export async function DELETE(request: Request, { params }: Context) {
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  const over = await refuseOverLimit("follows-write", user.id);
+  if (over) return over;
 
   const changedAccount = refuseChangedAccount(request, user.id);
   if (changedAccount) return changedAccount;

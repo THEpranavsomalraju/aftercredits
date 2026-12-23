@@ -6,6 +6,7 @@ import { DoubleBillsSection } from "@/components/double-bills-section";
 import { FavouritesSection } from "@/components/favourites-section";
 import { DownloadData } from "@/components/download-data";
 import { ListsSection } from "@/components/lists-section";
+import { LogsLeftHere } from "@/components/logs-left-here";
 import { OnTheRecord } from "@/components/on-the-record";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { ImportLine } from "@/components/import-line";
@@ -38,7 +39,9 @@ export default function ProfilePage() {
         <h2 id="your-data" className="text-xl leading-tight font-semibold">
           Your data
         </h2>
+        {/* The line waits until it is known whether the card comes with it, so the two arrive in one pass. */}
         <WhereKept />
+        <LogsLeftHere className="mt-4 mb-4" />
         <p className="mt-2 max-w-[52ch] text-soft">
           The download is one zip of your log and reviews, Want to watch and your lists, in files other tools can
           read. Private logs and private reviews are in it.

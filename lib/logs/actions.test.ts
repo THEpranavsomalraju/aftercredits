@@ -6,7 +6,11 @@ import { checkLog, everyoneAfterSaving } from "./actions";
 const getFilm = vi.hoisted(() => vi.fn<(id: string) => Promise<Film | null>>());
 const session = vi.hoisted(() => ({ signedIn: true }));
 vi.mock("@/lib/films/source", () => ({ getFilm }));
-vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => session.signedIn }));
+vi.mock("@/lib/auth/session", () => ({ whoIsAsking: async () => ({ signedIn: session.signedIn, id: null }) }));
+
+// The rate limit itself is tested in lib/limits. Here it lets everything through, unless a test has it say "wait".
+const overLimit = vi.hoisted(() => vi.fn(async (name: string, person: string | null, options?: object): Promise<number | null> => (void [name, person, options], null)));
+vi.mock("@/lib/limits", () => ({ overLimit }));
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -71,6 +75,28 @@ describe("everyoneAfterSaving", () => {
     for (const id of ["101", 0, -4, 1.5, null, { id: 101 }]) expect(await everyoneAfterSaving(id)).toEqual(none);
     session.signedIn = false;
     expect(await everyoneAfterSaving(101)).toEqual(none);
+    expect(getFilm).not.toHaveBeenCalled();
+  });
+});
+
+describe("the rate limit on checkLog", () => {
+  it("is the one for writing a log, and says when to try again without looking the film up", async () => {
+    overLimit.mockResolvedValueOnce(45);
+    expect(await checkLog(log)).toEqual({ ok: false, message: "That’s too many in a short time. Try again in 45 seconds." });
+    expect(overLimit).toHaveBeenCalledExactlyOnceWith("logs-write", null);
+    expect(getFilm).not.toHaveBeenCalled();
+  });
+});
+
+describe("the rate limit on everyoneAfterSaving", () => {
+  it("has a count of its own, and over the limit gives no number without looking the film up", async () => {
+    getFilm.mockResolvedValue({ id: "tmdb-101", title: "Halogen", director: "", ratingCount: 0, everyoneScore: 0 } as Film);
+    await everyoneAfterSaving(101);
+    expect(overLimit).toHaveBeenCalledExactlyOnceWith("score-after-save", null);
+
+    getFilm.mockClear();
+    overLimit.mockResolvedValueOnce(30);
+    expect(await everyoneAfterSaving(101)).toEqual({ everyoneScore: null, everyoneFromTmdb: false, ratingCount: 0 });
     expect(getFilm).not.toHaveBeenCalled();
   });
 });

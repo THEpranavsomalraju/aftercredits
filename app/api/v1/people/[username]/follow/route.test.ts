@@ -2,8 +2,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/v1/me/following/route";
 import { SIGNED_IN_AS_HEADER } from "@/lib/api/signed-in-as";
-import { FOLLOWS_MAX } from "@/lib/config";
+import { FOLLOWS_MAX, RATE_LIMITS } from "@/lib/config";
 import { addAccount, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { countAgain } from "@/lib/limits";
+import { fillLimit } from "@/lib/limits/test-limits";
 import { followedAnswerSchema, followingAnswerSchema } from "@/lib/people/wire";
 import { DELETE, PUT } from "./route";
 
@@ -110,6 +112,9 @@ beforeEach(async () => {
   await sql("delete from profiles");
   await sql("insert into profiles (id, username, display_name) values ($1, 'tess', 'Tess'), ($2, 'mara_k', 'Mara K'), ($3, 'theo', 'Theo')", [TESS, MARA, THEO]);
   await sql("insert into profiles (id) values ($1)", [NAMELESS]);
+  // Every test starts with nothing counted toward a rate limit, and with the counts being kept.
+  await sql("delete from rate_limits");
+  countAgain();
 });
 
 afterEach(() => {
@@ -409,5 +414,72 @@ describe("DELETE /people/:username/follow", () => {
     await block(MARA, TESS);
     expect((await unfollow("mara_k")).status).toBe(200);
     expect(await everyFollow()).toEqual([]);
+  });
+});
+
+describe("rate limits", () => {
+  const TOO_MANY = /^That’s too many in a short time\. Try again in \d+ (second|minute|hour)s?\.$/;
+
+  /** A 429 in the shape of every other refusal, that says when to try again in words and in the header. */
+  async function expectTooMany(response: Response, stretchSeconds: number): Promise<void> {
+    expect(response.status).toBe(429);
+    const wait = Number(response.headers.get("Retry-After"));
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(stretchSeconds);
+    expect(await response.json()).toEqual({ error: expect.stringMatching(TOO_MANY) });
+  }
+
+  it("stops following and unfollowing at the limit, writes nothing, and leaves another person alone", async () => {
+    await follow("theo");
+    const before = await everyFollow();
+    await fillLimit(database, "follows-write", TESS);
+
+    for (const send of [() => follow("mara_k"), () => unfollow("theo")]) {
+      await expectTooMany(await as(TESS, send), RATE_LIMITS["follows-write"].seconds);
+    }
+    expect(await everyFollow()).toEqual(before);
+
+    expect((await as(MARA, () => follow("theo"))).status).toBe(201);
+    // Reading has a limit of its own.
+    expect((await as(TESS, () => list())).status).toBe(200);
+  });
+
+  it("answers the same 429 for a person who can be followed, a person a block stands between, and a username nobody has", async () => {
+    await block(MARA, TESS);
+    await fillLimit(database, "follows-write", TESS);
+    const answers = [];
+    for (const username of ["theo", "mara_k", "nobody_here", "not a username"]) {
+      const { status, text } = await whole(await follow(username));
+      answers.push({ status, text });
+    }
+    expect(answers[0].status).toBe(429);
+    for (const answer of answers) expect(answer).toEqual(answers[0]);
+  });
+
+  it("asks before anything else is read: a request over the limit is a 429 even with the wrong header", async () => {
+    await fillLimit(database, "follows-write", TESS);
+    await expectTooMany(await follow("theo", MARA), RATE_LIMITS["follows-write"].seconds);
+    await expectTooMany(await unfollow("theo", null), RATE_LIMITS["follows-write"].seconds);
+  });
+
+  it("lets the last follow under the limit through, and stops the next", async () => {
+    await fillLimit(database, "follows-write", TESS, 1);
+    expect((await follow("theo")).status).toBe(201);
+    await expectTooMany(await follow("mara_k"), RATE_LIMITS["follows-write"].seconds);
+    expect(await followedBy(TESS)).toEqual(["theo"]);
+  });
+
+  it("stops reading at its limit", async () => {
+    await fillLimit(database, "me-read", TESS);
+    await expectTooMany(await list(), RATE_LIMITS["me-read"].seconds);
+    expect((await as(MARA, () => list())).status).toBe(200);
+  });
+
+  it("limits nothing on a copy of the site with no database", async () => {
+    for (const name of ["follows-write", "me-read"] as const) await fillLimit(database, name, TESS);
+    test.configured = false;
+    const [read, ...writes] = await Promise.all(everyRoute());
+    expect(await read.json()).toEqual({ keptIn: "browser" });
+    for (const response of writes) expect(response.status).toBe(503);
   });
 });

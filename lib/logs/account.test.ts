@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
+import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_SAVE_WAIT_MAX_MS, LOG_SAVE_WAITS_MAX, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
 import { accountKeeper, ID_USED, NO_ANSWER, retryAfterMs, toBatches } from "./account";
 import type { LogChanges } from "./changes";
 import type { MyLog } from "./mine";
@@ -552,5 +552,41 @@ describe("a server that asks the browser to slow down, or times out", () => {
     expect(retryAfterMs(null, now)).toBeNull();
     expect(retryAfterMs("", now)).toBeNull();
     expect(retryAfterMs("soon", now)).toBeNull();
+  });
+});
+
+describe("one log, when the server asks to slow down (429)", () => {
+  const TOO_MANY = "That’s too many in a short time. Try again in 3 seconds.";
+  /** The server's answer to a person over a rate limit (lib/limits), with how many seconds to wait. */
+  const slowDown = (seconds: number | null, error = TOO_MANY) =>
+    Response.json({ error }, { status: 429, headers: seconds === null ? {} : { "Retry-After": String(seconds) } });
+
+  it("waits as long as it was told, and sends the same log again", async () => {
+    server.mockResolvedValueOnce(slowDown(3)).mockResolvedValueOnce(Response.json({ log: log(1) }, { status: 201 }));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: true, log: log(1) });
+    expect(waits).toEqual([3000]);
+    expect([sentBody(0).id, sentBody(1).id]).toEqual([id(1), id(1)]);
+  });
+
+  it("gives the server's line at once for a longer wait, even one a batch would sit through", async () => {
+    const line = "That’s too many in a short time. Try again in 16 seconds.";
+    expect(LOG_SAVE_WAIT_MAX_MS).toBeLessThan(LOG_BATCH_WAIT_MAX_MS);
+    server.mockResolvedValueOnce(slowDown(LOG_SAVE_WAIT_MAX_MS / 1000 + 1, line));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: line });
+    expect(server).toHaveBeenCalledTimes(1);
+    expect(waits).toEqual([]);
+  });
+
+  it("waits LOG_SAVE_WAITS_MAX times and no more, then gives the server's line", async () => {
+    server.mockImplementation(async () => slowDown(3));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: TOO_MANY });
+    expect(server).toHaveBeenCalledTimes(LOG_SAVE_WAITS_MAX + 1);
+    expect(waits).toEqual(Array(LOG_SAVE_WAITS_MAX).fill(3000));
+  });
+
+  it("gives the server's line when the answer does not say how long", async () => {
+    server.mockResolvedValueOnce(slowDown(null));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: TOO_MANY });
+    expect(waits).toEqual([]);
   });
 });

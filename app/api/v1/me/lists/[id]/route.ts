@@ -1,5 +1,6 @@
 import { check, refuseChangedAccount, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLists, listNotFound } from "@/lib/lists/answers";
 import { changeList, removeList } from "@/lib/lists/database";
 import { changeListSchema, listAddressSchema, type ListAnswer, type RemovedListAnswer } from "@/lib/lists/wire";
@@ -10,6 +11,9 @@ type Context = { params: Promise<{ id: string }> };
 export async function PATCH(request: Request, { params }: Context) {
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  const over = await refuseOverLimit("lists-write", user.id);
+  if (over) return over;
 
   const changedAccount = refuseChangedAccount(request, user.id);
   if (changedAccount) return changedAccount;
@@ -32,6 +36,9 @@ export async function PATCH(request: Request, { params }: Context) {
 export async function DELETE(request: Request, { params }: Context) {
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  const over = await refuseOverLimit("lists-write", user.id);
+  if (over) return over;
 
   const changedAccount = refuseChangedAccount(request, user.id);
   if (changedAccount) return changedAccount;

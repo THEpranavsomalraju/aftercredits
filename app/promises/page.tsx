@@ -94,16 +94,23 @@ const PROMISES: Commitment[] = [
 /** On a copy with accounts and a database. A statement that says it all. */
 const LOG_IN_ACCOUNT: Commitment = { statement: "Your log is kept in your account." };
 
-/** On that copy, what is still only in the browser. The log a browser kept before is never read there (lib/logs/store.ts). */
+/**
+ * On that copy, what happens to the log a browser kept before. True of lib/logs/left-here.ts and lib/logs/mover.ts:
+ * `count` gives out a count and the newest watch day, the logs are read and sent only after "Add them to my account",
+ * and deleted only after "Delete the copy", and then only the ones the account holds.
+ */
+const LOG_LEFT_IN_BROWSER: Commitment = {
+  statement: "A log a browser kept is moved only when you say so.",
+  meaning:
+    "Films logged before accounts kept them are still in the browser that logged them. Your profile and the import page count them and read the newest watch date, and show nothing else. They’re added to your account only if you say they’re yours. The browser’s copy is deleted only if you then say so, and only what your account holds.",
+};
+
+/** On that copy, what is still only in the browser. */
 const NOT_IN_ACCOUNT_YET: Commitment[] = [
   {
     statement: "Want to watch and lists on a server.",
     meaning:
       "Planned. Today they’re kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
-  },
-  {
-    statement: "Moving a browser’s log into your account.",
-    meaning: "Planned. Films logged before accounts kept them are still in the browser that logged them. They aren’t shown, sent or deleted.",
   },
 ];
 
@@ -123,7 +130,7 @@ const DELETE_ACCOUNT: Commitment = {
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
   const promises = inAccount
-    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT]
+    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LOG_LEFT_IN_BROWSER]
     : PROMISES;
   const notBuiltYet = inAccount ? [...NOT_IN_ACCOUNT_YET, DELETE_ACCOUNT] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 

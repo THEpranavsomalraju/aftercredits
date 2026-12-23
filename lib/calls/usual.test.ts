@@ -8,7 +8,11 @@ import { usualRatingsOf } from "./usual";
 vi.mock("next/cache", () => ({ cacheLife: () => {} }));
 
 const signedIn = vi.hoisted(() => ({ value: true }));
-vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => signedIn.value }));
+vi.mock("@/lib/auth/session", () => ({ whoIsAsking: async () => ({ signedIn: signedIn.value, id: null }) }));
+
+// The rate limit itself is tested in lib/limits. Here it lets everything through, unless a test has it say "wait".
+const overLimit = vi.hoisted(() => vi.fn(async (name: string, person: string | null, options?: object): Promise<number | null> => (void [name, person, options], null)));
+vi.mock("@/lib/limits", () => ({ overLimit }));
 
 const orbit = demoFilms.find((film) => film.id === "orbit")!;
 const swans = demoFilms.find((film) => film.id === "swans")!;
@@ -86,5 +90,18 @@ describe("findUsualRatings", () => {
     expect(await findUsualRatings([{ filmId: "orbit", tmdbId: -4 }])).toBeNull();
     const tooMany = Array.from({ length: GUESS_RATINGS_READ + 1 }, (_, index) => ({ filmId: `film-${index}` }));
     expect(await findUsualRatings(tooMany)).toBeNull();
+  });
+});
+
+describe("the rate limit on findUsualRatings", () => {
+  it("counts the films asked about, and answers nothing over the limit without asking TMDB", async () => {
+    vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+    const asked = tmdb({ 27205: { vote_average: 8.4, vote_count: TMDB_AVERAGE_MIN_VOTES } });
+    overLimit.mockClear();
+    overLimit.mockResolvedValueOnce(60);
+
+    expect(await findUsualRatings([{ filmId: "tmdb-27205", tmdbId: 27205 }, { filmId: "tmdb-11", tmdbId: 11 }])).toBeNull();
+    expect(overLimit).toHaveBeenCalledExactlyOnceWith("usual-ratings", null, { cost: 2 });
+    expect(asked).not.toHaveBeenCalled();
   });
 });

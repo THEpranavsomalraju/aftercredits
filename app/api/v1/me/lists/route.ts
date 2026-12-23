@@ -1,6 +1,7 @@
 import { check, refuseChangedAccount, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured } from "@/lib/db";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLists, listIdTaken, listsFull } from "@/lib/lists/answers";
 import { addList, listLists } from "@/lib/lists/database";
 import { listsPageSchema, newListSchema, type ListAnswer, type ListsAnswer } from "@/lib/lists/wire";
@@ -20,6 +21,9 @@ export async function GET(request: Request) {
 
   if (!databaseConfigured()) return Response.json({ keptIn: "browser" } satisfies ListsAnswer);
 
+  const over = await refuseOverLimit("me-read", user.id);
+  if (over) return over;
+
   return answerWithLists(async () => {
     const answer: ListsAnswer = { keptIn: "account", person: user.id, ...(await listLists(user.id, page.after)) };
     return Response.json(answer);
@@ -34,6 +38,9 @@ export async function POST(request: Request) {
   // 1. Who is asking? Signed out gets a 401.
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  const over = await refuseOverLimit("lists-write", user.id);
+  if (over) return over;
 
   // 2. Is this browser still showing the lists of the person who is signed in?
   const changedAccount = refuseChangedAccount(request, user.id);
