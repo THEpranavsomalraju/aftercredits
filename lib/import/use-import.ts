@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { listsStore, NO_LISTS, type ListsStore } from "@/lib/lists/store";
+import { listsAreRead, listsKeptIn, listsStore, readLists, NO_LISTS, type ListsStore } from "@/lib/lists/store";
 import { NOTHING_SAVED, savedStore, type SavedStore } from "@/lib/saved/store";
 import { useInBrowser } from "@/lib/saved/use-saved";
 import type { MatchedFilm } from "./match";
@@ -25,8 +25,9 @@ function readAll(stores: ImportStores): Everything {
 }
 
 /**
- * Writes the parts that changed, and only those. Want to watch goes wherever its own store keeps it: the account,
- * or this browser (createMySaved in lib/saved/store.ts). Lists and the trail are kept in this browser.
+ * Writes the parts that changed, and only those. Want to watch and the lists go wherever their own stores keep
+ * them: the account, or this browser (createMySaved in lib/saved/store.ts, createMyLists in lib/lists/store.ts).
+ * In an account, a write of the lists here is sent as what changed. The trail is kept in this browser.
  */
 function writeChanges(stores: ImportStores, before: Everything, after: Everything): void {
   if (after.logs !== before.logs) writeLogs(stores, before, after);
@@ -96,6 +97,8 @@ export async function undoImport(stores: ImportStores, importId: string, person?
   } catch {
     return "not-started";
   }
+  // The lists an import made are taken out of the lists that are there, so those are read first, where an account keeps them.
+  if (!(await readLists(stores.lists))) return "not-started";
   const inAccount = stores.logs.keptIn() === "account";
   const whose = stores.logs.person();
   if (inAccount && person !== undefined && whose !== person) return "someone-else";
@@ -196,8 +199,11 @@ export function useImport(stores: ImportStores = STORES) {
   const savedKeptIn = useSyncExternalStore(stores.saved.subscribe, stores.saved.keptIn, () => null);
   const lists = useSyncExternalStore(stores.lists.subscribe, stores.lists.read, () => NO_LISTS);
   const trail = useSyncExternalStore(stores.trail.subscribe, stores.trail.read, () => NO_TRAIL);
-  // An import is laid over Want to watch as well as the log, so both must have been read.
-  const ready = useInBrowser() && logsRead && savedRead;
+  // An import is laid over Want to watch and the lists as well as the log, so all three must have been read. Lists
+  // kept in an account are not there at once.
+  const listsRead = useSyncExternalStore(stores.lists.subscribe, () => listsAreRead(stores.lists), () => false);
+  const listsIn = useSyncExternalStore(stores.lists.subscribe, () => listsKeptIn(stores.lists), () => null);
+  const ready = useInBrowser() && logsRead && savedRead && listsRead;
 
   function change(apply: (before: Everything) => Everything): void {
     const before = readAll(stores);
@@ -226,6 +232,8 @@ export function useImport(stores: ImportStores = STORES) {
     savedKeptIn,
     /** Resolves once what the last change did to Want to watch has an answer: kept, or the reason it was not. */
     savedOutcome: () => stores.saved.outcome(),
+    /** Where the lists are kept: the person's account, or this browser. Null until that is known. */
+    listsKeptIn: listsIn,
     /** How far the logs on their way to the account have got. Null when none are, and where the browser keeps the log. */
     logsProgress,
     /** Whose account the logs are from, as the server named them. Null where the browser keeps the log. */
