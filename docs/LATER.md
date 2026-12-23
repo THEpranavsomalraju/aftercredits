@@ -148,4 +148,8 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - The crew screen on the live site. A director's name in a search finds their films there, but the screen a film page's crew names link to is still for laptops and preview links only (#15)
 - Limit how often one person can search, together with the other rate limits. Each new search is up to `SEARCH_DIRECTORS_MAX` + 2 questions to TMDB, and TMDB allows about 40 a second for the whole site (#15)
 - Find a film by an actor's or a cinematographer's name. A search reads titles and directors only (#15)
+- Limit how many new films one person can make the site fetch from TMDB by logging them, together with the other rate limits (#38). One batch can name `LOG_BATCH_MAX` new films, and TMDB allows about 40 questions a second for the whole site (#198)
+- Stop asking TMDB for the rest of a batch's films once it has failed for several in a row. For now each film is tried until `FILMS_FOR_LOGS_BUDGET_MS` runs out (#198)
+- Set the batch route's own time limit on Vercel (`maxDuration`) from a number in `lib/config.ts`. Next.js wants that number written in the route file itself, so for now `FILMS_FOR_LOGS_BUDGET_MS` is kept well under the shortest limit Vercel gives (#198)
+- Complete the films an import saved in a hurry without waiting for somebody to open each one, a few at a time after the import is done. Until then a log's line has the default colour (#198)
 - Taste joins the "More like this" ranking: put the films this person is likely to rate highest first. For now the row is in TMDB's order, the same for everyone (#209)

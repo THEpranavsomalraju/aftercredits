@@ -12,6 +12,7 @@ import {
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { myLogSchema } from "@/lib/logs/mine";
 import { batchAnswerSchema, logsAnswerSchema, SIGNED_IN_AS_HEADER } from "@/lib/logs/wire";
+import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { DELETE, PATCH } from "./[id]/route";
 import { POST as batch } from "./batch/route";
 import { GET, POST } from "./route";
@@ -44,8 +45,13 @@ vi.mock("@/lib/supabase/server", () => ({
 const TESS = "11111111-1111-4111-8111-111111111111";
 const MARA = "22222222-2222-4222-8222-222222222222";
 const LOGS = "http://localhost/api/v1/me/logs";
-/** A film nobody added, so no row stands for it. */
+/** A film nobody added and TMDB does not have, so no row stands for it and none can. */
 const NO_SUCH_FILM = 999;
+/** A film nobody added yet, which TMDB has. */
+const NEW_FILM = 27205;
+/** A film nobody added yet, on a day when TMDB fails for it. */
+const FILM_TMDB_FAILS_FOR = 503;
+const FILM_DID_NOT_LOAD = { error: "That film didn’t load. Try again." };
 const NOT_FOUND = { error: "That log wasn’t found." };
 const SOMEONE_ELSE = { error: "You’re signed in as someone else in this browser now. Reload the page." };
 
@@ -138,9 +144,22 @@ beforeEach(async () => {
   Object.assign(test, { database, configured: true, signedInAs: TESS });
   // Deleting a profile takes its logs and imports with it.
   await sql("delete from profiles");
+  await sql("delete from films where tmdb_id not in (1398, 593)");
+
+  // Stands in for TMDB. Nothing here reaches the real one.
+  const tmdb = testTmdb();
+  tmdb.answer = (tmdbId) => {
+    if (tmdbId === NO_SUCH_FILM) return tmdbSays(404);
+    if (tmdbId === FILM_TMDB_FAILS_FOR) return tmdbSays(503);
+    return Response.json(madeUpTmdbFilm(tmdbId));
+  };
+  vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+  vi.stubGlobal("fetch", tmdb.fetch);
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -435,6 +454,38 @@ describe("POST /me/logs", () => {
     expect(new Set(bodies).size).toBe(1);
   });
 
+  it("saves a film we do not have yet, and then the log", async () => {
+    const response = await add(log(1, { tmdbId: NEW_FILM }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ log: { id: id(1), film: { filmId: `tmdb-${NEW_FILM}`, title: `Made-up film ${NEW_FILM}`, director: "Ana Reyes" } } });
+    expect(await sql("select title from films where tmdb_id = $1", [NEW_FILM])).toEqual([{ title: `Made-up film ${NEW_FILM}` }]);
+    expect(await logCount(TESS)).toBe(1);
+  });
+
+  it("says a film did not load when TMDB is down, the same way whoever's id it is, and writes nothing", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await as(MARA, () => add(log(1)));
+    await as(TESS, () => add(log(2)));
+    const before = [await everyRowOf(MARA), await everyRowOf(TESS)];
+
+    for (const n of [1, 2, 3]) {
+      const response = await as(TESS, () => add(log(n, { tmdbId: FILM_TMDB_FAILS_FOR })));
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual(FILM_DID_NOT_LOAD);
+    }
+    expect([await everyRowOf(MARA), await everyRowOf(TESS)]).toEqual(before);
+    expect(await sql("select id from films where tmdb_id = $1", [FILM_TMDB_FAILS_FOR])).toEqual([]);
+  });
+
+  it("refuses a film id that is not shaped like one before anything is asked", async () => {
+    const asked = vi.fn(async () => tmdbSays(404));
+    vi.stubGlobal("fetch", asked);
+    for (const tmdbId of [0, -5, 1.5, 1_000_000_000, "27205", "27205/../../account", null]) {
+      expect((await add(log(1, { tmdbId }))).status).toBe(400);
+    }
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it("refuses a film we do not have", async () => {
     const response = await add(log(1, { tmdbId: NO_SUCH_FILM }));
     expect(response.status).toBe(404);
@@ -727,6 +778,24 @@ describe("POST /me/logs/batch", () => {
     expect(body).not.toContain("Her sister");
     expect(await everyRowOf(MARA)).toEqual(before);
     expect(await sql("select user_id from imports")).toEqual([{ user_id: MARA }]);
+  });
+
+  it("saves the films it does not have yet, names the one TMDB failed for, and saves the rest", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const response = await sendBatch({
+      add: [fileLog(1, { tmdbId: NEW_FILM }), fileLog(2, { tmdbId: FILM_TMDB_FAILS_FOR }), fileLog(3), fileLog(4, { tmdbId: NO_SUCH_FILM })],
+    });
+    expect(response.status).toBe(200);
+    const answer = batchAnswerSchema.parse(await response.json());
+    expect(answer.saved.map((saved) => [saved.id, saved.film.title])).toEqual([
+      [id(1), `Made-up film ${NEW_FILM}`],
+      [id(3), "Stalker"],
+    ]);
+    expect(answer.notSaved).toEqual([
+      { id: id(2), reason: "film-unavailable" },
+      { id: id(4), reason: "film-not-found" },
+    ]);
+    expect(await logCount(TESS)).toBe(2);
   });
 
   it("names a film we do not have and a log over the limit, and saves the rest", async () => {
