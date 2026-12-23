@@ -38,6 +38,7 @@ export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null, f
     poster: real.posterPath ? tmdbImageUrl(real.posterPath, TMDB_POSTER_SIZE) : undefined,
     backdrop: real.backdropPath ? tmdbImageUrl(real.backdropPath, TMDB_BACKDROP_SIZE) : undefined,
     accent: accent ?? demo.accent,
+    ...(real.rating && { tmdbRating: real.rating }),
     details,
   };
 }

@@ -1,0 +1,175 @@
+"use client";
+
+import type { Route } from "next";
+import Link from "next/link";
+import { useMemo } from "react";
+import { Poster } from "@/components/poster";
+import {
+  accuracyLine,
+  accuracyOf,
+  callsOf,
+  closerCountLine,
+  closerLine,
+  closerOf,
+  isSettled,
+  surprisesOf,
+  type Answered,
+  type Call,
+} from "@/lib/calls/model";
+import { useRecord } from "@/lib/calls/use-record";
+import { APP_NAME, RECORD_CALLS_SHOWN, RECORD_MIN_GUESSES, RECORD_SURPRISES_SHOWN } from "@/lib/config";
+import { formatCount, formatDay, formatDayAndYear, formatRating, formatScore } from "@/lib/format";
+import { filmKeyOf } from "@/lib/logs/mine";
+import type { LogSurroundings } from "@/lib/logs/source";
+import { useLogsAround } from "@/lib/logs/use-logs-around";
+import { shownFilm, type Catalogue } from "@/lib/logs/view";
+import { localDay } from "@/lib/saved/model";
+
+/**
+ * "On the record", on the person's own profile: how far off the site's guesses of their
+ * ratings have been, the films that surprised it most, and under those the calls they made themself.
+ *
+ * Only the person sees it. The record lives in their browser (lib/calls/store.ts).
+ */
+export function OnTheRecord({ around }: { around: LogSurroundings }) {
+  const { entries, ready } = useRecord();
+  const { catalogue } = useLogsAround(around);
+  const accuracy = useMemo(() => accuracyOf(entries), [entries]);
+  const surprises = useMemo(() => surprisesOf(entries, RECORD_SURPRISES_SHOWN), [entries]);
+  const mine = useMemo(() => callsOf(entries), [entries]);
+  const shownCalls = mine.calls.slice(0, RECORD_CALLS_SHOWN);
+  const earlierCalls = mine.calls.length - shownCalls.length;
+  const closerCount = closerCountLine(mine);
+
+  return (
+    <section aria-labelledby="on-the-record" className="mt-10">
+      <h2 id="on-the-record" className="text-xl leading-tight font-semibold">
+        On the record
+      </h2>
+
+      {/*
+        The record lives in the browser, so the server and the first moment in the browser do not know it.
+        The line for an empty record is set out unseen until they do, so what is below does not move when it shows.
+      */}
+      {(!ready || entries.length === 0) && (
+        <p aria-hidden={!ready} className={`mt-2 max-w-[52ch] text-soft ${ready ? "" : "invisible"}`}>
+          {APP_NAME}’s guesses of your ratings are kept here, beside what you gave.
+        </p>
+      )}
+
+      {ready && entries.length > 0 && (
+        <>
+          {accuracy.films >= RECORD_MIN_GUESSES ? (
+            <p className="mt-2 max-w-[40ch] text-[clamp(20px,3vw,26px)] leading-tight font-semibold tracking-[-0.01em] text-balance tabular-nums">
+              {accuracyLine(accuracy)}
+            </p>
+          ) : (
+            <p className="mt-2 text-soft tabular-nums">
+              {accuracy.films === 1 ? "1 guess" : `${formatCount(accuracy.films)} guesses`} on record. The average
+              starts at {RECORD_MIN_GUESSES}.
+            </p>
+          )}
+
+          {surprises.length > 0 && (
+            <section aria-labelledby="surprises" className="mt-6">
+              <h3 id="surprises" className="text-sm text-soft">
+                Surprises
+              </h3>
+              <ul className="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-x-3 gap-y-5">
+                {surprises.map((entry) => (
+                  <Surprise key={filmKeyOf(entry.film)} entry={entry} catalogue={catalogue} />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {mine.calls.length > 0 && (
+            <section aria-labelledby="your-calls" className="mt-8 max-w-[760px] text-sm">
+              <h3 id="your-calls" className="flex flex-wrap items-baseline gap-x-3 border-b border-line pb-2 text-soft">
+                <span>Your calls</span>
+                {closerCount && <span className="tabular-nums">{closerCount}</span>}
+              </h3>
+              <ul>
+                {shownCalls.map((call) => (
+                  <CallRow key={filmKeyOf(call.film)} call={call} catalogue={catalogue} />
+                ))}
+              </ul>
+              {earlierCalls > 0 && (
+                <p className="mt-2 text-soft tabular-nums">
+                  and {formatCount(earlierCalls)} earlier {earlierCalls === 1 ? "call" : "calls"}
+                </p>
+              )}
+            </section>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** One surprise: the poster, and under it what the site guessed and what the person gave. */
+function Surprise({ entry, catalogue }: { entry: Answered; catalogue: Catalogue }) {
+  const film = shownFilm(entry.film, catalogue);
+
+  return (
+    <li>
+      <Poster
+        title={film.title}
+        year={film.year}
+        src={film.poster}
+        color={film.accent}
+        href={film.href as Route | undefined}
+        sizes="(min-width: 640px) 120px, 30vw"
+      />
+      <dl className="mt-1.5 text-sm leading-snug tabular-nums">
+        <div className="flex justify-between gap-2 text-soft">
+          <dt>Guess</dt>
+          <dd>{formatScore(entry.site.value)}</dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt>You gave</dt>
+          <dd>{formatRating(entry.settled.gave)}</dd>
+        </div>
+      </dl>
+    </li>
+  );
+}
+
+/** A day in the short form the log rows use, with its year only when that is not this year. */
+function shortDay(day: string): string {
+  return day.startsWith(`${new Date().getFullYear()}-`) ? formatDay(day) : formatDayAndYear(day);
+}
+
+/** One of the person's calls: the film, the numbers, and the day it was made or who was closer. */
+function CallRow({ call, catalogue }: { call: Call; catalogue: Catalogue }) {
+  const film = shownFilm(call.film, catalogue);
+  const day = localDay(new Date(call.madeAt));
+  const title = film.year === undefined ? film.title : `${film.title} (${film.year})`;
+  const site = call.site ? `${APP_NAME} ${formatScore(call.site.value)}` : `no ${APP_NAME} guess`;
+  const closer = isSettled(call) ? closerOf(call) : null;
+
+  return (
+    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-line py-2">
+      {film.href ? (
+        <Link href={film.href as Route} className="tap-room rounded-xs text-ink hover:underline">
+          {title}
+        </Link>
+      ) : (
+        <span>{title}</span>
+      )}
+      <span className="text-soft tabular-nums">
+        You said {formatRating(call.mine)}, {site}
+        {isSettled(call) ? (
+          <>
+            , gave {formatRating(call.settled.gave)}
+            {closer && <>. {closerLine(closer)}</>}
+          </>
+        ) : (
+          <>
+            , called <time dateTime={day}>{shortDay(day)}</time>
+          </>
+        )}
+      </span>
+    </li>
+  );
+}

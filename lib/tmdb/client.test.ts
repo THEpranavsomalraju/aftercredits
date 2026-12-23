@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FILM_CAST_SHOWN, FILM_CREW_PER_ROLE, TMDB_MAX_ATTEMPTS, TMDB_RETRY_WAIT_MS, TMDB_TIMEOUT_MS } from "@/lib/config";
-import { crewWith, fetchTmdbFilm, isNotOnTmdb, languageName, tmdbGet, tmdbImageUrl, toTmdbFilm } from "./client";
+import { crewWith, fetchTmdbFilm, fetchTmdbRating, isNotOnTmdb, languageName, tmdbGet, tmdbImageUrl, toTmdbFilm, toTmdbRating } from "./client";
 
 // A TMDB film answer, cut down to the parts we read. The film is made up.
 const answer = {
@@ -375,5 +375,33 @@ describe("tmdbGet when TMDB fails", () => {
     expect(error).toMatchObject({ status: null });
     expect(ms).toBeLessThanOrEqual(TMDB_TIMEOUT_MS);
     vi.restoreAllMocks();
+  });
+});
+
+describe("the public average", () => {
+  it("is read with a film, when TMDB sends it", () => {
+    expect(toTmdbFilm({ ...answer, vote_average: 7.9, vote_count: 14203 }).rating).toEqual({ average: 7.9, votes: 14203 });
+  });
+
+  it("is left out of a film when TMDB sends none, or one that cannot be read", () => {
+    expect(toTmdbFilm(answer).rating).toBeUndefined();
+    expect(toTmdbFilm({ ...answer, vote_average: 7.9 }).rating).toBeUndefined();
+    expect(toTmdbFilm({ ...answer, vote_average: 11, vote_count: 9 }).rating).toBeUndefined();
+    expect(toTmdbFilm({ ...answer, vote_average: "high", vote_count: 9 }).title).toBe("A Quiet Orbit");
+  });
+
+  it("can be read on its own, and throws when the answer has none", () => {
+    expect(toTmdbRating({ id: 101, vote_average: 6.4, vote_count: 51 })).toEqual({ average: 6.4, votes: 51 });
+    expect(() => toTmdbRating({ id: 101 })).toThrow();
+    expect(() => toTmdbRating({ vote_average: -1, vote_count: 5 })).toThrow();
+  });
+
+  it("is asked for without the credits and the rest", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ vote_average: 8.1, vote_count: 900 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await fetchTmdbRating(101, "test-token")).toEqual({ average: 8.1, votes: 900 });
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(url).toBe("https://api.themoviedb.org/3/movie/101");
   });
 });

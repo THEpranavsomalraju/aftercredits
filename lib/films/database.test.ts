@@ -45,6 +45,8 @@ beforeAll(async () => {
 });
 
 const orbit = {
+  vote_average: 7.9,
+  vote_count: 14203,
   id: 101,
   adult: false,
   title: "A Quiet Orbit",

@@ -25,8 +25,8 @@ export type FetchedFilm = {
   facts: FilmFacts | null;
 };
 
-/** What the "facts" column holds: the details only some films have, and where to look for the fuller awards. */
-type FactsColumn = Pick<Film, "wikidataId" | "wikipediaTitle"> &
+/** What the "facts" column holds: the details only some films have, TMDB's public average, and where to look for the fuller awards. */
+type FactsColumn = Pick<Film, "wikidataId" | "wikipediaTitle" | "tmdbRating"> &
   Pick<FilmDetails, "aspectRatio" | "colour" | "premiere" | "earliestPremiere" | "awards" | "registryYear"> & {
     /** There when Wikidata or the poster did not answer, so we ask again sooner. See FILM_INCOMPLETE_REFRESH_AFTER_DAYS. */
     incomplete?: true;
@@ -39,7 +39,7 @@ type FactsColumn = Pick<Film, "wikidataId" | "wikipediaTitle"> &
 export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<FilmRow, "accentHex" | "facts">) {
   const { language, countries, originalTitle, premiere, earliestPremiere } = film.details;
   const incomplete = facts === null || (film.posterPath !== null && accent === null);
-  // The premieres and the Wikidata id are TMDB's, so old ones never stay. What Wikidata said stays only while
+  // The average, the premieres and the Wikidata id are TMDB's, so old ones never stay. What Wikidata said stays only while
   // the film has the same page there: a corrected id means the old facts were another film's.
   const keptFacts = kept.facts as FactsColumn;
   const samePage = keptFacts.wikidataId === film.wikidataId;
@@ -62,6 +62,7 @@ export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<F
       ...(wikipediaTitle && { wikipediaTitle }),
       ...(aspectRatio && { aspectRatio }),
       ...(colour && { colour }),
+      ...(film.rating && { tmdbRating: film.rating }),
       ...(premiere && { premiere }),
       ...(earliestPremiere && { earliestPremiere }),
       ...(awards && { awards }),
@@ -105,7 +106,7 @@ export function isIncomplete(film: FilmRow): boolean {
  * The Everyone score is not stored yet (#23), so a rating count of 0 makes every page say "Not enough reviews yet".
  */
 export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Film {
-  const { wikidataId, wikipediaTitle, incomplete, ...details } = film.facts as FactsColumn;
+  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, ...details } = film.facts as FactsColumn;
   void incomplete;
   const directors = crewIn(credits, "director");
 
@@ -114,6 +115,7 @@ export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Fil
     tmdbId,
     ...(wikidataId && { wikidataId }),
     ...(wikipediaTitle && { wikipediaTitle }),
+    ...(tmdbRating && { tmdbRating }),
     title: film.title,
     year: film.year ?? 0,
     director: directors.map((person) => person.name).join(" and "),

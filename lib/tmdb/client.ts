@@ -3,12 +3,13 @@ import {
   FILM_CAST_SHOWN,
   FILM_CREW_PER_ROLE,
   TMDB_ATTEMPT_TIMEOUT_MS,
+  TMDB_AVERAGE_MAX,
   TMDB_MAX_ATTEMPTS,
   TMDB_RETRY_WAIT_MS,
   TMDB_TIMEOUT_MS,
 } from "@/lib/config";
 import type { CrewMember, CrewRole } from "@/lib/films/crew";
-import type { FilmDetails } from "@/lib/films/types";
+import type { FilmDetails, TmdbRating } from "@/lib/films/types";
 import { isWikidataId } from "@/lib/wikidata/film";
 import { earliestPremiere, festivalPremiere, type Release } from "./premiere";
 
@@ -45,6 +46,9 @@ const filmSchema = z.object({
   original_title: z.string().optional(),
   original_language: z.string().optional(),
   production_countries: z.array(z.object({ name: z.string() })).optional(),
+  // The public average, from 0 to 10, and how many people voted. Extras, so one we cannot read counts as none.
+  vote_average: z.number().min(0).max(TMDB_AVERAGE_MAX).optional().catch(undefined),
+  vote_count: z.number().int().min(0).optional().catch(undefined),
   credits: z.object({
     // "id" is TMDB's id for the person, which the crew screen is opened with.
     crew: z.array(z.object({ id: z.number(), job: z.string(), name: z.string() })),
@@ -155,6 +159,8 @@ export type TmdbFilm = {
   backdropPath: string | null;
   /** The film's id on Wikidata: "Q34414". "" when TMDB has none, or sends something that is not one. */
   wikidataId: string;
+  /** Missing when TMDB sent no average. */
+  rating?: TmdbRating;
   details: FilmDetails;
 };
 
@@ -187,6 +193,8 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
     posterPath: film.poster_path,
     backdropPath: film.backdrop_path,
     wikidataId: isWikidataId(wikidataId) ? wikidataId : "",
+    ...(film.vote_average !== undefined &&
+      film.vote_count !== undefined && { rating: { average: film.vote_average, votes: film.vote_count } }),
     details: {
       cinematography: crewWith(film.credits.crew, CINEMATOGRAPHY_JOBS),
       editing: crewWith(film.credits.crew, EDITING_JOBS),
@@ -226,6 +234,19 @@ export class TmdbError extends Error {
 /** True when TMDB answered that it has no such thing. False when it is down, slow, or refuses us. */
 export function isNotOnTmdb(error: unknown): boolean {
   return error instanceof TmdbError && error.status === 404;
+}
+
+const ratingSchema = z.object({ vote_average: z.number().min(0).max(TMDB_AVERAGE_MAX), vote_count: z.number().int().min(0) });
+
+/** Checks a TMDB film answer and picks out only the public average. Throws when the answer has none. */
+export function toTmdbRating(answer: unknown): TmdbRating {
+  const film = ratingSchema.parse(answer);
+  return { average: film.vote_average, votes: film.vote_count };
+}
+
+/** Fetches only a film's public average, which is a much smaller question than the whole film. Throws when TMDB does not answer with one. */
+export async function fetchTmdbRating(tmdbId: number, token: string): Promise<TmdbRating> {
+  return toTmdbRating(await tmdbGet(`/movie/${tmdbId}`, token, `the average of film ${tmdbId}`));
 }
 
 /**

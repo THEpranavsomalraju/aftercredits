@@ -426,6 +426,56 @@ export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
  */
 export const TASTE_SCORE_DOUBT = 5;
 
+/**
+ * On the record: the site states its guess of the rating a person will give a film, and keeps each guess beside
+ * what they gave. The person can make their own call first. The guess is layers 1 and 2 of the Your taste score
+ * (lib/calls/guess.ts), and the record is in lib/calls/model.ts.
+ */
+
+/**
+ * A person needs this many rated films before the site makes a guess. The same as TASTE_SCORE_DOUBT on purpose:
+ * from here on, their own ratings weigh at least as much as the doubt. A starting guess. Set it on real imports (#47).
+ */
+export const GUESS_MIN_RATINGS = 5;
+
+/**
+ * How tough a grader a person is gets read from this many of their newest rated films, and no more.
+ * Each one may be a question to TMDB, and TMDB allows about 50 a second, so one page stays under that.
+ * Past 40 ratings the doubt already changes the answer by less than an eighth.
+ */
+export const GUESS_RATINGS_READ = 40;
+
+/** TMDB's public average runs from 0 to this. It is turned into stars out of RATING_MAX. */
+export const TMDB_AVERAGE_MAX = 10;
+
+/**
+ * TMDB's average stands in for a film's usual rating only when at least this many people voted.
+ * At 50 votes the average is off by about a tenth of a star, well inside the half star a guess is given in.
+ */
+export const TMDB_AVERAGE_MIN_VOTES = 50;
+
+/**
+ * The most entries one person's record holds: guesses kept beside ratings, and calls. When it is full the oldest
+ * settled entry makes room. It keeps the browser's storage small until the database exists (#4).
+ */
+export const RECORD_MAX = 500;
+
+/** The site says how far off its guesses have been only once this many have been answered by a rating. */
+export const RECORD_MIN_GUESSES = 10;
+
+/** That average is over this many of the newest answered guesses, so it follows the person's taste as it is now. */
+export const RECORD_LAST_FILMS = 60;
+
+/** A rating this many stars or more from the guess is a surprise. Under it the guess was roughly right. */
+export const RECORD_SURPRISE_MIN_STARS = 1;
+
+/** How many surprises the record on the profile shows, and how many of the person's own calls. The rest are counted. */
+export const RECORD_SURPRISES_SHOWN = 8;
+export const RECORD_CALLS_SHOWN = 10;
+
+/** How long the log window waits to learn what the site had guessed before it shows the saved log anyway, in milliseconds. */
+export const RECORD_WAIT_MS = 2000;
+
 /** How long a taste story slide stays before the next one, in milliseconds. */
 export const TASTE_SLIDE_MS = 6000;
 

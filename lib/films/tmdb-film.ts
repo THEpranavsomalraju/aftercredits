@@ -52,6 +52,7 @@ async function cachedTmdbFilm(tmdbId: number): Promise<Film | null> {
       accent: accent ?? DEFAULT_ACCENT,
       everyoneScore: 0,
       ratingCount: 0,
+      ...(real.rating && { tmdbRating: real.rating }),
       details: real.details,
     };
   } catch {
