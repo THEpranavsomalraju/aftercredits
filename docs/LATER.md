@@ -46,9 +46,12 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Find the export when the folder that was dropped has it one level down (#127)
 - Keep the films an import set aside, and what it added, in the database (#4), so they follow the person to another device
 - Find the films for a signed-out visitor on the public history screen, with a limit on how often. For now finding needs sign-in (#137)
-- A card of the history figures that a visitor can share (#137)
 - Show the held file again when a visitor comes back to the public history screen from the join page. For now the screen starts empty, and the held file is still taken up after sign-in (#137)
 - Throw a held file away on a timer, not only when a screen next looks at it. For now one that is never used stays in the browser until the public screen or the import screen is opened again (#137)
+- Hours watched and the top rated decade in the history figures and on the picture. They need runtimes, so they wait on finding the films (#141)
+- Check "Share" on a real phone. It is only shown where the browser can share a file, and no test browser here can (#141)
 - Open a film's page from its poster under "Brought over" on the profile, once imported films are looked up in our own films. For now the poster is a plain picture (#140)
 - Show the watch date on each film under "Brought over". For now it only decides the order (#140)
 - Show the films an import could not find under "Brought over" too, by title and year. For now they are only behind the "still to find" link (#140)
+- Taste story and taste card with far more in them and choices for the person: which slides to include, which figures to lead with, and a look they pick. Wait until the fundamentals are in
+- Show a list's description on its row on the profile, and let "Create and add" on a film page take one. For now the description is typed in "New list" on the profile or "Edit list" on the list page
