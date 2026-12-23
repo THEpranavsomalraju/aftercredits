@@ -18,6 +18,11 @@ type Commitment = { statement: string; meaning?: string };
 const PROMISES: Commitment[] = [
   { statement: "No third-party ads, ever." },
   {
+    statement: "Reviews aren’t a popularity contest.",
+    meaning:
+      "No public like counts, and nothing is ordered by popularity. Reviews of a film come in this order: people you follow, then taste closest to yours, then newest.",
+  },
+  {
     statement: "Logging, scores and discussion stay free.",
     meaning: "Discussion isn’t open yet. If anything here ever costs money, it’ll be extras on top of these.",
   },

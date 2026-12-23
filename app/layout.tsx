@@ -22,7 +22,7 @@ const newsreader = Newsreader({
 
 export const metadata: Metadata = {
   title: APP_NAME,
-  description: "Log, rate and review films. No one-line reviews, no ads.",
+  description: "Log, rate and review films. No like counts, no ads.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

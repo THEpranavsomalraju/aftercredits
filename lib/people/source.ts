@@ -1,12 +1,26 @@
-import { demoFollowing, demoPeople } from "@/lib/demo/people";
+import { demoFollowing, demoMatches, demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
 import { isLiveSite } from "@/lib/env";
 import { getDevFilms } from "@/lib/films/dev";
-import { buildReviewers, type Reviewer } from "./reviewers";
+import type { Reader } from "./reader";
+import { buildPeople, type PersonRow } from "./reviewers";
+
+/**
+ * Who the signed-in person follows and whose taste is close to theirs. Reviews and people are
+ * put in order by this and by nothing else.
+ *
+ * For now it is the demo's made-up follows and matches, on laptops and preview links only.
+ * The live site has no reader yet, so everything there is newest first. The Follow API (#31)
+ * and stored matches (#51) replace the inside of this function.
+ */
+export async function getReader(): Promise<Reader | null> {
+  if (isLiveSite()) return null;
+  return { following: demoFollowing, matches: demoMatches };
+}
 
 export type PeoplePage = {
-  /** People worth following, the most helpful reviewers first. */
-  reviewers: Reviewer[];
+  /** Everyone the page could show. See peopleSections for who is listed where. */
+  people: PersonRow[];
   /** The usernames the viewer already follows. */
   following: string[];
 };
@@ -15,10 +29,10 @@ export type PeoplePage = {
  * What the People page shows.
  *
  * For now this is built from the demo's made-up data, on laptops and preview
- * links only. The live site gets an empty list. The People API replaces the
- * inside of this function, and taste matching (#51) later changes the ranking.
+ * links only. The live site gets nobody. The People API replaces the inside of this function.
  */
 export async function getPeoplePage(): Promise<PeoplePage> {
-  if (isLiveSite()) return { reviewers: [], following: [] };
-  return { reviewers: buildReviewers(demoPeople, await getDevFilms(), demoReviews), following: demoFollowing };
+  const reader = await getReader();
+  if (!reader) return { people: [], following: [] };
+  return { people: buildPeople(demoPeople, await getDevFilms(), demoReviews, reader), following: reader.following };
 }

@@ -6,6 +6,7 @@ import { AddToListButton } from "@/components/add-to-list";
 import { Backdrop } from "@/components/backdrop";
 import { CrewNames } from "@/components/crew-names";
 import { FilmReviews } from "@/components/film-reviews";
+import { getSaidAboutMine } from "@/lib/appreciations/source";
 import { FilmSections } from "@/components/film-sections";
 import { CoveredScore } from "@/components/hide-scores";
 import { Lean } from "@/components/lean";
@@ -55,7 +56,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
   const page = await getFilmPage(id);
   if (!page) notFound();
 
-  const { film, reviews, people, moreLikeThis } = page;
+  const { film, reviews, people, reader, moreLikeThis } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
 
   return (
@@ -132,11 +133,15 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
 
           <FilmSections
             reviews={
-              reviews.length > 0 ? (
-                <FilmReviews key={film.id} reviews={reviews} people={people} />
-              ) : (
-                <p className="max-w-[46ch] py-[22px] text-soft">No reviews yet</p>
-              )
+              <FilmReviews
+                key={film.id}
+                film={filmRef}
+                reviews={reviews}
+                people={people}
+                reader={reader}
+                standIn={logsOfFilm(await getStandInLogs(), filmRef)}
+                said={await getSaidAboutMine()}
+              />
             }
           />
         </div>

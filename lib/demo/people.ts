@@ -12,3 +12,15 @@ export const demoPeople: Person[] = [
 
 /** The people the demo viewer follows. */
 export const demoFollowing = ["marlowe", "tessitura", "reelgrief"];
+
+/**
+ * How close each person's taste is to the demo viewer's, as a match percent. Made up, like the
+ * rest of the demo. Nobody has a match with nitrate. Stored matches (#51) replace this.
+ */
+export const demoMatches: Record<string, number> = {
+  marlowe: 94,
+  tessitura: 71,
+  reelgrief: 58,
+  ojas_k: 82,
+  dollyzoom: 37,
+};
