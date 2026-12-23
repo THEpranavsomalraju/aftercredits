@@ -469,11 +469,10 @@ export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";
 
 /**
- * TMDB's sizes for a photo of a person. It offers "w45", "w185", "h632" and "original", and every photo is a 2:3 portrait.
- * The small one is 185 pixels wide: enough for a photo drawn up to 60 pixels wide on the densest screens.
- * The other is 632 pixels tall, so 421 wide: enough for one drawn up to 140 pixels wide. Nothing is drawn larger, so "original" is never asked for.
+ * TMDB's size for a photo of a person. It offers "w45", "w185", "h632" and "original", and every photo is a 2:3 portrait.
+ * This one is 632 pixels tall, so 421 wide: enough for a photo drawn up to 140 pixels wide on the densest screens.
+ * Nothing is drawn larger, so "original" is never asked for.
  */
-export const TMDB_PHOTO_SIZE_SMALL = "w185";
 export const TMDB_PHOTO_SIZE = "h632";
 
 /** The small poster we read a film's accent color from. Tiny, because only its main color matters. */

@@ -43,8 +43,6 @@ type FactsColumn = Pick<Film, "wikidataId" | "wikipediaTitle" | "tmdbRating"> &
      * cast were people has none, and its cast is then the names in the credits table. See castOf.
      */
     cast?: CastMember[];
-    /** The path of each director's photo, by their TMDB id. Only the directors who have one are in it. */
-    directorPhotos?: Record<string, string>;
   };
 
 // What a saved cast has to look like to be shown. Anything else is read as a film with no saved cast.
@@ -69,11 +67,6 @@ export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<F
   const keptFacts = kept.facts as FactsColumn;
   const samePage = keptFacts.wikidataId === film.wikidataId;
   const { aspectRatio, colour, awards, registryYear, wikipediaTitle } = facts ?? (samePage ? keptFacts : {});
-  // The people are TMDB's too, so they are written afresh on every save.
-  const directorPhotos: Record<string, string> = {};
-  for (const { id, photoPath } of film.directors) {
-    if (photoPath) directorPhotos[String(id)] = photoPath;
-  }
 
   return {
     title: film.title,
@@ -98,7 +91,6 @@ export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<F
       ...(awards && { awards }),
       ...(registryYear !== undefined && { registryYear }),
       ...(film.details.cast.length > 0 && { cast: film.details.cast }),
-      ...(Object.keys(directorPhotos).length > 0 && { directorPhotos }),
       ...(incomplete && { incomplete }),
     } satisfies FactsColumn,
   };
@@ -183,15 +175,12 @@ export function scoreFactsOf(film: Pick<FilmRow, "releaseDate" | "facts">): Pick
  * Here it is 0 from no ratings, which a page shows as TMDB's average or as "Not enough ratings yet".
  */
 export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Film {
-  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, refreshTriedAt, extrasNotAsked, cast, directorPhotos, ...details } =
+  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, refreshTriedAt, extrasNotAsked, cast, ...details } =
     film.facts as FactsColumn;
   void incomplete;
   void refreshTriedAt;
   void extrasNotAsked;
-  const directors = crewIn(credits, "director").map((person) => {
-    const photoPath = directorPhotos?.[String(person.id)];
-    return typeof photoPath === "string" && photoPath.startsWith("/") ? { ...person, photoPath } : person;
-  });
+  const directors = crewIn(credits, "director");
 
   return {
     id: idWithoutPage(tmdbId),

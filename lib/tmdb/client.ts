@@ -51,7 +51,7 @@ const filmSchema = z.object({
   vote_count: z.number().int().min(0).optional().catch(undefined),
   credits: z.object({
     // "id" is TMDB's id for the person, which the crew screen is opened with.
-    crew: z.array(z.object({ id: z.number(), job: z.string(), name: z.string(), profile_path: photoPathSchema })),
+    crew: z.array(z.object({ id: z.number(), job: z.string(), name: z.string() })),
     // "order" is the billing order: 0 is the first name on the poster. "character" is who they play.
     cast: z
       .array(
@@ -179,8 +179,7 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
   const film = filmSchema.parse(answer);
   const directors = film.credits.crew
     .filter((person) => DIRECTOR_JOBS.includes(person.job))
-    // Only a director's photo is shown on a film page, so only theirs is kept.
-    .map((person) => ({ id: person.id, name: person.name, ...(person.profile_path && { photoPath: person.profile_path }) }));
+    .map((person) => ({ id: person.id, name: person.name }));
   const composers = crewWith(film.credits.crew, COMPOSER_JOBS);
   const cast = [...(film.credits.cast ?? [])].sort((a, b) => a.order - b.order);
   const originalTitle = film.original_title ?? "";

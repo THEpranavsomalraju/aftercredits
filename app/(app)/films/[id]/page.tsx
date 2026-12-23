@@ -87,7 +87,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               {film.year}, directed by{" "}
               {/* A demo film has only the director's name, with no person to open. */}
               {film.directors && film.directors.length > 0 ? (
-                <CrewNames people={film.directors} role="director" separator=" and " photos />
+                <CrewNames people={film.directors} role="director" separator=" and " />
               ) : (
                 film.director
               )}

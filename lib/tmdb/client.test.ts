@@ -149,20 +149,6 @@ describe("toTmdbFilm details", () => {
     ]);
   });
 
-  it("keeps a director's photo, and no other crew member's", () => {
-    const crew = [
-      { id: 10, job: "Director", name: "Ines Valdarno", profile_path: "/ines.jpg" },
-      { id: 11, job: "Director", name: "Bo Cutter", profile_path: null },
-      { id: 12, job: "Editor", name: "Ed Page", profile_path: "/ed.jpg" },
-    ];
-    const film = toTmdbFilm({ ...answer, credits: { crew } });
-    expect(film.directors).toEqual([
-      { id: 10, name: "Ines Valdarno", photoPath: "/ines.jpg" },
-      { id: 11, name: "Bo Cutter" },
-    ]);
-    expect(film.details.editing).toEqual([{ id: 12, name: "Ed Page" }]);
-  });
-
   it("reads a photo path it cannot use as no photo, and does not throw the film away for it", () => {
     const cast = [{ id: 20, name: "Flo Lead", order: 0, character: "The Engineer", profile_path: 12 }];
     expect(detailsOf({ credits: { crew: [], cast } }).cast).toEqual([{ id: 20, name: "Flo Lead", character: "The Engineer" }]);

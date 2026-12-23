@@ -10,11 +10,8 @@ export type CrewRole = (typeof CREW_ROLES)[number];
 export const PERSON_JOBS = [...CREW_ROLES, "acting"] as const;
 export type PersonJob = (typeof PERSON_JOBS)[number];
 
-/**
- * One person in a film's crew. The id is TMDB's id for the person.
- * "photoPath" is the path of their photo on TMDB: "/abc.jpg". Only a director has one, and only when TMDB does.
- */
-export type CrewMember = { id: number; name: string; photoPath?: string };
+/** One person in a film's crew. The id is TMDB's id for the person. */
+export type CrewMember = { id: number; name: string };
 
 /** The name of each job, as the person's screen shows it in the links between jobs. */
 export const CREW_ROLE_NAMES: Record<PersonJob, string> = {

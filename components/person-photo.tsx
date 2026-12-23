@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { TMDB_PHOTO_SIZE, TMDB_PHOTO_SIZE_SMALL } from "@/lib/config";
+import { TMDB_PHOTO_SIZE } from "@/lib/config";
 import { initialsOf } from "@/lib/films/crew";
 import { tmdbImageUrl } from "@/lib/tmdb/image";
 
@@ -10,8 +10,6 @@ type PersonPhotoProps = {
   photoPath?: string;
   /** Tells the browser how wide the photo is drawn, so it picks the right image size. */
   sizes: string;
-  /** Set this for a photo drawn no wider than 60 pixels, so the smaller of TMDB's two sizes is asked for. */
-  small?: boolean;
   /** Set this when the person's name is written beside the photo, so it is not read out twice. */
   nameBeside?: boolean;
   /** Set this for a photo at the top of a page. Any other waits until the person scrolls near it. */
@@ -28,12 +26,12 @@ const frame =
  * it is placed in, and the box is that shape before the photo arrives, so nothing moves.
  * A person with no photo gets their initials in the same box.
  */
-export function PersonPhoto({ name, photoPath, sizes, small = false, nameBeside = false, eager = false }: PersonPhotoProps) {
+export function PersonPhoto({ name, photoPath, sizes, nameBeside = false, eager = false }: PersonPhotoProps) {
   if (photoPath) {
     return (
       <span className={frame}>
         <Image
-          src={tmdbImageUrl(photoPath, small ? TMDB_PHOTO_SIZE_SMALL : TMDB_PHOTO_SIZE)}
+          src={tmdbImageUrl(photoPath, TMDB_PHOTO_SIZE)}
           alt={nameBeside ? "" : name}
           fill
           sizes={sizes}

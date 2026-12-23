@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { TMDB_PHOTO_SIZE, TMDB_PHOTO_SIZE_SMALL } from "@/lib/config";
+import { TMDB_PHOTO_SIZE } from "@/lib/config";
 import { FilmCast } from "./film-cast";
 import { PersonPhoto } from "./person-photo";
 
@@ -45,14 +45,13 @@ describe("PersonPhoto", () => {
     expect(renderToStaticMarkup(<PersonPhoto name="Marlon Brando" photoPath="/mb.jpg" sizes="44px" nameBeside />)).toContain('alt=""');
   });
 
-  it("asks TMDB for the smaller size only for a small photo, and loads a photo late unless told it is at the top", () => {
+  it("loads a photo late unless told it is at the top of the page", () => {
     const usual = renderToStaticMarkup(<PersonPhoto name="Marlon Brando" photoPath="/mb.jpg" sizes="100px" nameBeside />);
     expect(usual).toContain(`https://image.tmdb.org/t/p/${TMDB_PHOTO_SIZE}/mb.jpg`);
     expect(usual).toContain('loading="lazy"');
 
-    const small = renderToStaticMarkup(<PersonPhoto name="Marlon Brando" photoPath="/mb.jpg" sizes="28px" small nameBeside eager />);
-    expect(small).toContain(`https://image.tmdb.org/t/p/${TMDB_PHOTO_SIZE_SMALL}/mb.jpg`);
-    expect(small).toContain('loading="eager"');
+    const top = renderToStaticMarkup(<PersonPhoto name="Marlon Brando" photoPath="/mb.jpg" sizes="120px" nameBeside eager />);
+    expect(top).toContain('loading="eager"');
   });
 });
 
