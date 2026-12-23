@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// Sign-ins are limited by network address (RATE_LIMITS in lib/config.ts). Each file of these tests signs in from a
+// made-up address of its own, so one file cannot use up another's sign-ins.
+test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.16" } });
+
 // Nobody is shown a page for a moment and then moved to another. Where a person belongs is decided before
 // anything is sent: the answer to the request is a redirect, never the wrong page with a jump inside it.
 // Every test uses people and usernames of its own, because they share one database.

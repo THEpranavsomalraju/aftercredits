@@ -1,6 +1,10 @@
 import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
 import postgres from "postgres";
 
+// Sign-ins are limited by network address (RATE_LIMITS in lib/config.ts). Each file of these tests signs in from a
+// made-up address of its own, so one file cannot use up another's sign-ins.
+test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.14" } });
+
 // An import whose logs are kept in the account, in a real browser against a real database. See
 // playwright.account.config.ts. Every person, film and review is made up, and each file is made here, in the test.
 //
