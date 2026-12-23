@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ListLoading, ListScreen } from "@/components/list-screen";
-import { getMyLoggedFilmIds } from "@/lib/profile/source";
+import { getLogSurroundings } from "@/lib/logs/source";
 
 // The list's name is only known in the browser, where the list is kept.
 export const metadata: Metadata = { title: "List" };
@@ -18,6 +18,6 @@ export default function ListPage({ params }: PageProps<"/lists/[id]">) {
 
 async function ListDetail({ params }: Pick<PageProps<"/lists/[id]">, "params">) {
   const { id } = await params;
-  // The lists themselves live in the browser, so the screen reads them there. The log comes from here.
-  return <ListScreen listId={id} loggedFilmIds={await getMyLoggedFilmIds()} />;
+  // The lists and the person's log both live in the browser, so the screen reads them there.
+  return <ListScreen listId={id} around={await getLogSurroundings()} />;
 }

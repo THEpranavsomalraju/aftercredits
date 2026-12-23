@@ -52,7 +52,7 @@ export function readPlainCsv(table: Table): ChosenFile {
     const title = cell(row, columns.title);
     const year = readYear(cell(row, columns.year));
     const key = `${title.toLowerCase()}|${year ?? ""}`;
-    const film = films.get(key) ?? { title, year, rating: null, review: null };
+    const film: SourceFilm = films.get(key) ?? { title, year, rating: null, review: null, undatedReview: null };
     films.set(key, film);
 
     const ratingText = cell(row, columns.rating);
@@ -68,9 +68,20 @@ export function readPlainCsv(table: Table): ChosenFile {
     const watchedOn = readDay(dateText);
     if (dateText !== "" && watchedOn === null) badDates++;
     if (watchedOn !== null) {
-      const seenBefore = [...diary.values()].some((entry) => entry.title === title && entry.year === year);
-      diary.set(`${key}|${watchedOn}`, { title, year, watchedOn, rewatch: seenBefore, rating });
+      // A row with a day is one viewing, and what the row says belongs to that viewing.
+      diary.set(`${key}|${watchedOn}`, { title, year, watchedOn, rewatch: false, rating, ...(review !== "" && { review }) });
+    } else if (review !== "") {
+      film.undatedReview = review;
     }
+  }
+
+  // Oldest first, whatever order the rows came in. A viewing is a rewatch when the same film has an earlier one.
+  const viewings = [...diary.values()].sort((a, b) => a.watchedOn.localeCompare(b.watchedOn));
+  const seen = new Set<string>();
+  for (const entry of viewings) {
+    const key = `${entry.title.toLowerCase()}|${entry.year ?? ""}`;
+    entry.rewatch = seen.has(key);
+    seen.add(key);
   }
 
   const about = ["This is a CSV file with a column of film titles."];
@@ -99,7 +110,7 @@ export function readPlainCsv(table: Table): ChosenFile {
     kind: "csv",
     whole: {
       films: [...films.values()],
-      diary: [...diary.values()].sort((a, b) => a.watchedOn.localeCompare(b.watchedOn)),
+      diary: viewings,
       warnings,
       wanted: [],
       lists: [],

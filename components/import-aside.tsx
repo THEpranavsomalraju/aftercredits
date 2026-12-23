@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { UnmatchedFilm } from "@/components/import-unmatched";
-import type { AsideFilm } from "@/lib/import/trail";
-import { useImportedFilms } from "@/lib/import/use-import";
+import { entriesOfAside, type AsideFilm } from "@/lib/import/trail";
+import { useImport } from "@/lib/import/use-import";
 import { stillToFind } from "@/lib/import/words";
 
 /** Where a film that was set aside will go, when it is not one the person logged. */
@@ -13,12 +13,17 @@ function whereFrom(film: AsideFilm): string | undefined {
   return film.lists.length === 1 ? "In a list" : "In your lists";
 }
 
+/** The rating to show beside a film that was set aside: the newest one the file had for it. */
+function ratingOf(film: AsideFilm): number | null {
+  return entriesOfAside(film).find((entry) => entry.rating !== undefined)?.rating ?? null;
+}
+
 /**
  * The films an earlier import could not find, kept aside. Each can be found by hand,
  * which puts it where it was waiting to go, or dismissed. Draws nothing when none are waiting.
  */
 export function ImportAside() {
-  const { aside, ready, find, dismiss } = useImportedFilms();
+  const { aside, ready, find, dismiss } = useImport();
   // What the last press did, for people who cannot see the row leave.
   const [done, setDone] = useState("");
 
@@ -32,13 +37,13 @@ export function ImportAside() {
             {stillToFind(aside.length)}
           </h2>
           <p className="mt-1 max-w-[60ch] text-soft">
-            These were in a file you brought over, and we could not find them. Find each one yourself, or dismiss it.
+            These were in a file you chose, and we could not find them. Find each one yourself, or dismiss it.
           </p>
           <ul className="mt-3 border-t border-line">
             {aside.map((film) => (
               <UnmatchedFilm
                 key={film.id}
-                film={{ title: film.title, year: film.year, rating: film.rating ?? null }}
+                film={{ title: film.title, year: film.year, rating: ratingOf(film) }}
                 from={whereFrom(film)}
                 fix={undefined}
                 skipLabel="Dismiss"

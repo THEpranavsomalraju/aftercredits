@@ -170,6 +170,7 @@ export function TryScreen() {
 
           <ImportStatsView
             stats={loaded.stats}
+            asTheyWere={loaded.source.kind === "halation"}
             wanted={loaded.source.whole.wanted.length + (extras?.wantToWatch.length ?? 0)}
             lists={loaded.source.whole.lists.length + (extras?.lists.length ?? 0)}
           />
@@ -183,7 +184,7 @@ export function TryScreen() {
           )}
 
           <section aria-label="Keep these films" className="mt-10 max-w-[60ch]">
-            <p>These figures come from your file alone. Sign in and we find each film, so you can keep them here.</p>
+            <p>These figures come from your file alone. Sign in and we find each film and put it in your log, with your ratings, dates and reviews.</p>
             <Link href={SIGN_IN} prefetch={false} className={`${buttonClass("white")} mt-4`}>
               Sign in to keep these films
             </Link>

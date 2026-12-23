@@ -13,15 +13,15 @@ import { canPublish, charsToPublish, isValidRating } from "@/lib/reviews";
 import type { Film } from "@/lib/films/types";
 
 /** The few film details the log window needs. It leaves the scores out, because they stay hidden until the person rates. */
-export type PickedFilm = Pick<Film, "id" | "title" | "year" | "director" | "accent" | "poster">;
+export type PickedFilm = Pick<Film, "id" | "title" | "year" | "director" | "accent" | "poster" | "tmdbId">;
 
 /** The ids a log may carry for each optional detail. */
 export const howWatchedSchema = z.enum(HOW_WATCHED.map((option) => option.id));
 export const cutSchema = z.enum(FILM_CUTS.map((option) => option.id));
 
 export function toPickedFilm(film: Film): PickedFilm {
-  const { id, title, year, director, accent, poster } = film;
-  return { id, title, year, director, accent, poster };
+  const { id, title, year, director, accent, poster, tmdbId } = film;
+  return { id, title, year, director, accent, poster, tmdbId };
 }
 
 /** One short written detail: trimmed, at most `max` characters, and left out when nothing is written. */
@@ -68,15 +68,18 @@ export function marksSpoilers(log: { text: string; spoilers?: boolean }): boolea
   return Boolean(log.spoilers) && log.text.trim() !== "";
 }
 
-/** The two choices a person can make about a log. Left out means no. */
-export type LogChoices = { didNotFinish?: boolean; onlyMe?: boolean };
+/**
+ * The choices a person can make about a log. Left out means no.
+ * `unpublished` keeps what they wrote to themself, however long it is: see lib/logs/mine.ts.
+ */
+export type LogChoices = { didNotFinish?: boolean; onlyMe?: boolean; unpublished?: boolean };
 
 /**
  * Does this log's rating count toward the Everyone score?
- * Only when the film was finished, the log is not private, and the review is full.
+ * Only when the film was finished, the log is not private, and the review is full and published.
  */
 export function countsTowardEveryone(log: LogChoices & { text: string }): boolean {
-  return !log.didNotFinish && !log.onlyMe && canPublish(log.text);
+  return !log.didNotFinish && !log.onlyMe && !log.unpublished && canPublish(log.text);
 }
 
 /**
@@ -152,6 +155,7 @@ export function savedLine(choices: LogChoices, counted: boolean): string {
 
 export type LogStatus =
   | "Reviewed"
+  | "Private review"
   | "Private note"
   | "No review yet"
   | "Did not finish"
@@ -162,6 +166,7 @@ export type LogStatus =
  * What a row on the profile says about a log, in one short status.
  *
  * - A private log says "Private", whatever was written. It never says "Private note" as well.
+ * - A full review the person keeps to themself says "Private review". The log itself is not private.
  * - A film they did not finish says so here when it has a rating. Without a
  *   rating the row says it where the stars would be, and this goes back to
  *   describing the writing.
@@ -171,7 +176,7 @@ export function logStatus(log: LogChoices & { text: string; rating?: number }): 
 
   if (log.onlyMe) return saysDidNotFinish ? "Private, did not finish" : "Private";
   if (saysDidNotFinish) return "Did not finish";
-  if (canPublish(log.text)) return "Reviewed";
+  if (canPublish(log.text)) return log.unpublished ? "Private review" : "Reviewed";
   return log.text.trim() === "" ? "No review yet" : "Private note";
 }
 

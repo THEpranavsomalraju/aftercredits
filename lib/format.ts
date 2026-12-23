@@ -20,6 +20,13 @@ export function formatDay(day: string): string {
   return monthAndDay.format(new Date(`${day}T00:00:00Z`));
 }
 
+const dayAndYear = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** A day with its year, kept short: "2025-12-19" becomes "Dec 19, 2025". */
+export function formatDayAndYear(day: string): string {
+  return dayAndYear.format(new Date(`${day}T00:00:00Z`));
+}
+
 const fullDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** A day written out in full: "1954-08-25" becomes "25 August 1954". */

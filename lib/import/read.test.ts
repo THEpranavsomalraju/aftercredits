@@ -31,7 +31,7 @@ describe("problemWithFile", () => {
 describe("readExport", () => {
   it("reads the films out of an export", () => {
     const zip = makeZip({ "ratings.csv": "Date,Name,Year,Letterboxd URI,Rating\n2026-01-05,A Quiet Orbit,2019,https://boxd.it/aaaa,5\n" });
-    expect(readExport(zip).films).toEqual([{ title: "A Quiet Orbit", year: 2019, rating: 5, review: null }]);
+    expect(readExport(zip).films).toEqual([{ title: "A Quiet Orbit", year: 2019, rating: 5, review: null, undatedReview: null }]);
   });
 
   it("says so when the bytes are not a zip", () => {

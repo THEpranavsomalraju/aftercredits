@@ -13,7 +13,7 @@ const export_: ChosenFile = {
       { title: "A Quiet Orbit", year: 2019, rating: 4.5, review: "Slow and sure, and the last shot earns it." },
       { title: "Halogen", year: null, rating: null, review: null },
     ],
-    diary: [{ title: "A Quiet Orbit", year: 2019, watchedOn: "2024-03-02", rewatch: false, rating: 4.5 }],
+    diary: [{ title: "A Quiet Orbit", year: 2019, watchedOn: "2024-03-02", rewatch: false, rating: 4.5, review: "Slow and sure, and the last shot earns it.", tags: ["35mm"] }],
     warnings: ["2 ratings were not between 0.5 and 5, so they were skipped."],
     wanted: [{ title: "Nine Pears", year: 2015 }],
     lists: [{ name: "Films to rewatch", description: "", url: "", films: [{ title: "Halogen", year: null, note: "The ending" }] }],
@@ -45,7 +45,9 @@ const download: ChosenFile = {
         rating: 5,
         review: null,
         known: { tmdbId: 7, title: "A Quiet Orbit", year: 2019 },
-        log: { howWatched: "cinema", watchedWith: "Sam", onlyMe: true },
+        entries: [
+          { id: "log-1", loggedAt: "2026-11-30T21:00:00.000Z", watchedOn: "2026-11-30", rating: 5, text: "", howWatched: "cinema", watchedWith: "Sam", onlyMe: true, tags: ["late show"] },
+        ],
       },
     ],
     diary: [{ title: "A Quiet Orbit", year: 2019, watchedOn: "2026-11-30", rewatch: false, rating: 5 }],
@@ -143,7 +145,7 @@ describe("heldText and readHeld", () => {
   });
 
   it("gives nothing for anything that is not what we wrote", () => {
-    for (const text of ["", "not json", "null", "[]", "{}", '{"version":1,"heldAt":0}', 12, { version: 1 }]) {
+    for (const text of ["", "not json", "null", "[]", "{}", '{"version":2,"heldAt":0}', 12, { version: 2 }]) {
       expect(readHeld(text, NOW)).toBeNull();
     }
   });
@@ -153,7 +155,7 @@ describe("heldText and readHeld", () => {
   });
 
   it("gives nothing for a copy from another version", () => {
-    expect(readHeld(meddled(export_, (held) => void (held.version = 2)), NOW)).toBeNull();
+    expect(readHeld(meddled(export_, (held) => void (held.version += 1)), NOW)).toBeNull();
   });
 
   it("gives nothing when any part has been changed into something it cannot be", () => {
@@ -177,7 +179,7 @@ describe("heldText and readHeld", () => {
   it("gives nothing when an IMDb id or a known film is not the shape it must be", () => {
     expect(readHeld(meddled(ratings, (held) => void (held.file.whole.films[0].imdbId = "tt1; drop")), NOW)).toBeNull();
     expect(readHeld(meddled(download, (held) => void (held.file.whole.films[0].known = { tmdbId: -1, title: "A Quiet Orbit" })), NOW)).toBeNull();
-    expect(readHeld(meddled(download, (held) => void ((held.file.whole.films[0].log as unknown) = { howWatched: "on the moon" })), NOW)).toBeNull();
+    expect(readHeld(meddled(download, (held) => void ((held.file.whole.films[0].entries as unknown) = [{ text: "", howWatched: "on the moon" }])), NOW)).toBeNull();
   });
 
   it("drops anything added that a file never has", () => {

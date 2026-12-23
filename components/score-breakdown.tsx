@@ -17,9 +17,13 @@ import {
   type FollowedRating,
   type ScoreBreakdown,
 } from "@/lib/scores/breakdown";
+import { logsOfFilm, yourRating, type FilmRef } from "@/lib/logs/mine";
+import { useMyLogs } from "@/lib/logs/use-my-logs";
 
 type ScoreBreakdownButtonProps = {
   filmTitle: string;
+  /** Which film this is, so the person's own rating of it can be marked on the chart. */
+  film: FilmRef;
   breakdown: ScoreBreakdown;
   /** What the button says to a screen reader: the score, and that pressing it shows the ratings behind it. */
   label: string;
@@ -43,7 +47,7 @@ const panelClass =
  * The panel is the browser's own <dialog>, like components/dialog.tsx: it keeps keyboard focus inside
  * while open, closes with Escape, and hands focus back to this button.
  */
-export function ScoreBreakdownButton({ filmTitle, breakdown, label, className, children }: ScoreBreakdownButtonProps) {
+export function ScoreBreakdownButton({ filmTitle, film, breakdown, label, className, children }: ScoreBreakdownButtonProps) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -75,13 +79,26 @@ export function ScoreBreakdownButton({ filmTitle, breakdown, label, className, c
           </button>
         </div>
         {/* Drawn only while open, so the bars grow each time the panel opens. */}
-        {open && <Breakdown filmTitle={filmTitle} breakdown={breakdown} />}
+        {open && <Breakdown filmTitle={filmTitle} film={film} breakdown={breakdown} />}
       </dialog>
     </>
   );
 }
 
-function Breakdown({ filmTitle, breakdown }: { filmTitle: string; breakdown: ScoreBreakdown }) {
+/**
+ * The breakdown with the "You" mark taken from the person's own logs (lib/logs/store.ts) once they
+ * have any. The rating the server sent belongs to the stand-in log, so it shows only while they have none.
+ */
+function useOwnRating(breakdown: ScoreBreakdown, film: FilmRef): ScoreBreakdown {
+  const { logs, own, ready } = useMyLogs();
+  if (!ready) return { ...breakdown, yours: undefined };
+  if (!own) return breakdown;
+  return { ...breakdown, yours: yourRating(logsOfFilm(logs, film)) ?? undefined };
+}
+
+function Breakdown(props: { filmTitle: string; film: FilmRef; breakdown: ScoreBreakdown }) {
+  const { filmTitle } = props;
+  const breakdown = useOwnRating(props.breakdown, props.film);
   if (!hasEnoughRatings(breakdown.ratings)) {
     const total = totalRatings(breakdown.ratings);
     return (
