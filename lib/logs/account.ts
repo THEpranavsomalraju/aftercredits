@@ -389,7 +389,7 @@ export function toBatches(changes: LogChanges): { batches: Batch[]; setAside: nu
 }
 
 /** One log as a batch adds it. See batchAddSchema in lib/logs/wire.ts. */
-function toAdd(log: MyLog, tmdbId: number) {
+export function toAdd(log: MyLog, tmdbId: number) {
   return {
     id: log.id,
     tmdbId,
