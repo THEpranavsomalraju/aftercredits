@@ -63,6 +63,74 @@ export function toFilmPage(answer: unknown): TmdbFilmPage {
   return { films, full: results.length >= TMDB_PAGE_SIZE };
 }
 
+/** A film from a list with the two things the Films page's programme sorts and sifts by. */
+export type TmdbDatedFilm = TmdbListedFilm & {
+  /** The day it first came out anywhere, as year-month-day. */
+  released: string;
+  /** TMDB's public average, from 0 to 10. 0 when it has none. */
+  average: number;
+};
+
+const datedFilmSchema = listedFilmSchema.extend({ vote_average: z.number().optional().catch(undefined) });
+
+function toDatedFilm(entry: unknown): TmdbDatedFilm | null {
+  const film = toListedFilm(entry);
+  const dated = datedFilmSchema.safeParse(entry);
+  if (!film || !dated.success) return null;
+  return { ...film, released: dated.data.release_date, average: dated.data.vote_average ?? 0 };
+}
+
+const datedPageSchema = z.object({ results: z.array(z.unknown()), total_pages: z.number().int().min(0).optional().catch(undefined) });
+
+/**
+ * One page of a TMDB list with each film's release day and average, and how many pages the list has.
+ * Throws when the answer is not a list.
+ */
+export function toDatedFilmPage(answer: unknown): { films: TmdbDatedFilm[]; pages: number } {
+  const page = datedPageSchema.parse(answer);
+  return { films: page.results.flatMap((entry) => toDatedFilm(entry) ?? []), pages: page.total_pages ?? 1 };
+}
+
+/**
+ * A row for the Films page's programme from one page of a list that came most seen first: the films with a
+ * poster, best rated first, and no more than `size` of them.
+ *
+ * Asking TMDB for the best rated films of a year puts films a few dozen people voted on at the top. Asking for
+ * the most seen gives the films everybody knows. This takes the most seen page and puts its best first.
+ */
+export function rankedRow(films: TmdbDatedFilm[], size: number): TmdbDatedFilm[] {
+  return films
+    .filter((film) => film.posterPath !== null)
+    .sort((a, b) => b.average - a.average || b.votes - a.votes)
+    .slice(0, size);
+}
+
+/** The films in cinemas now in one country, a two-letter code: "US". The best known come first. */
+export function nowPlayingPath(region: string, page: number): string {
+  return `/movie/now_playing?${new URLSearchParams({ region, page: String(page) })}`;
+}
+
+/** The most seen films of one year, among those with at least `minVotes` votes. */
+export function yearPath(year: number, minVotes: number): string {
+  return `/discover/movie?${mostSeen({ primary_release_year: String(year) }, minVotes)}`;
+}
+
+/** The most seen films from one country, a two-letter code, that came out from one year to another. */
+export function placePath(country: string, from: number, to: number, minVotes: number): string {
+  const between = { "primary_release_date.gte": `${from}-01-01`, "primary_release_date.lte": `${to}-12-31` };
+  return `/discover/movie?${mostSeen({ with_origin_country: country, ...between }, minVotes)}`;
+}
+
+function mostSeen(narrowedBy: Record<string, string>, minVotes: number): URLSearchParams {
+  return new URLSearchParams({
+    include_adult: "false",
+    include_video: "false",
+    sort_by: "vote_count.desc",
+    "vote_count.gte": String(minVotes),
+    ...narrowedBy,
+  });
+}
+
 /** A search for films by title. */
 export function titleSearchPath(search: string, page: number): string {
   return `/search/movie?${new URLSearchParams({ query: search, include_adult: "false", page: String(page) })}`;
@@ -129,6 +197,19 @@ export function toDirectedFilms(answer: unknown): TmdbListedFilm[] {
   for (const credit of creditsSchema.parse(answer).crew) {
     const film = jobSchema.safeParse(credit).success ? toListedFilm(credit) : null;
     if (film && !directed.has(film.tmdbId)) directed.set(film.tmdbId, film);
+  }
+  return [...directed.values()].sort((a, b) => b.votes - a.votes);
+}
+
+/**
+ * The films a person directed that are out by `today`, a year-month-day date, best known first, each once.
+ * Throws when the answer is not a person's films.
+ */
+export function toDirectedReleased(answer: unknown, today: string): TmdbDatedFilm[] {
+  const directed = new Map<number, TmdbDatedFilm>();
+  for (const credit of creditsSchema.parse(answer).crew) {
+    const film = jobSchema.safeParse(credit).success ? toDatedFilm(credit) : null;
+    if (film && film.released <= today && !directed.has(film.tmdbId)) directed.set(film.tmdbId, film);
   }
   return [...directed.values()].sort((a, b) => b.votes - a.votes);
 }

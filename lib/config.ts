@@ -365,6 +365,52 @@ export const IMPORT_HELD_MAX_AGE_MS = 60 * 60 * 1000;
 export const FILMS_PAGE_SIZE = 24;
 
 /**
+ * The Films page opens with a programme: a few rows that change every day, above every film. The pools they
+ * are picked from are in lib/films/programme-pools.ts, and lib/films/programme.ts does the picking.
+ *
+ * A row shows this many films, which is what fits across the page at its full width. A row that would show
+ * fewer is left out that day: nothing is added to fill it.
+ */
+export const FILMS_ROW_SIZE = 7;
+
+/**
+ * "In cinemas" is TMDB's list of what is showing in this one country, a two-letter code. TMDB puts a film
+ * on the list by the day it opens there, and gives us the day it first came out anywhere. A film whose first
+ * day is still to come is left out, and so is one that first came out more than this many days ago: those are
+ * old films back for a season, and now and then a mistake in TMDB's dates.
+ */
+export const FILMS_IN_CINEMAS_REGION = "US";
+export const FILMS_IN_CINEMAS_MAX_AGE_DAYS = 365;
+/** "Everything showing" reads at most this many pages of that list. Each one is a request to TMDB. */
+export const FILMS_IN_CINEMAS_MAX_PAGES = 20;
+
+/**
+ * The director of the day. A feature runs at least FEATURE_MIN_MINUTES, the line film archives draw, and
+ * has at most FEATURE_MAX_DIRECTORS directors, so a film of many short parts by many people is not counted
+ * as one of theirs.
+ *
+ * Each film is checked for both, which is a request to TMDB for every film, so only the best known
+ * FILMS_DIRECTOR_CHECKED of the films a person directed are looked at. The row shows up to FILMS_DIRECTOR_SHOWN
+ * of them, and says "every feature" only when nothing was left unchecked and nothing left out. A director
+ * needs FILMS_DIRECTOR_MIN_FEATURES features to be in the pool at all.
+ */
+export const FEATURE_MIN_MINUTES = 40;
+export const FEATURE_MAX_DIRECTORS = 2;
+export const FILMS_DIRECTOR_CHECKED = 18;
+export const FILMS_DIRECTOR_SHOWN = 14;
+export const FILMS_DIRECTOR_MIN_FEATURES = 4;
+
+/** The line that says what links the two films of a double bill is at most this long. */
+export const PROGRAMME_BILL_LINE_MAX_CHARS = 60;
+
+/**
+ * "Fifty years on": the films of the year that is this many years before now. Which of these shows changes
+ * every day. A film needs at least ANNIVERSARY_MIN_VOTES votes on TMDB to be in the row, so it is not noise.
+ */
+export const ANNIVERSARY_YEARS = [25, 50, 75, 100] as const;
+export const ANNIVERSARY_MIN_VOTES = 50;
+
+/**
  * "Show more" stops at this many pages of one search or one set of filters. The page draws every film up to
  * the one asked for, and each TMDB page behind it is a request, so an address cannot ask for thousands.
  */
@@ -555,6 +601,8 @@ const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 /** Films in cinemas and films widely watched this week. TMDB changes these every day. */
 export const FILMS_NOW_CACHE = { revalidate: HOUR, expire: DAY };
+/** One row of the Films page's programme: a director's films, the films of one year, of one place and time. */
+export const FILMS_PROGRAMME_CACHE = { revalidate: DAY, expire: 7 * DAY };
 /** One page of a filtered or sorted list. */
 export const FILMS_BROWSE_CACHE = { revalidate: 6 * HOUR, expire: 7 * DAY };
 /** One search for a title or for a director's name, and one director's films. */
@@ -1054,6 +1102,13 @@ export const RATE_LIMITS = {
    * and it is asked again only when the person's ratings change.
    */
   "usual-ratings": { max: 30 * GUESS_RATINGS_READ, seconds: 10 * 60 },
+  /**
+   * Reading poster colours and Wikidata's facts for the films on a person's "You on film" card (lib/card/fill.ts),
+   * counted in views of their own profile. Each view reads at most CARD_FILL_POSTERS_PER_VIEW posters and asks
+   * Wikidata CARD_FILL_FACTS_PER_VIEW / WIKIDATA_IDS_PER_REQUEST times, so at the limit one person asks Wikidata
+   * under ten times a minute, which is what it allows a visitor.
+   */
+  "card-fill": { max: 4, seconds: 60 },
 } as const;
 
 /**
@@ -1085,3 +1140,82 @@ export const HISTORY_PICTURE_DECADES_MAX = 10;
 /** The tallest a decade row gets, and how thick its bar is. Rows get shorter to fit when there are many. */
 export const HISTORY_PICTURE_ROW_MAX_HEIGHT = 52;
 export const HISTORY_PICTURE_BAR_HEIGHT = 14;
+
+/**
+ * "You on film" (#188): the card on a person's own profile, printed from their log. One line of light for each
+ * film, in order of release. The rules are in lib/card. Every number here is a starting guess.
+ */
+
+/** A person needs this many finished films before there is a card. With fewer the strip is a handful of wide blocks. */
+export const CARD_MIN_FILMS = 10;
+
+/**
+ * The shape of the strip, as width over height. The same for everyone: the approved design took it from the
+ * person's commonest aspect ratio, and we know the aspect ratio of only about two films in three (see the pull
+ * request for #188), so that rule was dropped. At 2 the strip is as wide as the card allows, and leaves room above
+ * it for two rows of captions and, when a decade is open, its year marks.
+ */
+export const CARD_FRAME_RATIO = 2;
+
+/**
+ * A log with more films than this is a large log: every film is drawn faintly, and the highest rated stand over
+ * them as separate bright lines. It is how many lines can each be 1.5 pixels wide on a phone 390 pixels across.
+ */
+export const CARD_LARGE_LOG_OVER_FILMS = 215;
+
+/** How many films are named on the front of the card. */
+export const CARD_CAPTIONS_MAX = 2;
+
+/** The lowest rated film is only named when it is rated this low or lower. */
+export const CARD_LOW_CAPTION_MAX_RATING = 2.5;
+
+/** A film counts as far from a person's usual years when it is at least this many years from their middle film. */
+export const CARD_FAR_CAPTION_MIN_YEARS = 15;
+
+/** How many colours stand as squares by the name: the ones that come up most among the person's films. */
+export const CARD_SWATCHES = 3;
+
+/** How many sentences the front of the card carries: the leading one and the rows under it. */
+export const CARD_FRONT_FINDINGS = 4;
+
+/** A director is named only with at least this many films in the log, and more than any other director. */
+export const CARD_DIRECTOR_MIN_FILMS = 3;
+
+/** A cinematographer is named only with at least this many films in the log, for at least this many directors. */
+export const CARD_CREW_MIN_FILMS = 3;
+export const CARD_CREW_MIN_DIRECTORS = 2;
+
+/** Black and white is a finding when it is at least this share (0 to 1) of the films whose colour we know, and this many films. */
+export const CARD_BW_MIN_SHARE = 0.15;
+export const CARD_BW_MIN_FILMS = 3;
+
+/** A decade is named only with at least this many films, and more than any other decade. */
+export const CARD_DECADE_MIN_FILMS = 3;
+
+/** Countries are counted only when the log has films from at least this many. */
+export const CARD_COUNTRIES_MIN = 3;
+
+/** The chart of ratings on the back needs this many rated films. */
+export const CARD_RATINGS_MIN_RATED = 5;
+
+/** A finding on the back names at most this many films as its proof, and only as many as fit in this many characters. */
+export const CARD_PROOF_FILMS = 3;
+export const CARD_PROOF_MAX_CHARS = 54;
+
+/**
+ * Films saved in a hurry for an import have no poster colour and nothing from Wikidata (lib/films/quick.ts).
+ * Each time a person opens their own profile, at most this many of their films get a poster colour, a few at the
+ * same moment, and at most this many are asked of Wikidata, for no longer than the budget in milliseconds.
+ */
+export const CARD_FILL_POSTERS_PER_VIEW = 240;
+export const CARD_FILL_POSTERS_AT_ONCE = 8;
+export const CARD_FILL_FACTS_PER_VIEW = 2 * WIKIDATA_IDS_PER_REQUEST;
+export const CARD_FILL_BUDGET_MS = 8_000;
+
+/** "Save as a picture" under the card: the PNG a person gets, four wide by five tall like the history picture. */
+export const CARD_PICTURE_FILE_NAME = "halation-you-on-film.png";
+export const CARD_PICTURE_WIDTH = 1080;
+export const CARD_PICTURE_HEIGHT = 1350;
+
+/** When a decade is open, each film's title is set along its line. The line is lit so the title has at least this contrast: what small text needs. */
+export const CARD_TITLE_MIN_CONTRAST = 4.5;

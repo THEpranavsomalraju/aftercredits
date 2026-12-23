@@ -119,6 +119,15 @@ export function isFiltered(query: FilmQuery): boolean {
 }
 
 /**
+ * True when the Films page shows its layers above every film: nothing is searched for, no filter is chosen, and
+ * the order is the one the page opens with. Anything typed or chosen swaps them for the films that fit. The page
+ * number does not count, so "Show more" under the layers keeps them.
+ */
+export function showsLayers(query: FilmQuery): boolean {
+  return !isFiltered(query) && query.sort === "popular";
+}
+
+/**
  * Which range a runtime in minutes falls in. The limits themselves are feature length:
  * with limits of 90 and 150, 89 is short, 90 and 150 are feature, and 151 is long.
  * A film with no known runtime (0) is in no range.

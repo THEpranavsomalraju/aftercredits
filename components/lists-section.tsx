@@ -24,26 +24,11 @@ export function ListsSection() {
 
   return (
     <section aria-labelledby="lists" className="mt-10">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <div className="flex flex-wrap items-baseline gap-x-3">
-          <h2 id="lists" className="text-xl leading-tight font-semibold">
-            Lists
-          </h2>
-          {ready && lists.length > 0 && <p className="text-sm text-soft tabular-nums">{formatCount(lists.length)}</p>}
-        </div>
-        {/* The lists are read in the browser, so until then there is nothing to add to. */}
-        {ready && (
-          <Button
-            variant="quiet"
-            disabled={hasEveryList(lists)}
-            onClick={() => {
-              setOpening(opening + 1);
-              setMaking(true);
-            }}
-          >
-            New list
-          </Button>
-        )}
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2 id="lists" className="text-xl leading-tight font-semibold">
+          Lists
+        </h2>
+        {ready && lists.length > 0 && <p className="text-sm text-soft tabular-nums">{formatCount(lists.length)}</p>}
       </div>
 
       {/* While the window is open the reason stands in it, by its button. */}
@@ -73,6 +58,21 @@ export function ListsSection() {
             <ListRow key={list.id} list={list} />
           ))}
         </ul>
+      )}
+
+      {/* Under the lists, on the left, where Favourites and Double bills keep theirs. The lists are read in the browser, so until then there is nothing to add to. */}
+      {ready && (
+        <Button
+          variant="quiet"
+          disabled={hasEveryList(lists)}
+          onClick={() => {
+            setOpening(opening + 1);
+            setMaking(true);
+          }}
+          className="mt-4"
+        >
+          New list
+        </Button>
       )}
 
       {ready && hasEveryList(lists) && (

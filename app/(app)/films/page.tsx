@@ -1,22 +1,29 @@
 import type { Metadata, Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
+import { FilmCard } from "@/components/film-card";
 import { ClearFilters, FilmFilters, TryAgain } from "@/components/film-filters";
-import { Lean } from "@/components/lean";
-import { Poster } from "@/components/poster";
+import { ProgrammeLayers, WantToWatchLayer } from "@/components/film-layers";
+import { whoIsAsking } from "@/lib/auth/session";
 import { FILMS_PAGE_SIZE } from "@/lib/config";
-import { filmQuerySchema, filmsAddress, isFiltered } from "@/lib/films/query";
+import { databaseConfigured } from "@/lib/db";
+import { getFilmLayers, thisMoment } from "@/lib/films/layers";
+import { filmQuerySchema, filmsAddress, isFiltered, showsLayers } from "@/lib/films/query";
 import { findFilms, getFilmChoices } from "@/lib/films/search";
-import type { ListedFilm } from "@/lib/films/types";
 import { formatCount } from "@/lib/format";
+import { listSavedFilms } from "@/lib/saved/database";
+import type { SavedFilm } from "@/lib/saved/model";
 
 export const metadata: Metadata = { title: "Films" };
 
 const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-3.5 gap-y-[22px]";
 
-// The Films page: every film there is as a wall of posters, with search, sort, and a few quiet filters.
+// The Films page. Before anything is typed or chosen it is a programme in layers: what the person saved, what is
+// in cinemas, the director and the double bill of the day, a year and a place, and under them every film there is
+// as a wall of posters. A search, a filter or a sort swaps the layers for the films that fit, at the same address.
 export default function FilmsPage({ searchParams }: PageProps<"/films">) {
   return (
     <main className="mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16">
@@ -31,14 +38,33 @@ export default function FilmsPage({ searchParams }: PageProps<"/films">) {
 
 async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchParams">) {
   const query = filmQuerySchema.parse(await searchParams);
-  const [found, choices] = await Promise.all([findFilms(query, FILMS_PAGE_SIZE), getFilmChoices()]);
+  // The layers are for the page as it opens. "Show more" keeps them, so the wall grows without the page jumping.
+  const layered = showsLayers(query);
+  const [found, choices, layers, saved] = await Promise.all([
+    findFilms(query, FILMS_PAGE_SIZE),
+    getFilmChoices(),
+    // The programme goes by the day in UTC, the same for everyone.
+    layered ? thisMoment().then(getFilmLayers) : null,
+    layered ? savedByWhoeverAsks() : [],
+  ]);
 
-  // Without the filters there is no page to draw, so the line stands alone.
-  if (!choices) return <FilmsDidNotLoad />;
+  // What the person saved is in our database, so it is shown whether or not TMDB answers.
+  const wantToWatch = layered && saved.length > 0 && <WantToWatchLayer films={saved} />;
+
+  // Without the filters there is no page to draw, so the line stands alone under what the person saved.
+  if (!choices) {
+    return (
+      <>
+        {wantToWatch}
+        <FilmsDidNotLoad />
+      </>
+    );
+  }
 
   if (!found.ok) {
     return (
       <FilmFilters query={query} choices={choices}>
+        {wantToWatch}
         <FilmsDidNotLoad />
       </FilmFilters>
     );
@@ -49,8 +75,21 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
 
   return (
     <FilmFilters query={query} choices={choices}>
+      {layered && (
+        // The first layer sits a little closer to the search than the layers sit to each other.
+        <div className="-mt-1.5">
+          {wantToWatch}
+          {layers && <ProgrammeLayers layers={layers} />}
+        </div>
+      )}
+
       {/* The line keeps its height when it has nothing to say, so the grid never moves. */}
-      <div className="mb-4 flex min-h-5 items-baseline justify-between gap-4">
+      <div className={`flex min-h-5 items-baseline justify-between gap-4 ${layered ? "mt-[34px] mb-3.5 sm:mt-11" : "mb-4"}`}>
+        {layered && (
+          <h2 id="every-film" className="text-xl leading-[1.3] font-semibold tracking-[-0.01em]">
+            Every film
+          </h2>
+        )}
         {/* Read out when the results change, for people who cannot see the grid update. */}
         <p role="status" className="text-sm text-soft tabular-nums">
           {films.length === 0 ? "No films match" : total === null ? <span className="sr-only">{shownLine(films.length)}</span> : countLine(total, filtered)}
@@ -69,7 +108,7 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
       ) : (
         <ul className={gridClass}>
           {films.map((film) => (
-            <FilmCard key={film.id} film={film} />
+            <FilmCard key={film.id} film={{ ...film, href: `/films/${film.id}` as Route }} grows />
           ))}
         </ul>
       )}
@@ -107,27 +146,24 @@ function shownLine(shown: number): string {
   return shown === 1 ? "1 film shown" : `${formatCount(shown)} films shown`;
 }
 
-function FilmCard({ film }: { film: ListedFilm }) {
-  return (
-    <li>
-      <Lean>
-        <Poster
-          title={film.title}
-          year={film.year}
-          src={film.poster}
-          color={film.accent}
-          href={`/films/${film.id}` as Route}
-          sizes="(min-width: 640px) 180px, 45vw"
-          transitionName={`poster-${film.id}`}
-        />
-      </Lean>
-      {/* The poster's link already says both, so a screen reader is not told twice. */}
-      <p aria-hidden="true" className="mt-2 flex items-baseline gap-2 text-sm leading-snug">
-        <span className="truncate">{film.title}</span>
-        <span className="ml-auto shrink-0 text-soft tabular-nums">{film.year}</span>
-      </p>
-    </li>
-  );
+/**
+ * What the signed-in person saved under "Want to watch", newest first. Nothing for a visitor, on a copy of the
+ * site with no database, and when the database cannot be reached: the layer is then left out.
+ *
+ * The id is the one the sign-in gave, never one from the address, so nobody is shown another person's films.
+ */
+async function savedByWhoeverAsks(): Promise<SavedFilm[]> {
+  if (!databaseConfigured()) return [];
+  // Next.js can draw a page before anybody opens it. It never goes past this line then, so who is asking is
+  // only ever asked for a person who opened the page.
+  await connection();
+  try {
+    const { id } = await whoIsAsking();
+    return id === null ? [] : await listSavedFilms(id);
+  } catch (error) {
+    console.warn("Could not load Want to watch for the Films page.", error);
+    return [];
+  }
 }
 
 /** TMDB cannot be asked. Nothing stands in for its films. */
