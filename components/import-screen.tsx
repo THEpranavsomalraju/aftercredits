@@ -23,10 +23,9 @@ import { unmatchedCsv } from "@/lib/import/unmatched-csv";
 import { useFileDrop } from "@/lib/import/use-file-drop";
 import { useImport } from "@/lib/import/use-import";
 import type { KeepSummary } from "@/lib/import/whole";
-import { FILES_TAKEN, UNZIPPED_HINT, countsInWords, nothingLeftOut, reviewsInWords, summaryInWords } from "@/lib/import/words";
+import { FILES_TAKEN, UNZIPPED_HINT, countsInWords, nothingLeftOut, summaryInWords } from "@/lib/import/words";
 import { filmKey, type NamedFilm } from "@/lib/letterboxd/extras";
 import { ImportError } from "@/lib/letterboxd/parse";
-import { canPublish } from "@/lib/reviews";
 
 /** Letterboxd's own page for downloading an export. We only link to it: the person presses the button there themselves. */
 const EXPORT_PAGE = "https://letterboxd.com/settings/data/";
@@ -205,10 +204,9 @@ export function ImportScreen() {
   const undecided = unmatched.filter((index) => fixes[index] === undefined).length;
   const toKeep = whole ? logsToKeep(whole, chosen, reviews) : { logs: [], films: 0, ratingsLeftOut: 0 };
   const logged = new Set(toKeep.logs.map((log) => log.film.tmdbId));
-  // The reviews that would be kept, by whether they are long enough to publish. Our own download says for itself.
+  // With a review among the logs that would be kept, the person chooses how they are kept. Our own download says for itself.
   const isDownload = loaded?.source.kind === "halation";
-  const written = toKeep.logs.filter((log) => log.text.trim() !== "");
-  const publishable = written.filter((log) => canPublish(log.text)).length;
+  const hasReviews = toKeep.logs.some((log) => log.text.trim() !== "");
   // A film saved for later is ready when it was found and is not one of the logged films, which stay out of Want to watch.
   const isWanted = (film: NamedFilm) => {
     const match = chosen[loaded?.placeOf.get(filmKey(film)) ?? -1];
@@ -382,14 +380,7 @@ export function ImportScreen() {
 
               {matching.status === "done" && (
                 <section aria-label="Keep these films" className="mt-10">
-                  {!isDownload && written.length > 0 && (
-                    <ReviewChoices
-                      choice={reviews}
-                      onChoose={setReviews}
-                      publishable={publishable}
-                      short={written.length - publishable}
-                    />
-                  )}
+                  {!isDownload && hasReviews && <ReviewChoices choice={reviews} onChoose={setReviews} />}
                   <p className="max-w-[60ch] tabular-nums">{keepLine(ready, undecided, skipped.size)}</p>
                   <Button className="mt-4" disabled={nothingToKeep || !storesRead} onClick={keepThem}>
                     {ready.films === 0 && undecided === 0 && extras ? "Put these back" : "Keep these films"}
@@ -418,13 +409,10 @@ function keepLine(ready: { films: number; want: number; lists: number }, undecid
   return lines.join(" ");
 }
 
-type ReviewChoicesProps = { choice: ReviewChoice; onChoose: (choice: ReviewChoice) => void; publishable: number; short: number };
+type ReviewChoicesProps = { choice: ReviewChoice; onChoose: (choice: ReviewChoice) => void };
 
-/**
- * The one choice about the reviews in a file, made before anything is kept: publish them, or
- * keep them private. It says how many are long enough to publish and how many are not.
- */
-function ReviewChoices({ choice, onChoose, publishable, short }: ReviewChoicesProps) {
+/** The one choice about the reviews in a file, made before anything is kept: publish them, or keep them private. */
+function ReviewChoices({ choice, onChoose }: ReviewChoicesProps) {
   const options: { id: ReviewChoice; label: string; explanation: string }[] = [
     {
       id: "private",
@@ -441,28 +429,24 @@ function ReviewChoices({ choice, onChoose, publishable, short }: ReviewChoicesPr
   return (
     <fieldset className="mb-6 max-w-[60ch]">
       <legend className="text-xl leading-tight font-semibold">Your reviews</legend>
-      <p className="mt-1 text-soft tabular-nums">{reviewsInWords(publishable, short)}</p>
-      {/* With no review long enough to publish there is nothing to choose. */}
-      {publishable > 0 && (
-        <div className="mt-2 grid gap-1">
-          {options.map((option) => (
-            <label key={option.id} className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
-              <input
-                type="radio"
-                name="import-reviews"
-                value={option.id}
-                checked={choice === option.id}
-                onChange={() => onChoose(option.id)}
-                className="mt-1 size-4 shrink-0 accent-ink"
-              />
-              <span>
-                <span className="block font-semibold">{option.label}</span>
-                <span className="block text-sm text-soft">{option.explanation}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      )}
+      <div className="mt-2 grid gap-1">
+        {options.map((option) => (
+          <label key={option.id} className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
+            <input
+              type="radio"
+              name="import-reviews"
+              value={option.id}
+              checked={choice === option.id}
+              onChange={() => onChoose(option.id)}
+              className="mt-1 size-4 shrink-0 accent-ink"
+            />
+            <span>
+              <span className="block font-semibold">{option.label}</span>
+              <span className="block text-sm text-soft">{option.explanation}</span>
+            </span>
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }

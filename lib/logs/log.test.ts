@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REVIEW_MAX_CHARS, REVIEW_MIN_CHARS } from "@/lib/config";
+import { REVIEW_MAX_CHARS } from "@/lib/config";
 import { FILM_CUTS, HOW_WATCHED, LOG_VERSION_NOTE_MAX_CHARS, LOG_WATCHED_WITH_MAX_CHARS, LOG_WHERE_MAX_CHARS } from "@/lib/config";
 import {
   chosenDetailsLine,
@@ -16,7 +16,7 @@ import {
   whoCanSee,
 } from "./log";
 
-const full = "a".repeat(REVIEW_MIN_CHARS);
+const full = "The second hour is the one I would keep. ".repeat(6).trim();
 // The four ways the two choices can be set.
 const plain = { didNotFinish: false, onlyMe: false };
 const unfinished = { didNotFinish: true, onlyMe: false };
@@ -164,23 +164,27 @@ describe("marksSpoilers", () => {
 });
 
 describe("countsTowardEveryone", () => {
-  it("counts only a finished, public log with a full review", () => {
+  it("counts only a finished, public log with a review", () => {
     expect(countsTowardEveryone({ ...plain, text: full })).toBe(true);
     expect(countsTowardEveryone({ ...unfinished, text: full })).toBe(false);
     expect(countsTowardEveryone({ ...hidden, text: full })).toBe(false);
     expect(countsTowardEveryone({ ...both, text: full })).toBe(false);
   });
 
-  it("does not count a log without a full review", () => {
-    expect(countsTowardEveryone({ ...plain, text: "Short." })).toBe(false);
+  it("counts a review of any length", () => {
+    expect(countsTowardEveryone({ ...plain, text: "Short." })).toBe(true);
+  });
+
+  it("does not count a log without a review", () => {
     expect(countsTowardEveryone({ text: "" })).toBe(false);
+    expect(countsTowardEveryone({ ...plain, text: "   " })).toBe(false);
   });
 
   it("reads a log without the choices as finished and public", () => {
     expect(countsTowardEveryone({ text: full })).toBe(true);
   });
 
-  it("does not count a full review the person keeps unpublished", () => {
+  it("does not count a review the person keeps unpublished", () => {
     expect(countsTowardEveryone({ text: full, unpublished: true })).toBe(false);
     expect(countsTowardEveryone({ ...plain, text: full, unpublished: true })).toBe(false);
     expect(countsTowardEveryone({ ...plain, text: full, unpublished: false })).toBe(true);
@@ -271,21 +275,17 @@ describe("reviewHint", () => {
     expect(reviewHint("   ")).toMatch(/^Optional/);
   });
 
-  it("counts down the characters left", () => {
-    expect(reviewHint("a".repeat(REVIEW_MIN_CHARS - 12))).toMatch(/^12 more characters to publish/);
-    expect(reviewHint("a".repeat(REVIEW_MIN_CHARS - 1))).toMatch(/^1 more character to publish/);
-  });
-
-  it("says when the review is ready", () => {
-    expect(reviewHint("a".repeat(REVIEW_MIN_CHARS))).toBe("Long enough to publish.");
+  it("says nothing once something is written, however short", () => {
+    expect(reviewHint("a")).toBe("");
+    expect(reviewHint("Loved the ending.")).toBe("");
+    expect(reviewHint(full)).toBe("");
   });
 });
 
 describe("reviewHint, did not finish and private", () => {
   it("never promises a score for a film that was not finished", () => {
     expect(reviewHint("", unfinished)).toBe("Optional");
-    expect(reviewHint("Short.", unfinished)).toMatch(/more characters to publish\. Until then it’s a private note\.$/);
-    expect(reviewHint(full, unfinished)).toBe("Long enough to publish.");
+    expect(reviewHint("Short.", unfinished)).toBe("");
     for (const text of ["", "Short.", full]) {
       expect(reviewHint(text, unfinished)).not.toMatch(/score/);
     }
@@ -310,7 +310,7 @@ describe("reviewHint, did not finish and private", () => {
 describe("savedLine", () => {
   it("says whether a finished, public rating counts", () => {
     expect(savedLine(plain, true)).toBe("Your rating counts toward the Everyone score.");
-    expect(savedLine(plain, false)).toBe("Your rating counts toward the Everyone score once it has a review long enough to publish.");
+    expect(savedLine(plain, false)).toBe("Your rating counts toward the Everyone score once it has a published review.");
   });
 
   it("never says a film that was not finished counts toward a score", () => {
@@ -355,18 +355,18 @@ describe("chosenDetailsLine", () => {
 });
 
 describe("logStatus", () => {
-  it("names the three kinds of log", () => {
+  it("names a log with a review, of any length, and one without", () => {
     expect(logStatus({ rating: 4, text: full })).toBe("Reviewed");
-    expect(logStatus({ rating: 4, text: "Loved the ending." })).toBe("Private note");
+    expect(logStatus({ rating: 4, text: "Loved the ending." })).toBe("Reviewed");
     expect(logStatus({ rating: 4, text: "  " })).toBe("No review yet");
   });
 
-  it("says Private review for a full review the person keeps unpublished", () => {
+  it("says Private review for a review the person keeps unpublished", () => {
     expect(logStatus({ rating: 4, text: full, unpublished: true })).toBe("Private review");
     // With no rating too: a review brought from a file may have none.
     expect(logStatus({ text: full, unpublished: true })).toBe("Private review");
-    // Words too short to publish are a private note either way, and no words are no review.
-    expect(logStatus({ rating: 4, text: "Loved the ending.", unpublished: true })).toBe("Private note");
+    // Short words are a review like any other, and no words are no review.
+    expect(logStatus({ rating: 4, text: "Loved the ending.", unpublished: true })).toBe("Private review");
     expect(logStatus({ rating: 4, text: "", unpublished: true })).toBe("No review yet");
   });
 
@@ -388,7 +388,7 @@ describe("logStatus", () => {
 
   it("goes back to the writing when there is no rating, because the row says it in place of the stars", () => {
     expect(logStatus({ text: "", didNotFinish: true })).toBe("No review yet");
-    expect(logStatus({ text: "Gave up.", didNotFinish: true })).toBe("Private note");
+    expect(logStatus({ text: "Gave up.", didNotFinish: true })).toBe("Reviewed");
     expect(logStatus({ text: full, didNotFinish: true })).toBe("Reviewed");
     expect(logStatus({ text: "Gave up.", didNotFinish: true, onlyMe: true })).toBe("Private");
   });

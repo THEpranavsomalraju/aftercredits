@@ -124,8 +124,10 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Calls in "Download everything" (#178)
 - Hand-picked reviews on a film page, chosen by a person and not by votes. Not part of #186
 - A limit on one writer's reach, so no single account leads many films' reviews. Not part of #186
-- Short reactions shown behind a toggle on a film page. Today a short one stays a private note. Not part of #186
+- Short reactions shown behind a toggle on a film page. Not part of #186
 - Replace the `helpful_votes` table with one for the two appreciations (#186): review_id, user_id, kind (`changed` or `noticed`), created_at, unique on all three, with a rule that nobody can add one to their own review. Totals are read by the review's writer only, and nothing may sort by them. Needs a new migration: the first one is left as it is
 - People page: a section for critics, once there is a way to mark an account as one
 - People page: a way to find a person by name. There is none today, so someone with no match who is unfollowed leaves the page
 - Save follows (#31), so following someone on the People page survives a reload and changes the order of reviews
+- How the site works out which reviews of a film are the good ones to show first, now that length is no test. Pranav is deciding, and it is likely a model that reads the review. Not part of #191
+- Which ratings count toward the Everyone score. Today it is still only ratings with a published review, of any length. Pranav is deciding. Not part of #191

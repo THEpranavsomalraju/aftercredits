@@ -167,7 +167,7 @@ export function YourLog({ around }: { around: LogSurroundings }) {
 }
 
 /**
- * One line, there only while the person has reviews that are long enough to publish and kept
+ * One line, there only while the person has reviews kept
  * private: how many, and one way to publish them all. It asks once before it does.
  */
 function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: () => void }) {
@@ -210,7 +210,7 @@ function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: 
       ) : (
         <>
           <span>
-            {reviews(waiting)} {waiting === 1 ? "is" : "are"} private and long enough to publish.
+            {reviews(waiting)} {waiting === 1 ? "is" : "are"} private.
           </span>
           <button type="button" className={`${quietLink} min-h-11 sm:min-h-9`} onClick={() => setAsking(true)}>
             Publish {waiting === 1 ? "it" : "them all"}

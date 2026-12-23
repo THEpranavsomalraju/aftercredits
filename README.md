@@ -53,7 +53,7 @@ To add a migration:
 
 **All four of us share `halation-dev`.** Step 4 changes it for everyone, and there is no undo command. Always do step 3 first, and tell the group chat before you do step 4.
 
-A few numbers from `lib/config.ts`, such as the review minimum, are also written in the SQL, because the database enforces them itself. Changing one in `lib/config.ts` needs a migration too. `npm run db:test` fails when the two differ.
+A few numbers from `lib/config.ts`, such as the rating steps, are also written in the SQL, because the database enforces them itself. Changing one in `lib/config.ts` needs a migration too. `npm run db:test` fails when the two differ.
 
 ## Fill the database
 

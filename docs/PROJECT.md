@@ -43,7 +43,7 @@ A place to log, rate, and review films, for people who care about film and are t
 ### What makes it different
 
 1. **Two scores.** "Everyone" and "Your taste" sit side by side on every film.
-2. **Real reviews.** A review needs at least 200 characters to be published. Ratings without a published review do not count toward the Everyone score.
+2. **Reviews of any length.** There is no minimum: three words are a review. No like counts, and a film's reviews come first from people the reader follows, then from taste closest to theirs. Ratings without a published review do not count toward the Everyone score.
 3. **Taste matching.** Users import their Letterboxd history, and the site finds people who rate like them.
 
 ---
@@ -55,7 +55,7 @@ Do not reopen these without asking Pranav.
 | Topic | Decision |
 |---|---|
 | Rating scale | 0.5 to 5 stars in half steps, so Letterboxd ratings carry over exactly |
-| Review minimum | 200 characters. Shorter text saves as a private note |
+| Review minimum | None. A review of any length is published, unless the log is private or the person keeps the review private (#191) |
 | Rating speed | Logging a rating takes seconds. The review is optional and can come later |
 | Scores while browsing | Always visible |
 | Scores while rating | Hidden in the rating window, then revealed after saving |
@@ -77,7 +77,7 @@ Approved or verified raters, weekly matches, small group chats, swiping through 
 |---|---|
 | Final name | Decided: Halation |
 | Must new users send 1 or 2 invites to get in? | No. Show the taste card first, then offer 2 invites that can be skipped |
-| Are imported Letterboxd reviews published? | The person chooses once, before anything is kept: "Publish my reviews" or "Keep my reviews private". Private is the default. Only reviews that meet the 200 character minimum can be published, and shorter ones stay private notes. Afterwards any one can be published or made private, and "Your log" can publish every private one at once |
+| Are imported Letterboxd reviews published? | The person chooses once, before anything is kept: "Publish my reviews" or "Keep my reviews private". Private is the default. The choice covers every review, whatever its length. Afterwards any one can be published or made private, and "Your log" can publish every private one at once |
 | Do imported ratings feed the Your taste score? | Yes. They feed matching and Your taste, never the Everyone score |
 
 ---
@@ -194,11 +194,10 @@ Match `design/demo.html` for layout and motion.
 2. Rate it, with an optional review. Prompt: "What was the film going for? Did it get there? Name a scene that shows it."
    Two optional details sit behind "Add details": how you watched it (in a cinema, on 35mm, on 70mm, at home, on disc) and which cut (theatrical, director's cut, extended, restoration). Three short written details sit there as well, each optional: a version note (such as "4K restoration, live score"), where you saw it (such as a cinema's name), and who you saw it with. "Your log" shows them all under the film's credit. Who you saw it with is never shown to anyone else, even on a public log.
    Once something is written, a third choice appears: "This review gives away the plot." A review marked this way is published and counted like any other, but everywhere reviews appear its words stay covered behind a short line and a "Show review" button until the reader asks.
-   Two choices sit there too. "Did not finish" makes the rating optional and keeps the log out of both scores. "Only you can see this" keeps the whole log private: the film, the date, the rating and the note.
-3. Live counter: how many characters until the review can be published
-4. Reveal: the user's rating next to both scores, with the dot sliding into place
+   Two choices sit there too. "Did not finish" makes the rating optional and keeps the log out of both scores. "Only you can see this" keeps the whole log private: the film, the date, the rating and the review.
+3. Reveal: the user's rating next to both scores, with the dot sliding into place
    When the site had a guess for the film, the reveal adds one line: "Halation guessed 4.3. You gave 4." When the person had also called it, the line says what they gave, what the site said, what they said, and which was closer. A log with no rating leaves a call open
-5. The server checks the log with Zod and hands it back, and the browser keeps it in the person's log (`lib/logs/store.ts`), so it is there after a reload. Until the Log API (#21) it reaches nobody else and no score, and the window says so
+4. The server checks the log with Zod and hands it back, and the browser keeps it in the person's log (`lib/logs/store.ts`), so it is there after a reload. Until the Log API (#21) it reaches nobody else and no score, and the window says so
 
 ### People
 - Two sections and nothing else. Nobody is ranked by votes, appreciations, followers or how much they wrote, and no such number is shown (`peopleSections` in `lib/people/reviewers.ts`)
@@ -216,7 +215,7 @@ Match `design/demo.html` for layout and motion.
 - "Favourites": a plain row of posters the person picks, any number from one up to `FAVOURITES_MAX`, in the order they choose. No line, reason or rank is asked for, and it is never a fixed number of slots. "Add a film" opens the same film search double bills use, where each poster is a switch, so several can be added in one go. A film page has "Add to favourites" and "In your favourites" as a line of text under its buttons. "Arrange" puts a way to remove, "Move earlier" and "Move later" buttons and a drag handle on each poster, and "Done" takes them away again. Kept in the browser until the database exists (#4), on the same kind of store as double bills (`lib/favourites/store.ts`)
 - Counts, shelf, taste card, "Your log" grouped by month, "Play my taste," "Copy compare link"
 - "Your log" is every log the person has, whether made with "Log a film" or kept from a file. Nothing on the screen tells the two apart. Each row has the poster, title and credit, a "Rewatch" mark, tags, the rating (or "Not rated"), a link to what was written, and the day. Logs with no watch date sit together at the end under "No watch date". The log can be ordered by watch date or rating and narrowed to one release decade, and a long one shows `LOG_PAGE_SIZE` at a time with "Show more"
-- When private reviews long enough to publish are waiting, one line above the log says how many and offers "Publish them all", which asks once. Each review's own screen (`/reviews/<log id>`) has "Publish this review" and "Make this review private"
+- When private reviews are waiting, one line above the log says how many and offers "Publish them all", which asks once. Each review's own screen (`/reviews/<log id>`) has "Publish this review" and "Make this review private"
 - The counts, the taste story and "Download everything" all read the same logs
 - **One store holds every log in the browser: `lib/logs/store.ts`.** It is the one place the Log API (#21) replaces. It keeps the logs in IndexedDB (10,000 logs with reviews do not fit in localStorage), checks them with Zod on the way in and out, and keeps every tab in step. On a laptop or a preview link with no logs of the person's own, the made-up demo log stands in (`lib/logs/source.ts`). The two are never mixed: the first log of the person's own replaces every stand-in
 - "On the record": the site's guesses of this person's ratings, kept beside what they gave. Whenever a film gets its first rating on this site and the site had a guess for it, the guess is kept with the rating. The guess is worked out from the person's ratings as they were before that one (`bringRecordUpToDate` in `lib/calls/keep.ts`). Ratings that arrive in a file get no guess, because the site made none before them, but they do settle an open call. The section leads with the average miss over the newest `RECORD_LAST_FILMS` answered guesses, from `RECORD_MIN_GUESSES` of them on. Then "Surprises": up to `RECORD_SURPRISES_SHOWN` films whose rating was at least `RECORD_SURPRISE_MIN_STARS` from the guess, as posters with the two numbers, the films liked more than expected first. The person's own calls show under that only once they have made one: how often each was closer, and the newest `RECORD_CALLS_SHOWN` as rows. The smaller distance from the rating given is closer, and equal distance is a tie. Kept in the browser behind `lib/calls/store.ts`, checked with Zod going in and out, until the database exists (#4), so only the person sees it
@@ -245,7 +244,7 @@ Loading, empty, error, and signed out. An empty screen says what to do next.
 Keep every number below in one config file. They are starting guesses to tune with real data.
 
 ### Everyone score
-- Average of ratings that have a published review of 200 characters or more
+- Average of ratings that have a published review
 - One rating per person per film. An edit replaces the old one
 - A rating that came from a file is excluded until its review is published, like any other
 - Show a score only when at least 10 ratings count. Below that, show "Not enough reviews yet"
@@ -326,7 +325,7 @@ Rules:
 - The export has two sources of ratings. A viewing's own rating belongs to that viewing and is never replaced. The film's rating from the ratings file goes on the newest viewing only when that viewing has none. When the two differ, the viewing's is kept and the result says how many were left out
 - A review with no date goes on the newest viewing that has no words, or on a log with no watch date
 - Reviews are shown as the text they are. Markup in a review from another site is never turned into HTML
-- Before anything is kept, the person sees what was read, how many reviews are long enough to publish and how many are not, and chooses once: publish them (each keeps its watch date) or keep them private. Private is the default. The choice is recorded on each log in the same field a review written here uses (`unpublished`)
+- Before anything is kept, the person sees what was read, and chooses once: publish them (each keeps its watch date) or keep them private. Private is the default. The choice is recorded on each log in the same field a review written here uses (`unpublished`)
 - **An import never produces activity for other people.** Every log made by an import carries that import's id. A feed, "Friends just watched", a notification, or anything else that shows what is new must leave out every log with an import id, however it was published and whatever its date
 - **An import only adds.** The same file, or a newer export, adds only the logs that are not there: a log is already there when the film has one on the same day, or, for a log with no date, when the film has any log. Nothing here is changed, with one exception: a log an import made with no watch date gets its date when a later file has it. The result says how many were new and how many were here already
 - The result says exactly what did not come over: ratings left out, films skipped or not found, and anything that did not fit. The films not found can be saved as a small CSV (`IMPORT_UNMATCHED_CSV_NAME`)
@@ -393,7 +392,7 @@ Deleting an account deletes the person's rows. Two things stay without their nam
 
 Version two adds `forums`, `threads`, `posts`, and `forum_members`.
 
-Database constraints, not only app code, must enforce: rating between 0.5 and 5 in half steps, a published review of at least 200 characters after trimming, and no following yourself.
+Database constraints, not only app code, must enforce: rating between 0.5 and 5 in half steps, a published review that has words in it after trimming, and no following yourself.
 
 ---
 
@@ -497,7 +496,7 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 ### Security and privacy
 
 - Check permissions on the server for every request, and turn on row-level security in Supabase
-- Private notes are visible only to their author, including through the API
+- Private reviews are visible only to their author, including through the API
 - A log marked "Only you can see this" is visible only to its author, including through the API, and never counts toward the Everyone score. It still counts toward its author's own Your taste score, but its rating and review are never shown to anyone else
 - Limit the rate of sign-in, invite, import, review, and report requests
 - Render reviews as text, never as HTML

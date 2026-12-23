@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOG_STORED_TEXT_MAX_CHARS, LOG_TAGS_MAX, REVIEW_MIN_CHARS } from "@/lib/config";
+import { LOG_STORED_TEXT_MAX_CHARS, LOG_TAGS_MAX } from "@/lib/config";
 import type { ImportedDiaryEntry, ImportedFilm } from "@/lib/letterboxd/parse";
 import type { MatchedFilm } from "./match";
 import { diaryByFilm, entriesOf, logsToKeep, toLogFilm, toLogs, withChoice, type FileEntry } from "./model";
@@ -25,8 +25,8 @@ const watched = (title: string, year: number | null, watchedOn: string, more: Pa
   ...more,
 });
 
-/** Long enough to be published. */
-const LONG = "Nothing happens twice, and then everything does. ".repeat(REVIEW_MIN_CHARS).slice(0, REVIEW_MIN_CHARS + 10);
+/** A review of a few sentences. */
+const LONG = "Nothing happens twice, and then everything does. ".repeat(6).trim();
 
 describe("diaryByFilm", () => {
   it("gathers each film's viewings by title and year, whatever the capitals, in the diary's own order", () => {

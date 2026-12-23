@@ -105,8 +105,7 @@ export function toLogFilm(match: MatchedFilm): LogFilm {
 
 /**
  * A file's entries with the person's choice for the writing put on them: kept private, or published.
- * Writing too short to publish is a private note either way (see canPublish), so the choice only
- * matters for the long ones. A log from our own download says for itself, and is left as it is.
+ * A log from our own download says for itself, and is left as it is.
  */
 export function withChoice(entries: FileEntry[], reviews: ReviewChoice, asTheyWere = false): FileEntry[] {
   if (asTheyWere) return entries;
