@@ -1,16 +1,30 @@
 import "server-only";
-import { asc, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { after, connection } from "next/server";
 import { cache } from "react";
 import { ZodError } from "zod";
 import { isSignedIn } from "@/lib/auth/session";
-import { FILM_EXTRAS_TIMEOUT_MS, FILM_INCOMPLETE_REFRESH_AFTER_DAYS, FILM_REFRESH_AFTER_DAYS } from "@/lib/config";
+import {
+  FILM_EXTRAS_TIMEOUT_MS,
+  FILM_INCOMPLETE_REFRESH_AFTER_DAYS,
+  FILM_REFRESH_AFTER_DAYS,
+  FILM_REFRESH_RETRY_AFTER_MINUTES,
+} from "@/lib/config";
 import { getDatabase, logDatabaseFailure } from "@/lib/db";
 import { filmGenres, films, peopleCredits } from "@/lib/db/schema";
 import { fetchTmdbFilm, isNotOnTmdb, tmdbToken, type TmdbFilm } from "@/lib/tmdb/client";
 import { posterAccent } from "@/lib/tmdb/poster-color";
 import { fetchFilmFacts, type FilmFacts } from "@/lib/wikidata/film";
-import { isIncomplete, toCreditRows, toFilm, toFilmColumns, toGenreRows, type FetchedFilm, type FilmRows } from "./rows";
+import {
+  isIncomplete,
+  refreshTriedAt,
+  toCreditRows,
+  toFilm,
+  toFilmColumns,
+  toGenreRows,
+  type FetchedFilm,
+  type FilmRows,
+} from "./rows";
 import type { Film } from "./types";
 
 // The films saved in our database. A film is saved when somebody opens it or logs it, and never for only
@@ -29,7 +43,9 @@ export type SavedFilm = {
  * Null when there is no such film to show: TMDB does not have it, has no release date for it, or marks it as adult.
  *
  * A copy older than FILM_REFRESH_AFTER_DAYS is given back as it is, and fetched again after the page has been sent.
- * So nobody waits for a refresh, and a TMDB that is down costs nothing but an older copy.
+ * So nobody waits for a refresh, and a TMDB that is down costs nothing but an older copy. However many people open
+ * an old copy, it is fetched once, and after a try that came to nothing it is left alone for
+ * FILM_REFRESH_RETRY_AFTER_MINUTES.
  *
  * Only a signed-in person can make us ask TMDB or write a row. For anyone else a new film throws. It also throws
  * when TMDB or our database is down, so a page never says a film does not exist when we could not find out.
@@ -42,7 +58,7 @@ export const openFilm = cache(async (tmdbId: number): Promise<SavedFilm | null> 
   await connection();
 
   const saved = await fromDatabase(() => readFilm(tmdbId));
-  if (saved && !needsRefresh(saved)) return toSavedFilm(tmdbId, saved);
+  if (saved && !needsRefresh(saved.film)) return toSavedFilm(tmdbId, saved);
 
   // Without a token this machine cannot ask TMDB for anything. It still shows the films it has.
   const canAsk = tmdbToken() !== "";
@@ -63,20 +79,54 @@ function toSavedFilm(tmdbId: number, rows: FilmRows): SavedFilm {
   return { rowId: rows.film.id, film: toFilm(tmdbId, rows) };
 }
 
-function needsRefresh({ film }: FilmRows): boolean {
+/** True when a saved copy is old enough to fetch again, and we have not just tried. */
+function needsRefresh(film: FilmRows["film"]): boolean {
+  const now = Date.now();
   const days = isIncomplete(film) ? FILM_INCOMPLETE_REFRESH_AFTER_DAYS : FILM_REFRESH_AFTER_DAYS;
-  return Date.now() - Date.parse(film.updatedAt) > days * 24 * 60 * 60 * 1000;
+  if (now - Date.parse(film.updatedAt) <= days * 24 * 60 * 60 * 1000) return false;
+  const tried = refreshTriedAt(film);
+  return tried === null || now - tried > FILM_REFRESH_RETRY_AFTER_MINUTES * 60 * 1000;
 }
+
+/** The films this server process is refreshing right now, so it never runs two refreshes of one film at once. */
+const refreshing = new Set<number>();
 
 /** Fetches a saved film again. Never throws: whatever goes wrong, the copy we have stays. */
 async function refreshFilm(tmdbId: number): Promise<void> {
+  if (refreshing.has(tmdbId)) return;
+  refreshing.add(tmdbId);
   try {
+    // Everyone who opened the old copy queued a refresh. Only the first to get here goes on.
+    if (!(await fromDatabase(() => claimRefresh(tmdbId)))) return;
     const fetched = await fetchFilm(tmdbId);
     if (fetched) await fromDatabase(() => saveFilm(tmdbId, fetched));
     else console.warn(`TMDB no longer has film ${tmdbId}. Keeping our copy, because logs may point at it.`);
   } catch (error) {
     console.warn(`Could not refresh film ${tmdbId}. Keeping our copy.`, error);
+  } finally {
+    refreshing.delete(tmdbId);
   }
+}
+
+/**
+ * Reads the film again, and if it still needs a refresh, writes down that we are trying now. False when it needs none:
+ * another request or another server refreshed it, or tried, while this one was on its way.
+ *
+ * The time is kept in the row, because the live site runs as many server processes that share nothing else. It is
+ * written before TMDB is asked, so a try that fails, or finds the film gone, still makes the next one wait. A save
+ * writes the facts afresh, which takes the time out again.
+ */
+async function claimRefresh(tmdbId: number): Promise<boolean> {
+  return getDatabase().transaction(async (tx) => {
+    // The lock makes two servers look one after the other, so the second sees what the first wrote.
+    const [film] = await tx.select().from(films).where(eq(films.tmdbId, tmdbId)).for("no key update");
+    if (!film || !needsRefresh(film)) return false;
+    await tx
+      .update(films)
+      .set({ facts: sql`jsonb_set(${films.facts}, '{refreshTriedAt}', to_jsonb(now()))` })
+      .where(eq(films.id, film.id));
+    return true;
+  });
 }
 
 /** One film from TMDB with its color and facts, or null when there is no such film to show. Throws when TMDB is down. */
@@ -110,16 +160,31 @@ async function factsOf({ wikidataId }: TmdbFilm): Promise<FilmFacts | null> {
   return facts && (facts.get(wikidataId) ?? nothing);
 }
 
+/** A film with its credits and genres. One query, so all three come from the same save even while a refresh is running. */
 async function readFilm(tmdbId: number): Promise<FilmRows | null> {
-  const database = getDatabase();
-  const [film] = await database.select().from(films).where(eq(films.tmdbId, tmdbId));
-  if (!film) return null;
-
-  const [credits, genres] = await Promise.all([
-    database.select().from(peopleCredits).where(eq(peopleCredits.filmId, film.id)).orderBy(asc(peopleCredits.position)),
-    database.select().from(filmGenres).where(eq(filmGenres.filmId, film.id)).orderBy(asc(filmGenres.position)),
-  ]);
-  return { film, credits, genres };
+  const [row] = await getDatabase()
+    .select({
+      film: films,
+      credits: sql<FilmRows["credits"]>`(
+        select coalesce(
+          json_agg(
+            json_build_object('role', c.role, 'position', c.position, 'name', c.name, 'tmdbPersonId', c.tmdb_person_id)
+            order by c.position
+          ),
+          '[]'::json
+        )
+        from people_credits c
+        where c.film_id = films.id
+      )`,
+      genres: sql<FilmRows["genres"]>`(
+        select coalesce(json_agg(json_build_object('genre', g.genre, 'position', g.position) order by g.position), '[]'::json)
+        from film_genres g
+        where g.film_id = films.id
+      )`,
+    })
+    .from(films)
+    .where(eq(films.tmdbId, tmdbId));
+  return row ?? null;
 }
 
 /** Saves a film, or saves it again over the copy we have. All of it is saved, or none of it. */

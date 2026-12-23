@@ -30,6 +30,8 @@ type FactsColumn = Pick<Film, "wikidataId" | "wikipediaTitle" | "tmdbRating"> &
   Pick<FilmDetails, "aspectRatio" | "colour" | "premiere" | "earliestPremiere" | "awards" | "registryYear"> & {
     /** There when Wikidata or the poster did not answer, so we ask again sooner. See FILM_INCOMPLETE_REFRESH_AFTER_DAYS. */
     incomplete?: true;
+    /** When we last set out to refresh the film, if no save has happened since. See FILM_REFRESH_RETRY_AFTER_MINUTES. */
+    refreshTriedAt?: string;
   };
 
 /**
@@ -99,6 +101,12 @@ export function isIncomplete(film: FilmRow): boolean {
   return (film.facts as FactsColumn).incomplete === true;
 }
 
+/** When we last set out to refresh a saved film, in milliseconds. Null when the last thing that happened to it was a save. */
+export function refreshTriedAt(film: FilmRow): number | null {
+  const tried = (film.facts as FactsColumn).refreshTriedAt;
+  return tried === undefined ? null : Date.parse(tried);
+}
+
 /**
  * A saved film as the pages show it. It goes by the same "tmdb-" id as its address, because the logs and lists in
  * people's browsers already know it by that id. Our tables point at the row's own id instead.
@@ -106,8 +114,9 @@ export function isIncomplete(film: FilmRow): boolean {
  * The Everyone score is not stored yet (#23), so a rating count of 0 makes every page say "Not enough reviews yet".
  */
 export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Film {
-  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, ...details } = film.facts as FactsColumn;
+  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, refreshTriedAt, ...details } = film.facts as FactsColumn;
   void incomplete;
+  void refreshTriedAt;
   const directors = crewIn(credits, "director");
 
   return {

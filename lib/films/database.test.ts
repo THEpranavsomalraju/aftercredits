@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_ACCENT, FILM_INCOMPLETE_REFRESH_AFTER_DAYS, FILM_REFRESH_AFTER_DAYS } from "@/lib/config";
+import { DEFAULT_ACCENT, FILM_INCOMPLETE_REFRESH_AFTER_DAYS, FILM_REFRESH_AFTER_DAYS, FILM_REFRESH_RETRY_AFTER_MINUTES, TMDB_MAX_ATTEMPTS } from "@/lib/config";
 import { filmGenres, films, peopleCredits } from "@/lib/db/schema";
 import { addAccount, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { demoFilms } from "@/lib/demo/films";
@@ -130,6 +130,14 @@ afterEach(() => {
 /** Makes the saved film this many days old. */
 async function age(days: number) {
   await database.$client.query("update films set updated_at = now() - make_interval(days => $1)", [days]);
+}
+
+/** Makes the last try at a refresh this many minutes old. */
+async function ageTry(minutes: number) {
+  await database.$client.query(
+    "update films set facts = jsonb_set(facts, '{refreshTriedAt}', to_jsonb(now() - make_interval(mins => $1))) where facts ? 'refreshTriedAt'",
+    [minutes],
+  );
 }
 
 /** Does what was left for after the page was sent. */
@@ -312,18 +320,66 @@ describe("opening a saved film", () => {
     expect(test.later).toEqual([]);
   });
 
-  it("keeps and shows the old copy when TMDB is down, has dropped the film, or now marks it as adult", async () => {
+  it("asks TMDB once when many people open an old copy at the same moment", async () => {
     const first = await openFilm(101);
-    for (const answer of [no(503), no(404), json({ ...orbit, adult: true })]) {
-      await age(FILM_REFRESH_AFTER_DAYS + 1);
+    await age(FILM_REFRESH_AFTER_DAYS + 1);
+    const opened = await Promise.all(Array.from({ length: 8 }, () => openFilm(101)));
+    expect(opened).toEqual(Array.from({ length: 8 }, () => first));
+    await Promise.all(test.later.splice(0).map((work) => work()));
+    expect(tmdb).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not refresh again for a request that read the old copy before another one refreshed it", async () => {
+    await openFilm(101);
+    await age(FILM_REFRESH_AFTER_DAYS + 1);
+    await Promise.all([openFilm(101), openFilm(101), openFilm(101)]);
+    // One after the other, as when each ran on its own server: the later ones read the film again and stop.
+    await finishLater();
+    expect(tmdb).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps and shows the old copy when TMDB is down, has dropped the film, or now marks it as adult, and waits before it tries again", async () => {
+    const first = await openFilm(101);
+    await age(FILM_REFRESH_AFTER_DAYS + 1);
+    let asked = 1;
+    // One try asks a TMDB that is down the few times a try allows, and asks once for a film that is gone.
+    for (const [answer, requests] of [[no(503), TMDB_MAX_ATTEMPTS], [no(404), 1], [json({ ...orbit, adult: true }), 1]] as const) {
       tmdb.mockImplementation(answer);
-      expect(await openFilm(101)).toEqual(first);
+      // Three people read the old copy before the try, each on their own server.
+      expect(await Promise.all([openFilm(101), openFilm(101), openFilm(101)])).toEqual([first, first, first]);
+      expect(test.later).toHaveLength(3);
       await finishLater();
+      const afterTry = asked + requests;
+      expect(tmdb).toHaveBeenCalledTimes(afterTry);
+
+      // Still old, and still shown. Nobody who opens it in the wait sets off another try.
+      await ageTry(FILM_REFRESH_RETRY_AFTER_MINUTES - 1);
       expect(await openFilm(101)).toEqual(first);
-      // Still old, so the next person to open it sets off another try.
-      expect(test.later).toHaveLength(1);
-      test.later = [];
+      expect(test.later).toEqual([]);
+      expect(tmdb).toHaveBeenCalledTimes(afterTry);
+
+      // After the wait the next person does.
+      await ageTry(FILM_REFRESH_RETRY_AFTER_MINUTES + 1);
+      asked = afterTry;
     }
+
+    tmdb.mockImplementation(json({ ...orbit, title: "A Louder Orbit" }));
+    expect(await openFilm(101)).toEqual(first);
+    expect(test.later).toHaveLength(1);
+    await finishLater();
+    expect((await openFilm(101))?.film.title).toBe("A Louder Orbit");
+    // A save takes the note of the last try out of the row.
+    expect((await filmRows())[0].facts).not.toHaveProperty("refreshTriedAt");
+  });
+
+  it("never shows the note of the last try as a detail of the film", async () => {
+    const first = await openFilm(101);
+    await age(FILM_REFRESH_AFTER_DAYS + 1);
+    tmdb.mockImplementation(no(503));
+    await openFilm(101);
+    await finishLater();
+    expect((await filmRows())[0].facts).toHaveProperty("refreshTriedAt");
+    expect((await openFilm(101))?.film).toEqual(first?.film);
   });
 
   it("is shown to a signed-out person as it is, without asking TMDB", async () => {

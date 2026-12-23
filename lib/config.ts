@@ -321,6 +321,12 @@ export const FILM_REFRESH_AFTER_DAYS = 30;
 /** The same for a film saved without its poster color or its facts from Wikidata, because one of them did not answer. */
 export const FILM_INCOMPLETE_REFRESH_AFTER_DAYS = 1;
 
+/**
+ * After we set out to refresh a saved film, we do not try again for this many minutes, whether the try failed or
+ * TMDB no longer has the film. So a TMDB that is refusing us is not asked again on every view.
+ */
+export const FILM_REFRESH_RETRY_AFTER_MINUTES = 30;
+
 /** How long the first person to open a film waits for those two, in milliseconds. The film is saved without them after that. */
 export const FILM_EXTRAS_TIMEOUT_MS = 3_000;
 
