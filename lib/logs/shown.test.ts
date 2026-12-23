@@ -45,8 +45,12 @@ describe("newestLogs", () => {
     expect(ids(newestLogs(logs, 3))).toEqual(["unrated", "spring", "winter"]);
   });
 
-  it("gives every log when there are fewer than asked for, and none when none are asked for", () => {
-    expect(ids(newestLogs(logs, 99))).toEqual(["unrated", "spring", "winter", "autumn", "undated"]);
+  it("leaves out a log with no watch date, however many are asked for", () => {
+    expect(ids(newestLogs(logs, 99))).toEqual(["unrated", "spring", "winter", "autumn"]);
+    expect(newestLogs([log("undated", film(2))], 4)).toEqual([]);
+  });
+
+  it("gives none when none are asked for, or there are none", () => {
     expect(newestLogs(logs, 0)).toEqual([]);
     expect(newestLogs([], 4)).toEqual([]);
   });

@@ -6,7 +6,6 @@ import { Switch, TextInput } from "@/components/field";
 import {
   DISPLAY_NAME_MAX_CHARS,
   PROFILE_ABOUT_MAX_CHARS,
-  PROFILE_LINK_MAX_CHARS,
   PROFILE_PRONOUNS_MAX_CHARS,
   USERNAME_MAX_CHARS,
   USERNAME_MIN_CHARS,
@@ -184,7 +183,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
               value={link}
               onChange={(event) => setLink(event.target.value)}
               onBlur={() => setLinkLeft(true)}
-              maxLength={PROFILE_LINK_MAX_CHARS}
+              // No maxLength: the browser would quietly cut a long pasted link, and the cut one would be kept.
               autoComplete="url"
               autoCapitalize="none"
               autoCorrect="off"

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { nearestPlace, type Point } from "@/lib/double-bills/model";
+import { dropPosition } from "@/lib/lists/model";
 import { pageScale } from "@/lib/page-scale";
 
 /** While something is dragged this close to the top or bottom of the window, in pixels, the page scrolls. */
@@ -9,8 +10,17 @@ const SCROLL_EDGE_PX = 96;
 /** How far the page scrolls on each frame while it does. */
 const SCROLL_STEP_PX = 10;
 
-/** Something being dragged. Positions count from 0. */
+/** Something being dragged. Positions count from 0. `to` is the place it would take if let go now. */
 export type Drag = { from: number; to: number };
+
+/**
+ * How the items are laid out, which decides how a carried item moves and where it lands.
+ * "grid": the items sit in rows that wrap, or side by side. The item goes wherever the
+ * pointer goes, and takes the place whose middle it is closest to.
+ * "rows": the items are full-width rows in one column. The item only moves up and down,
+ * never leaves the list, and lands below every row whose middle it has passed.
+ */
+export type DragLayout = "grid" | "rows";
 
 /** Where a drag began. Places are measured from the top left of the page, so they still hold after scrolling. */
 type DragStart = {
@@ -19,6 +29,9 @@ type DragStart = {
   pointer: Point;
   /** The middle of every item, in order, before anything moved. */
   middles: Point[];
+  /** The top and bottom of the carried item, and of everything it is held within. */
+  item: { top: number; bottom: number };
+  holder: { top: number; bottom: number };
   /** The pointer's latest place in the window, for scrolling. */
   client: Point;
   /** The scrolling loop, so it can be stopped. */
@@ -26,15 +39,20 @@ type DragStart = {
 };
 
 /**
- * Dragging the items of a row or a grid into a new order, with a mouse, a finger or a pen.
- * It works the way the double bills on the profile do. The keyboard does not use it:
- * give every item "Move earlier" and "Move later" buttons as well.
+ * Dragging items into a new order, with a mouse, a finger or a pen. Favourites, double
+ * bills and the films of a list all use it. The keyboard does not: give every item
+ * buttons that move it one place as well.
  *
  * `within` holds the items, and each item is marked with the attribute `itemMark`
  * ("data-favourite"). `onDrop` is called once, when an item is let go in a new place.
  * Put `handleProps(position)` on the part of an item a person takes hold of.
  */
-export function useDragOrder(within: RefObject<HTMLElement | null>, itemMark: string, onDrop: (from: number, to: number) => void) {
+export function useDragOrder(
+  within: RefObject<HTMLElement | null>,
+  itemMark: string,
+  layout: DragLayout,
+  onDrop: (from: number, to: number) => void,
+) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const start = useRef<DragStart | null>(null);
   // The item being carried, moved by hand on every pointer move so React does not draw the whole row each time.
@@ -45,7 +63,14 @@ export function useDragOrder(within: RefObject<HTMLElement | null>, itemMark: st
     const dx = client.x + window.scrollX - began.pointer.x;
     const dy = client.y + window.scrollY - began.pointer.y;
     const middle = began.middles[began.from];
-    return { dx, dy, to: nearestPlace(began.middles, { x: middle.x + dx, y: middle.y + dy }) };
+    if (layout === "grid") return { dx, dy, to: nearestPlace(began.middles, { x: middle.x + dx, y: middle.y + dy }) };
+
+    // A row follows the pointer up and down, but never leaves the list.
+    const highest = began.holder.top - began.item.top;
+    const lowest = began.holder.bottom - began.item.bottom;
+    const held = Math.max(highest, Math.min(dy, lowest));
+    const others = began.middles.filter((_, at) => at !== began.from).map((other) => other.y);
+    return { dx: 0, dy: held, to: dropPosition(others, middle.y + held) };
   }
 
   function follow(began: DragStart, client: Point) {
@@ -80,20 +105,25 @@ export function useDragOrder(within: RefObject<HTMLElement | null>, itemMark: st
   function begin(event: PointerEvent<HTMLElement>, from: number) {
     // Only the main mouse button, a finger or a pen starts a drag, and only one at a time.
     const holder = within.current;
-    if (event.button !== 0 || start.current || !holder) return;
+    const items = holder ? [...holder.querySelectorAll<HTMLElement>(`[${itemMark}]`)] : [];
+    const item = items[from];
+    if (event.button !== 0 || start.current || !holder || !item) return;
     // Keeps the mouse from selecting text on the way.
     event.preventDefault();
     // Every later move and the release now come to the handle, wherever the pointer goes.
     event.currentTarget.setPointerCapture(event.pointerId);
 
-    const items = [...holder.querySelectorAll<HTMLElement>(`[${itemMark}]`)];
-    const middles = items.map((item) => {
-      const box = item.getBoundingClientRect();
+    const middles = items.map((one) => {
+      const box = one.getBoundingClientRect();
       return { x: box.left + window.scrollX + box.width / 2, y: box.top + window.scrollY + box.height / 2 };
     });
-    carried.current = items[from] ?? null;
+    const itemBox = item.getBoundingClientRect();
+    const holderBox = holder.getBoundingClientRect();
+    carried.current = item;
     start.current = {
       from,
+      item: { top: itemBox.top + window.scrollY, bottom: itemBox.bottom + window.scrollY },
+      holder: { top: holderBox.top + window.scrollY, bottom: holderBox.bottom + window.scrollY },
       pointer: { x: event.clientX + window.scrollX, y: event.clientY + window.scrollY },
       middles,
       client: { x: event.clientX, y: event.clientY },

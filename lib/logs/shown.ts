@@ -30,9 +30,13 @@ export function logDecades(logs: MyLog[]): number[] {
     .reverse();
 }
 
-/** The newest few logs, for the short row near the top of the profile. */
+/**
+ * The newest few logs by watch date, for "Recently watched" near the top of the profile.
+ * A log with no watch date is left out: nobody can say it was recent.
+ */
 export function newestLogs(logs: MyLog[], count: number): MyLog[] {
-  return orderLogs(logs, "watched").slice(0, Math.max(0, count));
+  const dated = logs.filter((log) => log.watchedOn !== undefined);
+  return orderLogs(dated, "watched").slice(0, Math.max(0, count));
 }
 
 export type LogView = {

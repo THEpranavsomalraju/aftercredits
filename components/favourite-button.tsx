@@ -27,7 +27,7 @@ export function FavouriteButton({ film }: FavouriteButtonProps) {
       aria-label={ready ? undefined : "Add to favourites"}
       disabled={full}
       onClick={() => (chosen ? remove(film) : add(film))}
-      className={`mt-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xs text-sm underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink disabled:cursor-default disabled:no-underline sm:min-h-9 ${
+      className={`mt-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xs text-sm underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink disabled:cursor-default disabled:no-underline pointer-fine:min-h-9 ${
         chosen ? "text-ink" : "text-soft max-md:text-ink"
       }`}
     >

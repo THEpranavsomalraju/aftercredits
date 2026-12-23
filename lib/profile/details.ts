@@ -41,13 +41,17 @@ export type TypedProfileDetails = z.input<typeof profileDetailsSchema>;
 
 export type ProfileDetails = z.infer<typeof profileDetailsSchema>;
 
+/** A kept profile. A kept link that fails the check is dropped on its own, and the rest of the profile stays. */
+const keptProfileSchema = profileDetailsSchema.extend({ link: profileLinkSchema.default("").catch("") });
+
 /**
  * Reads kept text back as a profile. Never throws: damaged text, or a profile that
  * breaks a rule, is read as no profile, and the person is asked to set one up again.
+ * The one exception is the link: a kept link that is refused is read as no link.
  */
 export function parseProfileDetails(text: string): ProfileDetails | null {
   try {
-    const checked = profileDetailsSchema.safeParse(JSON.parse(text));
+    const checked = keptProfileSchema.safeParse(JSON.parse(text));
     return checked.success ? checked.data : null;
   } catch {
     return null;

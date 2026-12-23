@@ -8,9 +8,9 @@ import { Dialog } from "@/components/dialog";
 import { FilmPicker } from "@/components/film-picker";
 import { Poster } from "@/components/poster";
 import { FAVOURITES_MAX } from "@/lib/config";
-import type { Favourite } from "@/lib/favourites/model";
+import { isFavourite, type Favourite } from "@/lib/favourites/model";
 import { useFavourites } from "@/lib/favourites/use-favourites";
-import { formatCount } from "@/lib/format";
+import { formatCount, formatFilmCount } from "@/lib/format";
 import { useDragOrder } from "@/lib/use-drag-order";
 
 /** The controls on a favourite that focus can be sent to. */
@@ -18,9 +18,9 @@ type FavouriteControl = "earlier" | "later" | "remove";
 
 const arrowControl =
   "grid size-11 cursor-pointer place-items-center rounded-button text-soft transition-colors duration-150 ease-out " +
-  "hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-30 sm:size-9";
-// A dark disc in a corner of a poster, inside a full touch target.
-const cornerSpot = "absolute top-0 grid size-11 place-items-center sm:size-9";
+  "hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-30 pointer-fine:size-9";
+// A dark disc in a corner of a poster, inside a full touch target. Only a mouse, which points finely, gets the smaller size.
+const cornerSpot = "absolute top-0 grid size-11 place-items-center pointer-fine:size-9";
 const cornerDisc = "grid size-7 place-items-center rounded-full bg-bg/85 text-ink inset-ring inset-ring-ink/25";
 
 /**
@@ -43,6 +43,8 @@ export function FavouritesSection() {
   const [said, setSaid] = useState("");
 
   const sectionRef = useRef<HTMLElement>(null);
+  // The favourites as they were when the add window opened, to say afterwards what it changed.
+  const beforeAdding = useRef<Favourite[]>(favourites);
   // The control to put focus on once the row has been drawn again, after a move or a removal.
   const focusNext = useRef<{ filmId: string; control: FavouriteControl } | "add" | null>(null);
 
@@ -62,7 +64,7 @@ export function FavouritesSection() {
     setSaid(`${film.title} moved to position ${formatCount(position + 1)} of ${formatCount(count)}.`);
   }
 
-  const { drag, handleProps } = useDragOrder(sectionRef, "data-favourite", (from, to) => {
+  const { drag, handleProps } = useDragOrder(sectionRef, "data-favourite", "grid", (from, to) => {
     const film = favourites[from];
     if (!film) return;
     move(film, to);
@@ -88,8 +90,20 @@ export function FavouritesSection() {
   }
 
   function openAdd() {
+    beforeAdding.current = favourites;
     setAddOpening(addOpening + 1);
     setAdding(true);
+  }
+
+  /** Says what the add window changed, once it has closed: the window's own words are gone by then. */
+  function announceAdded() {
+    const before = beforeAdding.current;
+    const added = favourites.filter((film) => !isFavourite(before, film));
+    const removed = before.filter((film) => !isFavourite(favourites, film));
+    const films = (changed: Favourite[]) => (changed.length === 1 ? changed[0].title : formatFilmCount(changed.length));
+    const parts = [added.length > 0 && `${films(added)} added to your favourites`, removed.length > 0 && `${films(removed)} removed`];
+    const sentence = parts.filter(Boolean).join(", ");
+    if (sentence) setSaid(`${sentence}.`);
   }
 
   // With nothing left to arrange, the row goes back to how it starts.
@@ -128,8 +142,11 @@ export function FavouritesSection() {
       {ready && count > 0 && (
         <ul
           // Four to a row on a phone, three while arranging so the buttons have room. On a wide screen every one fits in a single row.
-          className={`mt-4 grid gap-2.5 sm:grid-cols-[repeat(auto-fill,84px)] lg:grid-cols-[repeat(var(--most),minmax(0,1fr))] ${
-            arrangingNow ? "grid-cols-3" : "grid-cols-4"
+          // Between the two, a touch screen needs posters wide enough for two full-size buttons while arranging.
+          className={`mt-4 grid gap-2.5 lg:grid-cols-[repeat(var(--most),minmax(0,1fr))] ${
+            arrangingNow
+              ? "grid-cols-3 sm:grid-cols-[repeat(auto-fill,96px)] sm:pointer-fine:grid-cols-[repeat(auto-fill,84px)]"
+              : "grid-cols-4 sm:grid-cols-[repeat(auto-fill,84px)]"
           } ${drag ? "select-none" : ""}`}
           style={{ "--most": FAVOURITES_MAX } as CSSProperties}
         >
@@ -217,6 +234,10 @@ export function FavouritesSection() {
         </ul>
       )}
 
+      {ready && isFull && (
+        <p className="mt-3 max-w-[52ch] text-sm text-soft">That is every favourite a profile holds. Remove one to add another.</p>
+      )}
+
       <p aria-live="polite" className="sr-only">
         {said}
       </p>
@@ -227,6 +248,7 @@ export function FavouritesSection() {
           open={adding}
           onClose={() => {
             setAdding(false);
+            announceAdded();
             // The button that opened the window may have been drawn again somewhere else, so focus is put back by hand.
             focusNext.current = "add";
           }}

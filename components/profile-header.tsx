@@ -52,7 +52,7 @@ export function ProfileHeader() {
                 href={details.link}
                 target="_blank"
                 rel="noopener nofollow"
-                className="rounded-xs text-soft max-sm:inline-flex max-sm:min-h-11 max-sm:items-center underline decoration-line underline-offset-4 transition-colors duration-150 ease-out wrap-anywhere hover:text-ink"
+                className="rounded-xs text-soft inline-flex min-h-11 items-center pointer-fine:min-h-0 underline decoration-line underline-offset-4 transition-colors duration-150 ease-out wrap-anywhere hover:text-ink"
               >
                 {shownLink(details.link)}
                 <span className="sr-only"> (opens in a new tab)</span>

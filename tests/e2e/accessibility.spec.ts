@@ -66,9 +66,10 @@ test("favourites being arranged, and the edit profile window, have no serious ac
     localStorage.setItem("profile:v1", JSON.stringify({ username: "mara", displayName: "Mara Okafor", about: "Slow films." }));
   });
   await page.goto("/profile");
+  // Signed out, the browser is sent to the join page and there is no profile to check.
+  test.skip(new URL(page.url()).pathname !== "/profile", "The profile needs a signed-in page.");
+  await expect(page.getByRole("heading", { name: "Favourites" })).toBeVisible();
   const addAFilm = page.getByRole("button", { name: "Add a film" });
-  // Signed out, there is no profile to check.
-  test.skip((await page.getByRole("heading", { name: "Favourites" }).count()) === 0, "Favourites need a signed-in page.");
 
   // The button works once the page's scripts have loaded, so press until the window is there.
   const films = page.getByRole("dialog", { name: "Add to favourites" }).getByRole("list").getByRole("button");

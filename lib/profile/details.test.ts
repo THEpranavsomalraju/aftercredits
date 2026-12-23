@@ -63,9 +63,15 @@ describe("reading a kept profile back", () => {
     expect(parseProfileDetails(JSON.stringify(typed))).toEqual(mara);
   });
 
-  it("reads a profile whose kept link was changed by hand to something unsafe as no profile", () => {
-    expect(parseProfileDetails(JSON.stringify({ ...mara, link: "javascript:alert(1)" }))).toBeNull();
-    expect(parseProfileDetails(JSON.stringify({ ...mara, link: "http://mara.example" }))).toBeNull();
+  it("reads a profile whose kept link fails the check as the same profile with no link", () => {
+    const full = { ...mara, pronouns: "she/her", showCounts: false };
+    for (const link of ["javascript:alert(1)", "http://mara.example", "https://192.168.0.1/", 7, null]) {
+      expect(parseProfileDetails(JSON.stringify({ ...full, link })), String(link)).toEqual({ ...full, link: "" });
+    }
+  });
+
+  it("still refuses a bad link when a profile is saved, so only kept text is forgiven", () => {
+    expect(profileDetailsSchema.safeParse({ ...typed, link: "http://mara.example" }).success).toBe(false);
   });
 
   it("reads damaged text, or a profile that breaks a rule, as no profile", () => {

@@ -21,6 +21,32 @@ describe("the link on a profile", () => {
     expect(checkLink("www.mara.example")).toEqual({ ok: true, link: "https://www.mara.example/" });
   });
 
+  it("takes a host typed with a port, with or without https://", () => {
+    expect(checkLink("mara.example:8443/writing")).toEqual({ ok: true, link: "https://mara.example:8443/writing" });
+    expect(checkLink("https://mara.example:8443/writing")).toEqual({ ok: true, link: "https://mara.example:8443/writing" });
+    expect(shownLink("https://mara.example:8443/writing")).toBe("mara.example:8443/writing");
+    expect(linkProblem("http://mara.example:8443")).toBe(LINK_REASONS.notHttps);
+    expect(linkProblem("mara.example:notaport")).toBe(LINK_REASONS.notAnAddress);
+  });
+
+  it("keeps a host in look-alike letters the way the browser writes it, so it cannot pass for the real one", () => {
+    // The first letter is the Cyrillic "а", not the Latin "a".
+    const checked = checkLink("https://\u0430pple.example/writing");
+    expect(checked).toEqual({ ok: true, link: "https://xn--pple-43d.example/writing" });
+    expect(shownLink("https://xn--pple-43d.example/writing")).toBe("xn--pple-43d.example/writing");
+  });
+
+  it("refuses an address made of numbers, however it is written", () => {
+    for (const typed of ["https://192.168.0.1", "192.168.0.1/writing", "https://127.1", "https://0x7f.0.0.1", "https://[::1]/", "https://[2001:db8::1]"]) {
+      expect(linkProblem(typed), typed).toBe(LINK_REASONS.numbers);
+    }
+  });
+
+  it("refuses a host with a dot left hanging at the end", () => {
+    expect(linkProblem("https://mara.example./writing")).toBe(LINK_REASONS.notAnAddress);
+    expect(linkProblem("mara.example.")).toBe(LINK_REASONS.notAnAddress);
+  });
+
   it("refuses every scheme but https, and says so", () => {
     for (const typed of [
       "http://mara.example",
@@ -31,6 +57,9 @@ describe("the link on a profile", () => {
       "ftp://mara.example/file",
       "file:///etc/passwd",
       "vbscript:msgbox(1)",
+      "  javascript:alert(1)",
+      "javascript://mara.example/%0Aalert(1)",
+      "tel:5550100",
     ]) {
       expect(linkProblem(typed), typed).toBe(LINK_REASONS.notHttps);
     }
