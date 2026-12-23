@@ -496,7 +496,7 @@ Sections 10 and 11 were removed for the same reason.
 - Has loading, empty, and error states
 - Has tests for logic, and permission checks on the server
 - Reviewed by one teammate
-- Checked on the preview link
+- Checked on a preview link when the change is one to see (CONTRIBUTING, "Deploying")
 
 ---
 

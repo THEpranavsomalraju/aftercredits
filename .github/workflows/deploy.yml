@@ -1,0 +1,57 @@
+name: Deploy
+
+# Vercel does not build on a push (see vercel.json). This workflow is the only way the site is deployed:
+#   - publishing a GitHub release puts that release on the live site
+#   - running it by hand on main, with "live", puts main on the live site
+#   - running it by hand on any branch, with "preview", gives a preview link for that branch
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      where:
+        description: Where to deploy
+        type: choice
+        options: [preview, live]
+        default: preview
+
+# One deploy to each place at a time. A newer preview of a branch replaces the one still building.
+concurrency:
+  group: deploy-${{ (github.event_name == 'release' || inputs.where == 'live') && 'live' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' && inputs.where != 'live' }}
+
+permissions:
+  contents: read
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+  LIVE: ${{ github.event_name == 'release' || inputs.where == 'live' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Only main goes live by hand
+        if: github.event_name == 'workflow_dispatch' && inputs.where == 'live' && github.ref != 'refs/heads/main'
+        run: |
+          echo "The live site is deployed from main or from a release. Run this on main, or pick preview."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --global vercel@latest
+      # The Vercel CLI reads VERCEL_TOKEN from the environment, so the token is never on a command line.
+      - name: Get the project's settings
+        run: vercel pull --yes --environment=${{ env.LIVE == 'true' && 'production' || 'preview' }}
+      - name: Build
+        run: vercel build ${{ env.LIVE == 'true' && '--prod' || '' }}
+      - name: Deploy
+        run: |
+          address=$(vercel deploy --prebuilt ${{ env.LIVE == 'true' && '--prod' || '' }})
+          echo "Deployed: $address" >> "$GITHUB_STEP_SUMMARY"
