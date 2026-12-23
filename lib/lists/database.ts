@@ -128,13 +128,13 @@ export async function addList(userId: string, list: NewAccountList): Promise<Add
   });
 }
 
-/** Changes a list's name, description or ranking. Gives the list as saved, or null when the person has no such list. */
+/** Changes a list's name, description or ranking, or who can read it. Gives the list as saved, or null when the person has no such list. */
 export async function changeList(userId: string, listId: string, change: ListChange): Promise<AccountList | null> {
   return getDatabase().transaction(async (transaction) => {
     const [changed] = await transaction
       .update(lists)
       // A part that was not sent is undefined, and is left as it is.
-      .set({ name: change.name, description: change.description, ranked: change.ranked, updatedAt: sql`now()` })
+      .set({ name: change.name, description: change.description, ranked: change.ranked, onlyMe: change.onlyMe, updatedAt: sql`now()` })
       .where(and(eq(lists.id, listId), eq(lists.userId, userId)))
       .returning({ id: lists.id });
     if (!changed) return null;

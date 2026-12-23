@@ -24,3 +24,15 @@ export function listIdTaken(): Response {
 export function answerWithLists(work: () => Promise<Response>): Promise<Response> {
   return answerWith("Lists can’t be saved on this copy yet.", work);
 }
+
+/**
+ * Runs a read of a list for someone who may not be its owner and gives its answer. See answerWith in lib/api/answers.ts.
+ *
+ * Who is asking decides what the answer holds (blocks, and their own private lists), so nothing between the
+ * server and the reader may keep it for someone else, or keep it after a list is made private.
+ */
+export async function answerWithPublicLists(work: () => Promise<Response>): Promise<Response> {
+  const answer = await answerWith("Lists can’t be read on this copy yet.", work);
+  answer.headers.set("Cache-Control", "private, no-store");
+  return answer;
+}

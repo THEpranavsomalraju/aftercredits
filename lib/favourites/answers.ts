@@ -6,3 +6,13 @@ import { answerWith } from "@/lib/api/answers";
 export function answerWithFavourites(work: () => Promise<Response>): Promise<Response> {
   return answerWith("Favourites can’t be saved on this copy yet.", work);
 }
+
+/**
+ * Runs a read of another person's favourites and gives its answer. Who is asking decides what the answer holds
+ * (blocks), so nothing between the server and the reader may keep it for someone else.
+ */
+export async function answerWithPublicFavourites(work: () => Promise<Response>): Promise<Response> {
+  const answer = await answerWith("Favourites can’t be read on this copy yet.", work);
+  answer.headers.set("Cache-Control", "private, no-store");
+  return answer;
+}
