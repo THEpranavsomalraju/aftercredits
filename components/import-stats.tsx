@@ -9,10 +9,12 @@ type ImportStatsViewProps = {
   wanted?: number;
   /** How many lists the export has. */
   lists?: number;
+  /** True for our own download: every review comes back as it was, so there is nothing to choose. */
+  asTheyWere?: boolean;
 };
 
 /** What an export says about a person's watching: the counts, the years, and the films by decade. */
-export function ImportStatsView({ stats, wanted = 0, lists = 0 }: ImportStatsViewProps) {
+export function ImportStatsView({ stats, wanted = 0, lists = 0, asTheyWere = false }: ImportStatsViewProps) {
   const busiest = Math.max(...stats.decades.map((decade) => decade.count), 1);
 
   return (
@@ -32,7 +34,7 @@ export function ImportStatsView({ stats, wanted = 0, lists = 0 }: ImportStatsVie
 
       <div className="mt-5 grid max-w-[60ch] gap-1 text-soft">
         {stats.watchedYears && <p>{watchedLine(stats.watchedYears)}</p>}
-        {stats.reviews > 0 && <p>{reviewLine(stats)}</p>}
+        {stats.reviews > 0 && <p>{reviewLine(stats, asTheyWere)}</p>}
       </div>
 
       {stats.decades.length > 0 && (
@@ -84,12 +86,13 @@ function watchedLine(years: { first: number; last: number }): string {
   return years.first === years.last ? `Watched in ${years.first}.` : `Watched from ${years.first} to ${years.last}.`;
 }
 
-function reviewLine(stats: ImportStats): string {
+function reviewLine(stats: ImportStats, asTheyWere: boolean): string {
   const longEnough =
     stats.reviews === 1
       ? stats.publishableReviews === 1
         ? "Your review is long enough to publish here"
         : "Your review is too short to publish here"
       : `${formatCount(stats.publishableReviews)} of your ${formatCount(stats.reviews)} reviews ${stats.publishableReviews === 1 ? "is" : "are"} long enough to publish here`;
-  return `${longEnough}, which takes ${REVIEW_MIN_CHARS} characters. Imported reviews are kept private.`;
+  const takes = `${longEnough}, which takes ${REVIEW_MIN_CHARS} characters.`;
+  return asTheyWere ? takes : `${takes} You choose whether they are published or kept private.`;
 }

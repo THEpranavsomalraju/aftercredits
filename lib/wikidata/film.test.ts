@@ -7,6 +7,7 @@ import {
   formatAspectRatio,
   isWikidataId,
   toPictureFacts,
+  wikipediaTitleOf,
 } from "./film";
 
 // Wikidata's real page ids for a few ratios and for the two kinds of picture.
@@ -172,7 +173,8 @@ describe("fetchFilmFacts", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       action: "wbgetentities",
       ids: "Q11|Q12",
-      props: "claims",
+      props: "claims|sitelinks",
+      sitefilter: "enwiki",
       format: "json",
     });
     expect(new Headers(options.headers).get("User-Agent")).toBe(WIKIDATA_USER_AGENT);
@@ -272,5 +274,31 @@ describe("fetchFilmFacts recognition", () => {
       awards: { shown: [{ name: "Golden Bear", year: 1957, won: true }], moreWins: 0, moreNominations: 0 },
       registryYear: 2007,
     });
+  });
+});
+
+describe("wikipediaTitleOf", () => {
+  it("gives the title of the film's article on the English Wikipedia", () => {
+    expect(wikipediaTitleOf({ claims: {}, sitelinks: { enwiki: { site: "enwiki", title: "Lady Bird (film)" } } })).toBe("Lady Bird (film)");
+  });
+
+  it("gives nothing for a film with no English article, or anything of another shape", () => {
+    for (const film of [{ claims: {} }, { sitelinks: {} }, { sitelinks: { frwiki: { title: "Lady Bird" } } }, { sitelinks: { enwiki: { title: "" } } }, null, "x"]) {
+      expect(wikipediaTitleOf(film)).toBeUndefined();
+    }
+  });
+});
+
+describe("fetchFilmFacts article", () => {
+  it("reads the article's title from the same answer, with no extra request", async () => {
+    const film = { claims: { P462: [statement(COLOR)] }, sitelinks: { enwiki: { title: "Rear Window" } } };
+    const fetchMock = vi.fn<WikidataFetch>(async () => Response.json({ entities: { Q11: film, Q12: { claims: {} } } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const facts = await fetchFilmFacts(["Q11", "Q12"]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(facts?.get("Q11")).toEqual({ aspectRatio: "", colour: "Colour", wikipediaTitle: "Rear Window" });
+    expect(facts?.get("Q12")).not.toHaveProperty("wikipediaTitle");
   });
 });

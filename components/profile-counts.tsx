@@ -1,20 +1,27 @@
 "use client";
 
-import { formatCount } from "@/lib/format";
+import { formatCount, formatFilmCount } from "@/lib/format";
+import { countFilms } from "@/lib/logs/mine";
+import type { LogSurroundings } from "@/lib/logs/source";
+import { useLogsAround } from "@/lib/logs/use-logs-around";
 import { useProfileDetails } from "@/lib/profile/use-profile";
 
 /**
- * "412 films logged, 23 following". Gone when the person turned "Show my counts" off.
- * That choice is kept in the browser, so until it is read the line holds its place unseen,
- * and hidden counts never flash up.
+ * The line of counts at the top of the profile: how many films the person has logged, and how
+ * many people they follow. A film logged more than once counts once. Gone when the person
+ * turned "Show my counts" off.
  */
-export function ProfileCounts({ filmCount, followingCount }: { filmCount: number; followingCount: number }) {
-  const { details, ready } = useProfileDetails();
-  if (ready && details?.showCounts === false) return null;
+export function ProfileCounts({ around, following }: { around: LogSurroundings; following: number }) {
+  const { logs, ready } = useLogsAround(around);
+  const { details, ready: detailsReady } = useProfileDetails();
+
+  if (details?.showCounts === false) return null;
+  // The logs and the choice live in the browser, so until both are read there is a gray box where the line will be.
+  if (!ready || !detailsReady) return <div aria-hidden="true" className="mt-3 h-5 w-56 max-w-[70%] rounded-button bg-raised" />;
 
   return (
-    <p className={`mt-2.5 text-soft tabular-nums ${ready ? "" : "invisible"}`}>
-      {formatCount(filmCount)}&nbsp;{filmCount === 1 ? "film" : "films"} logged, {formatCount(followingCount)}&nbsp;following
+    <p className="mt-2.5 text-soft tabular-nums">
+      {formatFilmCount(countFilms(logs))} logged, {formatCount(following)}&nbsp;following
     </p>
   );
 }

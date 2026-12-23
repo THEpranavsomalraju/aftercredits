@@ -1,0 +1,2885 @@
+{
+ "winsOnly": [
+  "Palme d'Or",
+  "Golden Lion",
+  "Golden Bear",
+  "Grand Jury Prize, Sundance Film Festival",
+  "People's Choice Award, Toronto International Film Festival",
+  "Best Director, Cannes Film Festival",
+  "Best Actor, Cannes Film Festival",
+  "Best Actress, Cannes Film Festival",
+  "Volpi Cup for Best Actress",
+  "Volpi Cup for Best Actor",
+  "Silver Bear for Best Director",
+  "Silver Bear for Best Actor",
+  "Silver Bear for Best Actress",
+  "Academy Honorary Award"
+ ],
+ "checked": [
+  "Academy Award for Best Actor",
+  "Academy Award for Best Actress",
+  "Academy Award for Best Adapted Screenplay",
+  "Academy Award for Best Animated Feature",
+  "Academy Award for Best Director",
+  "Academy Award for Best International Feature Film",
+  "Academy Award for Best Original Screenplay",
+  "Academy Award for Best Picture",
+  "Academy Award for Best Supporting Actor",
+  "Academy Award for Best Supporting Actress",
+  "Academy Honorary Award",
+  "BAFTA Award for Best Film",
+  "Best Actor, Cannes Film Festival",
+  "Best Actress, Cannes Film Festival",
+  "Best Director, Cannes Film Festival",
+  "César Award for Best Film",
+  "Golden Bear",
+  "Golden Globe for Best Actor, Drama",
+  "Golden Globe for Best Actor, Musical or Comedy",
+  "Golden Globe for Best Actress, Drama",
+  "Golden Globe for Best Actress, Musical or Comedy",
+  "Golden Globe for Best Director",
+  "Golden Globe for Best Motion Picture, Drama",
+  "Golden Globe for Best Motion Picture, Musical or Comedy",
+  "Golden Globe for Best Supporting Actor",
+  "Golden Globe for Best Supporting Actress",
+  "Golden Lion",
+  "Grand Jury Prize, Sundance Film Festival",
+  "Palme d'Or",
+  "People's Choice Award, Toronto International Film Festival",
+  "Silver Bear for Best Actor",
+  "Silver Bear for Best Actress",
+  "Silver Bear for Best Director",
+  "Volpi Cup for Best Actor",
+  "Volpi Cup for Best Actress"
+ ],
+ "films": [
+  {
+   "title": "Parasite",
+   "year": 2019,
+   "wikidataId": "Q61448040",
+   "tmdbId": 496243,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Palme d'Or",
+     "won": true,
+     "year": 2019,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 2020,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 2020,
+     "people": [
+      "Bong Joon-ho"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": true,
+     "year": 2020,
+     "people": [
+      "Bong Joon-ho",
+      "Han Jin-won"
+     ]
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": true,
+     "year": 2020,
+     "people": []
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 2020,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": false,
+     "year": 2020,
+     "people": [
+      "Bong Joon-ho"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2019-05-21",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "Anatomy of a Fall",
+   "year": 2023,
+   "wikidataId": "Q117037697",
+   "tmdbId": 915935,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Palme d'Or",
+     "won": true,
+     "year": 2023,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2024,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 2024,
+     "people": [
+      "Justine Triet"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actress",
+     "won": false,
+     "year": 2024,
+     "people": [
+      "Sandra Hüller"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": true,
+     "year": 2024,
+     "people": [
+      "Justine Triet",
+      "Arthur Harari"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 2024,
+     "people": []
+    },
+    {
+     "name": "César Award for Best Film",
+     "won": true,
+     "year": 2024,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": false,
+     "year": 2024,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Actress, Drama",
+     "won": false,
+     "year": 2024,
+     "people": [
+      "Sandra Hüller"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2023-05-21",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "The Umbrellas of Cherbourg",
+   "year": 1964,
+   "wikidataId": "Q163868",
+   "tmdbId": 5967,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Palme d'Or",
+     "won": true,
+     "year": 1964,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": false,
+     "year": 1965,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 1966,
+     "people": [
+      "Jacques Demy"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Taxi Driver",
+   "year": 1976,
+   "wikidataId": "Q47221",
+   "tmdbId": 103,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Palme d'Or",
+     "won": true,
+     "year": 1976,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 1977,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": false,
+     "year": 1977,
+     "people": [
+      "Robert De Niro"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": false,
+     "year": 1977,
+     "people": [
+      "Jodie Foster"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 1977,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": false,
+     "year": 1977,
+     "people": [
+      "Robert De Niro"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "1976-02-08",
+    "placeHas": "new york"
+   }
+  },
+  {
+   "title": "Paris, Texas",
+   "year": 1984,
+   "wikidataId": "Q160946",
+   "tmdbId": 655,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Palme d'Or",
+     "won": true,
+     "year": 1984,
+     "people": []
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 1985,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "1984-05-19",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "Amour",
+   "year": 2012,
+   "wikidataId": "Q637820",
+   "tmdbId": 86837,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Palme d'Or",
+     "won": true,
+     "year": 2012,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2013,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 2013,
+     "people": [
+      "Michael Haneke"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actress",
+     "won": false,
+     "year": 2013,
+     "people": [
+      "Emmanuelle Riva"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 2013,
+     "people": [
+      "Michael Haneke"
+     ]
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": true,
+     "year": 2013,
+     "people": []
+    },
+    {
+     "name": "César Award for Best Film",
+     "won": true,
+     "year": 2013,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "2012-05-20",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "Rashomon",
+   "year": 1950,
+   "wikidataId": "Q135465",
+   "tmdbId": 548,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Golden Lion",
+     "won": true,
+     "year": 1951,
+     "people": []
+    },
+    {
+     "name": "Academy Honorary Award",
+     "won": true,
+     "year": 1952,
+     "people": []
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 1953,
+     "people": []
+    }
+   ]
+  },
+  {
+   "title": "Roma",
+   "year": 2018,
+   "wikidataId": "Q27959455",
+   "tmdbId": 426426,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Golden Lion",
+     "won": true,
+     "year": 2018,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2019,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 2019,
+     "people": [
+      "Alfonso Cuarón"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actress",
+     "won": false,
+     "year": 2019,
+     "people": [
+      "Yalitza Aparicio"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": false,
+     "year": 2019,
+     "people": [
+      "Marina de Tavira"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 2019,
+     "people": [
+      "Alfonso Cuarón"
+     ]
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": true,
+     "year": 2019,
+     "people": []
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 2019,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 2019,
+     "people": [
+      "Alfonso Cuarón"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2018-08-30",
+    "placeHas": "venice"
+   }
+  },
+  {
+   "title": "Nomadland",
+   "year": 2020,
+   "wikidataId": "Q61740820",
+   "tmdbId": 581734,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Golden Lion",
+     "won": true,
+     "year": 2020,
+     "people": []
+    },
+    {
+     "name": "People's Choice Award, Toronto International Film Festival",
+     "won": true,
+     "year": 2020,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 2021,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 2021,
+     "people": [
+      "Chloé Zhao"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actress",
+     "won": true,
+     "year": 2021,
+     "people": [
+      "Frances McDormand"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 2021,
+     "people": [
+      "Chloé Zhao"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 2021,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": true,
+     "year": 2021,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 2021,
+     "people": [
+      "Chloé Zhao"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actress, Drama",
+     "won": false,
+     "year": 2021,
+     "people": [
+      "Frances McDormand"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2020-09-11",
+    "placeHas": "venice"
+   }
+  },
+  {
+   "title": "Spirited Away",
+   "year": 2001,
+   "wikidataId": "Q155653",
+   "tmdbId": 129,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Golden Bear",
+     "won": true,
+     "year": 2002,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Animated Feature",
+     "won": true,
+     "year": 2003,
+     "people": []
+    }
+   ],
+   "premiere": null
+  },
+  {
+   "title": "A Separation",
+   "year": 2011,
+   "wikidataId": "Q640561",
+   "tmdbId": 60243,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Golden Bear",
+     "won": true,
+     "year": 2011,
+     "people": []
+    },
+    {
+     "name": "Silver Bear for Best Actress",
+     "won": true,
+     "year": 2011,
+     "people": [
+      "Leila Hatami",
+      "Sareh Bayat",
+      "Sarina Farhadi",
+      "Kimia Hosseini"
+     ]
+    },
+    {
+     "name": "Silver Bear for Best Actor",
+     "won": true,
+     "year": 2011,
+     "people": [
+      "Peyman Moaadi",
+      "Shahab Hosseini",
+      "Ali-Asghar Shahbazi",
+      "Babak Karimi"
+     ]
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": true,
+     "year": 2012,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 2012,
+     "people": [
+      "Asghar Farhadi"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "12 Angry Men",
+   "year": 1957,
+   "wikidataId": "Q2345",
+   "tmdbId": 389,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Golden Bear",
+     "won": true,
+     "year": 1957,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 1958,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 1958,
+     "people": [
+      "Sidney Lumet"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 1958,
+     "people": [
+      "Reginald Rose"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 1958,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": false,
+     "year": 1958,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": false,
+     "year": 1958,
+     "people": [
+      "Sidney Lumet"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": false,
+     "year": 1958,
+     "people": [
+      "Henry Fonda"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": false,
+     "year": 1958,
+     "people": [
+      "Lee J. Cobb"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Whiplash",
+   "year": 2014,
+   "wikidataId": "Q15648198",
+   "tmdbId": 244786,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Grand Jury Prize, Sundance Film Festival",
+     "won": true,
+     "year": 2014,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2015,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": true,
+     "year": 2015,
+     "people": [
+      "J. K. Simmons"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 2015,
+     "people": [
+      "Damien Chazelle"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": true,
+     "year": 2015,
+     "people": [
+      "J. K. Simmons"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2014-01-16",
+    "placeHas": "sundance"
+   }
+  },
+  {
+   "title": "CODA",
+   "year": 2021,
+   "wikidataId": "Q104686893",
+   "tmdbId": 776503,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Grand Jury Prize, Sundance Film Festival",
+     "won": true,
+     "year": 2021,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 2022,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": true,
+     "year": 2022,
+     "people": [
+      "Troy Kotsur"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": true,
+     "year": 2022,
+     "people": [
+      "Siân Heder"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": false,
+     "year": 2022,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": false,
+     "year": 2022,
+     "people": [
+      "Troy Kotsur"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2021-01-28",
+    "placeHas": "sundance"
+   }
+  },
+  {
+   "title": "Slumdog Millionaire",
+   "year": 2008,
+   "wikidataId": "Q125076",
+   "tmdbId": 12405,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "People's Choice Award, Toronto International Film Festival",
+     "won": true,
+     "year": 2008,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 2009,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 2009,
+     "people": [
+      "Danny Boyle"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": true,
+     "year": 2009,
+     "people": [
+      "Simon Beaufoy"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 2009,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": true,
+     "year": 2009,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 2009,
+     "people": [
+      "Danny Boyle"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2008-08-30",
+    "placeHas": "telluride"
+   }
+  },
+  {
+   "title": "Casablanca",
+   "year": 1942,
+   "wikidataId": "Q132689",
+   "tmdbId": 289,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 1944,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 1944,
+     "people": [
+      "Michael Curtiz"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": false,
+     "year": 1944,
+     "people": [
+      "Humphrey Bogart"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": false,
+     "year": 1944,
+     "people": [
+      "Claude Rains"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": true,
+     "year": 1944,
+     "people": [
+      "Julius J. Epstein",
+      "Philip G. Epstein",
+      "Howard Koch"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "1942-11-26",
+    "placeHas": "new york"
+   }
+  },
+  {
+   "title": "The Godfather",
+   "year": 1972,
+   "wikidataId": "Q47703",
+   "tmdbId": 238,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 1973,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 1973,
+     "people": [
+      "Francis Ford Coppola"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": true,
+     "year": 1973,
+     "people": [
+      "Marlon Brando"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": false,
+     "year": 1973,
+     "people": [
+      "James Caan",
+      "Robert Duvall",
+      "Al Pacino"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": true,
+     "year": 1973,
+     "people": [
+      "Mario Puzo",
+      "Francis Ford Coppola"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": true,
+     "year": 1973,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 1973,
+     "people": [
+      "Francis Ford Coppola"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": true,
+     "year": 1973,
+     "people": [
+      "Marlon Brando"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": false,
+     "year": 1973,
+     "people": [
+      "Al Pacino"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": false,
+     "year": 1973,
+     "people": [
+      "James Caan"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "1972-03-14",
+    "placeHas": "loew"
+   }
+  },
+  {
+   "title": "Moonlight",
+   "year": 2016,
+   "wikidataId": "Q21527875",
+   "tmdbId": 376867,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 2017,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 2017,
+     "people": [
+      "Barry Jenkins"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": true,
+     "year": 2017,
+     "people": [
+      "Mahershala Ali"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": false,
+     "year": 2017,
+     "people": [
+      "Naomie Harris"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": true,
+     "year": 2017,
+     "people": [
+      "Barry Jenkins",
+      "Tarell Alvin McCraney"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 2017,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": true,
+     "year": 2017,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": false,
+     "year": 2017,
+     "people": [
+      "Barry Jenkins"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": false,
+     "year": 2017,
+     "people": [
+      "Mahershala Ali"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actress",
+     "won": false,
+     "year": 2017,
+     "people": [
+      "Naomie Harris"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2016-09-02",
+    "placeHas": "telluride"
+   }
+  },
+  {
+   "title": "Everything Everywhere All at Once",
+   "year": 2022,
+   "wikidataId": "Q83808444",
+   "tmdbId": 545611,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 2023,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 2023,
+     "people": [
+      "Daniel Kwan",
+      "Daniel Scheinert"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actress",
+     "won": true,
+     "year": 2023,
+     "people": [
+      "Michelle Yeoh"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": true,
+     "year": 2023,
+     "people": [
+      "Ke Huy Quan"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": true,
+     "year": 2023,
+     "people": [
+      "Jamie Lee Curtis"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": false,
+     "year": 2023,
+     "people": [
+      "Stephanie Hsu"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": true,
+     "year": 2023,
+     "people": [
+      "Daniel Kwan",
+      "Daniel Scheinert"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 2023,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Musical or Comedy",
+     "won": false,
+     "year": 2023,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": false,
+     "year": 2023,
+     "people": [
+      "Daniel Kwan",
+      "Daniel Scheinert"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actress, Musical or Comedy",
+     "won": true,
+     "year": 2023,
+     "people": [
+      "Michelle Yeoh"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": true,
+     "year": 2023,
+     "people": [
+      "Ke Huy Quan"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actress",
+     "won": false,
+     "year": 2023,
+     "people": [
+      "Jamie Lee Curtis"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2022-03-11",
+    "placeHas": "south by southwest"
+   }
+  },
+  {
+   "title": "The Power of the Dog",
+   "year": 2021,
+   "wikidataId": "Q85323337",
+   "tmdbId": 600583,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2022,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 2022,
+     "people": [
+      "Jane Campion"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": false,
+     "year": 2022,
+     "people": [
+      "Benedict Cumberbatch"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": false,
+     "year": 2022,
+     "people": [
+      "Jesse Plemons",
+      "Kodi Smit-McPhee"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": false,
+     "year": 2022,
+     "people": [
+      "Kirsten Dunst"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 2022,
+     "people": [
+      "Jane Campion"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 2022,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": true,
+     "year": 2022,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 2022,
+     "people": [
+      "Jane Campion"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": false,
+     "year": 2022,
+     "people": [
+      "Benedict Cumberbatch"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": true,
+     "year": 2022,
+     "people": [
+      "Kodi Smit-McPhee"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actress",
+     "won": false,
+     "year": 2022,
+     "people": [
+      "Kirsten Dunst"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2021-09-02",
+    "placeHas": "venice"
+   }
+  },
+  {
+   "title": "Lawrence of Arabia",
+   "year": 1962,
+   "wikidataId": "Q228186",
+   "tmdbId": 947,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 1963,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 1963,
+     "people": [
+      "David Lean"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": false,
+     "year": 1963,
+     "people": [
+      "Peter O'Toole"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": false,
+     "year": 1963,
+     "people": [
+      "Omar Sharif"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 1963,
+     "people": [
+      "Robert Bolt",
+      "Michael Wilson"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 1963,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": true,
+     "year": 1963,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 1963,
+     "people": [
+      "David Lean"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": false,
+     "year": 1963,
+     "people": [
+      "Peter O'Toole",
+      "Anthony Quinn"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": true,
+     "year": 1963,
+     "people": [
+      "Omar Sharif"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "1962-12-10",
+    "placeHas": "london"
+   }
+  },
+  {
+   "title": "The Last Metro",
+   "year": 1980,
+   "wikidataId": "Q1049604",
+   "tmdbId": 1716,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "César Award for Best Film",
+     "won": true,
+     "year": 1981,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": false,
+     "year": 1981,
+     "people": []
+    }
+   ],
+   "premiere": null
+  },
+  {
+   "title": "A Prophet",
+   "year": 2009,
+   "wikidataId": "Q1061541",
+   "tmdbId": 21575,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "César Award for Best Film",
+     "won": true,
+     "year": 2010,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": false,
+     "year": 2010,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "2009-05-16",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "Lady Bird",
+   "year": 2017,
+   "wikidataId": "Q27480769",
+   "tmdbId": 391713,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2018,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 2018,
+     "people": [
+      "Greta Gerwig"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actress",
+     "won": false,
+     "year": 2018,
+     "people": [
+      "Saoirse Ronan"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": false,
+     "year": 2018,
+     "people": [
+      "Laurie Metcalf"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 2018,
+     "people": [
+      "Greta Gerwig"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Musical or Comedy",
+     "won": true,
+     "year": 2018,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Actress, Musical or Comedy",
+     "won": true,
+     "year": 2018,
+     "people": [
+      "Saoirse Ronan"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actress",
+     "won": false,
+     "year": 2018,
+     "people": [
+      "Laurie Metcalf"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2017-09-01",
+    "placeHas": "telluride"
+   }
+  },
+  {
+   "title": "La La Land",
+   "year": 2016,
+   "wikidataId": "Q20856802",
+   "tmdbId": 313369,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Volpi Cup for Best Actress",
+     "won": true,
+     "year": 2016,
+     "people": [
+      "Emma Stone"
+     ]
+    },
+    {
+     "name": "People's Choice Award, Toronto International Film Festival",
+     "won": true,
+     "year": 2016,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2017,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 2017,
+     "people": [
+      "Damien Chazelle"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": false,
+     "year": 2017,
+     "people": [
+      "Ryan Gosling"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actress",
+     "won": true,
+     "year": 2017,
+     "people": [
+      "Emma Stone"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 2017,
+     "people": [
+      "Damien Chazelle"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 2017,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Musical or Comedy",
+     "won": true,
+     "year": 2017,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 2017,
+     "people": [
+      "Damien Chazelle"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actor, Musical or Comedy",
+     "won": true,
+     "year": 2017,
+     "people": [
+      "Ryan Gosling"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actress, Musical or Comedy",
+     "won": true,
+     "year": 2017,
+     "people": [
+      "Emma Stone"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2016-08-31",
+    "placeHas": "venice"
+   }
+  },
+  {
+   "title": "Boyhood",
+   "year": 2014,
+   "wikidataId": "Q4103201",
+   "tmdbId": 85350,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Silver Bear for Best Director",
+     "won": true,
+     "year": 2014,
+     "people": [
+      "Richard Linklater"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2015,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 2015,
+     "people": [
+      "Richard Linklater"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": false,
+     "year": 2015,
+     "people": [
+      "Ethan Hawke"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": true,
+     "year": 2015,
+     "people": [
+      "Patricia Arquette"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 2015,
+     "people": [
+      "Richard Linklater"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 2015,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": true,
+     "year": 2015,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 2015,
+     "people": [
+      "Richard Linklater"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": false,
+     "year": 2015,
+     "people": [
+      "Ethan Hawke"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actress",
+     "won": true,
+     "year": 2015,
+     "people": [
+      "Patricia Arquette"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2014-01-19",
+    "placeHas": "sundance"
+   }
+  },
+  {
+   "title": "Rear Window",
+   "year": 1954,
+   "wikidataId": "Q34414",
+   "tmdbId": 567,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 1955,
+     "people": [
+      "Alfred Hitchcock"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 1955,
+     "people": [
+      "John Michael Hayes"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 1955,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "1954-08-04",
+    "placeHas": "new york"
+   }
+  },
+  {
+   "title": "Bicycle Thieves",
+   "year": 1948,
+   "wikidataId": "Q172837",
+   "tmdbId": 5156,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Honorary Award",
+     "won": true,
+     "year": 1950,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 1950,
+     "people": [
+      "Cesare Zavattini"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 1950,
+     "people": []
+    }
+   ]
+  },
+  {
+   "title": "Seven Samurai",
+   "year": 1954,
+   "wikidataId": "Q189540",
+   "tmdbId": 346,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 1956,
+     "people": []
+    }
+   ],
+   "premiere": null
+  },
+  {
+   "title": "The 400 Blows",
+   "year": 1959,
+   "wikidataId": "Q162331",
+   "tmdbId": 147,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Best Director, Cannes Film Festival",
+     "won": true,
+     "year": 1959,
+     "people": [
+      "François Truffaut"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 1960,
+     "people": [
+      "François Truffaut",
+      "Marcel Moussy"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 1961,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "1959-05-04",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "In the Mood for Love",
+   "year": 2000,
+   "wikidataId": "Q1056853",
+   "tmdbId": 843,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Best Actor, Cannes Film Festival",
+     "won": true,
+     "year": 2000,
+     "people": [
+      "Tony Leung Chiu-wai"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2000-05-20",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "City of God",
+   "year": 2002,
+   "wikidataId": "Q220741",
+   "tmdbId": 598,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 2004,
+     "people": [
+      "Fernando Meirelles"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 2004,
+     "people": [
+      "Bráulio Mantovani"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2002-05-18",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "Pan's Labyrinth",
+   "year": 2006,
+   "wikidataId": "Q216006",
+   "tmdbId": 1417,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 2007,
+     "people": [
+      "Guillermo del Toro"
+     ]
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": false,
+     "year": 2007,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "2006-05-27",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "Portrait of a Lady on Fire",
+   "year": 2019,
+   "wikidataId": "Q63246568",
+   "tmdbId": 531428,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "César Award for Best Film",
+     "won": false,
+     "year": 2020,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "2019-05-19",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "Drive My Car",
+   "year": 2021,
+   "wikidataId": "Q107107865",
+   "tmdbId": 758866,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2022,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 2022,
+     "people": [
+      "Ryusuke Hamaguchi"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 2022,
+     "people": [
+      "Ryusuke Hamaguchi",
+      "Takamasa Oe"
+     ]
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": true,
+     "year": 2022,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "2021-07-11",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "All About My Mother",
+   "year": 1999,
+   "wikidataId": "Q329805",
+   "tmdbId": 99,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Best Director, Cannes Film Festival",
+     "won": true,
+     "year": 1999,
+     "people": [
+      "Pedro Almodóvar"
+     ]
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": true,
+     "year": 2000,
+     "people": []
+    }
+   ]
+  },
+  {
+   "title": "There Will Be Blood",
+   "year": 2007,
+   "wikidataId": "Q244315",
+   "tmdbId": 7345,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Silver Bear for Best Director",
+     "won": true,
+     "year": 2008,
+     "people": [
+      "Paul Thomas Anderson"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2008,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 2008,
+     "people": [
+      "Paul Thomas Anderson"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": true,
+     "year": 2008,
+     "people": [
+      "Daniel Day-Lewis"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 2008,
+     "people": [
+      "Paul Thomas Anderson"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 2008,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": false,
+     "year": 2008,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": true,
+     "year": 2008,
+     "people": [
+      "Daniel Day-Lewis"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2007-09-27",
+    "placeHas": "fantastic fest"
+   }
+  },
+  {
+   "title": "The Thing",
+   "year": 1982,
+   "wikidataId": "Q210756",
+   "tmdbId": 1091,
+   "heldOut": false,
+   "awards": [],
+   "premiere": null
+  },
+  {
+   "title": "Heat",
+   "year": 1995,
+   "wikidataId": "Q42198",
+   "tmdbId": 949,
+   "heldOut": false,
+   "awards": []
+  },
+  {
+   "title": "Aftersun",
+   "year": 2022,
+   "wikidataId": "Q111668106",
+   "tmdbId": 965150,
+   "heldOut": false,
+   "awards": [
+    {
+     "name": "Academy Award for Best Actor",
+     "won": false,
+     "year": 2023,
+     "people": [
+      "Paul Mescal"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2022-05-21",
+    "placeHas": "critics"
+   }
+  },
+  {
+   "title": "Oppenheimer",
+   "year": 2023,
+   "wikidataId": "Q108839994",
+   "tmdbId": 872585,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 2024,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 2024,
+     "people": [
+      "Christopher Nolan"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": true,
+     "year": 2024,
+     "people": [
+      "Cillian Murphy"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": true,
+     "year": 2024,
+     "people": [
+      "Robert Downey Jr."
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": false,
+     "year": 2024,
+     "people": [
+      "Emily Blunt"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 2024,
+     "people": [
+      "Christopher Nolan"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 2024,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": true,
+     "year": 2024,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 2024,
+     "people": [
+      "Christopher Nolan"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": true,
+     "year": 2024,
+     "people": [
+      "Cillian Murphy"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": true,
+     "year": 2024,
+     "people": [
+      "Robert Downey Jr."
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actress",
+     "won": false,
+     "year": 2024,
+     "people": [
+      "Emily Blunt"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Pulp Fiction",
+   "year": 1994,
+   "wikidataId": "Q104123",
+   "tmdbId": 680,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Palme d'Or",
+     "won": true,
+     "year": 1994,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 1995,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 1995,
+     "people": [
+      "Quentin Tarantino"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": false,
+     "year": 1995,
+     "people": [
+      "John Travolta"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": false,
+     "year": 1995,
+     "people": [
+      "Samuel L. Jackson"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": false,
+     "year": 1995,
+     "people": [
+      "Uma Thurman"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": true,
+     "year": 1995,
+     "people": [
+      "Quentin Tarantino",
+      "Roger Avary"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 1995,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": false,
+     "year": 1995,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": false,
+     "year": 1995,
+     "people": [
+      "Quentin Tarantino"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": false,
+     "year": 1995,
+     "people": [
+      "John Travolta"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": false,
+     "year": 1995,
+     "people": [
+      "Samuel L. Jackson"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actress",
+     "won": false,
+     "year": 1995,
+     "people": [
+      "Uma Thurman"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Shoplifters",
+   "year": 2018,
+   "wikidataId": "Q48765577",
+   "tmdbId": 505192,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Palme d'Or",
+     "won": true,
+     "year": 2018,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": false,
+     "year": 2019,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "2018-05-13",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "The Piano",
+   "year": 1993,
+   "wikidataId": "Q117315",
+   "tmdbId": 713,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Palme d'Or",
+     "won": true,
+     "year": 1993,
+     "people": []
+    },
+    {
+     "name": "Best Actress, Cannes Film Festival",
+     "won": true,
+     "year": 1993,
+     "people": [
+      "Holly Hunter"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 1994,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 1994,
+     "people": [
+      "Jane Campion"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actress",
+     "won": true,
+     "year": 1994,
+     "people": [
+      "Holly Hunter"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": true,
+     "year": 1994,
+     "people": [
+      "Anna Paquin"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": true,
+     "year": 1994,
+     "people": [
+      "Jane Campion"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 1994,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": false,
+     "year": 1994,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": false,
+     "year": 1994,
+     "people": [
+      "Jane Campion"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actress, Drama",
+     "won": true,
+     "year": 1994,
+     "people": [
+      "Holly Hunter"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actress",
+     "won": false,
+     "year": 1994,
+     "people": [
+      "Anna Paquin"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Schindler's List",
+   "year": 1993,
+   "wikidataId": "Q483941",
+   "tmdbId": 424,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": true,
+     "year": 1994,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 1994,
+     "people": [
+      "Steven Spielberg"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": false,
+     "year": 1994,
+     "people": [
+      "Liam Neeson"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": false,
+     "year": 1994,
+     "people": [
+      "Ralph Fiennes"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": true,
+     "year": 1994,
+     "people": [
+      "Steven Zaillian"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 1994,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": true,
+     "year": 1994,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 1994,
+     "people": [
+      "Steven Spielberg"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": false,
+     "year": 1994,
+     "people": [
+      "Liam Neeson"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actor",
+     "won": false,
+     "year": 1994,
+     "people": [
+      "Ralph Fiennes"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Fargo",
+   "year": 1996,
+   "wikidataId": "Q222720",
+   "tmdbId": 275,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Best Director, Cannes Film Festival",
+     "won": true,
+     "year": 1996,
+     "people": [
+      "Joel Coen"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 1997,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 1997,
+     "people": [
+      "Joel Coen"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actress",
+     "won": true,
+     "year": 1997,
+     "people": [
+      "Frances McDormand"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": false,
+     "year": 1997,
+     "people": [
+      "William H. Macy"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": true,
+     "year": 1997,
+     "people": [
+      "Joel Coen",
+      "Ethan Coen"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 1997,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Musical or Comedy",
+     "won": false,
+     "year": 1997,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": false,
+     "year": 1997,
+     "people": [
+      "Joel Coen"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actress, Musical or Comedy",
+     "won": false,
+     "year": 1997,
+     "people": [
+      "Frances McDormand"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "The Favourite",
+   "year": 2018,
+   "wikidataId": "Q22001133",
+   "tmdbId": 375262,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Volpi Cup for Best Actress",
+     "won": true,
+     "year": 2018,
+     "people": [
+      "Olivia Colman"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2019,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 2019,
+     "people": [
+      "Yorgos Lanthimos"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actress",
+     "won": true,
+     "year": 2019,
+     "people": [
+      "Olivia Colman"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": false,
+     "year": 2019,
+     "people": [
+      "Emma Stone",
+      "Rachel Weisz"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 2019,
+     "people": [
+      "Deborah Davis",
+      "Tony McNamara"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": false,
+     "year": 2019,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Musical or Comedy",
+     "won": false,
+     "year": 2019,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Actress, Musical or Comedy",
+     "won": true,
+     "year": 2019,
+     "people": [
+      "Olivia Colman"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actress",
+     "won": false,
+     "year": 2019,
+     "people": [
+      "Emma Stone",
+      "Rachel Weisz"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2018-08-30",
+    "placeHas": "venice"
+   }
+  },
+  {
+   "title": "Oldboy",
+   "year": 2003,
+   "wikidataId": "Q475693",
+   "tmdbId": 670,
+   "heldOut": true,
+   "awards": [],
+   "premiere": null
+  },
+  {
+   "title": "Y Tu Mamá También",
+   "year": 2001,
+   "wikidataId": "Q128848",
+   "tmdbId": 1391,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Academy Award for Best Original Screenplay",
+     "won": false,
+     "year": 2003,
+     "people": [
+      "Alfonso Cuarón",
+      "Carlos Cuarón"
+     ]
+    }
+   ],
+   "premiere": null
+  },
+  {
+   "title": "Titane",
+   "year": 2021,
+   "wikidataId": "Q105393862",
+   "tmdbId": 630240,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Palme d'Or",
+     "won": true,
+     "year": 2021,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "2021-07-13",
+    "placeHas": "cannes"
+   }
+  },
+  {
+   "title": "Brokeback Mountain",
+   "year": 2005,
+   "wikidataId": "Q160618",
+   "tmdbId": 142,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Golden Lion",
+     "won": true,
+     "year": 2005,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2006,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": true,
+     "year": 2006,
+     "people": [
+      "Ang Lee"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Actor",
+     "won": false,
+     "year": 2006,
+     "people": [
+      "Heath Ledger"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actor",
+     "won": false,
+     "year": 2006,
+     "people": [
+      "Jake Gyllenhaal"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Supporting Actress",
+     "won": false,
+     "year": 2006,
+     "people": [
+      "Michelle Williams"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": true,
+     "year": 2006,
+     "people": [
+      "Larry McMurtry",
+      "Diana Ossana"
+     ]
+    },
+    {
+     "name": "BAFTA Award for Best Film",
+     "won": true,
+     "year": 2006,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": true,
+     "year": 2006,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Director",
+     "won": true,
+     "year": 2006,
+     "people": [
+      "Ang Lee"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Actor, Drama",
+     "won": false,
+     "year": 2006,
+     "people": [
+      "Heath Ledger"
+     ]
+    },
+    {
+     "name": "Golden Globe for Best Supporting Actress",
+     "won": false,
+     "year": 2006,
+     "people": [
+      "Michelle Williams"
+     ]
+    }
+   ],
+   "premiere": {
+    "date": "2005-09-02",
+    "placeHas": "venice"
+   }
+  },
+  {
+   "title": "The Zone of Interest",
+   "year": 2023,
+   "wikidataId": "Q115993222",
+   "tmdbId": 467244,
+   "heldOut": true,
+   "awards": [
+    {
+     "name": "Academy Award for Best Picture",
+     "won": false,
+     "year": 2024,
+     "people": []
+    },
+    {
+     "name": "Academy Award for Best Director",
+     "won": false,
+     "year": 2024,
+     "people": [
+      "Jonathan Glazer"
+     ]
+    },
+    {
+     "name": "Academy Award for Best Adapted Screenplay",
+     "won": false,
+     "year": 2024,
+     "people": [
+      "Jonathan Glazer"
+     ]
+    },
+    {
+     "name": "Academy Award for Best International Feature Film",
+     "won": true,
+     "year": 2024,
+     "people": []
+    },
+    {
+     "name": "Golden Globe for Best Motion Picture, Drama",
+     "won": false,
+     "year": 2024,
+     "people": []
+    }
+   ],
+   "premiere": {
+    "date": "2023-05-19",
+    "placeHas": "cannes"
+   }
+  }
+ ]
+}

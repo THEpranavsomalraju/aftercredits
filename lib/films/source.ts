@@ -13,6 +13,7 @@ import {
 } from "./query";
 import { moreLikeThis, reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
+import { getTmdbFilm, tmdbIdOf } from "./tmdb-film";
 import type { Film, Person, Review } from "./types";
 
 /**
@@ -51,10 +52,19 @@ export async function listFilms(query: FilmQuery): Promise<FilmResults & { choic
   return { ...queryFilms(films, query), choices };
 }
 
-/** One film, or null when there is no film with that id. */
+/**
+ * One film, or null when there is no film with that id.
+ *
+ * An id of "tmdb-" and a TMDB id names a film that is not in our catalogue: the films a person
+ * brought from another place are known that way. When the catalogue has that very film it is the
+ * one given back, so a film has one page. Otherwise the film comes straight from TMDB, on the live
+ * site too: it is a real film with no score, never a made-up one.
+ */
 export async function getFilm(id: string): Promise<Film | null> {
   const films = await allFilms();
-  return films.find((film) => film.id === id) ?? null;
+  const tmdbId = tmdbIdOf(id);
+  const ours = films.find((film) => film.id === id || (tmdbId !== null && film.tmdbId === tmdbId));
+  return ours ?? getTmdbFilm(id);
 }
 
 export type FilmPage = {
@@ -68,10 +78,10 @@ export type FilmPage = {
 /** Everything the film page shows, or null when there is no film with that id. */
 export async function getFilmPage(id: string): Promise<FilmPage | null> {
   const films = await allFilms();
-  const film = films.find((one) => one.id === id);
+  const film = await getFilm(id);
   if (!film) return null;
 
-  const reviews = reviewsOf(demoReviews, id);
+  const reviews = reviewsOf(demoReviews, film.id);
   const people = demoPeople.filter((person) => reviews.some((review) => review.author === person.name));
   return { film, reviews, people, moreLikeThis: moreLikeThis(films, film) };
 }

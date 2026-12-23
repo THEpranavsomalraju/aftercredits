@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EXPORT_FILE_TITLE_MAX_CHARS, EXPORT_FORMAT_VERSION, EXPORT_JSON_NAME } from "@/lib/config";
-import type { Film, Log } from "@/lib/films/types";
+import type { MyLog } from "@/lib/logs/mine";
+import { toCatalogue } from "@/lib/logs/view";
 import { parseCsv, parseCsvRecords } from "@/lib/letterboxd/csv";
 import type { FilmList } from "@/lib/lists/model";
 import type { SavedFilm } from "@/lib/saved/model";
@@ -21,32 +22,22 @@ import {
 import { isSafeZipPath } from "./zip";
 
 // Made-up films and logs.
-function film(id: string, title: string, more: Partial<Film> = {}): Film {
-  return {
-    id,
-    title,
-    director: "Ana Reyes",
-    year: 2024,
-    runtime: 100,
-    genre: "Drama",
-    synopsis: "",
-    accent: "#f78fb3",
-    everyoneScore: 0,
-    ratingCount: 0,
-    ...more,
-  };
-}
+const catalogue = toCatalogue(
+  [
+    { id: "orbit", tmdbId: 101, title: "Orbit", year: 2024, director: "Ana Reyes and Sam Okafor", directorNames: ["Ana Reyes", "Sam Okafor"], runtime: 100, genre: "Drama", accent: "#f78fb3" },
+    { id: "bus", title: "The Last Bus, Again", year: 1999, director: "Ana Reyes", runtime: 100, genre: "Drama", accent: "#f78fb3" },
+  ],
+  false,
+);
+const MADE = "2026-01-01T10:00:00.000Z";
+const orbit = { filmId: "orbit", title: "Orbit as logged" };
+const bus = { filmId: "bus", title: "The Last Bus, Again" };
 
-const films = [
-  film("orbit", "Orbit", { tmdbId: 101, directors: [{ id: 1, name: "Ana Reyes" }, { id: 2, name: "Sam Okafor" }] }),
-  film("bus", "The Last Bus, Again", { year: 1999 }),
-];
-
-const logs: (Log & { spoilers?: boolean })[] = [
-  { id: "a", filmId: "bus", rating: 4, watchedOn: "2025-11-02", text: "Short note." },
+const logs: MyLog[] = [
+  { id: "a", film: bus, rating: 4, watchedOn: "2025-11-02", text: "Short note.", loggedAt: MADE, tags: ["rain", "late show"] },
   {
     id: "b",
-    filmId: "orbit",
+    film: orbit,
     rating: 4.5,
     watchedOn: "2025-12-19",
     text: 'She says "wait", then\nnothing.',
@@ -54,11 +45,13 @@ const logs: (Log & { spoilers?: boolean })[] = [
     cut: "directors",
     onlyMe: true,
     spoilers: true,
+    unpublished: true,
+    loggedAt: MADE,
   },
-  { id: "c", filmId: "orbit", watchedOn: "2025-10-01", text: "", didNotFinish: true, spoilers: true },
+  { id: "c", film: orbit, watchedOn: "2025-10-01", text: "", didNotFinish: true, spoilers: true, unpublished: true, loggedAt: MADE },
 ];
 
-const exported = toExportLogs(logs, films);
+const exported = toExportLogs(logs, catalogue);
 
 function log(more: Partial<ExportLog>): ExportLog {
   return {
@@ -72,6 +65,9 @@ function log(more: Partial<ExportLog>): ExportLog {
     didNotFinish: false,
     onlyMe: false,
     spoilers: false,
+    rewatch: false,
+    tags: [],
+    unpublished: false,
     ...more,
   };
 }
@@ -96,9 +92,31 @@ describe("toExportLogs", () => {
     expect(exported[2].spoilers).toBe(false);
   });
 
-  it("keeps a log whose film we no longer have, without a title", () => {
-    const [lost] = toExportLogs([{ id: "z", filmId: "gone", rating: 3, watchedOn: "2025-01-01", text: "" }], films);
-    expect(lost).toMatchObject({ id: "z", filmId: "gone", title: "", directors: [] });
+  it("uses what the log itself carries for a film that is not in the catalogue", () => {
+    const poster = "https://image.tmdb.org/t/p/w500/made-up.jpg";
+    const [own] = toExportLogs(
+      [{ id: "z", film: { filmId: "tmdb-9", tmdbId: 9, title: "Nine Pears", year: 1961, director: "Lena Okafor", poster }, rating: 3, text: "", loggedAt: MADE }],
+      catalogue,
+    );
+    expect(own).toMatchObject({ id: "z", filmId: "tmdb-9", tmdbId: 9, title: "Nine Pears", year: 1961, directors: ["Lena Okafor"], poster });
+  });
+
+  it("writes a log with no watch date with an empty day", () => {
+    const [undated] = toExportLogs([{ id: "z", film: bus, rating: 3, text: "", loggedAt: MADE }], catalogue);
+    expect(undated.watchedOn).toBe("");
+  });
+
+  it("keeps the tags, the moment the log was made, and whether the words are kept private", () => {
+    expect(exported[1]).toMatchObject({ tags: ["rain", "late show"], loggedAt: MADE, unpublished: false });
+    expect(exported[0].unpublished).toBe(true);
+    // The mark is about the words, so a log with nothing written does not carry it.
+    expect(exported[2].unpublished).toBe(false);
+  });
+
+  it("carries a rewatch mark only when the log itself has one, so a log comes back as it went out", () => {
+    expect(exported.map((one) => one.rewatch)).toEqual([false, false, false]);
+    const [said] = toExportLogs([{ id: "z", film: bus, watchedOn: "2025-01-01", text: "", rewatch: true, loggedAt: MADE }], catalogue);
+    expect(said.rewatch).toBe(true);
   });
 });
 
@@ -123,6 +141,7 @@ describe("logsCsv", () => {
       watcheddate: "2025-12-19",
       tags: "",
     });
+    expect(records[1].tags).toBe("rain, late show");
   });
 
   it("keeps commas, quotes and line breaks in one cell", () => {
@@ -130,7 +149,7 @@ describe("logsCsv", () => {
     expect(parseCsv(logsCsv(exported))[1][8]).toBe('She says "wait", then\nnothing.');
   });
 
-  it("marks a rewatch only when the film has an earlier log", () => {
+  it("marks a rewatch when the film has an earlier log", () => {
     expect(records.map((row) => row.rewatch)).toEqual(["true", "false", "false"]);
   });
 
@@ -338,8 +357,8 @@ describe("buildExportFiles", () => {
 describe("the written details of a log", () => {
   it("come through to the download, who they saw it with included", () => {
     const [kept] = toExportLogs(
-      [{ id: "x", filmId: "none", watchedOn: "2026-01-02", text: "", versionNote: "Live score", where: "Prism Cinema", watchedWith: "Maya" }],
-      [],
+      [{ id: "x", film: { filmId: "none", title: "None" }, watchedOn: "2026-01-02", text: "", versionNote: "Live score", where: "Prism Cinema", watchedWith: "Maya", loggedAt: MADE }],
+      catalogue,
     );
     expect(kept).toMatchObject({ versionNote: "Live score", where: "Prism Cinema", watchedWith: "Maya" });
   });

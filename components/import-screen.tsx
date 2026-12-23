@@ -7,24 +7,26 @@ import { ImportAside } from "@/components/import-aside";
 import { ImportDropTarget } from "@/components/import-drop-target";
 import { ImportStatsView } from "@/components/import-stats";
 import { UnmatchedFilm, type Fix } from "@/components/import-unmatched";
-import { APP_NAME, IMPORT_MATCH_CHUNK_SIZE } from "@/lib/config";
+import { APP_NAME, IMPORT_MATCH_CHUNK_SIZE, IMPORT_UNMATCHED_CSV_NAME } from "@/lib/config";
+import { saveFile } from "@/lib/export/save-file";
 import { formatCount } from "@/lib/format";
 import type { MatchChunkResult } from "@/lib/import/actions";
 import { filmsToMatch } from "@/lib/import/files";
 import { takeHeldFile } from "@/lib/import/held-store";
 import type { MatchedFilm } from "@/lib/import/match";
-import { filmsToKeep } from "@/lib/import/model";
+import { logsToKeep, type ReviewChoice } from "@/lib/import/model";
 import { readPicked } from "@/lib/import/sources/detect";
 import { matchSourceChunk } from "@/lib/import/sources/match";
 import type { ChosenFile, SourceFilm } from "@/lib/import/sources/types";
 import { importStats, type ImportStats } from "@/lib/import/stats";
-import { isKeptOnDevice } from "@/lib/import/store";
+import { unmatchedCsv } from "@/lib/import/unmatched-csv";
 import { useFileDrop } from "@/lib/import/use-file-drop";
-import { useImportedFilms } from "@/lib/import/use-import";
+import { useImport } from "@/lib/import/use-import";
 import type { KeepSummary } from "@/lib/import/whole";
-import { countsInWords, summaryInWords } from "@/lib/import/words";
+import { countsInWords, nothingLeftOut, reviewsInWords, summaryInWords } from "@/lib/import/words";
 import { filmKey, type NamedFilm } from "@/lib/letterboxd/extras";
 import { ImportError } from "@/lib/letterboxd/parse";
+import { canPublish } from "@/lib/reviews";
 
 /** Letterboxd's own page for downloading an export. We only link to it: the person presses the button there themselves. */
 const EXPORT_PAGE = "https://letterboxd.com/settings/data/";
@@ -56,19 +58,28 @@ type Matching =
   | { status: "stopped"; message: string; canRetry: boolean };
 
 /** What happened when the person pressed the main button. */
-type Outcome = { summary: KeepSummary; importId: string; onDevice: boolean; undone: boolean };
+type Outcome = {
+  summary: KeepSummary;
+  importId: string;
+  /** What the reader of the file skipped, said again beside what the import did. */
+  warnings: string[];
+  /** False once the browser has refused to keep the log. */
+  onDevice: boolean;
+  undone: boolean;
+};
 
 /**
  * The import screen. A person chooses a file of their films or drops it anywhere on the
  * page: a Letterboxd export (the zip, the unzipped folder, or the loose files), an IMDb
  * ratings file, our own download, or a plain CSV. Which one it is gets worked out in
  * lib/import/sources/detect.ts, and the person is never asked. They see what is in it and
- * watch its films get matched, and then decide to keep them. Films that were not found never
+ * watch its films get matched, and then decide to keep them, which puts them in their log
+ * like any film logged here. Films that were not found never
  * hold that up: the ones left undecided are set aside for a later visit. The file is read here
  * in the browser and never uploaded: only titles, years and IMDb ids are sent, to find each film.
  */
 export function ImportScreen() {
-  const { keep, undo } = useImportedFilms();
+  const { keep, undo, ready: storesRead, logsKept } = useImport();
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -78,6 +89,8 @@ export function ImportScreen() {
   // What the person decided about films that were not found, by the film's place in `loaded.all`.
   const [fixes, setFixes] = useState<Record<number, Fix>>({});
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // What to do with the file's reviews. Private is the careful default: publishing is always the person's own press.
+  const [reviews, setReviews] = useState<ReviewChoice>("private");
 
   // Counts the files picked. Matching checks it after every answer, and stops when another file has been picked since.
   const pick = useRef(0);
@@ -123,6 +136,7 @@ export function ImportScreen() {
     setLoaded(null);
     setMatches([]);
     setFixes({});
+    setReviews("private");
     setOutcome(null);
     setProblem("");
     setReading(true);
@@ -189,8 +203,12 @@ export function ImportScreen() {
   const unmatched = matches.flatMap((match, index) => (match === null ? [index] : []));
   const skipped = new Set(unmatched.filter((index) => fixes[index] === "skipped"));
   const undecided = unmatched.filter((index) => fixes[index] === undefined).length;
-  const toKeep = whole ? filmsToKeep(whole, chosen) : [];
-  const logged = new Set(toKeep.map((film) => film.tmdbId));
+  const toKeep = whole ? logsToKeep(whole, chosen, reviews) : { logs: [], films: 0, ratingsLeftOut: 0 };
+  const logged = new Set(toKeep.logs.map((log) => log.film.tmdbId));
+  // The reviews that would be kept, by whether they are long enough to publish. Our own download says for itself.
+  const isDownload = loaded?.source.kind === "halation";
+  const written = toKeep.logs.filter((log) => log.text.trim() !== "");
+  const publishable = written.filter((log) => canPublish(log.text)).length;
   // A film saved for later is ready when it was found and is not one of the logged films, which stay out of Want to watch.
   const isWanted = (film: NamedFilm) => {
     const match = chosen[loaded?.placeOf.get(filmKey(film)) ?? -1];
@@ -198,7 +216,7 @@ export function ImportScreen() {
   };
   const ready = whole
     ? {
-        films: toKeep.length,
+        films: toKeep.films,
         want: whole.wanted.filter(isWanted).length + (extras?.wantToWatch.length ?? 0),
         lists: whole.lists.length + (extras?.lists.length ?? 0),
       }
@@ -208,9 +226,19 @@ export function ImportScreen() {
   function keepThem() {
     if (!loaded || !whole) return;
     const importId = crypto.randomUUID();
-    const download = loaded.source.kind === "halation" ? { films: whole.films, extras } : undefined;
-    const summary = keep({ whole, chosen, skipped }, importId, download);
-    setOutcome({ summary, importId, onDevice: isKeptOnDevice(), undone: false });
+    const download = isDownload ? { extras } : undefined;
+    const summary = keep({ whole, chosen, skipped, reviews }, importId, download);
+    setOutcome({ summary, importId, warnings: whole.warnings, onDevice: true, undone: false });
+    // Whether the browser really kept the log is only known a moment later.
+    void logsKept().then((kept) => {
+      if (!kept) setOutcome((now) => (now?.importId === importId ? { ...now, onDevice: false } : now));
+    });
+  }
+
+  /** Saves the films that were not found as a small CSV, so the person has them whatever they decide here. */
+  function saveUnmatched() {
+    const films = unmatched.map((index) => ({ ...all[index], rating: whole?.films[index]?.rating ?? null }));
+    saveFile(IMPORT_UNMATCHED_CSV_NAME, new Blob([unmatchedCsv(films)], { type: "text/csv" }));
   }
 
   /** Why a film that was not found is in the export, when it is not one the person logged. */
@@ -295,6 +323,7 @@ export function ImportScreen() {
 
               <ImportStatsView
                 stats={loaded.stats}
+                asTheyWere={isDownload}
                 wanted={loaded.whole.wanted.length + (extras?.wantToWatch.length ?? 0)}
                 lists={loaded.whole.lists.length + (extras?.lists.length ?? 0)}
               />
@@ -340,6 +369,9 @@ export function ImportScreen() {
                     visit.
                     {undecided < unmatched.length && ` ${formatCount(undecided)} still to look at.`}
                   </p>
+                  <button type="button" className={`${quietLink} mt-1 min-h-11 text-sm sm:min-h-9`} onClick={saveUnmatched}>
+                    Save {unmatched.length === 1 ? "this one" : "these"} as a CSV file
+                  </button>
                   <ul className="mt-3 border-t border-line">
                     {unmatched.map((index) => (
                       <UnmatchedFilm
@@ -363,9 +395,17 @@ export function ImportScreen() {
 
               {matching.status === "done" && (
                 <section aria-label="Keep these films" className="mt-10">
+                  {!isDownload && written.length > 0 && (
+                    <ReviewChoices
+                      choice={reviews}
+                      onChoose={setReviews}
+                      publishable={publishable}
+                      short={written.length - publishable}
+                    />
+                  )}
                   <p className="max-w-[60ch] tabular-nums">{keepLine(ready, undecided, skipped.size)}</p>
-                  <p className="mt-1 text-sm text-soft">Nothing is kept until you press the button.</p>
-                  <Button className="mt-4" disabled={nothingToKeep} onClick={keepThem}>
+                  <p className="mt-1 text-sm text-soft">Nothing is kept until you press the button. Then your films are in your log.</p>
+                  <Button className="mt-4" disabled={nothingToKeep || !storesRead} onClick={keepThem}>
                     {ready.films === 0 && undecided === 0 && extras ? "Put these back" : "Keep these films"}
                   </Button>
                 </section>
@@ -390,6 +430,55 @@ function keepLine(ready: { films: number; want: number; lists: number }, undecid
     ...(skipped > 0 ? [`${films(skipped)} you skipped will be left out.`] : []),
   ];
   return lines.join(" ");
+}
+
+type ReviewChoicesProps = { choice: ReviewChoice; onChoose: (choice: ReviewChoice) => void; publishable: number; short: number };
+
+/**
+ * The one choice about the reviews in a file, made before anything is kept: publish them, or
+ * keep them private for now. It says how many are long enough to publish and how many are not.
+ */
+function ReviewChoices({ choice, onChoose, publishable, short }: ReviewChoicesProps) {
+  const options: { id: ReviewChoice; label: string; explanation: string }[] = [
+    {
+      id: "private",
+      label: "Keep my reviews private for now",
+      explanation: "Only you can read them. You can publish them later, one at a time or all at once.",
+    },
+    {
+      id: "publish",
+      label: "Publish my reviews",
+      explanation: "Each keeps the date you watched the film. Nobody is told, and nothing shows up as new.",
+    },
+  ];
+
+  return (
+    <fieldset className="mb-6 max-w-[60ch]">
+      <legend className="text-xl leading-tight font-semibold">Your reviews</legend>
+      <p className="mt-1 text-soft tabular-nums">{reviewsInWords(publishable, short)}</p>
+      {/* With no review long enough to publish there is nothing to choose. */}
+      {publishable > 0 && (
+        <div className="mt-2 grid gap-1">
+          {options.map((option) => (
+            <label key={option.id} className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
+              <input
+                type="radio"
+                name="import-reviews"
+                value={option.id}
+                checked={choice === option.id}
+                onChange={() => onChoose(option.id)}
+                className="mt-1 size-4 shrink-0 accent-ink"
+              />
+              <span>
+                <span className="block font-semibold">{option.label}</span>
+                <span className="block text-sm text-soft">{option.explanation}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  );
 }
 
 type MatchProgressProps = { checked: number; total: number; found: number; matching: Matching };
@@ -440,8 +529,9 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
 
   const { summary } = outcome;
   const { headline, details } = summaryInWords(summary);
+  const complete = nothingLeftOut(summary, outcome.warnings.length);
   const changed =
-    summary.films.added + summary.films.updated + summary.want.added + summary.lists.added + summary.aside.added > 0;
+    summary.films.logs + summary.films.updated + summary.want.added + summary.lists.added + summary.aside.added > 0;
 
   return (
     <>
@@ -453,9 +543,12 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
           {details.map((detail) => (
             <p key={detail}>{detail}</p>
           ))}
+          {/* What the reader of the file skipped was said before the button. It is said again here, with what was left out. */}
+          {changed && outcome.warnings.map((warning) => <p key={warning}>{warning}</p>)}
+          {complete && <p>{complete}</p>}
           {changed &&
             (outcome.onDevice ? (
-              <p>Kept on this device for now.</p>
+              <p>Your log is kept on this device for now.</p>
             ) : (
               <p>This browser would not store them, so they are only here until you close this page.</p>
             ))}
@@ -468,7 +561,7 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
             </Button>
           )}
           <Link href="/profile" className={quietLink}>
-            Back to your profile
+            {summary.films.logs > 0 ? "See your log" : "Back to your profile"}
           </Link>
         </div>
       </div>
