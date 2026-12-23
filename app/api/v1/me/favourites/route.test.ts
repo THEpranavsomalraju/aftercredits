@@ -1,9 +1,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SIGNED_IN_AS_HEADER } from "@/lib/api/signed-in-as";
-import { FAVOURITES_MAX } from "@/lib/config";
+import { FAVOURITES_MAX, RATE_LIMITS } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { favouriteSchema } from "@/lib/favourites/model";
 import { favouritesAnswerSchema, savedFavouritesAnswerSchema } from "@/lib/favourites/wire";
+import { countAgain } from "@/lib/limits";
+import { fillLimit } from "@/lib/limits/test-limits";
 import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { GET, PUT } from "./route";
 
@@ -101,6 +103,9 @@ beforeEach(async () => {
   // Deleting a profile takes the person's favourites with it.
   await sql("delete from profiles");
   await sql("delete from films where tmdb_id not in ($1, $2, $3)", [STALKER, SOLARIS, MIRROR]);
+  // Every test starts with nothing counted toward a rate limit, and with the counts being kept.
+  await sql("delete from rate_limits");
+  countAgain();
 
   tmdb = testTmdb();
   tmdb.answer = (tmdbId) => {
@@ -324,5 +329,69 @@ describe("PUT /me/favourites", () => {
       expect((await keepBody(body)).status, JSON.stringify(body)).toBe(400);
     }
     expect(await everyRowOf(TESS)).toBe(before);
+  });
+});
+
+describe("rate limits", () => {
+  const TOO_MANY = /^That’s too many in a short time\. Try again in \d+ (second|minute|hour)s?\.$/;
+
+  /** A 429 in the shape of every other refusal, that says when to try again in words and in the header. */
+  async function expectTooMany(response: Response, stretchSeconds: number): Promise<void> {
+    expect(response.status).toBe(429);
+    const wait = Number(response.headers.get("Retry-After"));
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(stretchSeconds);
+    expect(await response.json()).toEqual({ error: expect.stringMatching(TOO_MANY) });
+  }
+
+  it("stops setting favourites at the limit, writes nothing, and leaves another person alone", async () => {
+    await keep([STALKER]);
+    await as(MARA, () => keep([SOLARIS]));
+    const before = [await everyRowOf(TESS), await everyRowOf(MARA)];
+    await fillLimit(database, "favourites-write", TESS);
+
+    await expectTooMany(await as(TESS, () => keep([MIRROR])), RATE_LIMITS["favourites-write"].seconds);
+    expect([await everyRowOf(TESS), await everyRowOf(MARA)]).toEqual(before);
+
+    expect((await as(MARA, () => keep([MIRROR]))).status).toBe(200);
+    // Reading has a limit of its own.
+    expect((await as(TESS, () => read())).status).toBe(200);
+  });
+
+  it("asks before the body is read: a request over the limit is a 429 whatever it carries", async () => {
+    await fillLimit(database, "favourites-write", TESS);
+    await expectTooMany(await keepBody("not json", MARA), RATE_LIMITS["favourites-write"].seconds);
+  });
+
+  it("lets the last write under the limit through, and stops the next", async () => {
+    await fillLimit(database, "favourites-write", TESS, 1);
+    expect((await keep([STALKER])).status).toBe(200);
+    await expectTooMany(await keep([SOLARIS]), RATE_LIMITS["favourites-write"].seconds);
+    expect(await favouritesOf(TESS)).toEqual([STALKER]);
+  });
+
+  it("counts the films it would fetch from TMDB, and asks for none of them when that is over", async () => {
+    await keep([STALKER]);
+    const before = await everyRowOf(TESS);
+    await fillLimit(database, "films-fetch", TESS, 1);
+
+    await expectTooMany(await keep([9001, 9002, STALKER]), RATE_LIMITS["films-fetch"].seconds);
+    expect(tmdb.asked).toEqual([]);
+    expect(await everyRowOf(TESS)).toBe(before);
+    // Films we already have cost nothing.
+    expect((await keep([SOLARIS, MIRROR])).status).toBe(200);
+  });
+
+  it("stops reading at its limit", async () => {
+    await fillLimit(database, "me-read", TESS);
+    await expectTooMany(await read(), RATE_LIMITS["me-read"].seconds);
+    expect((await as(MARA, () => read())).status).toBe(200);
+  });
+
+  it("limits nothing on a copy of the site with no database", async () => {
+    for (const name of ["favourites-write", "films-fetch", "me-read"] as const) await fillLimit(database, name, TESS);
+    test.configured = false;
+    expect(await (await read()).json()).toEqual({ keptIn: "browser" });
+    expect((await keep([STALKER])).status).toBe(503);
   });
 });
