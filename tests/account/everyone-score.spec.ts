@@ -2,6 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { EVERYONE_MIN_RATINGS, EVERYONE_START_RATINGS } from "../../lib/config";
 
+// Sign-ins are limited by network address (RATE_LIMITS in lib/config.ts). Each file of these tests signs in from a
+// made-up address of its own, so one file cannot use up another's sign-ins.
+test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.12" } });
+
 // The Everyone score on a film page, worked out from ratings in the database (#192). See playwright.account.config.ts.
 // The films and the people who rated them are put straight into the database, because no screen saves a log there yet.
 

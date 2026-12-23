@@ -35,7 +35,10 @@ createServer(async (request, response) => {
   } else if (path === "/auth/v1/user") {
     const claims = request.headers.authorization!.split(".")[1];
     const { sub, email } = JSON.parse(Buffer.from(claims, "base64url").toString());
-    answer = { id: sub, email };
+    const [account] = await sql`select id from auth.users where id = ${sub}`;
+    // Supabase refuses a sign-in whose account was deleted, however new its token is.
+    if (!account) response.statusCode = 403;
+    answer = account ? { id: sub, email } : { code: "user_not_found", message: "User from sub claim in JWT does not exist" };
   }
   response.setHeader("Content-Type", "application/json").end(JSON.stringify(answer));
 }).listen(Number(process.env.AUTH_PORT), "127.0.0.1");
