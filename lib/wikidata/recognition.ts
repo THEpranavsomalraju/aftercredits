@@ -201,3 +201,6 @@ export function toRecognition(wikidataFilm: unknown): Recognition {
   if (registryYear !== undefined) recognition.registryYear = registryYear;
   return recognition;
 }
+
+// The fuller awards (lib/awards) read the same table, so an award added above shows there too.
+export { AWARD_NAMES };

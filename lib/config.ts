@@ -359,6 +359,13 @@ export const TASTE_GENEROUS_MIN_AVERAGE_RATING = 4;
 /** Ratings spread this wide or wider (their standard deviation, in stars) make "strong feelings" the style. */
 export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
 
+/**
+ * How much the Your taste score doubts a film or a person with few ratings. It counts as this many extra ratings
+ * that are exactly average, so one 5-star rating does not make a film look perfect.
+ * A starting guess. On MovieLens, 3 to 5 all came within 0.4% of the best value. Pick it on real imports (#47).
+ */
+export const TASTE_SCORE_DOUBT = 5;
+
 /** How long a taste story slide stays before the next one, in milliseconds. */
 export const TASTE_SLIDE_MS = 6000;
 
@@ -375,6 +382,40 @@ export const WIKIDATA_IDS_PER_REQUEST = 50;
  * Wikidata allows more requests to a visitor who gives a contact address: see docs/LATER.md.
  */
 export const WIKIDATA_USER_AGENT = "film-details-fetch/1.0";
+
+/** The most rows we let Wikidata's query service send back for one film's awards. The most awarded films have a few hundred. */
+export const WIKIDATA_QUERY_MAX_ROWS = 2000;
+
+/** How long to wait for a Wikipedia page before giving up, in milliseconds. */
+export const WIKIPEDIA_TIMEOUT_MS = 8_000;
+
+/** The longest answer we read from Wikidata's query service or Wikipedia, in characters. The longest film article is about a third of this. */
+export const WIKIMEDIA_ANSWER_MAX_CHARS = 4_000_000;
+
+/** The longest place of a first showing we take from Wikipedia, in characters: "Loew's State Theatre". A longer one is a sentence. */
+export const WIKIPEDIA_PLACE_MAX_CHARS = 60;
+
+/** The most rows or columns we believe one cell of a Wikipedia table covers. A bigger number is a mistake in the page. */
+export const HTML_TABLE_MAX_SPAN = 500;
+
+/** After Wikidata or Wikipedia says we ask too often, we ask neither for at least this long, in milliseconds. */
+export const WIKIMEDIA_QUIET_MS = 60_000;
+
+/**
+ * How long a film's awards are kept before we ask Wikidata and Wikipedia again. Each is one of Next.js's
+ * named lifetimes. Awards rarely change, so a full answer is kept for weeks. When one of the two did not
+ * answer we try again within hours, and when neither did, within minutes.
+ */
+export const AWARDS_KEPT_FOR = { complete: "weeks", partial: "hours", failed: "minutes" } as const;
+
+/** The earliest year an award can have. The first Academy Awards and the first Venice festival came after it. */
+export const AWARD_FIRST_YEAR = 1920;
+
+/** The longest name of a person we take from a Wikipedia table, in characters. A longer one is a sentence. */
+export const AWARD_PERSON_MAX_CHARS = 60;
+
+/** The most names shown for one award. A sound or effects award can name a whole team: the rest are counted. */
+export const AWARD_PEOPLE_SHOWN = 3;
 
 /** The most aspect ratios a film page lists for one film. A few films use several. */
 export const FILM_ASPECT_RATIOS_SHOWN = 4;

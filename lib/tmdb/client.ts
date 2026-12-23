@@ -3,7 +3,7 @@ import { FILM_CAST_SHOWN, FILM_CREW_PER_ROLE, TMDB_TIMEOUT_MS } from "@/lib/conf
 import type { CrewMember, CrewRole } from "@/lib/films/crew";
 import type { FilmDetails } from "@/lib/films/types";
 import { isWikidataId } from "@/lib/wikidata/film";
-import { festivalPremiere, type Release } from "./premiere";
+import { earliestPremiere, festivalPremiere, type Release } from "./premiere";
 
 // Talks to TMDB (themoviedb.org), where film details and images come from.
 // Server only: the token is secret, so never import this file from a client component.
@@ -153,7 +153,9 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
   const cast = [...(film.credits.cast ?? [])].sort((a, b) => a.order - b.order);
   const originalTitle = film.original_title ?? "";
   const wikidataId = film.external_ids?.wikidata_id ?? "";
-  const premiere = festivalPremiere(releasesOf(film.release_dates));
+  const releases = releasesOf(film.release_dates);
+  const premiere = festivalPremiere(releases);
+  const earliest = earliestPremiere(releases);
 
   return {
     tmdbId: film.id,
@@ -178,6 +180,7 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
       originalTitle: originalTitle === film.title ? "" : originalTitle,
       // Left out, not set to undefined, when the film has no festival premiere.
       ...(premiere && { premiere }),
+      ...(earliest && { earliestPremiere: earliest }),
     },
   };
 }
