@@ -9,7 +9,8 @@ import { ListsSection } from "@/components/lists-section";
 import { LogsLeftHere } from "@/components/logs-left-here";
 import { OnTheRecord } from "@/components/on-the-record";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
-import { ImportLine } from "@/components/import-line";
+import { ImportFirst, ImportLast } from "@/components/import-place";
+import { WhenOnTheRecordHasEntries, WhenWantToWatchHasFilms } from "@/components/left-out-while-empty";
 import { ProfileCounts } from "@/components/profile-counts";
 import { ProfileHeader } from "@/components/profile-header";
 import { RecentLogs } from "@/components/recent-logs";
@@ -17,6 +18,7 @@ import { WantToWatchSection } from "@/components/want-to-watch-section";
 import { WhereKept } from "@/components/where-kept";
 import { PlayMyOwnTaste } from "@/components/taste-story";
 import { YourLog } from "@/components/your-log";
+import { getMyImportRecorded } from "@/lib/import/recorded";
 import { getLogSurroundings, getMyFollowingCount } from "@/lib/logs/source";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -58,6 +60,11 @@ export default function ProfilePage() {
         </Suspense>
       </section>
 
+      {/* Last, once the person has imported. Until then the way in is first (see ProfileBody). */}
+      <Suspense>
+        <ImportAtTheBottom />
+      </Suspense>
+
       <form action="/auth/sign-out" method="post" className="mt-14">
         <Button type="submit" variant="quiet">
           Sign out
@@ -71,24 +78,34 @@ export default function ProfilePage() {
 // The person's own logs are read in their browser (lib/logs/store.ts), so everything about them
 // here is drawn by client components. The server hands them what only it knows.
 async function ProfileBody() {
-  const [around, following] = await Promise.all([getLogSurroundings(), getMyFollowingCount()]);
+  const [around, following, importRecorded] = await Promise.all([getLogSurroundings(), getMyFollowingCount(), getMyImportRecorded()]);
 
   return (
     <>
       <ProfileCounts around={around} following={following} />
-      <ImportLine />
+      {/* First for a person with no films, or who has never imported. Gone from here once an import is on record. */}
+      <ImportFirst recorded={importRecorded} />
+      {/* One button, or one line, about the profile as a whole, so it stays with the name. */}
       <PlayMyOwnTaste around={around} />
 
-      {/* Who the person is, at a glance: what they watched lately, then what they love. The long lists come after. */}
+      {/* The order is the owner's (#271). A section with nothing in it and nothing to start is left out. */}
       <RecentLogs around={around} />
       <FavouritesSection />
-      <DoubleBillsSection />
-      <OnTheRecord around={around} />
-      <WantToWatchSection />
+      <WhenWantToWatchHasFilms>
+        <WantToWatchSection />
+      </WhenWantToWatchHasFilms>
       <ListsSection />
+      <DoubleBillsSection />
+      <WhenOnTheRecordHasEntries>
+        <OnTheRecord around={around} />
+      </WhenOnTheRecordHasEntries>
       <YourLog around={around} />
     </>
   );
+}
+
+async function ImportAtTheBottom() {
+  return <ImportLast recorded={await getMyImportRecorded()} />;
 }
 
 async function DownloadMyData() {
