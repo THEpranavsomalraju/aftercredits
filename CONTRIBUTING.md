@@ -59,6 +59,46 @@ You do not need to be an expert to review. Check these:
 
 Some folders do not exist yet. The first ticket that needs one creates it.
 
+## Writing a protected route
+
+The browser never talks to our tables. It calls our routes, and only our server reads and writes the database.
+
+The database will not catch a forgotten check. Row-level security is on for every table with no policies, so the public Supabase key can read nothing. But our server's own database connection skips row-level security. If a route forgets to check who is asking, anyone can use it.
+
+So every route under `app/api/` checks for itself, in this order:
+
+```ts
+// app/api/v1/films/[id]/log/route.ts
+import { z } from "zod";
+import { requireUser } from "@/lib/auth/session";
+import { REVIEW_MAX_CHARS } from "@/lib/config";
+
+const paramsSchema = z.object({ id: z.coerce.number().int().positive() });
+const bodySchema = z.object({ review: z.string().trim().max(REVIEW_MAX_CHARS) });
+
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // 1. Who is asking? Signed out gets a 401.
+  const user = await requireUser();
+  if (user instanceof Response) return user;
+
+  // 2. Is what they sent valid? This covers the address and the body.
+  const film = paramsSchema.safeParse(await params);
+  const body = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!film.success || !body.success) {
+    return Response.json({ error: "Check what you sent." }, { status: 400 });
+  }
+
+  // 3. Do the work, as user.id.
+  const log = { userId: user.id, filmId: film.data.id, review: body.data.review };
+  // Save the log to the database here.
+  return Response.json(log);
+}
+```
+
+- Take the user's id from `requireUser()`. Never take it from the address, the body, or a header. The browser can send any id it likes.
+- `requireUser()` says who is asking, not what they may see. When you load something private, also check that it belongs to `user.id`.
+- Without Supabase keys there are no users, so these routes answer 401 on your laptop. Add the keys and sign in to try them.
+
 ## Contributing from outside the team
 
 You are welcome here. To keep your time from being wasted, we only take outside work on tasks that are already decided.
