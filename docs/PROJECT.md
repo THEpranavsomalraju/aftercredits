@@ -138,7 +138,7 @@ Match `design/demo.html` for layout and motion.
   5. The counts and the films by decade, smaller
 - With fewer than `TASTE_READ_MIN_RATED` rated films there are only the posters, the button and the counts
 - Once a file is read, the words about choosing one go, and the source and "Choose a different file" share one small line, so the posters and the start of the splits are on the first screen. What is sent is said again under the counts
-- The file is read and every figure worked out in the browser. One thing is sent to the server: the titles and years of at most `TASTE_READ_LOOKUP_MAX` films, to find the posters and public averages (`lookUpReadFilms` in `lib/import/taste-actions.ts`). It needs no sign-in, so the size of the request, checked on the server, is its limit. The page says this before a file is chosen. Nothing else is sent for a signed-out visitor: no matching of the whole file and no search
+- The file is read and every figure worked out in the browser. One thing is sent to the server: the titles and years of at most `TASTE_READ_LOOKUP_MAX` films, to find the posters and public averages (`lookUpReadFilms` in `lib/import/taste-actions.ts`). It needs no sign-in, so the size of the request, checked on the server, is its limit, with a rate limit for each network address (`taste-read` in `RATE_LIMITS`), counted under a hash of the address. The page says this before a file is chosen. Nothing else is sent for a signed-out visitor: no matching of the whole file and no search
 - With TMDB down or no token, the poster row and the splits are left out and everything else shows. The page waits `TASTE_READ_WAIT_MS` at most
 - All of it arrives in one moment: the posters one after another, then the lines. With reduced motion it is simply there
 - The import screen shows the same read above "Finding your films"
@@ -414,6 +414,7 @@ Each film page takes its color from the poster. When a film is added:
 | `reports` | id, reporter_id, target_type (`review`, `person`), target_id, reason, status (`open`, `closed`), created_at |
 | `taste_matches` | user_id, match_id, similarity, shared_count, computed_at |
 | `user_film_scores` | user_id, film_id, taste_avg, taste_count |
+| `rate_limits` | name (a key of `RATE_LIMITS`), key (a hash of a person's id or of a network address, never either as it is), count, expires_at. Unique on name and key. One row is one count that is running |
 | `imports` | id, user_id, status (`waiting`, `running`, `done`, `failed`), total, matched, unmatched, error, created_at |
 
 `taste_matches` and `user_film_scores` do not exist yet. The Everyone score has no table: it is worked out from `logs` (section 5). The tickets that need them add them.
@@ -538,7 +539,7 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 - Check permissions on the server for every request, and turn on row-level security in Supabase
 - Private reviews are visible only to their author, including through the API
 - A log marked "Only you can see this" is visible only to its author, including through the API. Its rating counts toward the film's Everyone score as one number with no name on it, and toward its author's own Your taste score. Its rating and review are never shown to anyone else
-- Limit the rate of sign-in, invite, import, review, and report requests
+- Limit the rate of sign-in, invite, import, review, and report requests. The limits are `RATE_LIMITS` in `lib/config.ts`, counted in the `rate_limits` table by `lib/limits`. Over a limit a route answers 429 with `Retry-After` and a line that says when to try again. Invites get theirs when their routes exist
 - Admins are the Supabase user ids in the server's `ADMIN_USER_IDS`. To anyone else every address under `/api/v1/admin` is a 404, whether or not a route is there. Each admin write is one line in the server's log until the database has a table for them (#35)
 - Render reviews as text, never as HTML
 - Never expose which private users make up a taste score. Show counts only

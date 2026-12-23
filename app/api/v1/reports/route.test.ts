@@ -1,7 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { REPORT_REASON_MAX_CHARS, REPORTS_OPEN_MAX } from "@/lib/config";
+import { RATE_LIMITS, REPORT_REASON_MAX_CHARS, REPORTS_OPEN_MAX } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { countAgain } from "@/lib/limits";
+import { fillLimit } from "@/lib/limits/test-limits";
 import { idForNobody } from "@/lib/reports/saved";
 import { reportAnswerSchema } from "@/lib/reports/wire";
 import { POST } from "./route";
@@ -84,6 +86,8 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   Object.assign(test, { database, configured: true, signedInAs: MARA });
+  countAgain();
+  await sql("delete from rate_limits");
   // Deleting a profile takes its logs and blocks with it. Reports stay, so they are deleted by name.
   await sql("delete from reports");
   await sql("delete from profiles");
@@ -416,7 +420,8 @@ describe("POST /reports", () => {
     const body = await response.text();
     expect(JSON.parse(body)).toEqual({ error: "The site didn’t answer. Nothing was changed. Try again." });
     expect(body).not.toContain("ECONNREFUSED");
-    expect(serverLog).toHaveBeenCalledTimes(1);
+    // Once for the report, and twice for the count that could not be kept (that counting stopped, and the failure).
+    expect(serverLog).toHaveBeenCalledTimes(3);
   });
 
   it("says so on a copy of the site with no database", async () => {
@@ -425,4 +430,61 @@ describe("POST /reports", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "Reports can’t be saved on this copy yet." });
   });
+
+  describe("at the limit on reporting", () => {
+    const { seconds } = RATE_LIMITS["reports-write"];
+
+    it("refuses the next report and saves nothing, and another person is not held back", async () => {
+      const review = await addLog(TESS, 1);
+      await fillLimit(database, "reports-write", MARA);
+      await expectTooMany(await report(aReview(review)), seconds);
+      expect(await savedReports()).toEqual([]);
+
+      test.signedInAs = OLGA;
+      expect((await report(aReview(review))).status).toBe(201);
+    });
+
+    it("lets through as many as the rule says, and stops the next", async () => {
+      await fillLimit(database, "reports-write", MARA, 2);
+      expect((await report(aReview(await addLog(TESS, 1)))).status).toBe(201);
+      // One that saves nothing new counts too.
+      expect((await report(aReview(id(1)))).status).toBe(200);
+      await expectTooMany(await report(aReview(await addLog(TESS, 2))), seconds);
+    });
+
+    it("answers the same whatever was sent, so the refusal says nothing about what exists", async () => {
+      await fillLimit(database, "reports-write", MARA);
+      const exists = await shapeOf(report(aReview(await addLog(TESS, 1))));
+      expect(exists.status).toBe(429);
+      for (const sent of [{ target: aReview(id(901)), reason: REASON }, { target: aPerson("tess"), reason: REASON }, { target: aPerson("nobody_here"), reason: REASON }, "not json"]) {
+        expect(await shapeOf(send(sent))).toEqual(exists);
+      }
+    });
+
+    it("lets more than a full list of open reports through, so the list is what stops a person first", async () => {
+      expect(RATE_LIMITS["reports-write"].max).toBeGreaterThan(REPORTS_OPEN_MAX);
+    });
+
+    it("still asks a person to sign in first, and counts nothing for them", async () => {
+      test.signedInAs = null;
+      expect((await report(aReview(id(1)))).status).toBe(401);
+      expect(await sql("select name from rate_limits")).toEqual([]);
+    });
+
+    it("limits nothing on a copy of the site with no database", async () => {
+      await fillLimit(database, "reports-write", MARA);
+      test.configured = false;
+      expect((await report(aReview(id(1)))).status).toBe(503);
+    });
+  });
 });
+
+/** A 429 that says when to try again, no later than the end of the stretch. */
+async function expectTooMany(response: Response, stretchSeconds: number): Promise<void> {
+  expect(response.status).toBe(429);
+  const wait = Number(response.headers.get("Retry-After"));
+  expect(wait).toBeGreaterThan(0);
+  expect(wait).toBeLessThanOrEqual(stretchSeconds);
+  expect(await response.json()).toEqual({ error: expect.stringMatching(/^That’s too many in a short time\. Try again in \d+ (minutes?|hours?)\.$/) });
+}
+

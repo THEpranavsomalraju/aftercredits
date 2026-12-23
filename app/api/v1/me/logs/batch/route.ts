@@ -1,6 +1,8 @@
 import { check, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLogs, refuseChangedAccount } from "@/lib/logs/answers";
+import { filmsToFetch } from "@/lib/logs/films";
 import { saveBatch } from "@/lib/logs/saved";
 import { logBatchSchema, type BatchAnswer } from "@/lib/logs/wire";
 
@@ -13,11 +15,21 @@ export async function POST(request: Request) {
   const user = await requireUser();
   if (user instanceof Response) return user;
 
+  const over = await refuseOverLimit("logs-batch", user.id);
+  if (over) return over;
+
   const changedAccount = refuseChangedAccount(request, user.id);
   if (changedAccount) return changedAccount;
 
   const batch = check(logBatchSchema, await sentBody(request));
   if (batch instanceof Response) return batch;
 
-  return answerWithLogs(async () => Response.json((await saveBatch(user.id, batch)) satisfies BatchAnswer));
+  return answerWithLogs(async () => {
+    // Counted in films and not in requests, because one request can name LOG_BATCH_MAX films we do not have, and
+    // each is a question to TMDB. Over the limit nothing is fetched and nothing is saved.
+    const overFilms = await refuseOverLimit("films-fetch", user.id, { cost: await filmsToFetch(batch.add.map((log) => log.tmdbId)) });
+    if (overFilms) return overFilms;
+
+    return Response.json((await saveBatch(user.id, batch)) satisfies BatchAnswer);
+  });
 }

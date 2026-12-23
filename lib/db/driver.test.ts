@@ -10,12 +10,14 @@ import {
   LOG_STORED_TEXT_MAX_CHARS,
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
+  RATE_LIMITS,
   REPORTS_OPEN_MAX,
   REVIEWS_PAGE_SIZE,
   RATER_MIN_WEIGHT,
 } from "@/lib/config";
 import { closeReport, openReports, removeReview } from "@/lib/admin/saved";
 import { openFilm } from "@/lib/films/database";
+import { countAgain, overLimit, sweepEnded } from "@/lib/limits";
 import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
 import { logBatchSchema, newLogSchema, type NewLog } from "@/lib/logs/wire";
@@ -559,6 +561,83 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         expect(new Set(ids).size).toBe(count);
       });
     });
+  });
+
+  describe("rate limits", () => {
+    const { max } = RATE_LIMITS["profile-write"];
+    const count = (name: string) => getDatabase().$client<{ count: number }[]>`select count from rate_limits where name = ${name}`;
+
+    beforeEach(async () => {
+      countAgain();
+      await getDatabase().$client`delete from rate_limits`;
+    });
+
+    it("never lets more through than the rule says, when many requests from one person arrive at once", async () => {
+      const tess = await person();
+      const told = await Promise.all(Array.from({ length: max * 3 }, () => overLimit("profile-write", tess)));
+      expect(told.filter((wait) => wait === null)).toHaveLength(max);
+      for (const wait of told.filter((wait) => wait !== null)) {
+        expect(wait).toBeGreaterThan(0);
+        expect(wait).toBeLessThanOrEqual(RATE_LIMITS["profile-write"].seconds);
+      }
+
+      // Every one of them was counted, and another person has a count of their own.
+      const mara = await person();
+      expect(await overLimit("profile-write", mara)).toBeNull();
+      expect((await count("profile-write")).map((row) => row.count).sort((a, b) => a - b)).toEqual([1, max * 3]);
+    });
+
+    it("never lets more films through than the rule says, when requests that each cost many arrive at once", async () => {
+      const tess = await person();
+      const films = RATE_LIMITS["films-fetch"].max;
+      // Each asks for a tenth of the limit, and there are three times too many of them.
+      const told = await Promise.all(Array.from({ length: 30 }, () => overLimit("films-fetch", tess, { cost: films / 10 })));
+      expect(told.filter((wait) => wait === null)).toHaveLength(10);
+    });
+
+    it("starts a count again once, when many requests arrive after its stretch ended", async () => {
+      const tess = await person();
+      await Promise.all(Array.from({ length: max * 2 }, () => overLimit("logs-write", tess)));
+      await getDatabase().$client`update rate_limits set expires_at = now() - interval '1 second' where name = 'logs-write'`;
+
+      const told = await Promise.all(Array.from({ length: 30 }, () => overLimit("logs-write", tess)));
+      expect(told).toEqual(Array(30).fill(null));
+      expect(await count("logs-write")).toEqual([{ count: 30 }]);
+    });
+
+    it("deletes ended counts while requests are being counted, and loses none of those", async () => {
+      const tess = await person();
+      await overLimit("search", await person());
+      await getDatabase().$client`update rate_limits set expires_at = now() - interval '1 second' where name = 'search'`;
+
+      const asked = Array.from({ length: 40 }, (_, n) => (n % 4 === 0 ? sweepEnded() : overLimit("me-read", tess)));
+      expect((await Promise.all(asked)).filter((wait) => wait !== undefined)).toEqual(Array(30).fill(null));
+      expect(await count("me-read")).toEqual([{ count: 30 }]);
+      expect(await count("search")).toEqual([]);
+    });
+  });
+
+  it("lets every request through while the database is away, and counts again when it is back", { timeout: 30_000 }, async () => {
+    const serverLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const tess = await person();
+    door.close();
+    for (const socket of open) socket.destroy();
+
+    expect(await overLimit("profile-write", tess)).toBeNull();
+    // The one kind of request that is refused instead.
+    expect(await overLimit("taste-read", null, { whenDown: "refuse" })).toBeGreaterThan(0);
+    expect(serverLog).toHaveBeenCalledWith(expect.stringContaining("could not be counted"));
+    // Nothing that was logged holds the address of the database, which has the password in it.
+    expect(JSON.stringify(serverLog.mock.calls)).not.toContain("127.0.0.1");
+
+    await openDoor();
+    while (!(await openProfile(tess).then(() => true, () => false)));
+    // On the site this happens by itself, RATE_LIMIT_PAUSE_SECONDS after the failure.
+    countAgain();
+    const told: (number | null)[] = [];
+    for (let n = 0; n <= RATE_LIMITS["profile-write"].max; n++) told.push(await overLimit("profile-write", tess));
+    expect(told.at(-1)).not.toBeNull();
+    serverLog.mockRestore();
   });
 
   describe("reports", () => {
