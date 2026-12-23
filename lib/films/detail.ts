@@ -19,9 +19,9 @@ export function reviewsOf(all: Review[], filmId: string): Review[] {
  *
  * NOTHING ELSE MAY ORDER REVIEWS: not appreciations, not how many people follow the writer.
  */
-export function orderForReader(newest: Review[], reader: Reader | null): Review[] {
+export function orderForReader<T extends Pick<Review, "author">>(newest: T[], reader: Reader | null): T[] {
   if (!reader) return newest;
-  const place = (review: Review) => (reader.following.includes(review.author) ? 0 : matchOf(reader, review.author) === null ? 2 : 1);
+  const place = (review: T) => (reader.following.includes(review.author) ? 0 : matchOf(reader, review.author) === null ? 2 : 1);
   // Sorting keeps the order of equals, so newest first survives inside each group.
   return [...newest].sort((a, b) => {
     const [placeA, placeB] = [place(a), place(b)];

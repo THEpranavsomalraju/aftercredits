@@ -1,8 +1,8 @@
-import type { Review } from "@/lib/films/types";
+import type { ShownReview } from "@/lib/films/types";
 import { formatFullDate } from "@/lib/format";
 import { seenLine, type WatchDetails } from "@/lib/logs/log";
 
-type Seen = WatchDetails & Pick<Review, "rewatch"> & { watchedOn?: string };
+type Seen = WatchDetails & Pick<ShownReview, "rewatch" | "didNotFinish"> & { watchedOn?: string };
 
 /**
  * The quiet line beside a review: the day it was watched, and how, when the writer said.
