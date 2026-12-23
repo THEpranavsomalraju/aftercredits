@@ -319,3 +319,12 @@ export const EXPORT_JSON_NAME = "halation.json";
 export const EXPORT_FORMAT_VERSION = 1;
 /** The most characters of a film's title used in the name of a review file. */
 export const EXPORT_FILE_TITLE_MAX_CHARS = 40;
+
+/**
+ * A person's profile: the username in their address, the name shown beside what they write,
+ * and one optional line about them. Lengths are in characters, after trimming.
+ */
+export const USERNAME_MIN_CHARS = 3;
+export const USERNAME_MAX_CHARS = 20;
+export const DISPLAY_NAME_MAX_CHARS = 40;
+export const PROFILE_ABOUT_MAX_CHARS = 120;

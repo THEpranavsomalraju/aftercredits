@@ -50,3 +50,8 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - A card of the history figures that a visitor can share (#137)
 - Show the held file again when a visitor comes back to the public history screen from the join page. For now the screen starts empty, and the held file is still taken up after sign-in (#137)
 - Throw a held file away on a timer, not only when a screen next looks at it. For now one that is never used stays in the browser until the public screen or the import screen is opened again (#137)
+- Decide on the server whether a sign-in is the first, and skip the welcome step for everyone else. For now every sign-in passes through it and the browser decides (#144)
+- Check whether a username is taken as it is typed, with a pause between checks. For now it is asked once, when the form is sent (#144)
+- Start the name field with the name from the person's Google account (#144)
+- Let a person choose the color of their mark (#144)
+- Keep a changed username's old address pointing at the person for a while (#144)
