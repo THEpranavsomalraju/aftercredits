@@ -21,18 +21,17 @@ import { Runtime } from "@/components/runtime";
 import { YourTaste } from "@/components/your-taste";
 import { usualRatingOf } from "@/lib/calls/guess";
 import { ScoreBreakdownButton } from "@/components/score-breakdown";
-import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import { creditRows } from "@/lib/films/credits";
 import { getFilmAwards } from "@/lib/awards/film";
 import { recognition, wikidataSentence, type Recognition } from "@/lib/films/recognition";
 import { getMoreLikeThis } from "@/lib/films/more-like-this";
 import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
-import { formatCount, formatScore } from "@/lib/format";
 import { toPickedFilm } from "@/lib/logs/log";
 import { logsOfFilm } from "@/lib/logs/mine";
 import { getStandInLogs } from "@/lib/logs/source";
 import { filmToSave } from "@/lib/saved/model";
+import { everyonePlace } from "@/lib/scores/everyone";
 import { getScoreBreakdown } from "@/lib/scores/source";
 
 export async function generateMetadata({ params }: PageProps<"/films/[id]">): Promise<Metadata> {
@@ -318,56 +317,60 @@ const scoreButtonClass =
 /**
  * The two scores, side by side. Everyone is always gray. Your taste takes the film's color.
  * Where the ratings behind the Everyone score are known, the score is a button that opens a closer look at them.
+ *
+ * A film with too few ratings here starts from TMDB's average: it stands as the Everyone score, and the line under it
+ * says it is TMDB's. So the Your taste score beside it is never a number that seems to start from nobody (see everyonePlace).
  */
 async function Scores({ film }: { film: Film }) {
-  const enoughRatings = film.ratingCount >= EVERYONE_MIN_RATINGS;
+  const place = everyonePlace(film);
   const breakdown = await getScoreBreakdown(film);
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
-  const score = <span className={`${scoreClass} text-everyone`}>{formatScore(film.everyoneScore)}</span>;
-  const notEnough = "Not enough ratings yet";
 
   return (
     <dl className="mt-6 flex flex-wrap gap-x-[clamp(24px,5vw,52px)] gap-y-5">
       <div>
         <dt className="text-sm text-soft">Everyone</dt>
-        {enoughRatings ? (
-          <dd className="mt-1.5">
-            {/* As tall as the number and at least this wide, so nothing moves when a covered score is shown. */}
-            <span className="flex h-[clamp(38px,6vw,58px)] min-w-28 items-center">
-              <CoveredScore filmTitle={film.title} size="block">
-                {breakdown ? (
-                  <ScoreBreakdownButton
-                    filmTitle={film.title}
-                    film={filmRef}
-                    breakdown={breakdown}
-                    label={`Everyone score ${formatScore(film.everyoneScore)}. See how the ratings spread`}
-                    className={scoreButtonClass}
-                  >
-                    {score}
-                  </ScoreBreakdownButton>
-                ) : (
-                  score
-                )}
-              </CoveredScore>
-            </span>
-            <span className="mt-1.5 block text-sm text-soft tabular-nums">
-              from {formatCount(film.ratingCount)}&nbsp;ratings
-            </span>
-          </dd>
-        ) : (
+        {place.kind === "none" ? (
           <dd className="mt-1.5 max-w-[16ch] text-xl leading-tight text-soft">
             {breakdown ? (
               <ScoreBreakdownButton
                 filmTitle={film.title}
                 film={filmRef}
                 breakdown={breakdown}
-                label={`${notEnough}. See how many there are`}
+                label={`${place.words}. See how many there are`}
                 className={`${scoreButtonClass} text-left underline-offset-4 hover:text-ink`}
               >
-                {notEnough}
+                {place.words}
               </ScoreBreakdownButton>
             ) : (
-              notEnough
+              place.words
+            )}
+          </dd>
+        ) : (
+          <dd className="mt-1.5">
+            {/* As tall as the number and at least this wide, so nothing moves when a covered score is shown. */}
+            <span className="flex h-[clamp(38px,6vw,58px)] min-w-28 items-center">
+              <CoveredScore filmTitle={film.title} size="block">
+                {/* The closer look is at the ratings made here, so a score that is TMDB's average does not open it. */}
+                {place.kind === "everyone" && breakdown ? (
+                  <ScoreBreakdownButton
+                    filmTitle={film.title}
+                    film={filmRef}
+                    breakdown={breakdown}
+                    label={`Everyone score ${place.score}. See how the ratings spread`}
+                    className={scoreButtonClass}
+                  >
+                    <span className={`${scoreClass} text-everyone`}>{place.score}</span>
+                  </ScoreBreakdownButton>
+                ) : (
+                  <span className={`${scoreClass} text-everyone`}>{place.score}</span>
+                )}
+              </CoveredScore>
+            </span>
+            {place.kind === "everyone" ? (
+              <span className="mt-1.5 block text-sm text-soft tabular-nums">from {place.ratings}&nbsp;ratings</span>
+            ) : (
+              <span className="mt-1.5 block max-w-[26ch] text-sm text-pretty text-soft">{place.source}</span>
             )}
           </dd>
         )}
