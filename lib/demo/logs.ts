@@ -70,3 +70,12 @@ export const demoLogs: Log[] = [
       "The best idea is making the audience count. Because the first climbs are shown in full, I knew the number was wrong before she reacted, and the scare felt like my own mistake. The fixed camera at the bottom of the stairs also hides the top step every time. I wanted a little more of her life outside the house, so her isolation felt chosen instead of convenient.",
   },
 ];
+
+/**
+ * What readers said about the demo person's two reviews, by log id. Made up, like the rest of
+ * the demo. Only the writer ever sees these. See lib/appreciations/source.ts.
+ */
+export const demoSaidAboutLogs: Record<string, { changed: number; noticed: number }> = {
+  l0: { changed: 2, noticed: 1 },
+  l2: { changed: 0, noticed: 1 },
+};

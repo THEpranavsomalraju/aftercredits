@@ -6,22 +6,22 @@ import { demoReviews } from "@/lib/demo/reviews";
 import type { Review } from "@/lib/films/types";
 import { buildHomeFeed, lovedByLine } from "./feed";
 
-const review = (id: string, filmId: string, author: string, rating: number, helpfulCount = 0): Review => ({
+const review = (id: string, filmId: string, author: string, rating: number, watchedOn = "2025-12-01"): Review => ({
   id,
   filmId,
   author,
   rating,
-  helpfulCount,
+  watchedOn,
   text: "A review.",
 });
 
 describe("buildHomeFeed", () => {
-  it("ranks loved films by how many followed people loved them, then by Helpful votes", () => {
+  it("ranks loved films by how many followed people loved them, then by which was loved most lately", () => {
     const reviews = [
-      review("1", "orbit", "ann", 5, 1),
-      review("2", "motel", "ann", 4, 50),
-      review("3", "motel", "bo", 4.5, 0),
-      review("4", "halogen", "bo", 5, 9),
+      review("1", "orbit", "ann", 5, "2025-12-01"),
+      review("2", "motel", "ann", 4, "2025-12-02"),
+      review("3", "motel", "bo", 4.5, "2025-12-03"),
+      review("4", "halogen", "bo", 5, "2025-12-04"),
     ];
     const feed = buildHomeFeed(demoFilms, reviews, ["ann", "bo"]);
     expect(feed.loved.map((entry) => entry.film.id)).toEqual(["motel", "halogen", "orbit"]);
@@ -54,15 +54,15 @@ describe("buildHomeFeed", () => {
     expect(feed.justWatched.map((entry) => entry.review.id)).toEqual(["3", "2"]);
   });
 
-  it("shows the most helpful reviews first", () => {
-    const reviews = [review("1", "orbit", "ann", 3, 2), review("2", "motel", "ann", 4, 40)];
+  it("shows the newest reviews first", () => {
+    const reviews = [review("1", "orbit", "ann", 3, "2025-12-01"), review("2", "motel", "ann", 4, "2025-12-09")];
     const feed = buildHomeFeed(demoFilms, reviews, ["ann"]);
     expect(feed.reviews.map((entry) => entry.review.id)).toEqual(["2", "1"]);
   });
 
   it("caps how many reviews one person gets", () => {
-    const reviews = ["orbit", "motel", "halogen", "letters"].map((filmId, i) => review(`${i}`, filmId, "ann", 4, 100 - i));
-    reviews.push(review("bo", "bus", "bo", 4, 1));
+    const reviews = ["orbit", "motel", "halogen", "letters"].map((filmId, i) => review(`${i}`, filmId, "ann", 4, `2025-12-1${i}`));
+    reviews.push(review("bo", "bus", "bo", 4, "2025-12-01"));
     const feed = buildHomeFeed(demoFilms, reviews, ["ann", "bo"]);
     const byAnn = feed.reviews.filter((entry) => entry.review.author === "ann");
     expect(byAnn).toHaveLength(HOME_REVIEWS_PER_PERSON);

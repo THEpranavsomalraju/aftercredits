@@ -23,7 +23,6 @@ test("a new person chooses a username once, and another person cannot have it", 
   await signIn(page, "ada@example.com");
   await expect(welcome(page)).toBeVisible();
   await chooseName(page, "ada", "Ada");
-  await page.getByRole("link", { name: "Start with an empty log" }).click();
   await expect(page).toHaveURL("/films");
 
   const elsewhere = await browser.newPage();
@@ -31,7 +30,7 @@ test("a new person chooses a username once, and another person cannot have it", 
   await chooseName(elsewhere, "ada", "Ben");
   await expect(elsewhere.getByText("That username is taken. Choose another.")).toBeVisible();
   await chooseName(elsewhere, "ben", "Ben");
-  await expect(elsewhere.getByText("You’re @ben.")).toBeVisible();
+  await expect(elsewhere).toHaveURL("/films");
 
   // Coming back, from another browser, they go straight to the page they asked for.
   const later = await (await browser.newContext()).newPage();
@@ -62,7 +61,7 @@ test("two people on one browser never see each other's profile, or one the brows
   await expect(welcome(page)).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveValue("");
   await chooseName(page, "dora", "Dora");
-  await page.getByRole("link", { name: "Start with an empty log" }).click();
+  await expect(page).toHaveURL("/films");
   await page.goto("/profile");
   await page.getByRole("button", { name: "Sign out" }).click();
 
@@ -70,7 +69,7 @@ test("two people on one browser never see each other's profile, or one the brows
   await expect(welcome(page)).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveValue("");
   await chooseName(page, "elif", "Elif");
-  await expect(page.getByText("You’re @elif.")).toBeVisible();
+  await expect(page).toHaveURL("/films");
   await page.goto("/profile");
   await expect(page.getByText("@elif")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("profile:v1"))).toBe(kept);
@@ -79,7 +78,7 @@ test("two people on one browser never see each other's profile, or one the brows
 test("what is changed in Edit profile is there after a reload", async ({ page }) => {
   await signIn(page, "finn@example.com", "/profile");
   await chooseName(page, "finn", "Finn");
-  await page.getByRole("link", { name: "Start with an empty log" }).click();
+  await expect(page).toHaveURL("/profile");
   await page.getByRole("button", { name: "Edit profile" }).click();
   await page.getByLabel("Pronouns, if you want them").fill("they / them");
   await page.getByLabel("Link, if you want one").fill("finn.example/writing");
@@ -90,3 +89,44 @@ test("what is changed in Edit profile is there after a reload", async ({ page })
   await expect(page.getByText("they / them")).toBeVisible();
   await expect(page.getByRole("link", { name: /finn\.example\/writing/ })).toHaveAttribute("href", "https://finn.example/writing");
 });
+
+test("a person holding a file goes back to the film they came from, and to the import screen when they came from none", async ({ browser }) => {
+  for (const [email, path, end] of [
+    ["gus@example.com", "/films/pears", "/films/pears"],
+    ["hana@example.com", "/", "/import"],
+  ]) {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto("/try");
+    await page.getByLabel("Choose a file").setInputFiles({
+      name: "ratings.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("Date,Name,Year,Rating\n2026-01-02,A Made-up Film,2019,4\n"),
+    });
+    // The file is held once it is in the browser's own database.
+    await expect.poll(() => page.evaluate(heldFiles)).toBe(1);
+
+    await signIn(page, email, path);
+    await expect(welcome(page)).toBeVisible();
+    await expect(page.getByText("Your films come next.")).toBeVisible({ visible: end === "/import" });
+    await chooseName(page, email.split("@")[0], "Someone");
+    await expect(page).toHaveURL(end);
+  }
+});
+
+/** How many files wait in this browser for the import screen. See lib/import/held-store.ts. */
+function heldFiles(): Promise<number> {
+  return new Promise((resolve) => {
+    const request = indexedDB.open("held-import");
+    // Looking must not make the database, or the app would find it without its store.
+    request.onupgradeneeded = () => request.transaction!.abort();
+    request.onerror = () => resolve(0);
+    request.onsuccess = () => {
+      const database = request.result;
+      const count = database.transaction("held").objectStore("held").count();
+      count.onsuccess = () => {
+        database.close();
+        resolve(count.result);
+      };
+    };
+  });
+}

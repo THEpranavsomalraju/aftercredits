@@ -1,109 +1,128 @@
 import { describe, expect, it } from "vitest";
-import { PEOPLE_RECENT_FILMS } from "@/lib/config";
+import { PEOPLE_CLOSE_SHOWN, PEOPLE_RECENT_FILMS } from "@/lib/config";
 import { demoFilms } from "@/lib/demo/films";
-import { demoPeople } from "@/lib/demo/people";
+import { demoFollowing, demoMatches, demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
 import type { Person, Review } from "@/lib/films/types";
-import { buildReviewers, reviewerFacts } from "./reviewers";
+import { matchOf } from "./reader";
+import { buildPeople, peopleSections, type PersonRow } from "./reviewers";
 
 const person = (name: string): Person => ({ name, color: "#ffffff" });
 
-const review = (id: string, filmId: string, author: string, helpfulCount = 0): Review => ({
+const review = (id: string, filmId: string, author: string, watchedOn = "2025-12-01"): Review => ({
   id,
   filmId,
   author,
   rating: 4,
-  helpfulCount,
+  watchedOn,
   text: "A review.",
 });
 
-const names = (people: Person[], reviews: Review[]) =>
-  buildReviewers(people, demoFilms, reviews).map((reviewer) => reviewer.person.name);
+const names = (rows: PersonRow[]) => rows.map((row) => row.person.name);
 
-describe("buildReviewers", () => {
-  it("ranks people by the Helpful votes on all of their reviews", () => {
-    const reviews = [
-      review("1", "orbit", "ann", 30),
-      review("2", "orbit", "bo", 20),
-      review("3", "motel", "bo", 20),
-      review("4", "orbit", "cy", 5),
-    ];
-    const reviewers = buildReviewers([person("ann"), person("bo"), person("cy")], demoFilms, reviews);
-    expect(reviewers.map((reviewer) => reviewer.person.name)).toEqual(["bo", "ann", "cy"]);
-    expect(reviewers[0]).toMatchObject({ reviewCount: 2, helpfulCount: 40 });
+describe("matchOf", () => {
+  it("gives the stored match percent", () => {
+    expect(matchOf({ following: [], matches: { ann: 62 } }, "ann")).toBe(62);
   });
 
-  it("puts the person with more reviews first on a tie", () => {
-    const reviews = [review("1", "orbit", "ann", 10), review("2", "orbit", "bo", 4), review("3", "motel", "bo", 6)];
-    expect(names([person("ann"), person("bo")], reviews)).toEqual(["bo", "ann"]);
-  });
-
-  it("goes by name when votes and review counts are both tied", () => {
-    const reviews = [review("1", "orbit", "zed", 10), review("2", "orbit", "ann", 10)];
-    expect(names([person("zed"), person("ann")], reviews)).toEqual(["ann", "zed"]);
-  });
-
-  it("leaves out a person with no reviews", () => {
-    expect(names([person("ann"), person("quiet")], [review("1", "orbit", "ann")])).toEqual(["ann"]);
-  });
-
-  it("returns nothing when there are no people or no reviews", () => {
-    expect(buildReviewers([], demoFilms, [review("1", "orbit", "ann")])).toEqual([]);
-    expect(buildReviewers([person("ann")], demoFilms, [])).toEqual([]);
-  });
-
-  it("shows recent films newest first, up to the cap", () => {
-    const filmIds = demoFilms.slice(0, PEOPLE_RECENT_FILMS + 2).map((film) => film.id);
-    const reviews = filmIds.map((filmId, index) => review(String(index), filmId, "ann"));
-    const [ann] = buildReviewers([person("ann")], demoFilms, reviews);
-    expect(ann.recent).toHaveLength(PEOPLE_RECENT_FILMS);
-    expect(ann.recent.map((entry) => entry.film.id)).toEqual(filmIds.reverse().slice(0, PEOPLE_RECENT_FILMS));
-    expect(ann.reviewCount).toBe(PEOPLE_RECENT_FILMS + 2);
-  });
-
-  it("shows a film once when a person reviewed it twice, with the newer review", () => {
-    const reviews = [review("old", "orbit", "ann"), review("2", "motel", "ann"), review("new", "orbit", "ann")];
-    const [ann] = buildReviewers([person("ann")], demoFilms, reviews);
-    expect(ann.recent.map((entry) => entry.review.id)).toEqual(["new", "2"]);
-  });
-
-  it("skips reviews of films it does not know, in the films and in the counts", () => {
-    const reviews = [review("1", "orbit", "ann", 3), review("2", "not-a-film", "ann", 500)];
-    const [ann] = buildReviewers([person("ann")], demoFilms, reviews);
-    expect(ann.recent.map((entry) => entry.film.id)).toEqual(["orbit"]);
-    expect(ann).toMatchObject({ reviewCount: 1, helpfulCount: 3 });
-    expect(ann.mostHelpful.review.id).toBe("1");
-  });
-
-  it("leaves out a person whose every review is of an unknown film", () => {
-    expect(names([person("ann")], [review("1", "not-a-film", "ann", 9)])).toEqual([]);
-  });
-
-  it("picks each person's most helpful review", () => {
-    const reviews = [review("1", "orbit", "ann", 2), review("2", "motel", "ann", 40), review("3", "halogen", "ann", 7)];
-    const [ann] = buildReviewers([person("ann")], demoFilms, reviews);
-    expect(ann.mostHelpful.review.id).toBe("2");
-    expect(ann.mostHelpful.film.id).toBe("motel");
-  });
-
-  it("lists every demo person who wrote a review, most helpful first", () => {
-    const reviewers = buildReviewers(demoPeople, demoFilms, demoReviews);
-    const votes = reviewers.map((reviewer) => reviewer.helpfulCount);
-    expect(reviewers.length).toBeGreaterThan(0);
-    expect(votes).toEqual([...votes].sort((a, b) => b - a));
+  it("is null with no reader, no match, or a match of zero or less", () => {
+    expect(matchOf(null, "ann")).toBeNull();
+    expect(matchOf({ following: [], matches: {} }, "ann")).toBeNull();
+    expect(matchOf({ following: [], matches: { ann: 0, bo: -8 } }, "ann")).toBeNull();
+    expect(matchOf({ following: [], matches: { ann: 0, bo: -8 } }, "bo")).toBeNull();
   });
 });
 
-describe("reviewerFacts", () => {
-  it("says how many reviews and how often they were found helpful", () => {
-    expect(reviewerFacts(3, 1512)).toBe("3 reviews, found helpful 1,512 times");
+describe("buildPeople", () => {
+  it("gives each person their match, newest review and latest films", () => {
+    const reviews = [review("1", "orbit", "ann", "2025-12-01"), review("2", "motel", "ann", "2025-12-05")];
+    const [ann] = buildPeople([person("ann")], demoFilms, reviews, { following: [], matches: { ann: 62 } });
+    expect(ann.match).toBe(62);
+    expect(ann.latest?.review.id).toBe("2");
+    expect(ann.recent.map((entry) => entry.film.id)).toEqual(["motel", "orbit"]);
   });
 
-  it("uses the singular for one", () => {
-    expect(reviewerFacts(1, 1)).toBe("1 review, found helpful 1 time");
+  it("keeps a person who wrote nothing, with no review to show", () => {
+    const [quiet] = buildPeople([person("quiet")], demoFilms, [], null);
+    expect(quiet).toMatchObject({ match: null, latest: null, recent: [] });
   });
 
-  it("says nothing about Helpful votes when there are none", () => {
-    expect(reviewerFacts(2, 0)).toBe("2 reviews");
+  it("shows a film once, with the latest review of it", () => {
+    const reviews = [review("old", "orbit", "ann", "2025-11-01"), review("new", "orbit", "ann", "2025-12-01")];
+    const [ann] = buildPeople([person("ann")], demoFilms, reviews, null);
+    expect(ann.recent.map((entry) => entry.review.id)).toEqual(["new"]);
+  });
+
+  it("ignores reviews of films we do not have", () => {
+    const [ann] = buildPeople([person("ann")], demoFilms, [review("1", "missing", "ann")], null);
+    expect(ann.latest).toBeNull();
+  });
+
+  it("keeps to the configured number of recent films", () => {
+    const reviews = demoFilms.map((film, i) => review(`${i}`, film.id, "ann"));
+    const [ann] = buildPeople([person("ann")], demoFilms, reviews, null);
+    expect(ann.recent).toHaveLength(PEOPLE_RECENT_FILMS);
+  });
+});
+
+describe("peopleSections", () => {
+  const row = (name: string, match: number | null, watchedOn?: string): PersonRow => {
+    const film = demoFilms[0];
+    const latest = watchedOn ? { review: review(name, film.id, name, watchedOn), film } : null;
+    return { person: person(name), match, latest, recent: [] };
+  };
+
+  it("lists the people the reader follows, whoever watched something most lately first", () => {
+    const rows = [row("ann", 90, "2025-12-01"), row("bo", null, "2025-12-09"), row("cy", 10, "2025-12-05")];
+    expect(names(peopleSections(rows, ["ann", "bo", "cy"]).following)).toEqual(["bo", "cy", "ann"]);
+  });
+
+  it("puts a followed person who wrote nothing last, and equals in alphabetical order", () => {
+    const rows = [row("zed", null), row("bo", null, "2025-12-01"), row("ann", null, "2025-12-01")];
+    expect(names(peopleSections(rows, ["zed", "bo", "ann"]).following)).toEqual(["ann", "bo", "zed"]);
+  });
+
+  it("lists people not followed by how close their taste is, closest first", () => {
+    const rows = [row("ann", 40), row("bo", 90), row("cy", 65)];
+    const lists = peopleSections(rows, []);
+    expect(names(lists.close)).toEqual(["bo", "cy", "ann"]);
+    expect(lists.following).toEqual([]);
+  });
+
+  it("leaves out people with no match, however lately or how much they wrote", () => {
+    const rows = [row("ann", null, "2025-12-20"), row("bo", 12)];
+    expect(names(peopleSections(rows, []).close)).toEqual(["bo"]);
+  });
+
+  it("never lists a followed person under close taste", () => {
+    const lists = peopleSections([row("ann", 90), row("bo", 80)], ["ann"]);
+    expect(names(lists.following)).toEqual(["ann"]);
+    expect(names(lists.close)).toEqual(["bo"]);
+  });
+
+  it("moves a person to Following once they are followed", () => {
+    const rows = [row("ann", 90), row("bo", 80)];
+    expect(names(peopleSections(rows, ["bo"]).following)).toEqual(["bo"]);
+    expect(names(peopleSections(rows, ["bo"]).close)).toEqual(["ann"]);
+  });
+
+  it("breaks an equal match by name", () => {
+    expect(names(peopleSections([row("cy", 50), row("ann", 50)], []).close)).toEqual(["ann", "cy"]);
+  });
+
+  it("caps the close list at the configured number", () => {
+    const rows = Array.from({ length: PEOPLE_CLOSE_SHOWN + 5 }, (_, i) => row(`p${i}`, 50));
+    expect(peopleSections(rows, []).close).toHaveLength(PEOPLE_CLOSE_SHOWN);
+  });
+
+  it("is two empty lists with nobody", () => {
+    expect(peopleSections([], [])).toEqual({ following: [], close: [] });
+  });
+
+  it("splits the demo people into the two lists", () => {
+    const reader = { following: demoFollowing, matches: demoMatches };
+    const lists = peopleSections(buildPeople(demoPeople, demoFilms, demoReviews, reader), demoFollowing);
+    expect(names(lists.following).sort()).toEqual([...demoFollowing].sort());
+    expect(names(lists.close)).toEqual(["ojas_k", "dollyzoom"]);
   });
 });

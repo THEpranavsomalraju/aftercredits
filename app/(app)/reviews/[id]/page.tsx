@@ -1,15 +1,18 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Appreciations } from "@/components/appreciations";
 import { Avatar } from "@/components/avatar";
 import { Backdrop } from "@/components/backdrop";
 import { MyReview } from "@/components/my-review";
 import { buttonClass } from "@/components/button";
 import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
+import { ReviewSeen } from "@/components/review-seen";
 import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
 import { getReviewPage } from "@/lib/films/source";
+import { getSaidAboutMine } from "@/lib/appreciations/source";
 import { formatCount } from "@/lib/format";
 import { getLogSurroundings } from "@/lib/logs/source";
 
@@ -36,7 +39,7 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
   const page = await getReviewPage(id);
   // Not a published review we know. The person's own logs live in their browser, so the browser looks there
   // for it, and says so when it is not there either.
-  if (!page) return <MyReview id={id} around={await getLogSurroundings()} />;
+  if (!page) return <MyReview id={id} around={await getLogSurroundings()} said={(await getSaidAboutMine())[id]} />;
 
   const { review, film, author, filmReviewCount } = page;
   const filmPage = `/films/${film.id}` as Route;
@@ -70,6 +73,7 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
           <p className="mt-3 text-2xl">
             <Stars rating={review.rating} />
           </p>
+          <ReviewSeen review={review} className="mt-1.5" />
 
           {/* Line breaks the writer typed are kept. */}
           <ReviewText
@@ -78,9 +82,7 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
             coverClassName="mt-4"
           />
 
-          <p className="mt-6 text-sm text-soft tabular-nums">
-            {formatCount(review.helpfulCount)}&nbsp;found this helpful
-          </p>
+          <Appreciations review={review} className="mt-4" />
 
           <p className="mt-9 border-t border-line pt-6">
             <Link href={filmPage} className={buttonClass("white")}>

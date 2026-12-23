@@ -82,14 +82,34 @@ describe("welcomePath", () => {
 });
 
 describe("afterWelcomePath", () => {
-  it("sends the person on to where they were going, or home", () => {
-    expect(afterWelcomePath("/import")).toBe("/import");
+  it("ends on Home when sign-in carried no page", () => {
     expect(afterWelcomePath(null)).toBe("/");
+    expect(afterWelcomePath("")).toBe("/");
+    expect(afterWelcomePath("/")).toBe("/");
+  });
+
+  it("goes back to the page the person was sent to sign in from", () => {
+    expect(afterWelcomePath("/films/pears")).toBe("/films/pears");
+    expect(afterWelcomePath("/films?sort=newest")).toBe("/films?sort=newest");
+  });
+
+  it("goes to the import screen for a person holding a file from the history page", () => {
+    expect(afterWelcomePath(null, true)).toBe("/import");
+    // "Sign in to keep these films" asks for the import screen itself.
+    expect(afterWelcomePath("/import", true)).toBe("/import");
+    expect(afterWelcomePath("/import")).toBe("/import");
+  });
+
+  it("puts the page the person was going to ahead of a held file", () => {
+    expect(afterWelcomePath("/films/pears", true)).toBe("/films/pears");
   });
 
   it("never sends the person back to the welcome step or to another website", () => {
     expect(afterWelcomePath("/welcome")).toBe("/");
     expect(afterWelcomePath("/welcome?next=%2Fwelcome")).toBe("/");
+    expect(afterWelcomePath("/welcome", true)).toBe("/");
     expect(afterWelcomePath("//evil.com")).toBe("/");
+    expect(afterWelcomePath("https://evil.com/films")).toBe("/");
+    expect(afterWelcomePath("/\\evil.com")).toBe("/");
   });
 });

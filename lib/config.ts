@@ -234,6 +234,30 @@ export const HOME_REVIEWS_PER_PERSON = 2;
 /** How many of a person's recent films the People page shows beside their name. */
 export const PEOPLE_RECENT_FILMS = 4;
 
+/** The most people "Close to your taste" lists on the People page. */
+export const PEOPLE_CLOSE_SHOWN = 20;
+
+/** Two people need this many films they both rated before they have a match at all (docs/PROJECT.md, section 5). */
+export const MATCH_MIN_SHARED_FILMS = 10;
+
+/** The lowest match percent that counts as a match. Zero and below are hidden everywhere. */
+export const MATCH_MIN_PERCENT = 1;
+
+/**
+ * The two things a reader can say about someone else's review. The id is what gets saved, the
+ * label is what the reader presses, and `said` ends the line its writer sees: "2 people said this ...".
+ * There is no count for anyone else, and nothing is ever ordered by these.
+ */
+export const APPRECIATIONS = [
+  { id: "changed", label: "Changed how I saw it", said: "changed how they saw it" },
+  { id: "noticed", label: "Noticed something I missed", said: "noticed something they missed" },
+] as const;
+
+export type Appreciation = (typeof APPRECIATIONS)[number]["id"];
+
+/** The most reviews one browser keeps a reader's appreciations for. The oldest go first. */
+export const APPRECIATED_REVIEWS_MAX = 2_000;
+
 /** Discussion threads are version two. Everything about them stays hidden while this is false. */
 export const DISCUSSION_ENABLED = false;
 
