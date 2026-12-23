@@ -441,7 +441,7 @@ Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contra
 | Database | Postgres on Supabase |
 | Auth | Supabase Auth: Google and email link |
 | Schema | SQL migrations in `db/migrations/`, run by a small Go program |
-| Queries | Drizzle ORM. Its TypeScript types are pulled from the migrated tables with `npm run db:types`. It never makes migrations |
+| Queries | Drizzle ORM. `lib/db/schema.ts` describes the tables to it, and a test compares that file with the migrations. It never makes migrations |
 | Validation | Zod on every input |
 | Jobs | Start with a jobs table and a scheduled worker |
 | Tests | Vitest for logic, Playwright for main flows |

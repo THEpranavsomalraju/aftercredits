@@ -88,7 +88,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Check the signed-in screens with axe when sign-in keys are present. For now a signed-out test browser only sees the join page (#42)
 - Run the accessibility pass over what merged while it was being done: the Everyone score panel (its button is 38px tall on phones), the "set up your profile" line on Home (it sits outside the page's main area), the welcome and profile-editing screens, double bills and the share picture (#42)
 - Before the beta: check the database server's certificate, with the one Supabase gives. For now the connection is encrypted, but the app does not check who is at the other end (#58)
-- `npm audit` lists 4 moderate problems, all from `drizzle-kit`. It only runs on a laptop, for `npm run db:types`, and never on the site. Update it when a fixed version is out (#58)
 - Limit how often one person can change their username or skip, together with the other rate limits (#58)
 - Tell an open tab when the profile was changed in another one. For now it shows the old name until the page is opened again (#58)
 - Decide the page to open on the server for a person who left the welcome step unfinished. For now the page they asked for shows for a moment before they are sent there (#58)
