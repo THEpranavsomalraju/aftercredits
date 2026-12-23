@@ -793,7 +793,7 @@ describe("countedRatings", () => {
     await sql("insert into logs (user_id, film_id, rating, watched_on) values ($1, $2, 0.5, '2026-01-01')", [MARA, film]);
     await sql("insert into logs (user_id, film_id, rating, watched_on) values ($1, $2, 5, '2026-06-01')", [TESS, solaris]);
 
-    const inSql = await countedRatings(film);
+    const inSql = (await countedRatings(film)).map(({ userId, rating }) => ({ userId, rating }));
     expect(inSql).toEqual([
       ...(expected === null ? [] : [{ userId: TESS, rating: expected }]),
       { userId: MARA, rating: 0.5 },

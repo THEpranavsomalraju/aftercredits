@@ -1,13 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import type { Film } from "@/lib/films/types";
-import { checkLog } from "./actions";
+import { checkLog, everyoneAfterSaving } from "./actions";
 
-const getFilm = vi.hoisted(() => vi.fn<() => Promise<Film | null>>());
+const getFilm = vi.hoisted(() => vi.fn<(id: string) => Promise<Film | null>>());
+const session = vi.hoisted(() => ({ signedIn: true }));
 vi.mock("@/lib/films/source", () => ({ getFilm }));
-vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => true }));
+vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => session.signedIn }));
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  session.signedIn = true;
+});
 
 const log = { filmId: "tmdb-101", rating: 4, text: "" };
 
@@ -38,5 +42,35 @@ describe("checkLog", () => {
 
     getFilm.mockResolvedValue({ ...film, ratingCount: EVERYONE_MIN_RATINGS, everyoneScore: 3.8, tmdbRating: { average: 8.69, votes: 900 } });
     expect(await checkLog(log)).toMatchObject({ everyoneScore: 3.8, everyoneFromTmdb: false });
+  });
+});
+
+describe("everyoneAfterSaving", () => {
+  const film = { id: "tmdb-101", title: "Halogen", director: "", ratingCount: 0, everyoneScore: 0 } as Film;
+  const none = { everyoneScore: null, everyoneFromTmdb: false, ratingCount: 0 };
+
+  it("answers with the number the film's page shows, to one decimal, and says when it is TMDB's", async () => {
+    getFilm.mockResolvedValue({ ...film, tmdbRating: { average: 8.69, votes: 900 } });
+    expect(await everyoneAfterSaving(101)).toEqual({ everyoneScore: 4.3, everyoneFromTmdb: true, ratingCount: 0 });
+    expect(getFilm).toHaveBeenCalledWith("tmdb-101");
+
+    getFilm.mockResolvedValue({ ...film, ratingCount: EVERYONE_MIN_RATINGS, everyoneScore: 3.9375 });
+    expect(await everyoneAfterSaving(101)).toEqual({ everyoneScore: 3.9, everyoneFromTmdb: false, ratingCount: EVERYONE_MIN_RATINGS });
+  });
+
+  it("gives no number for a film with none, a film that is not there, and a film that could not be looked up", async () => {
+    getFilm.mockResolvedValue(film);
+    expect(await everyoneAfterSaving(101)).toEqual(none);
+    getFilm.mockResolvedValue(null);
+    expect(await everyoneAfterSaving(101)).toEqual(none);
+    getFilm.mockRejectedValue(new Error("The database is down."));
+    expect(await everyoneAfterSaving(101)).toEqual(none);
+  });
+
+  it("looks nothing up for a person who is not signed in, or for anything that is not a TMDB id", async () => {
+    for (const id of ["101", 0, -4, 1.5, null, { id: 101 }]) expect(await everyoneAfterSaving(id)).toEqual(none);
+    session.signedIn = false;
+    expect(await everyoneAfterSaving(101)).toEqual(none);
+    expect(getFilm).not.toHaveBeenCalled();
   });
 });
