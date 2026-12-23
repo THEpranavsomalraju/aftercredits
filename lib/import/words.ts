@@ -1,5 +1,6 @@
-import { APP_NAME, IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
+import { APP_NAME, IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, LOGS_TOTAL_CHARS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
+import type { Refused, RefusedFor } from "@/lib/logs/account";
 import type { KeepSummary } from "./whole";
 
 // The sentences that say what an import did. Plain functions, so the wording is tested.
@@ -111,4 +112,79 @@ export function nothingLeftOut(summary: KeepSummary, warnings: number): string {
 /** "3 films still to find". */
 export function stillToFind(n: number): string {
   return `${count(n, "film")} still to find`;
+}
+
+// What an import says while its logs are saved to the person's account, and when the account did not take them all.
+// Each line is true of lib/logs/account.ts and lib/logs/store.ts: nothing is called saved before the server said so.
+
+/** How far saving, or undoing, has got: "350 of 1,000 logs". */
+export function progressInWords(done: number, total: number): string {
+  return `${formatCount(done)} of ${count(total, "log")}`;
+}
+
+/** The line that leads when the account did not take every log: "788 of 1,000 logs are in your account." */
+export function savedSoFar(saved: number, total: number): string {
+  return `${formatCount(saved)} of ${count(total, "log")} ${total === 1 ? "is" : "are"} in your account.`;
+}
+
+/** The logs that may be saved on another try. It stands beside the "Try again" button, so it does not repeat it. */
+export function notSavedYet(left: number): string {
+  return `${count(left, "log")} ${left === 1 ? "isn’t" : "aren’t"} saved yet.`;
+}
+
+/** Each reason in the order it is said. */
+const REFUSED_ORDER: RefusedFor[] = ["film-not-found", "full", "too-much-text", "other"];
+
+/**
+ * The logs the account refused for good, one line for each reason, with how many. Trying again cannot save
+ * these, so no line here suggests it.
+ * - "film-not-found": the film is not one this site can add: TMDB does not have it, or has it without a release date.
+ * - "full": LOGS_MAX. "too-much-text": LOGS_TOTAL_CHARS_MAX.
+ * - "other": the account's rules refuse the log as it is in the file, or the request was refused.
+ */
+export function refusedInWords(refused: Refused): string[] {
+  return REFUSED_ORDER.flatMap((reason) => {
+    const n = refused[reason] ?? 0;
+    if (n === 0) return [];
+    const notSaved = `${count(n, "log")} ${n === 1 ? "wasn’t" : "weren’t"} saved.`;
+    if (reason === "film-not-found") return [`${notSaved} ${n === 1 ? "Its film" : "Their films"} can’t be added here.`];
+    if (reason === "full") return [`${notSaved} Your log is full at ${formatCount(LOGS_MAX)}.`];
+    if (reason === "too-much-text") return [`${notSaved} Your reviews are at their limit of ${formatCount(LOGS_TOTAL_CHARS_MAX)} characters.`];
+    return [`${notSaved} Trying again won’t add ${n === 1 ? "it" : "them"}.`];
+  });
+}
+
+/**
+ * Said with an import's result where the log is kept in the account, because the rest of what an import adds is
+ * not: Want to watch, lists and the films set aside are kept in this browser (lib/saved/store.ts,
+ * lib/lists/store.ts, lib/import/store.ts). "" when the import added none of them.
+ */
+export function keptInBrowser(summary: KeepSummary): string {
+  const parts = [
+    ...(summary.want.added > 0 ? ["Want to watch"] : []),
+    ...(summary.lists.added > 0 ? ["your lists"] : []),
+    ...(summary.aside.added > 0 ? ["the films set aside"] : []),
+  ];
+  if (parts.length === 0) return "";
+  const said = list(parts);
+  const alone = parts.length === 1 && parts[0] === "Want to watch";
+  return `${said.charAt(0).toUpperCase()}${said.slice(1)} ${alone ? "is" : "are"} kept in this browser.`;
+}
+
+/** The account did not take the whole undo. What is left of the import is on screen again, and Undo is still there. */
+export const UNDO_NOT_FINISHED = "The undo didn’t finish. Some of what that import added is still in your account. Try again.";
+
+/** The person's log could not be read, so the undo did not start: nothing is known about what the import left there. */
+export const UNDO_NOT_STARTED = "Your log didn’t load, so nothing was undone. Try again.";
+
+const MS_IN_A_MINUTE = 60_000;
+
+/**
+ * The server asked for a pause before more logs are sent, longer than an import waits by itself
+ * (LOG_BATCH_WAIT_MAX_MS). `waitMs` is how long it said, or null when it did not say. It stands beside "Try again".
+ */
+export function askedToWait(waitMs: number | null): string {
+  if (waitMs === null) return "The site asked for a pause. Try again in a few minutes.";
+  const minutes = Math.ceil(waitMs / MS_IN_A_MINUTE);
+  return `The site asked for a pause. Try again in ${minutes <= 1 ? "a minute" : `${formatCount(minutes)} minutes`}.`;
 }
