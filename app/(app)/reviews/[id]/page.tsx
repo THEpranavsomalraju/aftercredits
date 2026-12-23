@@ -56,7 +56,8 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
               <Link href={filmPage} className="text-lg leading-snug font-semibold hover:underline">
                 {film.title}
               </Link>
-              <span className="block text-sm text-soft">
+              {/* Not gray: this line sits over the still, which can be bright. */}
+              <span className="block text-sm text-ink">
                 {film.year}, directed by {film.director}
               </span>
             </p>

@@ -25,6 +25,8 @@ export function WantToWatchButton({ film }: WantToWatchProps) {
     <Button
       variant={saved ? "outlined" : "quiet"}
       aria-pressed={saved}
+      // The words are hidden until the list has been read, so until then a screen reader gets the plain name.
+      aria-label={ready ? undefined : "Want to watch"}
       disabled={full}
       onClick={() => (saved ? remove(film) : save(film))}
       // One width for every label, so nothing beside the button shifts when it changes.

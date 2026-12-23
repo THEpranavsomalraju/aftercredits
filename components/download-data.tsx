@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/button";
-import { EXPORT_ZIP_NAME } from "@/lib/config";
-import { buildExportFiles, toExportLogs } from "@/lib/export/build";
+import { buildExportFiles, exportZipName, toExportLogs } from "@/lib/export/build";
 import { saveFile } from "@/lib/export/save-file";
 import { zipFiles } from "@/lib/export/zip";
 import { listsStore } from "@/lib/lists/store";
@@ -21,6 +20,8 @@ import { savedStore } from "@/lib/saved/store";
  */
 export function DownloadData({ around }: { around: LogSurroundings }) {
   const [outcome, setOutcome] = useState<"started" | "failed" | null>(null);
+  // Kept from the press, so the line below still names the right file after midnight.
+  const [fileName, setFileName] = useState("");
 
   async function download() {
     try {
@@ -28,6 +29,7 @@ export function DownloadData({ around }: { around: LogSurroundings }) {
       await logStore.ready();
       const own = logStore.read();
       const now = new Date();
+      const name = exportZipName(now);
       const files = buildExportFiles({
         logs: toExportLogs(own.length > 0 ? own : around.standIn, toCatalogue(around.films, around.everyFilmHasPage)),
         wantToWatch: savedStore.read(),
@@ -36,8 +38,9 @@ export function DownloadData({ around }: { around: LogSurroundings }) {
       });
       const zip = new Blob([zipFiles(files, now) as BlobPart], { type: "application/zip" });
 
-      saveFile(EXPORT_ZIP_NAME, zip);
+      saveFile(name, zip);
 
+      setFileName(name);
       setOutcome("started");
     } catch {
       setOutcome("failed");
@@ -51,7 +54,7 @@ export function DownloadData({ around }: { around: LogSurroundings }) {
       </Button>
       {outcome === "started" && (
         <p role="status" className="mt-3 text-sm text-soft">
-          Your download has started. Look for {EXPORT_ZIP_NAME}.
+          Your download has started. Look for {fileName}.
         </p>
       )}
       {outcome === "failed" && (

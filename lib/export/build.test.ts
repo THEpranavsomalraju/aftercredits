@@ -8,6 +8,7 @@ import type { SavedFilm } from "@/lib/saved/model";
 import {
   buildExportFiles,
   exportJson,
+  exportZipName,
   fileSlug,
   listsCsv,
   logsCsv,
@@ -305,6 +306,21 @@ describe("exportJson", () => {
   it("keeps the words exactly as written", () => {
     expect(read.lists[0].entries[1].note).toBe("-1 for the ending");
     expect(read.logs[0].text).toBe('She says "wait", then\nnothing.');
+  });
+});
+
+describe("exportZipName", () => {
+  it("ends with the day of the download", () => {
+    expect(exportZipName(new Date(2026, 11, 22, 19, 30))).toBe("halation-data-2026-12-22.zip");
+  });
+
+  it("pads a single-digit month and day with zeros", () => {
+    expect(exportZipName(new Date(2027, 0, 5, 9, 0))).toBe("halation-data-2027-01-05.zip");
+  });
+
+  it("uses the person's own day, right up to midnight", () => {
+    expect(exportZipName(new Date(2026, 11, 22, 0, 0))).toBe("halation-data-2026-12-22.zip");
+    expect(exportZipName(new Date(2026, 11, 22, 23, 59))).toBe("halation-data-2026-12-22.zip");
   });
 });
 

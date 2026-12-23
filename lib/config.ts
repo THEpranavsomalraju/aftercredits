@@ -28,6 +28,36 @@ export const RATING_STEP = 0.5;
 export const EVERYONE_MIN_RATINGS = 3;
 
 /**
+ * The closer look at an Everyone score (the panel a film page opens) says in one word how people's ratings sit:
+ * "Agreed", "Mixed" or "Divided". The word comes from the shape of the chart, in lib/scores/breakdown.ts.
+ * Every number here is a starting guess. Set them again from real ratings (#23).
+ */
+
+/** A film with fewer ratings than this gets no word. A chart of so few has no shape to speak of. */
+export const EVERYONE_SHAPE_MIN_RATINGS = 30;
+
+/**
+ * "Divided" means two camps: two peaks in the chart with a dip between them.
+ * Each camp holds at least this share of all ratings, from 0 to 1.
+ */
+export const EVERYONE_CAMP_MIN_SHARE = 0.2;
+/** The two peaks are at least this many half stars apart: 3 is a star and a half. */
+export const EVERYONE_CAMPS_MIN_HALF_STARS_APART = 3;
+/** The lowest bar between the two peaks is at most this part of the smaller peak. */
+export const EVERYONE_CAMPS_MAX_DIP = 0.6;
+
+/**
+ * "Agreed" means most ratings sit close to the rating most people gave:
+ * at least this share of them, from 0 to 1, within this many half stars of it.
+ */
+export const EVERYONE_AGREED_MIN_SHARE = 0.65;
+export const EVERYONE_AGREED_WITHIN_HALF_STARS = 1;
+
+/** The panel gives the share of people who rated a film this high or higher, and this low or lower. */
+export const EVERYONE_HIGH_MIN_RATING = 4.5;
+export const EVERYONE_LOW_MAX_RATING = 1;
+
+/**
  * The cookie that remembers "Hide scores until I ask", and how long the browser keeps it, in seconds.
  * A cookie for now. Saved settings (#58) will replace it.
  */
@@ -222,8 +252,12 @@ export const TMDB_TIMEOUT_MS = 10_000;
 /** The page color an accent has to be readable on. Keep it the same as --bg in app/globals.css. */
 export const ACCENT_PAGE_COLOR = "#191919";
 
-/** An accent is brightened until it has this much contrast against the page. */
-export const ACCENT_MIN_CONTRAST = 4.5;
+/**
+ * An accent is brightened until it has this much contrast against the page.
+ * Text needs 4.5. A page washed in the film's color is a little lighter than ACCENT_PAGE_COLOR,
+ * and 4.8 here keeps the accent at 4.5 or more against that too.
+ */
+export const ACCENT_MIN_CONTRAST = 4.8;
 
 /**
  * A color this close to gray or closer (0 is gray, black, or white, 1 is a pure color)
@@ -269,6 +303,15 @@ export const LIST_DESCRIPTION_MAX_CHARS = 500;
 export const LIST_NOTE_MAX_CHARS = 280;
 /** How many of a list's first posters make the small stack on the profile. */
 export const LIST_STACK_POSTERS = 4;
+
+/**
+ * Double bills: two films a person programmes together, with one line on why.
+ * A profile holds only a few, so they stay a selection and not a collection.
+ */
+/** The most double bills one profile holds. */
+export const DOUBLE_BILLS_MAX = 6;
+/** The longest line on why two films belong together. One sentence, not a review. */
+export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
 
 /**
  * "Pick one for tonight" asks how much time there is. The short choice reuses RUNTIME_SHORT_UNDER_MINUTES.
@@ -336,14 +379,24 @@ export const FILM_PREMIERE_NOTE_MAX_LENGTH = 60;
 
 /**
  * "Download everything" on the profile: the zip a person gets, and the files inside it.
- * The names are fixed here. No name inside the zip is ever taken from what a person typed.
+ * The names are fixed here, except that the zip's own name ends with the day of the download.
+ * No name inside the zip is ever taken from what a person typed.
  */
-export const EXPORT_ZIP_NAME = "halation-data.zip";
+export const EXPORT_ZIP_PREFIX = "halation-data";
 export const EXPORT_JSON_NAME = "halation.json";
 /** The number written in the JSON file. Raise it if the file's shape ever changes in a way old readers would trip on. */
 export const EXPORT_FORMAT_VERSION = 1;
 /** The most characters of a film's title used in the name of a review file. */
 export const EXPORT_FILE_TITLE_MAX_CHARS = 40;
+
+/**
+ * A person's profile: the username in their address, the name shown beside what they write,
+ * and one optional line about them. Lengths are in characters, after trimming.
+ */
+export const USERNAME_MIN_CHARS = 3;
+export const USERNAME_MAX_CHARS = 20;
+export const DISPLAY_NAME_MAX_CHARS = 40;
+export const PROFILE_ABOUT_MAX_CHARS = 120;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";

@@ -35,6 +35,8 @@ export function AddToListButton({ film }: AddToListProps) {
     <>
       <Button
         variant={holding > 0 ? "outlined" : "quiet"}
+        // The words are hidden until the lists have been read, so until then a screen reader gets the plain name.
+        aria-label={ready ? undefined : "Add to a list"}
         onClick={() => {
           setAsked(true);
           setOpen(true);

@@ -51,7 +51,7 @@ export function EmailSignInForm() {
         <button
           type="button"
           onClick={() => setMode(creating ? "sign-in" : "sign-up")}
-          className="min-h-11 cursor-pointer font-semibold text-ink underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink"
+          className="min-h-11 min-w-11 cursor-pointer font-semibold text-ink underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink"
         >
           {creating ? "Sign in" : "Create an account"}
         </button>

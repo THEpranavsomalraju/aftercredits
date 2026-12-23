@@ -104,7 +104,7 @@ export function TryScreen() {
     <main className="mx-auto w-full max-w-[760px] flex-1 px-4 py-11">
       <p className="text-xl font-bold tracking-tight">
         {/* Prefetching is off on this screen's links, so nothing is asked of the server until the person presses one. */}
-        <Link href="/join" prefetch={false} className="hover:underline">
+        <Link href="/join" prefetch={false} className="tap-room hover:underline">
           {APP_NAME}
         </Link>
       </p>
@@ -132,7 +132,7 @@ export function TryScreen() {
         <label
           className={
             loaded
-              ? `${quietLink} ${focusRing}`
+              ? `${quietLink} tap-room ${focusRing}`
               : `${buttonClass("white")} ${focusRing} ${reading ? "pointer-events-none opacity-40" : ""}`
           }
         >
@@ -147,7 +147,7 @@ export function TryScreen() {
           />
         </label>
         {!loaded && !reading && (
-          <a href={EXPORT_PAGE} target="_blank" rel="noopener noreferrer" className={quietLink}>
+          <a href={EXPORT_PAGE} target="_blank" rel="noopener noreferrer" className={`${quietLink} inline-flex min-h-11 items-center`}>
             Open Letterboxd&rsquo;s export page<span className="sr-only"> (opens in a new tab)</span>
           </a>
         )}
@@ -191,7 +191,7 @@ export function TryScreen() {
               {loaded.hold ? holdLine(loaded.hold) : ""}
             </p>
             <p className="mt-2 text-sm text-soft">
-              <Link href="/promises" prefetch={false} className={quietLink}>
+              <Link href="/promises" prefetch={false} className={`${quietLink} inline-flex min-h-11 items-center`}>
                 What you can count on
               </Link>
             </p>

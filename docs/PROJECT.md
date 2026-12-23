@@ -32,7 +32,7 @@ Rules that still hold:
 
 A place to log, rate, and review films, for people who care about film and are tired of joke reviews and skewed ratings.
 
-**Pitch:** Two scores for every film. What everyone thinks, and what people like you think.
+**Pitch:** Two scores for every film. What everyone thinks, and what you will probably think.
 
 **Who it is for:** people who log most of what they watch and want better conversation about film.
 
@@ -120,6 +120,8 @@ The demo shows the Discussion tab. Build the tab layout in version one, but hide
 
 Match `design/demo.html` for layout and motion.
 
+**Big screens.** The design is drawn for a laptop. On a screen wider than 1600px the page is laid out as if the screen were 1600px wide and then enlarged as a whole to fill it, up to 1.75 times. Both numbers are in `app/globals.css` under "Big screens", with what to mind when sizing things with `vw` or reading pointer positions in script.
+
 ### Join
 - Fields: invite code, sign-in, Letterboxd export (`.zip`)
 - Heading: "Bring your films with you"
@@ -132,6 +134,12 @@ Match `design/demo.html` for layout and motion.
 - One main button, "Sign in to keep these films", leads to the join page and on to the import screen
 - What was read is held in the browser's IndexedDB across sign-in, so the file is not chosen again. It is capped at `IMPORT_HELD_MAX_BYTES`, used once, and never used when older than `IMPORT_HELD_MAX_AGE_MS`. The import screen checks it again with Zod (`lib/import/held.ts`)
 - A signed-in person who opens `/try` is sent to the import screen
+
+### Welcome
+- A screen at `/welcome`, with no header, where a new person chooses a username, a name, and an optional one-line "about". One main button, "Continue", and a quiet "Do this later"
+- The username is checked as it is typed, against one schema the server will reuse (`lib/profile/username.ts`): lowercase letters, numbers and underscores, lengths from `lib/config.ts`, and a short list of reserved names. A refused one gets a plain reason under the field
+- The step after offers "Bring your films with you" (to the import screen) or "Start fresh". A person holding a file from `/try` skips that step and goes straight to the import screen, where the file is waiting
+- Every sign-in ends here (`afterSignInPath` in `lib/auth/paths.ts`), and a person who already has a profile passes straight through. The profile is kept in the browser until the database exists (#58), on the same kind of store as "Want to watch", so it is only on the device it was made on. "Is this username taken" is one function, `isUsernameTaken`, that answers "free" until then
 
 ### Home
 1. Poster carousel, "Loved by people you follow." Films rated 4 or higher by people the user follows, ranked by number of those people, then by Helpful votes. The page color follows the centered film. With no follows, show "Loved this week."
@@ -150,6 +158,15 @@ Match `design/demo.html` for layout and motion.
 - "Add to a list" beside those opens a small window: the person's own lists as rows to tick, and a field that starts a new list with this film in it. Each change is kept at once. A crew member's films have the same choice as a second small button on each poster
 - Synopsis, genre, runtime, both scores with counts, and the score line
 - Rating chart for each score
+- The Everyone score is a button. It opens a panel (a window on a wide screen, a sheet from the bottom of a phone) titled "How people rated [film]". The panel has a chart set as a table, one row for each half star from 5 down to 0.5, each with a gray bar, the number of ratings and their share. Every count is exact, never shortened. The person's own rating has a mark in the accent color at the end of its bar and the words "You: 4" under the chart, and people they follow are small circles with their initials, named under the chart. When any of them rated the film, the same line gives their average and how many they are ("People you follow: 4.3 average from 3 people"), in gray like every figure made from other people's ratings. Below it are figures, each with a plain line on what it means: the number of ratings, the middle rating (set smaller than the rest), how split people are, the share who gave 4.5 or more, the share who gave 1 or less, how many did not finish, and how many watched it more than once. The last two are worded as facts about viewing, not as signs of quality
+- Under the number of ratings, the panel says how the score is made, as section 5 has it: "The Everyone score is a plain average of these: one rating per person, only ratings with a published review, and nothing weighted."
+- "How split" is one word, taken from the shape of the chart by `ratingShape` in `lib/scores/breakdown.ts`. Its numbers are in `lib/config.ts`, and its line says what was found in plain words
+  - "Divided" means two camps: two peaks at least `EVERYONE_CAMPS_MIN_HALF_STARS_APART` half stars apart, the lowest bar between them at most `EVERYONE_CAMPS_MAX_DIP` of the smaller peak, and at least `EVERYONE_CAMP_MIN_SHARE` of all ratings on each side of that bar. The bars are evened out lightly first, so the pull of whole stars makes no false peaks. "Two camps: one around 4.5, one around 2, with fewer ratings between them."
+  - "Agreed" means at least `EVERYONE_AGREED_MIN_SHARE` of ratings are within `EVERYONE_AGREED_WITHIN_HALF_STARS` half stars of the rating most people gave. "Most people landed close together: 76% of ratings are within half a star of 4."
+  - "Mixed" is everything else, a flat spread included
+  - A film with fewer than `EVERYONE_SHAPE_MIN_RATINGS` ratings gets no word, and the figure is left out
+- A film under `EVERYONE_MIN_RATINGS` has no chart. Its "Not enough reviews yet" opens the same panel, which says so. With "Hide scores" on, the panel can only be opened after the person asks to see the score
+- The panel's numbers come through `getScoreBreakdown` in `lib/scores/source.ts`. Until the Everyone score is stored (#23) they are made-up demo numbers, and on the live site there are none and the score is not a button
 - Reviews sorted by taste match, then by Helpful votes. The user's own review sits on top
 - "More like this"
 
@@ -166,8 +183,10 @@ Match `design/demo.html` for layout and motion.
 - Match percent, a short reason, five films in common, Follow button
 
 ### Profile
+- At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens the same three fields in a window. Until a username is chosen, the profile and the home page each show one quiet line that leads to the welcome step
 - Counts, shelf, taste card, "Your log" grouped by month, "Play my taste," "Copy compare link"
 - "Want to watch": the saved films as posters, ordered by date saved, runtime or year, each with a way to remove it. Films not out yet sit apart under "Looking forward to" with their release dates, and move up on the day. "Pick one for tonight" asks how much time there is and suggests one film. Kept in the browser until the database exists (#4)
+- "Double bills": instead of a fixed row of favourites, a person programmes up to six double bills, the way a repertory cinema does. Each is two films set side by side as one object, their titles and years, and one line in the person's words on why they belong together (required, at most 140 characters, drawn as text). It is how they say what they love and what they recommend in one move. "Programme a double bill" picks the first film, then the second, then asks for the line. "Pair this film" on a film page starts one with that film in place, and the film page then says "You paired this with" and names the other film. A bill can be edited, turned around, removed, and reordered with "Move earlier" and "Move later" or by dragging. A film cannot be paired with itself, and the same two films are kept once whichever plays first. Kept in the browser until the database exists (#4), on the same kind of store as lists, so nobody else sees them yet
 - "Lists": the person's own named lists, each a row with a small stack of its first posters, its name and how many films it holds. A list opens at its own address (`/lists/<id>`): its name, description and count, then its films as rows in the order the person chose, each with an optional short note. Films are reordered with "Move up" and "Move down" or by dragging, a list can be ranked (numbered) or not, and a quiet line says how many of its films are in the log ("7 of 12 watched")
 - Lists are kept in the browser until the database exists (#4), on the same kind of store as "Want to watch". So a list is private to the browser it was made in, and there is no sharing yet
 - "Brought over": the films kept from an import, as posters with the person's own rating and the year, newest watch date first. They can be ordered by watch date or rating and narrowed to one release decade, and a long history shows a page at a time with "Show more". A film with no poster is a block with its title on it. The section is not there when nothing was brought over. Read through the import store, so it is on this device until the database exists (#4)
@@ -211,20 +230,42 @@ Example: two people share 30 films with `r = 0.8`. Similarity is `0.8 * 30 / 50 
 This formula rarely gives numbers as high as the 94% in the demo. Decide on a display curve after testing with real exports.
 
 ### Your taste score
-- `sum(similarity * rating) / sum(similarity)` across the user's close matches who rated the film
-- Requires at least 5 close matches. Below that, show "Not enough people with your taste yet"
+
+The score answers one question: how would this person probably rate this film? It is built in three layers, and each layer is only trusted as far as the ratings behind it go.
+
+`film's usual rating + how tough a grader you are + a nudge from people with similar taste`
+
+1. **The film's usual rating.** How far the film sits above or below the average of all ratings.
+2. **How tough you are.** How far your ratings sit above or below what those films usually get.
+3. **The nudge.** Take everyone's *surprise* on each film: their real rating minus what layers 1 and 2 guessed for them. Compare people on their surprises, on the films they share. If people whose surprises match yours were pleasantly surprised by this film, your score goes up a little; if they were let down, it goes down.
+
+Rules:
+
+- Every layer is pulled toward zero when there is little behind it, so one 5-star rating does not make a film look perfect, and two people with three films in common barely count for each other
+- Nobody is cut off as "not a close match". A weaker match counts for less
+- The result is kept between 0.5 and 5
 - Imported ratings count here
+- Shown once the person has rated enough films for layer 2 to mean something (a minimum in `lib/config.ts`, to be set on real imports). Below that, say how many more ratings it needs
+- Under the score, say what moved it, in words: "People with taste like yours liked this more than most" or "less than most". Counts only, never names of private people
+
+The method, the settings it was tried with, and the numbers are in `docs/MOVIELENS.md` and `research/movielens.ipynb`. The settings there were picked on MovieLens. Pick them again on real imports before anyone sees a score.
+
+Matching between two people (above) keeps its other job: the People page and the match percent.
 
 ### When to compute
 - Recompute a user's matches after an import and in a nightly job
 - Store the top 200 matches per user
 - Read scores from stored results. Never compute them during a page load
 
-### Test this before building on it
-The MovieLens experiment ticket checks whether the idea works on MovieLens, a public ratings dataset. Hide 20% of ratings, predict them with the film average and with the taste score, and compare the average error.
+### What the test found, and the bar from here
 
-- Taste score error at least 5% lower: go ahead
-- Less than 5% lower: stop and tell Pranav, because the main feature needs a rethink
+The MovieLens experiment (#11, `docs/MOVIELENS.md`) hid 20% of ratings and guessed them.
+
+- The first formula in this file, a weighted average of close matches' ratings, gave a score for fewer than 1 in 100 hidden ratings even with 1,000 people. It is dropped
+- The layered score above gave a score for every hidden rating and missed by 10 to 11% less than the film average
+- Most of that came from layers 1 and 2. The nudge from similar people added 1 to 3%
+
+So the bar for matching is no longer "beat the film average", which layers 1 and 2 clear alone. On real imports (#47), the nudge must make the score miss by less than layers 1 and 2 do without it. If it does not, tell Pranav: the score still ships as layers 1 and 2, and matching is kept for finding people.
 
 **Verify** the MovieLens license before any use beyond research.
 
@@ -285,22 +326,28 @@ Each film page takes its color from the poster. When a film is added:
 
 | Table | Key columns |
 |---|---|
-| `profiles` | id, username (unique), display_name, avatar_url, created_at |
-| `invites` | code (unique), created_by, used_by, used_at, expires_at |
-| `films` | id, tmdb_id (unique), title, year, runtime, synopsis, poster_path, backdrop_path, accent_hex |
-| `people_credits` | film_id, name, role |
-| `film_genres` | film_id, genre |
-| `ratings` | user_id, film_id, value, source (`site` or `import`), updated_at. Unique on user and film |
-| `diary_entries` | id, user_id, film_id, watched_on, rewatch |
-| `reviews` | id, user_id, film_id, body, status (`private`, `published`, `removed`), published_at. Unique on user and film |
-| `helpful_votes` | review_id, user_id. Unique together |
-| `follows` | follower_id, followee_id. Unique together |
-| `blocks` | blocker_id, blocked_id |
-| `reports` | id, reporter_id, target_type, target_id, reason, status |
+| `profiles` | id (the Supabase user), username (unique, ignoring capitals, empty until chosen), display_name, about, avatar_url, created_at |
+| `invites` | code (unique), created_by, used_by, used_at, expires_at, created_at |
+| `films` | id, tmdb_id (unique, empty for made-up films), title, original_title, year, release_date, runtime, synopsis, language, countries, poster_path, backdrop_path, accent_hex, facts (aspect ratio, colour, premiere, awards, registry year), updated_at |
+| `people_credits` | film_id, role, position, name, tmdb_person_id (empty for cast). Unique on film, role and position |
+| `film_genres` | film_id, genre, position. The app shows the first genre |
+| `ratings` | user_id, film_id, value, source (`site` or `import`), updated_at. The one public rating: unique on user and film |
+| `diary_entries` | id, user_id, film_id, watched_on, rewatch, how_watched, cut, version_note, place, watched_with (only the author sees it), did_not_finish, only_me, rating, note, created_at. One row per viewing |
+| `reviews` | id, user_id, film_id, body, status (`private`, `published`, `removed`), spoilers, published_at. Unique on user and film |
+| `helpful_votes` | review_id, user_id, created_at. Unique together |
+| `follows` | follower_id, followee_id, created_at. Unique together |
+| `blocks` | blocker_id, blocked_id, created_at. Unique together |
+| `reports` | id, reporter_id, target_type (`review`, `person`), target_id, reason, status (`open`, `closed`), created_at |
 | `taste_matches` | user_id, match_id, similarity, shared_count, computed_at |
 | `film_scores` | film_id, everyone_avg, everyone_count, histogram |
 | `user_film_scores` | user_id, film_id, taste_avg, taste_count |
-| `imports` | id, user_id, status, total, matched, unmatched, error |
+| `imports` | id, user_id, status (`waiting`, `running`, `done`, `failed`), total, matched, unmatched, error, created_at |
+
+`taste_matches`, `film_scores` and `user_film_scores` do not exist yet. The tickets that need them add them.
+
+A diary entry keeps its own rating and note so that a log marked "Only you can see this" never changes the person's public row in `ratings` or `reviews`.
+
+Deleting an account deletes the person's rows. Two things stay without their name: reports they made, and invite codes, so a used code stays used.
 
 Version two adds `forums`, `threads`, `posts`, and `forum_members`.
 
@@ -370,7 +417,8 @@ Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contra
 | Styling | Tailwind CSS, with the tokens above as CSS variables |
 | Database | Postgres on Supabase |
 | Auth | Supabase Auth: Google and email link |
-| Schema and queries | Drizzle ORM with SQL migrations |
+| Schema | SQL migrations in `db/migrations/`, run by a small Go program |
+| Queries | Drizzle ORM. Its TypeScript types are pulled from the database (`drizzle-kit pull`) when the first query needs them |
 | Validation | Zod on every input |
 | Jobs | Start with a jobs table and a scheduled worker |
 | Tests | Vitest for logic, Playwright for main flows |
@@ -470,7 +518,7 @@ On Reddit, read each community's promotion rules and ask the moderators before p
 
 | Risk | What we do |
 |---|---|
-| The taste score is no better than an average | Run the MovieLens experiment before building on it |
+| Matching adds little to the taste score | Tested on MovieLens (`docs/MOVIELENS.md`): it adds 1 to 3%. Test again on real imports (#47) before relying on it |
 | Too few ratings for scores to show | Start in one niche and show clear "not enough" states |
 | People stay on Letterboxd | Make import and logging fast, and add export so they can use both |
 | Joke reviews return as long filler | Helpful votes first, then the AI check in version two |

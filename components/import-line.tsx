@@ -7,6 +7,8 @@ import { countsInWords, stillToFind } from "@/lib/import/words";
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
+// A link in this line is a full touch target on phones, like the buttons beside it.
+const phoneHeight = "max-sm:inline-flex max-sm:min-h-11 max-sm:items-center";
 
 /**
  * The quiet line on the profile about bringing films from another place. Before an import, it is
@@ -20,7 +22,7 @@ export function ImportLine() {
   const [asking, setAsking] = useState(false);
 
   const toFind = ready && aside.length > 0 && (
-    <Link href="/import" className={quietLink}>
+    <Link href="/import" className={`${quietLink} ${phoneHeight}`}>
       {stillToFind(aside.length)}
     </Link>
   );
@@ -29,7 +31,7 @@ export function ImportLine() {
   if (!ready || !latest) {
     return (
       <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
-        <Link href="/import" className={quietLink}>
+        <Link href="/import" className={`${quietLink} ${phoneHeight}`}>
           Bring your films with you
         </Link>
         {toFind}
@@ -63,7 +65,7 @@ export function ImportLine() {
           <button type="button" className={`${quietLink} min-h-11 sm:min-h-9`} onClick={() => setAsking(true)}>
             Undo this import
           </button>
-          <Link href="/import" className={quietLink}>
+          <Link href="/import" className={`${quietLink} ${phoneHeight}`}>
             Bring more films
           </Link>
         </>

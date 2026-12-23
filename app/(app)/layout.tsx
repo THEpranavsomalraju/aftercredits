@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
+import { buttonClass } from "@/components/button";
 import { HideScoresProvider } from "@/components/hide-scores";
 import { readHideScores } from "@/lib/preferences/source";
 
@@ -11,12 +12,18 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <HideScoresProvider hideScores={hideScores}>
+      {/* The first Tab stop on every page. It sits above the screen until the keyboard reaches it. */}
+      <a href="#content" className={`${buttonClass("white")} absolute top-3 left-4 z-20 -translate-y-[200%] focus:translate-y-0`}>
+        Skip to content
+      </a>
       {/* The links read the page address, which is only known per request. */}
       <Suspense fallback={<div className="h-[68px]" />}>
         <AppHeader />
       </Suspense>
       {/* The bottom padding keeps content clear of the phone link bar. */}
-      <div className="flex flex-1 flex-col max-sm:pb-[84px]">{children}</div>
+      <div id="content" tabIndex={-1} className="flex flex-1 flex-col max-sm:pb-[84px]">
+        {children}
+      </div>
     </HideScoresProvider>
   );
 }

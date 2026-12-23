@@ -31,7 +31,7 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
       ref={ref}
       onClose={onClose}
       aria-labelledby={titleId}
-      className="m-auto max-h-[calc(100dvh-32px)] w-[min(620px,calc(100vw-24px))] overflow-auto rounded-dialog border border-line bg-bg p-[22px] text-ink backdrop:bg-backdrop"
+      className="m-auto max-h-[calc(100%-32px)] w-[min(620px,calc(100%-24px))] overflow-auto rounded-dialog border border-line bg-bg p-[22px] text-ink backdrop:bg-backdrop"
     >
       <div className="mb-1.5 flex items-center justify-between gap-3">
         <h2 id={titleId} className="text-xl leading-tight font-semibold">

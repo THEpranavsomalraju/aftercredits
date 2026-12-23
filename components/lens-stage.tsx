@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Poster } from "@/components/poster";
 import { nearestOffset, restAfterFlick, springStep, wrapIndex } from "@/lib/home/carousel-motion";
+import { pageScale } from "@/lib/page-scale";
 
 /** One poster on the stage. */
 export type LensSlide = {
@@ -254,6 +255,7 @@ export function LensStage({ slides, onChange, onOpen, ref }: LensStageProps) {
     let cardWidth = 1;
     let cardHeight = 1;
     let stride = 1; // pixels from one poster's center to the next
+    let scale = 1; // how much a big screen enlarges the page, see lib/page-scale.ts
 
     // Where the row is. All three are counted in posters.
     let position = 0;
@@ -375,11 +377,14 @@ export function LensStage({ slides, onChange, onOpen, ref }: LensStageProps) {
       wake();
     };
 
+    // Where the pointer is across the window, in the same pixels as the sizes above.
+    const pointerX = (event: PointerEvent) => event.clientX / scale;
+
     // Dragging, and clicking on whichever poster is under the pointer.
     const onPress = (event: PointerEvent) => {
       if (event.button !== 0) return;
       dragging = true;
-      pressX = lastX = event.clientX;
+      pressX = lastX = pointerX(event);
       lastMoved = event.timeStamp;
       pressPosition = position;
       flick = 0;
@@ -390,11 +395,12 @@ export function LensStage({ slides, onChange, onOpen, ref }: LensStageProps) {
     const onMove = (event: PointerEvent) => {
       if (!dragging) return;
       const seconds = Math.max(1, event.timeStamp - lastMoved) / 1000;
-      flick = flick * 0.6 + (-(event.clientX - lastX) / stride / seconds) * 0.4;
-      travelled = Math.max(travelled, Math.abs(event.clientX - pressX));
-      lastX = event.clientX;
+      const x = pointerX(event);
+      flick = flick * 0.6 + (-(x - lastX) / stride / seconds) * 0.4;
+      travelled = Math.max(travelled, Math.abs(x - pressX));
+      lastX = x;
       lastMoved = event.timeStamp;
-      position = pressPosition - (event.clientX - pressX) / stride;
+      position = pressPosition - (x - pressX) / stride;
       speed = flick;
       wake();
     };
@@ -403,7 +409,7 @@ export function LensStage({ slides, onChange, onOpen, ref }: LensStageProps) {
       dragging = false;
       if (event.type === "pointerup" && travelled < TAP_SLOP) {
         speed = 0;
-        const fromMiddle = event.clientX - surface.getBoundingClientRect().left - width / 2;
+        const fromMiddle = pointerX(event) - surface.getBoundingClientRect().left / scale - width / 2;
         const pressed = Math.round(position + fromMiddle / stride);
         const onAPoster = Math.abs(fromMiddle - (pressed - position) * stride) < cardWidth / 2;
         if (onAPoster && pressed === Math.round(position)) reportOpen(wrapIndex(pressed, count));
@@ -421,7 +427,7 @@ export function LensStage({ slides, onChange, onOpen, ref }: LensStageProps) {
     const onWheel = (event: WheelEvent) => {
       if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
       event.preventDefault();
-      position += event.deltaX / stride;
+      position += event.deltaX / scale / stride;
       target = position;
       speed = 0;
       window.clearTimeout(wheelRest);
@@ -440,22 +446,29 @@ export function LensStage({ slides, onChange, onOpen, ref }: LensStageProps) {
     reducedMotion.addEventListener("change", wake);
 
     // The stage's height follows its width, so the tallest poster at the edge still fits.
-    const resizing = new ResizeObserver((entries) => {
-      const newWidth = Math.round(entries[0].contentRect.width);
-      if (newWidth === width || newWidth === 0) return;
+    // On a big screen the window can change size while the stage's own width stays the
+    // same and only the page's scale changes, so this also runs when the window resizes.
+    const measure = () => {
+      const newWidth = Math.round(stage.clientWidth);
+      const newScale = pageScale();
+      if ((newWidth === width && newScale === scale) || newWidth === 0) return;
       width = newWidth;
+      scale = newScale;
       cardWidth = posterWidth(width);
       cardHeight = Math.round(cardWidth * 1.5);
       stride = cardWidth * (1 + GAP);
       height = Math.round(cardHeight * (1 + BEND));
       stage.style.height = `${height}px`;
-      const sharpness = Math.min(2, window.devicePixelRatio || 1);
+      // The canvas is enlarged with the page, so it needs that many more pixels to stay sharp.
+      const sharpness = Math.min(2, window.devicePixelRatio || 1) * scale;
       surface.width = Math.round(width * sharpness);
       surface.height = Math.round(height * sharpness);
       gl.viewport(0, 0, surface.width, surface.height);
       wake();
-    });
+    };
+    const resizing = new ResizeObserver(measure);
     resizing.observe(stage);
+    window.addEventListener("resize", measure);
 
     // Stop drawing while the carousel is scrolled out of view.
     const watching = new IntersectionObserver((entries) => {
@@ -470,6 +483,7 @@ export function LensStage({ slides, onChange, onOpen, ref }: LensStageProps) {
       cancelAnimationFrame(frame);
       window.clearTimeout(wheelRest);
       resizing.disconnect();
+      window.removeEventListener("resize", measure);
       watching.disconnect();
       surface.removeEventListener("pointerdown", onPress);
       surface.removeEventListener("pointermove", onMove);

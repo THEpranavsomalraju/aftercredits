@@ -63,7 +63,7 @@ export default function PromisesPage() {
   return (
     <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 py-11">
       <p className="text-xl font-bold tracking-tight">
-        <Link href="/" className="hover:underline">
+        <Link href="/" className="tap-room hover:underline">
           {APP_NAME}
         </Link>
       </p>

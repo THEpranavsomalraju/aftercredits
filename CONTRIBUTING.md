@@ -15,6 +15,7 @@ New to this? Read this page once. It takes five minutes.
    ```
    npm run check
    ```
+   Changed something in `db/`? Run `npm run db:test` too.
 5. **Open a pull request.** Write `Closes #16` in the description so the issue closes when it merges. Add a screenshot for anything visual.
 6. **Get one review.** Ask in the group chat. Fix what the reviewer asks for, or explain why not.
 7. **Merge** with "Squash and merge" once the checks are green and you have an approval.
@@ -51,13 +52,53 @@ You do not need to be an expert to review. Check these:
 | `app/` | Pages and API routes |
 | `components/` | Shared UI |
 | `lib/` | Logic: scores, import, TMDB. `lib/config.ts` holds every product number |
-| `db/` | Schema, migrations, seed |
+| `db/` | The database tables as SQL migrations, the small Go program that runs them, and later the seed. See [Change the database](README.md#change-the-database) |
 | `tests/e2e/` | Playwright tests. Unit tests sit next to the code as `name.test.ts` |
 | `research/` | The MovieLens experiment |
 | `design/` | `demo.html`, the visual reference |
 | `docs/` | The brief, the sprint plan, and the ideas list |
 
 Some folders do not exist yet. The first ticket that needs one creates it.
+
+## Writing a protected route
+
+The browser never talks to our tables. It calls our routes, and only our server reads and writes the database.
+
+The database will not catch a forgotten check. Row-level security is on for every table with no policies, so the public Supabase key can read nothing. But our server's own database connection skips row-level security. If a route forgets to check who is asking, anyone can use it.
+
+So every route under `app/api/` checks for itself, in this order:
+
+```ts
+// app/api/v1/films/[id]/log/route.ts
+import { z } from "zod";
+import { requireUser } from "@/lib/auth/session";
+import { REVIEW_MAX_CHARS } from "@/lib/config";
+
+const paramsSchema = z.object({ id: z.coerce.number().int().positive() });
+const bodySchema = z.object({ review: z.string().trim().max(REVIEW_MAX_CHARS) });
+
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // 1. Who is asking? Signed out gets a 401.
+  const user = await requireUser();
+  if (user instanceof Response) return user;
+
+  // 2. Is what they sent valid? This covers the address and the body.
+  const film = paramsSchema.safeParse(await params);
+  const body = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!film.success || !body.success) {
+    return Response.json({ error: "Check what you sent." }, { status: 400 });
+  }
+
+  // 3. Do the work, as user.id.
+  const log = { userId: user.id, filmId: film.data.id, review: body.data.review };
+  // Save the log to the database here.
+  return Response.json(log);
+}
+```
+
+- Take the user's id from `requireUser()`. Never take it from the address, the body, or a header. The browser can send any id it likes.
+- `requireUser()` says who is asking, not what they may see. When you load something private, also check that it belongs to `user.id`.
+- Without Supabase keys there are no users, so these routes answer 401 on your laptop. Add the keys and sign in to try them.
 
 ## Contributing from outside the team
 

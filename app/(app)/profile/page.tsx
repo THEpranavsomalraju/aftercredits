@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/button";
+import { DoubleBillsSection } from "@/components/double-bills-section";
 import { DownloadData } from "@/components/download-data";
 import { ListsSection } from "@/components/lists-section";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { ImportLine } from "@/components/import-line";
 import { ProfileCounts } from "@/components/profile-counts";
+import { ProfileHeader } from "@/components/profile-header";
 import { WantToWatchSection } from "@/components/want-to-watch-section";
 import { PlayMyOwnTaste } from "@/components/taste-story";
 import { YourLog } from "@/components/your-log";
@@ -18,7 +20,7 @@ export const metadata: Metadata = { title: "Profile" };
 export default function ProfilePage() {
   return (
     <main className="mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16">
-      <h1 className="text-4xl leading-tight font-bold tracking-tight">Your profile</h1>
+      <ProfileHeader />
       <Suspense fallback={<ProfileLoading />}>
         <ProfileBody />
       </Suspense>
@@ -53,7 +55,7 @@ export default function ProfilePage() {
           Sign out
         </Button>
       </form>
-      <p className="mt-4 text-sm text-soft"><Link href="/promises" className="underline decoration-line underline-offset-4 hover:text-ink">What you can count on</Link></p>
+      <p className="mt-4 text-sm text-soft"><Link href="/promises" className="tap-room underline decoration-line underline-offset-4 hover:text-ink">What you can count on</Link></p>
     </main>
   );
 }
@@ -69,6 +71,7 @@ async function ProfileBody() {
       <ImportLine />
       <PlayMyOwnTaste around={around} />
 
+      <DoubleBillsSection />
       <WantToWatchSection />
       <ListsSection />
       <YourLog around={around} />

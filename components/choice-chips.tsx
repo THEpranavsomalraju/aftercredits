@@ -30,7 +30,7 @@ export function ChoiceChips<Id extends string>({ label, options, value, onChange
               // Full touch height on phones, a little shorter where there is a mouse.
               className={`inline-flex min-h-11 cursor-pointer items-center rounded-button px-3 text-sm transition-colors duration-150 ease-out sm:min-h-9 ${
                 chosen
-                  ? "bg-accent/15 text-accent inset-ring inset-ring-accent"
+                  ? "bg-accent/15 text-ink inset-ring inset-ring-accent"
                   : "text-soft inset-ring inset-ring-line hover:text-ink"
               }`}
             >

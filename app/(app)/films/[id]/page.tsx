@@ -12,9 +12,11 @@ import { Lean } from "@/components/lean";
 import { LogFilmButton } from "@/components/log-film";
 import { MyLogsOnFilm } from "@/components/my-logs-on-film";
 import { PageTint } from "@/components/page-tint";
+import { PairedWithLine, PairThisFilmButton } from "@/components/pair-this-film";
 import { Poster } from "@/components/poster";
 import { WantToWatchButton } from "@/components/want-to-watch-button";
 import { Runtime } from "@/components/runtime";
+import { ScoreBreakdownButton } from "@/components/score-breakdown";
 import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import { creditRows } from "@/lib/films/credits";
 import { recognitionRows, wikidataSentence } from "@/lib/films/recognition";
@@ -25,6 +27,7 @@ import { toPickedFilm } from "@/lib/logs/log";
 import { logsOfFilm } from "@/lib/logs/mine";
 import { getStandInLogs } from "@/lib/logs/source";
 import { filmToSave } from "@/lib/saved/model";
+import { getScoreBreakdown } from "@/lib/scores/source";
 
 export async function generateMetadata({ params }: PageProps<"/films/[id]">): Promise<Metadata> {
   const film = await getFilm((await params).id);
@@ -73,7 +76,8 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
             <h1 className="text-[clamp(30px,5.4vw,56px)] leading-[1.05] font-bold tracking-tight text-balance">
               {film.title}
             </h1>
-            <p className="mt-2.5 text-soft">
+            {/* On narrow screens this line sits over the bright part of the still, where gray text is too faint. */}
+            <p className="mt-2.5 text-soft max-md:text-ink">
               {film.year}, directed by{" "}
               {/* A demo film has only the director's name, with no person to open. */}
               {film.directors && film.directors.length > 0 ? (
@@ -88,9 +92,11 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               </LogFilmButton>
               <WantToWatchButton film={filmToSave(film)} />
               <AddToListButton film={filmToSave(film)} />
+              <PairThisFilmButton film={filmToSave(film)} />
             </div>
             {/* The person's own rating and logs of this film. Logging it again from here is a rewatch. */}
             <MyLogsOnFilm film={filmRef} standIn={logsOfFilm(await getStandInLogs(), filmRef)} />
+            <PairedWithLine film={filmToSave(film)} />
           </div>
         </div>
       </div>
@@ -226,9 +232,21 @@ function Recognition({ film }: { film: Film }) {
 
 const scoreClass = "block text-[clamp(38px,6vw,58px)] leading-none font-semibold tracking-[-0.03em] tabular-nums";
 
-/** The two scores, side by side. Everyone is always gray. Your taste takes the film's color once it exists. */
-function Scores({ film }: { film: Film }) {
+// A score that opens the closer look carries a hairline under it, the way a quiet link does.
+const scoreButtonClass =
+  "cursor-pointer underline decoration-soft/50 decoration-1 underline-offset-[0.18em] " +
+  "transition-colors duration-150 ease-out hover:decoration-ink";
+
+/**
+ * The two scores, side by side. Everyone is always gray. Your taste takes the film's color once it exists.
+ * Where the ratings behind the Everyone score are known, the score is a button that opens a closer look at them.
+ */
+async function Scores({ film }: { film: Film }) {
   const enoughRatings = film.ratingCount >= EVERYONE_MIN_RATINGS;
+  const breakdown = await getScoreBreakdown(film);
+  const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
+  const score = <span className={`${scoreClass} text-everyone`}>{formatScore(film.everyoneScore)}</span>;
+  const notEnough = "Not enough reviews yet";
 
   return (
     <dl className="mt-6 flex flex-wrap gap-x-[clamp(24px,5vw,52px)] gap-y-5">
@@ -239,7 +257,19 @@ function Scores({ film }: { film: Film }) {
             {/* As tall as the number and at least this wide, so nothing moves when a covered score is shown. */}
             <span className="flex h-[clamp(38px,6vw,58px)] min-w-28 items-center">
               <CoveredScore filmTitle={film.title} size="block">
-                <span className={`${scoreClass} text-everyone`}>{formatScore(film.everyoneScore)}</span>
+                {breakdown ? (
+                  <ScoreBreakdownButton
+                    filmTitle={film.title}
+                    film={filmRef}
+                    breakdown={breakdown}
+                    label={`Everyone score ${formatScore(film.everyoneScore)}. See how the ratings spread`}
+                    className={scoreButtonClass}
+                  >
+                    {score}
+                  </ScoreBreakdownButton>
+                ) : (
+                  score
+                )}
               </CoveredScore>
             </span>
             <span className="mt-1.5 block text-sm text-soft tabular-nums">
@@ -247,7 +277,21 @@ function Scores({ film }: { film: Film }) {
             </span>
           </dd>
         ) : (
-          <dd className="mt-1.5 max-w-[16ch] text-xl leading-tight text-soft">Not enough reviews yet</dd>
+          <dd className="mt-1.5 max-w-[16ch] text-xl leading-tight text-soft">
+            {breakdown ? (
+              <ScoreBreakdownButton
+                filmTitle={film.title}
+                film={filmRef}
+                breakdown={breakdown}
+                label={`${notEnough}. See how many there are`}
+                className={`${scoreButtonClass} text-left underline-offset-4 hover:text-ink`}
+              >
+                {notEnough}
+              </ScoreBreakdownButton>
+            ) : (
+              notEnough
+            )}
+          </dd>
         )}
       </div>
       <div>
