@@ -369,6 +369,20 @@ export const LOG_VERSION_NOTE_MAX_CHARS = 80;
 export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";
 
+/**
+ * The still at the top of a film page. It is asked for at TMDB's full size, and Next.js makes each screen a copy
+ * of the width it needs. The fixed size above was half the width of a large screen, so the still was soft there.
+ */
+export const TMDB_STILL_SIZE = "original";
+/** The narrowest still worth showing across a page, in pixels. A narrower one is soft on a common large screen. */
+export const STILL_MIN_WIDTH = 1920;
+/**
+ * How TMDB's votes on a still are weighed. A still starts with this many made-up votes at this average, so
+ * one with a high average from a handful of votes does not beat one that many people liked.
+ */
+export const STILL_PRIOR_VOTES = 10;
+export const STILL_PRIOR_AVERAGE = 5;
+
 /** The small poster we read a film's accent color from. Tiny, because only its main color matters. */
 export const TMDB_SWATCH_SIZE = "w92";
 
@@ -399,6 +413,8 @@ export const FILMS_BROWSE_CACHE = { revalidate: 6 * HOUR, expire: 7 * DAY };
 export const FILMS_SEARCH_CACHE = { revalidate: DAY, expire: 7 * DAY };
 /** The films TMDB recommends beside one film, and the films it calls similar. */
 export const MORE_LIKE_THIS_CACHE = { revalidate: DAY, expire: 7 * DAY };
+/** The stills TMDB has for one film. People add them and vote on them slowly. */
+export const FILM_STILL_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 /** The genres, countries and languages the filters offer. */
 export const FILM_CHOICES_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 

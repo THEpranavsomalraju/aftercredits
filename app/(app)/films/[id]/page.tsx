@@ -1,10 +1,11 @@
 import type { Metadata, Route } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { AddToListButton } from "@/components/add-to-list";
 import { Backdrop } from "@/components/backdrop";
 import { CrewNames } from "@/components/crew-names";
+import { StillAcross, StillFrame, StillDuotone, stillAcrossHeight } from "@/components/film-still";
 import { FilmReviews } from "@/components/film-reviews";
 import { getSaidAboutMine } from "@/lib/appreciations/source";
 import { FilmSections } from "@/components/film-sections";
@@ -26,6 +27,7 @@ import { getFilmAwards } from "@/lib/awards/film";
 import { recognition, wikidataSentence, type Recognition } from "@/lib/films/recognition";
 import { getMoreLikeThis } from "@/lib/films/more-like-this";
 import { getFilm, getFilmPage } from "@/lib/films/source";
+import { getFilmStill } from "@/lib/films/still";
 import type { Film } from "@/lib/films/types";
 import { toPickedFilm } from "@/lib/logs/log";
 import { logsOfFilm } from "@/lib/logs/mine";
@@ -40,11 +42,11 @@ export async function generateMetadata({ params }: PageProps<"/films/[id]">): Pr
 }
 
 // The film page: what the film is, what people scored it, and what they wrote.
-export default function FilmPage({ params }: PageProps<"/films/[id]">) {
+export default function FilmPage({ params, searchParams }: PageProps<"/films/[id]">) {
   return (
     // Which film this is depends on the address, which is only known per request.
     <Suspense fallback={<FilmLoading />}>
-      <FilmDetail params={params} />
+      <FilmDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -53,31 +55,77 @@ const heroClass =
   "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
   "gap-[clamp(18px,4vw,44px)] px-4 pt-[clamp(28px,7vw,88px)]";
 
-async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) {
+// Temporary, for issue #221: "?bg=a", "b", "c" or "none" shows one of the new tops of the page, so they can be compared.
+const TREATMENTS = ["a", "b", "c", "none"] as const;
+type Treatment = (typeof TREATMENTS)[number] | "current";
+
+function treatmentOf(bg: string | string[] | undefined): Treatment {
+  return TREATMENTS.find((treatment) => treatment === bg) ?? "current";
+}
+
+// Treatments a and c: the poster starts a little above the lower edge of the still, and the words start below it.
+const heroUnderStillClass =
+  "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
+  "gap-[clamp(18px,4vw,44px)] px-4 pt-[calc(var(--still-height)-var(--still-overlap))]";
+
+// Treatment b.
+const heroFramedClass =
+  "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
+  "gap-x-[clamp(18px,4vw,44px)] gap-y-5 px-4 pt-[clamp(20px,4vw,44px)] " +
+  "sm:grid-cols-[minmax(0,2fr)_minmax(0,var(--still-column))] sm:gap-x-[clamp(12px,2.5vw,28px)] sm:gap-y-7";
+
+// How wide the framed still and the poster beside it are drawn. From 1600 pixels up the whole page is enlarged
+// with the screen (see globals.css), so there each is a share of the screen's width and not a fixed size.
+const FRAMED_STILL_SIZES = "(min-width: 1600px) 48.2vw, (min-width: 1152px) 771px, (min-width: 640px) 68vw, 100vw";
+const FRAMED_POSTER_SIZES = "(min-width: 1600px) 18.1vw, (min-width: 1152px) 289px, (min-width: 640px) 26vw, 23vw";
+
+async function FilmDetail({ params, searchParams }: Pick<PageProps<"/films/[id]">, "params" | "searchParams">) {
   const { id } = await params;
+  const treatment = treatmentOf((await searchParams).bg);
   const page = await getFilmPage(id);
   if (!page) notFound();
 
   const { film, reviews, people, reader } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
+  const still = treatment === "current" || treatment === "none" ? null : await getFilmStill(film);
+
+  // Treatment b: the still in its own frame. On a wide screen the poster and the frame stand side by side at
+  // one height with the words under them. On a narrow one the frame is on top, and the poster is beside the words.
+  const framed = treatment === "b" ? still : null;
+  // Treatments a and c: the still across the top, the poster and the words starting at its lower edge.
+  const across = (treatment === "a" || treatment === "c") && still !== null;
 
   return (
     <main className="pb-16">
       <PageTint color={film.accent} />
 
-      <div className="relative isolate">
-        {film.backdrop && <Backdrop src={film.backdrop} />}
-        <div className={heroClass}>
-          <Poster
-            title={film.title}
-            year={film.year}
-            src={film.poster}
-            color={film.accent}
-            sizes="(min-width: 1024px) 236px, 23vw"
-            transitionName={`poster-${film.id}`}
-            decorative
-          />
-          <div>
+      <div className={`relative isolate ${across ? stillAcrossHeight : ""}`}>
+        {treatment === "current" && film.backdrop && <Backdrop src={film.backdrop} />}
+        {treatment === "a" && still && <StillAcross still={still} />}
+        {treatment === "c" && still && <StillDuotone still={still} />}
+        <div
+          className={framed ? heroFramedClass : across ? heroUnderStillClass : heroClass}
+          // Each column is as wide as its picture's shape asks, so the poster and the still come out the same height.
+          style={framed ? ({ "--still-column": `${(3 * framed.width) / framed.height}fr` } as CSSProperties) : undefined}
+        >
+          {framed && (
+            <div className="col-span-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
+              <StillFrame still={framed} sizes={FRAMED_STILL_SIZES} />
+            </div>
+          )}
+          <div className={framed ? "sm:col-start-1 sm:row-start-1" : undefined}>
+            <Poster
+              title={film.title}
+              year={film.year}
+              src={film.poster}
+              color={film.accent}
+              sizes={framed ? FRAMED_POSTER_SIZES : "(min-width: 1024px) 236px, 23vw"}
+              transitionName={`poster-${film.id}`}
+              decorative
+            />
+          </div>
+          {/* Under a still across the page, the words never start above its lower edge, however many lines they are. */}
+          <div className={framed ? "sm:col-span-2" : across ? "pt-(--still-overlap)" : undefined}>
             <h1 className="text-[clamp(30px,5.4vw,56px)] leading-[1.05] font-bold tracking-tight text-balance">
               {film.title}
             </h1>
