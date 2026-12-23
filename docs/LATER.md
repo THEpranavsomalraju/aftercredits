@@ -96,3 +96,8 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Raise `EXPORT_FORMAT_VERSION` when the Log API settles the shape of a log. The download gained fields and an empty watch date without a new version, because older files still read (#151)
 - The following count on the profile is still the demo's when the person has logs of their own (#151)
 - Undo for any earlier import, not only the latest one (#151)
+- Columns for a profile's link, pronouns and "Show my counts" in the `profiles` table, and a table for favourites, when the browser stores move to the database (#154)
+- Decide whether "Show my counts" off should also hide the film count on each list and under "Want to watch" once other people can see a profile (#154)
+- The link in "Edit profile" is checked when the person leaves the field. Check it against a list of known bad sites on the server when profiles are public (#154)
+- Let a person choose how many recent logs their profile shows, or hide the row (#154)
+- Use the pointer, not the screen width, to decide touch sizes across the site. Favourites, the film page's favourites control and "Show all" on double bills keep 44px unless the pointer is fine. Everything older still drops to 36px from 640px wide (#154)
