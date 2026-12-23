@@ -73,7 +73,7 @@ export async function saveLog(input: unknown): Promise<SaveLogResult> {
   // A failure is answered, not thrown, so what the person wrote stays in the window for another try.
   const film = await getFilm(parsed.data.filmId).catch(() => "unavailable" as const);
   if (film === "unavailable") return { ok: false, message: "That film didn’t load. Try again." };
-  if (!film) return { ok: false, message: "We could not find that film. Pick it again." };
+  if (!film) return { ok: false, message: "That film wasn’t found. Pick it again." };
 
   // On the live site nothing reaches a score yet, so no score is shown and none is claimed.
   if (isLiveSite()) return { ok: true, everyoneScore: null, ratingCount: 0, counted: false, scored: false, log: toCheckedLog(parsed.data) };

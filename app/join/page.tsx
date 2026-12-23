@@ -15,10 +15,12 @@ export default function JoinPage() {
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-11">
       <div>
         <p className="text-xl font-bold tracking-tight">{APP_NAME}</p>
-        <h1 className="mt-6 text-4xl leading-none font-bold tracking-tight text-balance">
-          Bring your films with you
+        <h1 className="mt-6 text-3xl leading-tight font-bold tracking-tight text-balance">
+          {/* Each question keeps to its own line or lines, so the break never falls inside "going for". */}
+          <span className="block">What was the film going for?</span>
+          <span className="block">Did it get there?</span>
         </h1>
-        <p className="mt-4 text-soft">Log, rate, and review films with people who give reasons.</p>
+        <p className="mt-4 text-pretty text-soft">Reviews here answer that. No one-liners, no ads.</p>
       </div>
 
       {/* Both read the page address, which is only known per request. */}

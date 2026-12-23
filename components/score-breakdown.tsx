@@ -103,8 +103,8 @@ function Breakdown(props: { filmTitle: string; film: FilmRef; breakdown: ScoreBr
     const total = totalRatings(breakdown.ratings);
     return (
       <p className="mt-3 max-w-[46ch] text-soft text-pretty">
-        Not enough ratings yet. The Everyone score and its chart show once {EVERYONE_MIN_RATINGS} people have rated
-        and reviewed this film. So far {total === 1 ? "1 person has" : `${formatCount(total)} people have`}.
+        The Everyone score needs {EVERYONE_MIN_RATINGS} ratings, each with a published review. This film has{" "}
+        {formatCount(total)}.
       </p>
     );
   }
@@ -116,30 +116,22 @@ function Breakdown(props: { filmTitle: string; film: FilmRef; breakdown: ScoreBr
       <RatingChart filmTitle={filmTitle} breakdown={breakdown} />
       <dl className="mt-6 grid border-t border-line min-[480px]:grid-cols-2 min-[480px]:gap-x-8">
         <Figure label="Ratings" value={formatCount(figures.total)}>
-          The Everyone score is a plain average of these: one rating per person, only ratings with a published
-          review, and nothing weighted.
+          The Everyone score is their plain average. One rating per person, and only ratings with a published
+          review.
         </Figure>
-        <Figure label="Middle rating" value={String(figures.median)} small>
-          Half rated it this or higher, and half this or lower.
-        </Figure>
+        <Figure label="Median rating" value={String(figures.median)} small />
         {/* Too few ratings have no shape to put a word to, so the figure is left out. */}
         {figures.shape && (
           <Figure label="How split" value={figures.shape.word} wide>
             {shapeMeaning(figures.shape)}
           </Figure>
         )}
-        <Figure label={`Gave ${EVERYONE_HIGH_MIN_RATING} or more`} value={formatShare(figures.highShare)}>
-          The share of ratings at the very top.
-        </Figure>
-        <Figure label={`Gave ${EVERYONE_LOW_MAX_RATING} or less`} value={formatShare(figures.lowShare)}>
-          The share of ratings at the very bottom.
-        </Figure>
+        <Figure label={`Gave ${EVERYONE_HIGH_MIN_RATING} or more`} value={formatShare(figures.highShare)} />
+        <Figure label={`Gave ${EVERYONE_LOW_MAX_RATING} or less`} value={formatShare(figures.lowShare)} />
         <Figure label="Did not finish" value={formatCount(breakdown.didNotFinish)}>
-          People who logged it as stopped before the end, for any reason. Their ratings are not in the score.
+          Their ratings aren’t in the score.
         </Figure>
-        <Figure label="Watched more than once" value={formatCount(breakdown.watchedAgain)}>
-          People who logged it on more than one day, whatever they made of it.
-        </Figure>
+        <Figure label="Rewatched" value={formatCount(breakdown.watchedAgain)} />
       </dl>
     </>
   );
@@ -152,17 +144,18 @@ type FigureProps = {
   wide?: boolean;
   /** Sets the figure smaller, for one that matters less than the rest. */
   small?: boolean;
-  children: ReactNode;
+  /** A line under the figure, only for a fact the label cannot carry. */
+  children?: ReactNode;
 };
 
-/** One figure: what it is, the figure itself, and a plain line on what it means. */
+/** One figure: what it is, the figure itself, and sometimes one line under it. */
 function Figure({ label, value, wide = false, small = false, children }: FigureProps) {
   return (
     <div className={`border-b border-line py-3 ${wide ? "min-[480px]:col-span-2" : ""}`}>
       <dt className="text-sm text-soft">{label}</dt>
       <dd>
         <span className={`block font-semibold tabular-nums ${small ? "text-base" : "text-xl leading-snug"}`}>{value}</span>
-        <span className="block max-w-[58ch] text-sm text-soft text-pretty">{children}</span>
+        {children && <span className="block max-w-[58ch] text-sm text-soft text-pretty">{children}</span>}
       </dd>
     </div>
   );

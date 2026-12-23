@@ -7,8 +7,8 @@ import { CheckRow } from "@/components/check-row";
 import { Dialog } from "@/components/dialog";
 import { TextInput } from "@/components/field";
 import { PosterCorner } from "@/components/poster-corner";
-import { LIST_NAME_MAX_CHARS } from "@/lib/config";
-import { formatFilmCount } from "@/lib/format";
+import { LIST_NAME_MAX_CHARS, LISTS_MAX } from "@/lib/config";
+import { formatCount, formatFilmCount } from "@/lib/format";
 import { hasEveryList, hasFilm, isListFull, tidyName, type FilmList } from "@/lib/lists/model";
 import { useLists } from "@/lib/lists/use-lists";
 import type { FilmToSave } from "@/lib/saved/model";
@@ -106,7 +106,7 @@ function AddToListWindow({ film, open, onClose }: AddToListWindowProps) {
     event.preventDefault();
     const made = create({ name }, film);
     if (!made) return;
-    setSaid(`Made ${tidyName(name)} and added ${film.title}.`);
+    setSaid(`Created ${tidyName(name)} and added ${film.title}.`);
     setName("");
   }
 
@@ -117,9 +117,7 @@ function AddToListWindow({ film, open, onClose }: AddToListWindowProps) {
         {film.year !== undefined && `, ${film.year}`}
       </p>
 
-      {lists.length === 0 ? (
-        <p className="mt-4 max-w-[46ch] text-soft">You have no lists yet. Name one below and this film starts it.</p>
-      ) : (
+      {lists.length > 0 && (
         <ul className="mt-3 max-h-[min(46dvh,340px)] overflow-y-auto border-y border-line py-1.5">
           {lists.map((list) => {
             const inList = hasFilm(list, film);
@@ -128,7 +126,7 @@ function AddToListWindow({ film, open, onClose }: AddToListWindowProps) {
               <li key={list.id}>
                 <CheckRow
                   label={list.name}
-                  explanation={full ? "This list is full" : list.entries.length === 0 ? "No films yet" : formatFilmCount(list.entries.length)}
+                  explanation={full ? "Full" : list.entries.length === 0 ? "No films yet" : formatFilmCount(list.entries.length)}
                   checked={inList}
                   disabled={full}
                   onChange={(add) => toggle(list, add)}
@@ -141,7 +139,7 @@ function AddToListWindow({ film, open, onClose }: AddToListWindowProps) {
 
       {noMoreLists ? (
         <p className="mt-4 max-w-[46ch] text-sm text-soft">
-          You have as many lists as fit in this browser for now. Delete one to start another.
+          That’s all {formatCount(LISTS_MAX)} lists. Delete one to start another.
         </p>
       ) : (
         <form onSubmit={createWithFilm} className="mt-4">

@@ -61,8 +61,8 @@ export function TonightPick({ open, films, onClose }: TonightPickProps) {
         {chosen && !film && (
           <p className="max-w-[44ch] text-soft">
             {chosen.id === "any"
-              ? "No film on your list is out yet."
-              : `Nothing on your list fits “${chosen.label}”. Films with no known runtime only come up under “Any length”.`}
+              ? "Nothing in Want to watch is out yet."
+              : `Nothing fits “${chosen.label}”. Films with no runtime listed only come up under “Any length”.`}
           </p>
         )}
 
@@ -80,11 +80,11 @@ export function TonightPick({ open, films, onClose }: TonightPickProps) {
                 </Button>
                 {film.inCatalogue && (
                   <Link href={`/films/${film.filmId}` as Route} onClick={onClose} className={buttonClass("white")}>
-                    Open film
+                    Go to film
                   </Link>
                 )}
               </div>
-              {others === 0 && <p className="mt-3 text-sm text-soft">The only film on your list that fits.</p>}
+              {others === 0 && <p className="mt-3 text-sm text-soft">The only one that fits.</p>}
             </div>
           </div>
         )}

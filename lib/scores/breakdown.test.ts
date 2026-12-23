@@ -151,13 +151,13 @@ describe("ratingShape", () => {
 describe("shapeMeaning", () => {
   it("says what was found, in plain words", () => {
     expect(shapeMeaning({ word: "Agreed", around: 4, share: 0.82 })).toBe(
-      "Most people landed close together: 82% of ratings are within half a star of 4.",
+      "82% of ratings are within half a star of 4.",
     );
     expect(shapeMeaning({ word: "Divided", high: 4.5, low: 2 })).toBe(
-      "Two camps: one around 4.5, one around 2, with fewer ratings between them.",
+      "Two camps: one around 4.5, one around 2.",
     );
     expect(shapeMeaning({ word: "Mixed" })).toBe(
-      "Ratings are spread along the scale. They are not close around one rating, and not in two camps.",
+      "Spread along the scale, with no clear centre and no two camps.",
     );
   });
 });
