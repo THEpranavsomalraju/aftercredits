@@ -4,7 +4,8 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStor
 import { Button } from "@/components/button";
 import { APP_NAME, CARD_PICTURE_FILE_NAME, CARD_PICTURE_HEIGHT, CARD_PICTURE_WIDTH, RATING_MAX } from "@/lib/config";
 import type { Card } from "@/lib/card/card";
-import { drawHalation, drawPicture, drawPrint, PRINT_HEIGHT, PRINT_WIDTH, type Faces, type Palette } from "@/lib/card/draw";
+import { drawHalation, drawPicture, drawPrint, paletteFrom, PRINT_HEIGHT, PRINT_WIDTH, type Faces, type Palette } from "@/lib/card/draw";
+import { LeftOutOnError } from "@/components/left-out-on-error";
 import { filmAt, keyLines, layoutFront, type Layout, type Measure } from "@/lib/card/layout";
 import { openDecade, type OpenDecade, type OpenLine } from "@/lib/card/open";
 import { aboutFilm } from "@/lib/card/words";
@@ -33,7 +34,12 @@ export function YouOnFilm({ standIn, ...props }: YouOnFilmProps) {
   const { own, ready } = useMyLogs();
   // The made-up log's card is only for a browser that keeps no log of its own.
   if (standIn && (!ready || own)) return null;
-  return <CardOnPage {...props} />;
+  // The card is a drawing. If it cannot be made, the rest of the profile must still show.
+  return (
+    <LeftOutOnError>
+      <CardOnPage {...props} />
+    </LeftOutOnError>
+  );
 }
 
 /** The star a rating is drawn with when a decade is open, in a box 24 wide and tall. */
@@ -116,7 +122,9 @@ function CardOnPage({ card, still, stillIsCard }: Omit<YouOnFilmProps, "standIn"
     ]).then(() => {
       if (stopped) return;
       const ruler = document.createElement("canvas").getContext("2d");
-      if (!ruler) return;
+      // Without its colours the card is not drawn at all: it stays the empty box it was while loading.
+      const palette = paletteFrom(token);
+      if (!ruler || !palette) return;
       const widthIn = (font: string, text: string) => {
         ruler.font = font;
         return ruler.measureText(text).width / 10;
@@ -140,18 +148,7 @@ function CardOnPage({ card, still, stillIsCard }: Omit<YouOnFilmProps, "standIn"
         measure,
         faces,
         leadLines,
-        palette: {
-          room: token("room"),
-          field: token("field"),
-          black: token("black"),
-          light: token("light"),
-          burn: token("burn"),
-          glow: token("glow"),
-          glowCore: token("glow-core"),
-          paper: token("paper"),
-          paperInk: token("paper-ink"),
-          paperSoft: token("paper-soft"),
-        },
+        palette,
       };
       setLayout(layoutFront(card, measure));
       if (card.front[0]) setLead(leadLines(card.front[0]));

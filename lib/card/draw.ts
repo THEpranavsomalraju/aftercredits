@@ -28,6 +28,34 @@ export type Palette = {
   room: string;
 };
 
+/** The names of the card's colour tokens, without their "--print-" start, by the place each has in the palette. */
+const TOKENS: Record<keyof Palette, string> = {
+  field: "field",
+  black: "black",
+  light: "light",
+  burn: "burn",
+  glow: "glow",
+  glowCore: "glow-core",
+  paper: "paper",
+  paperInk: "paper-ink",
+  paperSoft: "paper-soft",
+  room: "room",
+};
+
+/**
+ * The card's colours as `token` gives them, or null when any one is not a colour like "#0b0a09". A page whose
+ * styles have not arrived gives nothing for a token, and a drawing made from nothing fails.
+ */
+export function paletteFrom(token: (name: string) => string): Palette | null {
+  const palette = {} as Palette;
+  for (const [place, name] of Object.entries(TOKENS) as [keyof Palette, string][]) {
+    const colour = token(name).trim();
+    if (!/^#[0-9a-f]{6}$/i.test(colour)) return null;
+    palette[place] = colour;
+  }
+  return palette;
+}
+
 /** The same colour, partly see-through. */
 function faded(hex: string, alpha: number): string {
   return `rgba(${fromHex(hex).join(", ")}, ${alpha})`;
