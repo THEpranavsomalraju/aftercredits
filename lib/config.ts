@@ -60,11 +60,33 @@ export const IMPORT_TITLE_MAX_CHARS = 300;
 /** How many films the search for an unmatched film offers. */
 export const IMPORT_FIX_RESULTS = 6;
 
-/** The most imported films kept in the browser. It keeps the browser's storage small. */
-export const IMPORT_KEPT_FILMS_MAX = 10_000;
+/**
+ * The most logs one person's log holds in the browser, whatever made them: the log window or a file.
+ * Checked with 10,000 (see the pull request for #151). The database (#4) lifts it.
+ */
+export const LOGS_MAX = 20_000;
 
-/** How many imported films the profile shows before "Show more", and how many each press adds. */
-export const IMPORTED_FILMS_PAGE_SIZE = 24;
+/**
+ * The most characters of writing one stored log keeps. It is far above REVIEW_MAX_CHARS on purpose:
+ * a review brought from another place is kept in full, even when it is longer than one written here may be.
+ */
+export const LOG_STORED_TEXT_MAX_CHARS = 100_000;
+
+/** The most viewings kept for one film that an import could not find and set aside. */
+export const IMPORT_ASIDE_ENTRIES_MAX = 200;
+
+/** The name of the small CSV of films an import could not find, which a person can save from the import screen. */
+export const IMPORT_UNMATCHED_CSV_NAME = "films-not-found.csv";
+
+/** How many logs "Your log" shows before "Show more", and how many each press adds. */
+export const LOG_PAGE_SIZE = 50;
+
+/** The most tags one log keeps, and the longest a tag may be. Tags only come from a file a person brings. */
+export const LOG_TAGS_MAX = 30;
+export const LOG_TAG_MAX_CHARS = 60;
+
+/** How many of a person's own logs of one film its page lists before "and 3 more". */
+export const FILM_OWN_LOGS_SHOWN = 5;
 
 /**
  * Ratings from other places come on other scales. A file's scale is the smallest of these that holds its largest

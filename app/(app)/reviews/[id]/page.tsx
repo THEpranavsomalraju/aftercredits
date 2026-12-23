@@ -1,9 +1,9 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
 import { Backdrop } from "@/components/backdrop";
+import { MyReview } from "@/components/my-review";
 import { buttonClass } from "@/components/button";
 import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
@@ -11,10 +11,12 @@ import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
 import { getReviewPage } from "@/lib/films/source";
 import { formatCount } from "@/lib/format";
+import { getLogSurroundings } from "@/lib/logs/source";
 
 export async function generateMetadata({ params }: PageProps<"/reviews/[id]">): Promise<Metadata> {
   const page = await getReviewPage((await params).id);
-  return { title: page ? `${page.review.author} on ${page.film.title}` : "Review not found" };
+  // A review we do not have here may be one of the person's own, which only their browser knows.
+  return { title: page ? `${page.review.author} on ${page.film.title}` : "Review" };
 }
 
 // One review on its own screen: the film it is about, who wrote it, and every word.
@@ -30,8 +32,11 @@ export default function ReviewPage({ params }: PageProps<"/reviews/[id]">) {
 const columnClass = "mx-auto w-full max-w-[720px] px-4";
 
 async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params">) {
-  const page = await getReviewPage((await params).id);
-  if (!page) notFound();
+  const { id } = await params;
+  const page = await getReviewPage(id);
+  // Not a published review we know. The person's own logs live in their browser, so the browser looks there
+  // for it, and says so when it is not there either.
+  if (!page) return <MyReview id={id} around={await getLogSurroundings()} />;
 
   const { review, film, author, filmReviewCount } = page;
   const filmPage = `/films/${film.id}` as Route;

@@ -14,6 +14,7 @@ const draftSchema = z.object({
     director: z.string(),
     accent: z.string(),
     poster: z.string().optional(),
+    tmdbId: z.number().int().positive().optional(),
   }),
   rating: z.number().nullable(),
   text: z.string().max(REVIEW_MAX_CHARS),

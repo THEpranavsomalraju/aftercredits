@@ -2,20 +2,20 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { formatFilmCount } from "@/lib/format";
-import { useImportedFilms } from "@/lib/import/use-import";
+import { useImport } from "@/lib/import/use-import";
 import { countsInWords, stillToFind } from "@/lib/import/words";
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
 /**
- * The quiet line on the profile about bringing films over from another place. Before one, it is the
- * way in. After one, it says how many films were brought over, can undo the last
- * import, and points at the films that are still to find.
+ * The quiet line on the profile about bringing films from another place. Before an import, it is
+ * the way in. After one, it says where the person's log is kept for now, can undo the last
+ * import, and points at the films that are still to find. It never counts "imported" films:
+ * once they are in the log they are the person's films like any other.
  */
 export function ImportLine() {
-  const { kept, aside, latest, ready, undo } = useImportedFilms();
+  const { aside, latest, ready, undo } = useImport();
   // Undoing removes things, so it asks once before it does.
   const [asking, setAsking] = useState(false);
 
@@ -30,7 +30,7 @@ export function ImportLine() {
     return (
       <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
         <Link href="/import" className={quietLink}>
-          Bring your films from somewhere else
+          Bring your films with you
         </Link>
         {toFind}
       </p>
@@ -58,16 +58,13 @@ export function ImportLine() {
         </>
       ) : (
         <>
-          <span>
-            {kept.length > 0 ? `${formatFilmCount(kept.length)} brought over` : "Your lists and saved films are brought over"}, kept on this
-            device for now.
-          </span>
+          <span>Your log, lists and saved films are kept on this device for now.</span>
           {toFind}
           <button type="button" className={`${quietLink} min-h-11 sm:min-h-9`} onClick={() => setAsking(true)}>
             Undo this import
           </button>
           <Link href="/import" className={quietLink}>
-            Bring more
+            Bring more films
           </Link>
         </>
       )}

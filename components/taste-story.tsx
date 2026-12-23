@@ -1,12 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/button";
 import { CountUp } from "@/components/count-up";
 import { Poster } from "@/components/poster";
 import { APP_NAME, TASTE_HOLD_MS, TASTE_SLIDE_MS, TASTE_STORY_MIN_FILMS } from "@/lib/config";
 import { formatCount } from "@/lib/format";
+import type { LogSurroundings } from "@/lib/logs/source";
+import { useLogsAround } from "@/lib/logs/use-logs-around";
+import { myTasteStory } from "@/lib/taste/mine";
 import type { SlideName, StoryFilm, TasteStory } from "@/lib/taste/story";
+
+/**
+ * "Play my taste" for the signed-in person, built from their own logs. The logs live in the
+ * browser, so nothing is drawn until they have been read.
+ */
+export function PlayMyOwnTaste({ around }: { around: LogSurroundings }) {
+  const { logs, ready, catalogue } = useLogsAround(around);
+  const story = useMemo(() => myTasteStory(logs, catalogue), [logs, catalogue]);
+  // As tall as the button, so the page does not jump when the logs arrive.
+  if (!ready) return <div className="mt-4 h-11" />;
+  return <PlayMyTaste story={story} />;
+}
 
 /**
  * "Play my taste" on the profile. Before the person has finished enough films

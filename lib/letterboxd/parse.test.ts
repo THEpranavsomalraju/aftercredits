@@ -16,8 +16,8 @@ describe("parseLetterboxdExport", () => {
   it("reads ratings", () => {
     const result = parseLetterboxdExport(makeZip({ "ratings.csv": RATINGS }));
     expect(result.films).toEqual([
-      { title: "A Quiet Orbit", year: 2019, rating: 5, review: null },
-      { title: "Halogen", year: 2022, rating: 2, review: null },
+      { title: "A Quiet Orbit", year: 2019, rating: 5, review: null, undatedReview: null },
+      { title: "Halogen", year: 2022, rating: 2, review: null, undatedReview: null },
     ]);
     expect(result.diary).toEqual([]);
     expect(result.warnings).toEqual([]);
@@ -30,7 +30,7 @@ describe("parseLetterboxdExport", () => {
         "ratings.csv": RATINGS,
       }),
     );
-    expect(result.films).toContainEqual({ title: "Nine Pears", year: 2015, rating: null, review: null });
+    expect(result.films).toContainEqual({ title: "Nine Pears", year: 2015, rating: null, review: null, undatedReview: null });
     expect(result.films).toHaveLength(3);
   });
 
@@ -60,9 +60,9 @@ describe("parseLetterboxdExport", () => {
     );
     expect(result.diary).toEqual([
       { title: "Eleven Stairs", year: 1971, watchedOn: "2026-01-30", rewatch: false, rating: 4.5 },
-      { title: "Eleven Stairs", year: 1971, watchedOn: "2026-02-28", rewatch: true, rating: null },
+      { title: "Eleven Stairs", year: 1971, watchedOn: "2026-02-28", rewatch: true, rating: null, tags: ["attic", "piano"] },
     ]);
-    expect(result.films).toEqual([{ title: "Eleven Stairs", year: 1971, rating: 4.5, review: null }]);
+    expect(result.films).toEqual([{ title: "Eleven Stairs", year: 1971, rating: 4.5, review: null, undatedReview: null }]);
   });
 
   it("reads reviews with commas, quotes, line breaks, and accents", () => {
@@ -74,7 +74,7 @@ describe("parseLetterboxdExport", () => {
 `,
       }),
     );
-    expect(result.films).toEqual([{ title: "Swans, Concrete", year: 1978, rating: 4, review }]);
+    expect(result.films).toEqual([{ title: "Swans, Concrete", year: 1978, rating: 4, review, undatedReview: null }]);
   });
 
   it("keeps one diary entry when a review repeats it", () => {
@@ -90,6 +90,41 @@ describe("parseLetterboxdExport", () => {
     expect(result.films[0].review).toBe("All switch and no light.");
   });
 
+  it("puts each review on the diary entry of its own day, with the tags of both files", () => {
+    const result = parseLetterboxdExport(
+      makeZip({
+        "diary.csv": `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date
+2026-02-02,Halogen,2022,https://boxd.it/d3,2,,cinema,2026-02-01
+2026-05-01,Halogen,2022,https://boxd.it/d4,3.5,Yes,,2026-05-01
+2026-06-01,Halogen,2022,https://boxd.it/d5,,Yes,,2026-06-01
+`,
+        "reviews.csv": `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date
+2026-05-01,Halogen,2022,https://boxd.it/d4,3.5,Yes,Better the second time.,"at home, cinema",2026-05-01
+2026-02-02,Halogen,2022,https://boxd.it/d3,2,,<b>All switch</b> & no light.,cinema,2026-02-01
+`,
+      }),
+    );
+    expect(result.diary).toEqual([
+      { title: "Halogen", year: 2022, watchedOn: "2026-02-01", rewatch: false, rating: 2, review: "<b>All switch</b> & no light.", tags: ["cinema"] },
+      { title: "Halogen", year: 2022, watchedOn: "2026-05-01", rewatch: true, rating: 3.5, review: "Better the second time.", tags: ["at home", "cinema"] },
+      { title: "Halogen", year: 2022, watchedOn: "2026-06-01", rewatch: true, rating: null },
+    ]);
+    expect(result.films).toEqual([{ title: "Halogen", year: 2022, rating: 3.5, review: "Better the second time.", undatedReview: null }]);
+  });
+
+  it("keeps a review with no watch date apart, because it belongs to no viewing", () => {
+    const result = parseLetterboxdExport(
+      makeZip({
+        "reviews.csv": `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date
+2026-02-02,Halogen,2022,https://boxd.it/r2,2,,On a day I remember.,,2026-02-01
+2026-03-03,Halogen,2022,https://boxd.it/r4,,,Thinking back on it.,,
+`,
+      }),
+    );
+    expect(result.diary).toEqual([{ title: "Halogen", year: 2022, watchedOn: "2026-02-01", rewatch: false, rating: 2, review: "On a day I remember." }]);
+    expect(result.films).toEqual([{ title: "Halogen", year: 2022, rating: 2, review: "Thinking back on it.", undatedReview: "Thinking back on it." }]);
+  });
+
   it("keeps the newest review when a film was reviewed twice", () => {
     const result = parseLetterboxdExport(
       makeZip({
@@ -100,7 +135,7 @@ describe("parseLetterboxdExport", () => {
       }),
     );
     expect(result.films).toEqual([
-      { title: "Halogen", year: 2022, rating: 3.5, review: "Better the second time." },
+      { title: "Halogen", year: 2022, rating: 3.5, review: "Better the second time.", undatedReview: null },
     ]);
   });
 
@@ -108,7 +143,7 @@ describe("parseLetterboxdExport", () => {
     const result = parseLetterboxdExport(
       makeZip({ "ratings.csv": "Date,Name,Year,Letterboxd URI,Rating\n2026-01-05,Halogen,2022,x,7\n" }),
     );
-    expect(result.films).toEqual([{ title: "Halogen", year: 2022, rating: null, review: null }]);
+    expect(result.films).toEqual([{ title: "Halogen", year: 2022, rating: null, review: null, undatedReview: null }]);
     expect(result.warnings).toEqual(["1 ratings were not between 0.5 and 5, so they were skipped."]);
   });
 
@@ -116,7 +151,7 @@ describe("parseLetterboxdExport", () => {
     const result = parseLetterboxdExport(
       makeZip({ "ratings.csv": "Date,Name,Year,Letterboxd URI,Rating\n2026-01-05,Untitled Short,,x,3\n2026-01-05,,2020,x,3\n" }),
     );
-    expect(result.films).toEqual([{ title: "Untitled Short", year: null, rating: 3, review: null }]);
+    expect(result.films).toEqual([{ title: "Untitled Short", year: null, rating: 3, review: null, undatedReview: null }]);
   });
 
   it("ignores dates that are not real days", () => {

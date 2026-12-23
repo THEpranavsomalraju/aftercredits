@@ -1,230 +1,175 @@
-import { z } from "zod";
-import { IMPORT_KEPT_FILMS_MAX, IMPORT_TITLE_MAX_CHARS } from "@/lib/config";
-import type { ParsedExport } from "@/lib/letterboxd/parse";
-import { isValidRating } from "@/lib/reviews";
+import type { ImportedDiaryEntry } from "@/lib/letterboxd/parse";
+import { filmIdForTmdb, filmKeyOf, tidyTags, type LogFilm, type LogToAdd } from "@/lib/logs/mine";
+import { LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
 import type { MatchedFilm } from "./match";
-import { logDetailsSchema } from "./sources/details";
+import type { SourceFilm } from "./sources/types";
 
-// The films a person kept from an import.
-// Everything here is a plain function of what it is given. Nothing reads the clock
-// or makes an id, so an import's `importId` and the moment `now` are always passed in.
+// Turning what a file says into logs. A file names films and, when it has them, the days
+// each was watched. Here every viewing becomes one log, and a film with no dated viewing
+// becomes one log without a date. Everything is a plain function of what it is given.
 
-const DAY_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+/** One viewing as a file tells it: a log that does not yet know which TMDB film it is about. */
+export type FileEntry = Omit<LogToAdd, "film">;
 
-// Posters are drawn by next/image, which refuses any address that is not on TMDB's image server.
-const TMDB_IMAGES = "https://image.tmdb.org/t/p/";
+/** What the person chose for the reviews in a file. */
+export type ReviewChoice = "private" | "publish";
 
-/** What a person wrote about a film on Letterboxd. An imported review is always private. */
-export const importedReviewSchema = z.object({
-  text: z.string().min(1),
-  visibility: z.literal("private"),
-});
-
-/** One film as it is about to be kept: the TMDB film, and what the export says the person thought of it. */
-export const filmToKeepSchema = z.object({
-  tmdbId: z.number().int().positive(),
-  /** TMDB's title for the film. */
-  title: z.string().min(1).max(IMPORT_TITLE_MAX_CHARS),
-  year: z.number().int().optional(),
-  poster: z.string().startsWith(TMDB_IMAGES).max(300).optional(),
-  rating: z.number().refine(isValidRating).optional(),
-  review: importedReviewSchema.optional(),
-  /** The last day the export says they watched it, as year-month-day. */
-  watchedOn: z.string().regex(DAY_SHAPE).optional(),
-  /** The details of the log it came from. Only a film restored from our own download has them. */
-  log: logDetailsSchema.optional(),
-});
-
-export type FilmToKeep = z.infer<typeof filmToKeepSchema>;
-
-/** One kept film. It remembers which import brought it, so that import can be undone. */
-export const keptFilmSchema = filmToKeepSchema.extend({
-  importId: z.string().min(1).max(64),
-  /** When it was kept, as a full date and time: "2026-12-22T19:30:00.000Z". */
-  importedAt: z.iso.datetime(),
-});
-
-export type KeptFilm = z.infer<typeof keptFilmSchema>;
-
-// The parser tells films apart by title and year, so the diary is looked up the same way.
+// The parsers tell films apart by title and year, so the diary is looked up the same way.
 const key = (film: { title: string; year: number | null }) => `${film.title.toLowerCase()}|${film.year ?? ""}`;
 
-/** The last day each film was watched, by the film's title and year (see `whatTheySaid`). */
-function lastWatchedDays(diary: ParsedExport["diary"]): Map<string, string> {
-  const lastWatched = new Map<string, string>();
+/** Every film's dated viewings, by the film's title and year, in the diary's own order (oldest first). */
+export function diaryByFilm(diary: ImportedDiaryEntry[]): Map<string, ImportedDiaryEntry[]> {
+  const byFilm = new Map<string, ImportedDiaryEntry[]>();
   for (const entry of diary) {
-    const before = lastWatched.get(key(entry));
-    if (!before || entry.watchedOn > before) lastWatched.set(key(entry), entry.watchedOn);
+    const mine = byFilm.get(key(entry));
+    if (mine) mine.push(entry);
+    else byFilm.set(key(entry), [entry]);
   }
-  return lastWatched;
+  return byFilm;
 }
 
-/** What the export says a person thought of each of its films, in the export's order. */
-export function whatTheySaid(parsed: Pick<ParsedExport, "films" | "diary">): Pick<FilmToKeep, "rating" | "review" | "watchedOn">[] {
-  const lastWatched = lastWatchedDays(parsed.diary);
-  return parsed.films.map((film) => {
-    const watchedOn = lastWatched.get(key(film));
-    return {
-      ...(film.rating !== null && { rating: film.rating }),
-      ...(film.review !== null && { review: { text: film.review, visibility: "private" as const } }),
-      ...(watchedOn && { watchedOn }),
-    };
-  });
+const words = (text: string | null | undefined) => (text ?? "").slice(0, LOG_STORED_TEXT_MAX_CHARS);
+
+/**
+ * The logs one film of a file becomes, newest first, and whether its rating was left out.
+ *
+ * - A film from our own download comes with its logs as they were (`film.entries`), and they are used as they are.
+ * - A film with no dated viewing becomes ONE log without a date, with the film's rating and its writing.
+ *   So a film that is only in a ratings file or a watched file is never dropped.
+ * - Otherwise each dated viewing becomes one log, with the rating, the writing, the rewatch mark
+ *   and the tags that viewing had. A VIEWING'S OWN RATING BELONGS TO THAT VIEWING and is never replaced.
+ * - The film's own rating (a Letterboxd export keeps it in ratings.csv) goes on the newest viewing
+ *   when that viewing has none. When the newest viewing has a different rating of its own, the
+ *   viewing's rating stays and `ratingLeftOut` is true, so the person can be told.
+ * - Writing with no watch date goes on the newest viewing that has no writing. When every
+ *   viewing has its own, it becomes one more log without a date, so no review is lost.
+ */
+export function entriesOf(film: SourceFilm, viewings: ImportedDiaryEntry[] = []): { entries: FileEntry[]; ratingLeftOut: boolean } {
+  if (film.entries) return { entries: film.entries, ratingLeftOut: false };
+
+  if (viewings.length === 0) {
+    const text = words(film.undatedReview ?? film.review);
+    return { entries: [{ ...(film.rating !== null && { rating: film.rating }), text }], ratingLeftOut: false };
+  }
+
+  const entries: FileEntry[] = [...viewings]
+    .sort((a, b) => b.watchedOn.localeCompare(a.watchedOn))
+    .map((viewing) => {
+      const tags = tidyTags(viewing.tags ?? []);
+      return {
+        watchedOn: viewing.watchedOn,
+        ...(viewing.rating !== null && { rating: viewing.rating }),
+        text: words(viewing.review),
+        ...(viewing.rewatch && { rewatch: true as const }),
+        ...(tags.length > 0 && { tags }),
+      };
+    });
+
+  let ratingLeftOut = false;
+  if (film.rating !== null) {
+    if (entries[0].rating === undefined) entries[0] = { ...entries[0], rating: film.rating };
+    else ratingLeftOut = entries[0].rating !== film.rating;
+  }
+
+  // A reader that does not tell dated writing from undated gives only `review`. It is then
+  // undated when no viewing carries the same words.
+  const loose =
+    film.undatedReview !== undefined
+      ? words(film.undatedReview)
+      : film.review !== null && !viewings.some((viewing) => viewing.review === film.review)
+        ? words(film.review)
+        : "";
+  if (loose !== "") {
+    const empty = entries.findIndex((entry) => entry.text === "");
+    if (empty === -1) entries.push({ text: loose });
+    else entries[empty] = { ...entries[empty], text: loose };
+  }
+  return { entries, ratingLeftOut };
+}
+
+/** The film a log is about, from the TMDB film it was matched to. We look for no page of our own for it. */
+export function toLogFilm(match: MatchedFilm): LogFilm {
+  return {
+    filmId: filmIdForTmdb(match.tmdbId),
+    tmdbId: match.tmdbId,
+    title: match.title,
+    ...(match.year !== undefined && { year: match.year }),
+    ...(match.poster && { poster: match.poster }),
+  };
 }
 
 /**
- * The films to keep from an export. `chosen` has one entry per film in the export, in
- * the same order: the TMDB film it was matched to, or null for a film to leave out.
- *
- * Two films in the export can turn out to be the same TMDB film. They become one film
- * here, and the first one's rating, review and watch date win where both have one.
+ * A file's entries with the person's choice for the writing put on them: kept private, or published.
+ * Writing too short to publish is a private note either way (see canPublish), so the choice only
+ * matters for the long ones. A log from our own download says for itself, and is left as it is.
  */
-export function filmsToKeep(parsed: Pick<ParsedExport, "films" | "diary">, chosen: (MatchedFilm | null)[]): FilmToKeep[] {
-  const lastWatched = lastWatchedDays(parsed.diary);
-
-  const byTmdbId = new Map<number, FilmToKeep>();
-  parsed.films.forEach((film, index) => {
-    const match = chosen[index];
-    if (!match) return;
-
-    const watchedOn = lastWatched.get(key(film));
-    const mine: FilmToKeep = {
-      ...match,
-      ...(film.rating !== null && { rating: film.rating }),
-      ...(film.review !== null && { review: { text: film.review, visibility: "private" } }),
-      ...(watchedOn && { watchedOn }),
-    };
-    const already = byTmdbId.get(match.tmdbId);
-    // Spread in this order, the film seen first wins and the later one only fills its gaps.
-    byTmdbId.set(match.tmdbId, already ? { ...mine, ...already } : mine);
+export function withChoice(entries: FileEntry[], reviews: ReviewChoice, asTheyWere = false): FileEntry[] {
+  if (asTheyWere) return entries;
+  return entries.map((entry) => {
+    const { unpublished, ...rest } = entry;
+    void unpublished;
+    return entry.text.trim() !== "" && reviews === "private" ? { ...rest, unpublished: true as const } : rest;
   });
-  return [...byTmdbId.values()];
 }
 
-export type KeepResult = {
-  /** Everything kept, after this import. The very same list as before when nothing changed. */
-  kept: KeptFilm[];
-  /** How many films this import added. */
-  added: number;
-  /** How many were kept already and now have a different rating, review or watch date. */
-  updated: number;
-  /** How many were kept already and are the same in this export, and so were left as they are. */
-  alreadyKept: number;
-  /** How many did not fit, because IMPORT_KEPT_FILMS_MAX films are kept. */
-  noRoom: number;
-  /** The updated films as they were before, so the update can be taken back. */
-  before: KeptFilm[];
+/** A file's entries for one film as logs of the TMDB film it turned out to be. */
+export function toLogs(entries: FileEntry[], match: MatchedFilm): LogToAdd[] {
+  const film = toLogFilm(match);
+  return entries.map((entry) => ({ ...entry, film }));
+}
+
+export type LogsToKeep = {
+  /** Every log the file's found films become. */
+  logs: LogToAdd[];
+  /** How many different films those logs are of. */
+  films: number;
+  /** How many films have a rating of their own that differs from the rating on their newest viewing, and so was left out. */
+  ratingsLeftOut: number;
 };
 
-/** The parts of a kept film a newer export can change. */
-function changesFrom(old: KeptFilm, film: FilmToKeep): Partial<KeptFilm> | null {
-  const changes: Partial<KeptFilm> = {};
-  if (film.rating !== undefined && film.rating !== old.rating) changes.rating = film.rating;
-  if (film.review !== undefined && film.review.text !== old.review?.text) changes.review = film.review;
-  if (film.watchedOn !== undefined && film.watchedOn !== old.watchedOn) changes.watchedOn = film.watchedOn;
-  return Object.keys(changes).length === 0 ? null : changes;
-}
-
 /**
- * Merges an export's films into the ones already kept.
+ * The logs to keep from a file. `chosen` has one entry per film in the file, in the same
+ * order: the TMDB film it was matched to, or null for a film to leave out.
  *
- * A film that is not kept yet is added, under this import. A film that is kept already
- * stays under the import that first brought it, and takes the export's rating, review
- * and watch date where the export has one and it differs. What the export leaves empty
- * changes nothing, so an export with only part of the files in it cannot wipe a rating.
- * Bringing the same export twice changes nothing at all.
+ * Two films in the file can turn out to be the same TMDB film. Their logs are then logs of
+ * one film: two on the same day become one, and so do two without a date. The first one
+ * stays, and takes the rating and the writing of the second only where it has none.
+ * Logs from our own download carry their own ids and are never folded into each other.
  */
-export function keepFilms(kept: KeptFilm[], films: FilmToKeep[], importId: string, now: string): KeepResult {
-  const at = new Map(kept.map((film, index) => [film.tmdbId, index]));
-  const merged = [...kept];
-  const before: KeptFilm[] = [];
-  let added = 0;
-  let alreadyKept = 0;
-  let noRoom = 0;
+export function logsToKeep(
+  whole: { films: SourceFilm[]; diary: ImportedDiaryEntry[] },
+  chosen: (MatchedFilm | null)[],
+  reviews: ReviewChoice = "private",
+): LogsToKeep {
+  const diary = diaryByFilm(whole.diary);
+  const logs: LogToAdd[] = [];
+  // Where each film's log for each day is in `logs`. "" is the day of a log without a date.
+  const placed = new Map<string, number>();
+  const films = new Set<string>();
+  let ratingsLeftOut = 0;
 
-  for (const film of films) {
-    const index = at.get(film.tmdbId);
-    if (index === undefined) {
-      if (merged.length >= IMPORT_KEPT_FILMS_MAX) noRoom++;
-      else {
-        at.set(film.tmdbId, merged.length);
-        merged.push({ ...film, importId, importedAt: now });
-        added++;
+  whole.films.forEach((film, index) => {
+    const match = chosen[index];
+    if (!match) return;
+    const { entries, ratingLeftOut } = entriesOf(film, diary.get(key(film)));
+    if (ratingLeftOut) ratingsLeftOut++;
+
+    for (const log of toLogs(withChoice(entries, reviews, film.entries !== undefined), match)) {
+      films.add(filmKeyOf(log.film));
+      const place = `${filmKeyOf(log.film)}|${log.watchedOn ?? ""}`;
+      const at = log.id === undefined ? placed.get(place) : undefined;
+      if (at === undefined) {
+        if (log.id === undefined) placed.set(place, logs.length);
+        logs.push(log);
+        continue;
       }
-      continue;
+      const first = logs[at];
+      logs[at] = {
+        ...first,
+        ...(first.rating === undefined && log.rating !== undefined && { rating: log.rating }),
+        ...(first.text === "" && log.text !== "" && { text: log.text, ...(log.unpublished && { unpublished: true as const }) }),
+      };
     }
-    const changes = changesFrom(merged[index], film);
-    if (!changes) alreadyKept++;
-    else {
-      before.push(merged[index]);
-      merged[index] = { ...merged[index], ...changes };
-    }
-  }
-
-  const changed = added > 0 || before.length > 0;
-  return { kept: changed ? merged : kept, added, updated: before.length, alreadyKept, noRoom, before };
-}
-
-/** The kept films with some of them put back as they were. A film that is no longer kept stays gone. */
-export function restoreFilms(kept: KeptFilm[], before: KeptFilm[]): KeptFilm[] {
-  const old = new Map(before.map((film) => [film.tmdbId, film]));
-  return kept.some((film) => old.has(film.tmdbId)) ? kept.map((film) => old.get(film.tmdbId) ?? film) : kept;
-}
-
-/** The kept films without the ones a given import added. The same list comes back when it added none. */
-export function undoImport(kept: KeptFilm[], importId: string): KeptFilm[] {
-  const rest = kept.filter((film) => film.importId !== importId);
-  return rest.length === kept.length ? kept : rest;
-}
-
-/** The most recent import that still has films kept, and how many, or null when nothing is kept. */
-export function latestImport(kept: KeptFilm[]): { importId: string; count: number } | null {
-  if (kept.length === 0) return null;
-  const newest = kept.reduce((a, b) => (b.importedAt > a.importedAt ? b : a));
-  return { importId: newest.importId, count: kept.filter((film) => film.importId === newest.importId).length };
-}
-
-/**
- * Reads the kept films as the browser kept them. Never throws: text that is not a list
- * gives no films, an entry that is not a kept film is dropped on its own, and a film is never there twice.
- */
-export function parseKept(text: string | null): KeptFilm[] {
-  let stored: unknown;
-  try {
-    stored = JSON.parse(text ?? "null");
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(stored)) return [];
-
-  const films: KeptFilm[] = [];
-  const have = new Set<number>();
-  for (const entry of stored) {
-    const parsed = keptFilmSchema.safeParse(entry);
-    if (!parsed.success || have.has(parsed.data.tmdbId)) continue;
-    have.add(parsed.data.tmdbId);
-    films.push(parsed.data);
-  }
-  return films.slice(0, IMPORT_KEPT_FILMS_MAX);
-}
-
-/** The part of a log made on this site that the merge rule looks at. */
-export type SiteLog = { rating?: number };
-
-/**
- * The rating to show for a film that may be rated in both places.
- *
- * THE MERGE RULE: a rating made on this site always beats an imported one. The
- * imported rating only shows for a film the person has not rated here, and that
- * includes a film they logged here without a rating.
- *
- * Logs made here are not stored yet (#21). When they are, this is the one place the two meet.
- */
-export function ratingToShow(
-  imported: Pick<KeptFilm, "rating"> | undefined,
-  site: SiteLog | undefined,
-): { rating: number; from: "site" | "import" } | null {
-  if (site?.rating !== undefined) return { rating: site.rating, from: "site" };
-  if (imported?.rating !== undefined) return { rating: imported.rating, from: "import" };
-  return null;
+  });
+  return { logs, films: films.size, ratingsLeftOut };
 }

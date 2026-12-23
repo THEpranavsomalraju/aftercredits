@@ -1,4 +1,11 @@
-import { IMPORT_ASIDE_MAX, IMPORT_TITLE_MAX_CHARS, IMPORT_UNDO_MAX, LIST_NOTE_MAX_CHARS, SAVED_TITLE_MAX_CHARS } from "@/lib/config";
+import {
+  IMPORT_ASIDE_ENTRIES_MAX,
+  IMPORT_ASIDE_MAX,
+  IMPORT_TITLE_MAX_CHARS,
+  IMPORT_UNDO_MAX,
+  LIST_NOTE_MAX_CHARS,
+  SAVED_TITLE_MAX_CHARS,
+} from "@/lib/config";
 import { filmKey, type ImportedList, type NamedFilm } from "@/lib/letterboxd/extras";
 import {
   createList,
@@ -14,18 +21,22 @@ import {
 import { addSaved, hasSaved, idWithoutPage, isListFull, type FilmToSave, type SavedFilm } from "@/lib/saved/model";
 import { filmsToMatch, type WholeExport } from "./files";
 import type { MatchedFilm } from "./match";
-import { filmsToKeep, keepFilms, latestImport, restoreFilms, undoImport, whatTheySaid, type KeptFilm } from "./model";
+import { addLogs, filmsFromImport, undoLogs, type MyLog } from "@/lib/logs/mine";
+import { canPublish } from "@/lib/reviews";
+import { diaryByFilm, entriesOf, logsToKeep, toLogs, withChoice, type ReviewChoice } from "./model";
 import { restoredStillHere, takeBackRestored } from "./sources/restore";
-import type { AsideFilm, ImportRecord, ImportTrail } from "./trail";
+import type { SourceFilm } from "./sources/types";
+import { entriesOfAside, type AsideFilm, type ImportRecord, type ImportTrail } from "./trail";
 
-// Keeping a whole export, and taking it back. An export touches four things: the kept
-// films, Want to watch, the person's lists, and the import's own trail. Every function
+// Keeping a whole export, and taking it back. An export touches four things: the person's
+// log, Want to watch, their lists, and the import's own trail. Every function
 // here takes all four as they are and hands back all four as they should be. Nothing
 // reads the clock or makes an id: `now`, the import's id and new list ids are passed in.
 
 /** Everything an import can change. */
 export type Everything = {
-  kept: KeptFilm[];
+  /** The person's whole log, whatever made each log in it. */
+  logs: MyLog[];
   saved: SavedFilm[];
   lists: FilmList[];
   trail: ImportTrail;
@@ -33,22 +44,36 @@ export type Everything = {
 
 /** What the person decided on the import screen. */
 export type Choice = {
-  whole: WholeExport;
+  whole: Omit<WholeExport, "films"> & { films: SourceFilm[] };
   /** One entry per film in filmsToMatch(whole), in that order: the TMDB film, or null for one that was not found. */
   chosen: (MatchedFilm | null)[];
   /** The places in that same order of films the person said to leave out for good. */
   skipped: ReadonlySet<number>;
+  /** What to do with the reviews in the file. Left out, they are kept private. Our own download ignores it. */
+  reviews?: ReviewChoice;
 };
 
 /** What keeping an export did, in numbers. */
 export type KeepSummary = {
   films: {
+    /** How many different films the logs this added are of. */
     added: number;
-    /** Kept already, and changed to match this export. */
+    /** How many logs this added. More than `added` when a film was watched more than once. */
+    logs: number;
+    /** Of the logs added, how many have writing that is published, long writing kept private, and shorter private notes. */
+    published: number;
+    keptPrivate: number;
+    notes: number;
+    /** Logs that had no watch date and have one now. */
     updated: number;
-    /** Kept already and the same in this export. */
+    /** Logs that were here already, and so were left as they are. */
     alreadyKept: number;
+    /** Logs that did not fit. */
     noRoom: number;
+    /** Films whose own rating differs from the rating on their newest viewing, and so was left out. */
+    ratingsLeftOut: number;
+    /** Films the person said to leave out. */
+    skipped: number;
   };
   want: {
     added: number;
@@ -98,7 +123,7 @@ export const UNNAMED_LIST = "List from Letterboxd";
 /**
  * Keeps a whole export.
  *
- * - Its logged films are merged into the kept films (see keepFilms).
+ * - Every viewing of its logged films becomes a log in the person's log (see logsToKeep and addLogs).
  * - A film saved for later goes into Want to watch, unless it is there already or is a
  *   film the person has logged, here or in this export.
  * - Each list becomes one of the person's lists, with its films in order and their notes,
@@ -110,7 +135,7 @@ export const UNNAMED_LIST = "List from Letterboxd";
  */
 export function keepWhole(
   before: Everything,
-  { whole, chosen, skipped }: Choice,
+  { whole, chosen, skipped, reviews = "private" }: Choice,
   importId: string,
   now: string,
   newListId: () => string,
@@ -132,15 +157,20 @@ export function keepWhole(
   };
 
   // The logged films.
-  const films = keepFilms(before.kept, filmsToKeep(whole, chosen), importId, now);
-  const said = whatTheySaid(whole);
+  const toKeep = logsToKeep(whole, chosen, reviews);
+  const films = addLogs(before.logs, toKeep.logs, importId, now, newListId);
+  const diary = diaryByFilm(whole.diary);
   whole.films.forEach((film, index) => {
     if (chosen[index] || skipped.has(index)) return;
-    Object.assign(setAside(film), { logged: true, ...said[index] });
+    const { entries } = entriesOf(film, diary.get(filmKey(film)));
+    Object.assign(setAside(film), {
+      logged: true,
+      entries: withChoice(entries, reviews, film.entries !== undefined).slice(0, IMPORT_ASIDE_ENTRIES_MAX),
+    });
   });
 
   // The films saved for later.
-  const logged = new Set(films.kept.map((film) => film.tmdbId));
+  const logged = new Set(films.logs.map((log) => log.film.tmdbId));
   const want = { added: 0, alreadySaved: 0, alreadyLogged: 0, noRoom: 0 };
   const savedFilmIds: string[] = [];
   const wantedSeen = new Set<number>();
@@ -229,15 +259,24 @@ export function keepWhole(
 
   const record: ImportRecord = { importId, at: now, savedFilmIds, lists: madeLists, before: films.before };
   const didSomething =
-    films.kept !== before.kept || savedFilmIds.length > 0 || madeLists.length > 0 || setAsideNow.length > 0;
+    films.logs !== before.logs || savedFilmIds.length > 0 || madeLists.length > 0 || setAsideNow.length > 0;
   const trail: ImportTrail = didSomething
     ? { aside: [...before.trail.aside, ...setAsideNow], imports: [...before.trail.imports, record].slice(-IMPORT_UNDO_MAX) }
     : before.trail;
 
   return {
-    after: { kept: films.kept, saved, lists, trail },
+    after: { logs: films.logs, saved, lists, trail },
     summary: {
-      films: { added: films.added, updated: films.updated, alreadyKept: films.alreadyKept, noRoom: films.noRoom },
+      films: {
+        added: new Set(films.added.map((log) => log.film.tmdbId)).size,
+        logs: films.added.length,
+        ...countWriting(films.added),
+        updated: films.before.length,
+        alreadyKept: films.alreadyHere,
+        noRoom: films.noRoom,
+        ratingsLeftOut: toKeep.ratingsLeftOut,
+        skipped: [...skipped].filter((index) => index < whole.films.length).length,
+      },
       want,
       lists: listCounts,
       aside: { added: setAsideNow.length, noRoom: fresh.length - setAsideNow.length },
@@ -245,21 +284,33 @@ export function keepWhole(
   };
 }
 
+/** How the writing on some logs is kept: published, long enough to publish but private, or a shorter private note. */
+function countWriting(logs: MyLog[]): { published: number; keptPrivate: number; notes: number } {
+  const counts = { published: 0, keptPrivate: 0, notes: 0 };
+  for (const log of logs) {
+    if (log.text.trim() === "") continue;
+    if (!canPublish(log.text)) counts.notes++;
+    else if (log.unpublished || log.onlyMe) counts.keptPrivate++;
+    else counts.published++;
+  }
+  return counts;
+}
+
 /**
- * Takes back exactly what one import did: the films it kept, the updates it made to
- * films kept before, the films it put into Want to watch, the films it put into lists,
+ * Takes back exactly what one import did: the logs it added, the watch dates it gave to
+ * logs that had none, the films it put into Want to watch, the films it put into lists,
  * and the films it set aside. A list it made goes too, unless the person has put films
  * of their own in it, in which case only the import's films leave it. Anything the
  * person saved or added themselves stays.
  */
 export function undoWhole(before: Everything, importId: string): Everything {
   const record = before.trail.imports.find((one) => one.importId === importId);
-  const kept = restoreFilms(undoImport(before.kept, importId), record?.before ?? []);
+  const logs = undoLogs(before.logs, importId, record?.before ?? []);
   const trail: ImportTrail = {
     aside: before.trail.aside.filter((film) => film.importId !== importId),
     imports: before.trail.imports.filter((one) => one !== record),
   };
-  if (!record) return { ...before, kept, trail };
+  if (!record) return { ...before, logs, trail };
 
   // What the import added carries the import's own moment. A film the person took off and saved again does not.
   const savedIds = new Set(record.savedFilmIds);
@@ -276,7 +327,7 @@ export function undoWhole(before: Everything, importId: string): Everything {
 
   // What a restore of our own download put back.
   const rest = { saved: saved.length === before.saved.length ? before.saved : saved, lists };
-  return { kept, ...(record.restored ? takeBackRestored(rest.saved, rest.lists, record.restored) : rest), trail };
+  return { logs, ...(record.restored ? takeBackRestored(rest.saved, rest.lists, record.restored) : rest), trail };
 }
 
 /**
@@ -284,23 +335,19 @@ export function undoWhole(before: Everything, importId: string): Everything {
  * everywhere it was waiting to go, as part of the import that set it aside, so undoing
  * that import still takes it back. `now` is only used when that import can no longer be undone.
  */
-export function findAside(before: Everything, asideId: string, match: MatchedFilm, now: string): Everything {
+export function findAside(before: Everything, asideId: string, match: MatchedFilm, now: string, newId: () => string): Everything {
   const film = before.trail.aside.find((one) => one.id === asideId);
   if (!film) return before;
   const record = before.trail.imports.find((one) => one.importId === film.importId);
   const at = record?.at ?? now;
   const toSave = toSavedFilm(match);
 
-  let kept = before.kept;
-  if (film.logged) {
-    const { rating, review, watchedOn } = film;
-    const mine = { ...match, ...(rating !== undefined && { rating }), ...(review && { review }), ...(watchedOn && { watchedOn }) };
-    kept = keepFilms(kept, [mine], film.importId, at).kept;
-  }
+  const found = addLogs(before.logs, toLogs(entriesOfAside(film), match), film.importId, at, newId);
+  const logs = found.logs;
 
   let saved = before.saved;
   let savedFilmIds = record?.savedFilmIds ?? [];
-  const isLogged = kept.some((one) => one.tmdbId === match.tmdbId);
+  const isLogged = logs.some((one) => one.film.tmdbId === match.tmdbId);
   if (film.wanted && !isLogged && !hasSaved(saved, toSave) && !isListFull(saved)) {
     saved = addSaved(saved, toSave, at);
     savedFilmIds = [...savedFilmIds, toSave.filmId];
@@ -318,12 +365,14 @@ export function findAside(before: Everything, asideId: string, match: MatchedFil
   }
 
   return {
-    kept,
+    logs,
     saved,
     lists,
     trail: {
       aside: before.trail.aside.filter((one) => one !== film),
-      imports: before.trail.imports.map((one) => (one === record ? { ...record, savedFilmIds, lists: madeLists } : one)),
+      imports: before.trail.imports.map((one) =>
+        one === record ? { ...record, savedFilmIds, lists: madeLists, before: [...record.before, ...found.before] } : one,
+      ),
     },
   };
 }
@@ -338,20 +387,25 @@ export function dismissAside(before: Everything, asideId: string): Everything {
 export type ImportCounts = { importId: string; films: number; want: number; lists: number };
 
 /** The most recent import that still has something here to take back, or null. */
-export function latestWholeImport({ kept, saved, lists, trail }: Everything): ImportCounts | null {
+export function latestWholeImport({ logs, saved, lists, trail }: Everything): ImportCounts | null {
   for (const record of [...trail.imports].reverse()) {
     const savedIds = new Set(record.savedFilmIds);
     const restored = record.restored ? restoredStillHere(saved, lists, record.restored) : { want: 0, lists: 0 };
     const counts = {
       importId: record.importId,
-      films: kept.filter((film) => film.importId === record.importId).length,
+      films: filmsFromImport(logs, record.importId),
       want: saved.filter((film) => savedIds.has(film.filmId) && film.savedAt === record.at).length + restored.want,
       lists: record.lists.filter((made) => findList(lists, made.listId)).length + restored.lists,
     };
     if (counts.films + counts.want + counts.lists > 0) return counts;
   }
-  // Films kept before imports left a trail.
+  // Logs from an import that left no record: the newest such import.
   const remembered = new Set(trail.imports.map((record) => record.importId));
-  const older = latestImport(kept.filter((film) => !remembered.has(film.importId)));
-  return older && { importId: older.importId, films: older.count, want: 0, lists: 0 };
+  let newest: MyLog | null = null;
+  for (const log of logs) {
+    if (log.importId === undefined || remembered.has(log.importId)) continue;
+    if (!newest || log.loggedAt > newest.loggedAt) newest = log;
+  }
+  const importId = newest?.importId;
+  return importId ? { importId, films: filmsFromImport(logs, importId), want: 0, lists: 0 } : null;
 }

@@ -10,6 +10,7 @@ import { FilmSections } from "@/components/film-sections";
 import { CoveredScore } from "@/components/hide-scores";
 import { Lean } from "@/components/lean";
 import { LogFilmButton } from "@/components/log-film";
+import { MyLogsOnFilm } from "@/components/my-logs-on-film";
 import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
 import { WantToWatchButton } from "@/components/want-to-watch-button";
@@ -21,6 +22,8 @@ import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { formatCount, formatScore } from "@/lib/format";
 import { toPickedFilm } from "@/lib/logs/log";
+import { logsOfFilm } from "@/lib/logs/mine";
+import { getStandInLogs } from "@/lib/logs/source";
 import { filmToSave } from "@/lib/saved/model";
 
 export async function generateMetadata({ params }: PageProps<"/films/[id]">): Promise<Metadata> {
@@ -48,6 +51,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
   if (!page) notFound();
 
   const { film, reviews, people, moreLikeThis } = page;
+  const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
 
   return (
     <main className="pb-16">
@@ -85,6 +89,8 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               <WantToWatchButton film={filmToSave(film)} />
               <AddToListButton film={filmToSave(film)} />
             </div>
+            {/* The person's own rating and logs of this film. Logging it again from here is a rewatch. */}
+            <MyLogsOnFilm film={filmRef} standIn={logsOfFilm(await getStandInLogs(), filmRef)} />
           </div>
         </div>
       </div>

@@ -32,21 +32,22 @@ const PROMISES: Commitment[] = [
   {
     statement: "Your Letterboxd data only ever comes from a file you upload.",
     meaning:
-      "We do not scrape. The only way your history gets here is the export file you download yourself and hand to us. Importing is still being built, and this is the rule it is built to.",
+      "We do not scrape. The only way your history gets here is the export file you download yourself and hand to us. Once it is here, those films are in your log like any film you log here.",
   },
   {
-    statement: "Reviews you import stay private until you choose to publish them.",
-    meaning: "They arrive visible only to you, and each one is published only when you say so.",
+    statement: "You decide whether the reviews you bring with you are published.",
+    meaning:
+      "When you bring your films from another place, you choose once: publish your reviews, or keep them private for now. Private is what you get if you choose nothing. Afterwards you can publish or make private any one of them, or publish all the private ones at once. Bringing your films never tells anyone and never shows up as something new.",
   },
   {
     statement: "You can download everything you have put in.",
     meaning:
-      "A button on your profile gives you one zip file: your log and reviews, Want to watch and your lists, as plain files other tools can read. Your private logs are in it, because it is yours. It is put together in your browser, and Want to watch and your lists come from the browser you press it in, the only place they are kept for now.",
+      "A button on your profile gives you one zip file: your log and reviews, Want to watch and your lists, as plain files other tools can read. Your private logs and private reviews are in it, because it is yours. It is put together in your browser, from the browser you press it in, the only place your log, Want to watch and your lists are kept for now.",
   },
   {
     statement: "You can put your download back.",
     meaning:
-      "Choose that zip file on the import screen and your films come back with their ratings, what you wrote, and the details of your latest log of each, along with Want to watch and your lists. Nothing is kept until you say so. For now it all comes back to the browser you do it in.",
+      "Choose that zip file on the import screen and every log comes back as it was: its date, rating, what you wrote, its details, and whether you had published it, along with Want to watch and your lists. Nothing is kept until you say so. For now it all comes back to the browser you do it in.",
   },
 ];
 

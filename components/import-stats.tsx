@@ -91,5 +91,5 @@ function reviewLine(stats: ImportStats): string {
         ? "Your review is long enough to publish here"
         : "Your review is too short to publish here"
       : `${formatCount(stats.publishableReviews)} of your ${formatCount(stats.reviews)} reviews ${stats.publishableReviews === 1 ? "is" : "are"} long enough to publish here`;
-  return `${longEnough}, which takes ${REVIEW_MIN_CHARS} characters. Imported reviews are kept private.`;
+  return `${longEnough}, which takes ${REVIEW_MIN_CHARS} characters. You choose whether they are published or kept private.`;
 }
