@@ -20,6 +20,7 @@ import {
   SAVED_FILMS_MAX,
 } from "@/lib/config";
 import { closeReport, openReports, removeReview } from "@/lib/admin/saved";
+import { deleteAccount } from "@/lib/auth/delete-account";
 import { listFavourites, setFavourites } from "@/lib/favourites/database";
 import { openFilm } from "@/lib/films/database";
 import { countAgain, overLimit, sweepEnded } from "@/lib/limits";
@@ -112,6 +113,28 @@ describe.skipIf(!address)("the driver the live site uses", () => {
     const refused = await insert.catch((error: unknown) => error);
     expect(refused).toMatchObject({ cause: { code: "23514", constraint_name: "profiles_username_allowed" } });
     expect(isAlreadyTaken(refused, "profiles_username_key")).toBe(false);
+  });
+
+  it("deletes an account with its import and that import's logs, once, however many requests arrive together", async () => {
+    const [id, other] = [await person(), await person()];
+    await saveProfile(id, { ...mara, username: "leaving" });
+    await saveProfile(other, { ...mara, username: "staying" });
+    const { $client } = getDatabase();
+    // A log points at its import with no "on delete" rule, so Postgres must see both go in one statement.
+    await $client`
+      with film as (insert into films (title) values ('Made up') returning id),
+           made as (insert into imports (user_id) values (${id}) returning id)
+      insert into logs (user_id, film_id, rating, import_id) select ${id}, film.id, 4, made.id from film, made`;
+
+    expect(await deleteAccount(other, "leaving")).toBe(false);
+    const outcomes = await Promise.all(Array.from({ length: 8 }, () => deleteAccount(id, "leaving")));
+    expect(outcomes.filter((deleted) => deleted)).toHaveLength(1);
+    const [left] = await $client`
+      select (select count(*)::int from auth.users where id = ${id}) as accounts,
+             (select count(*)::int from logs where user_id = ${id}) as logs,
+             (select count(*)::int from imports where user_id = ${id}) as imports`;
+    expect(left).toEqual({ accounts: 0, logs: 0, imports: 0 });
+    expect(await openProfile(other)).toMatchObject({ username: "staying" });
   });
 
   describe("many people opening one film at the same moment", () => {

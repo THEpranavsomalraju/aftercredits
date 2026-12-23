@@ -94,6 +94,13 @@ const PROMISES: Commitment[] = [
 /** On a copy with accounts and a database. A statement that says it all. */
 const LOG_IN_ACCOUNT: Commitment = { statement: "Your log is kept in your account." };
 
+/** On that copy, what deleting an account does. True of lib/auth/delete-account.ts and the "on delete" rules in db/migrations. */
+const ACCOUNT_CAN_BE_DELETED: Commitment = {
+  statement: "You can delete your account.",
+  meaning:
+    "Do it from your profile. Your profile, log, reviews and follows are deleted, and your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
+};
+
 /**
  * On that copy, what happens to the log a browser kept before. True of lib/logs/left-here.ts and lib/logs/mover.ts:
  * `count` gives out a count and the newest watch day, the logs are read and sent only after "Add them to my account",
@@ -121,6 +128,7 @@ const LOG_IN_BROWSER: Commitment = {
     "Planned. Today your log, Want to watch and lists are kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
 };
 
+/** On that copy an account is only a sign-in, and nothing there can delete it. */
 const DELETE_ACCOUNT: Commitment = {
   statement: "Delete your account.",
   meaning: "Planned. There’s no way to do it on the site today.",
@@ -130,9 +138,9 @@ const DELETE_ACCOUNT: Commitment = {
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
   const promises = inAccount
-    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LOG_LEFT_IN_BROWSER]
+    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
     : PROMISES;
-  const notBuiltYet = inAccount ? [...NOT_IN_ACCOUNT_YET, DELETE_ACCOUNT] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
+  const notBuiltYet = inAccount ? NOT_IN_ACCOUNT_YET : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 
   return (
     <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 py-11">

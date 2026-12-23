@@ -429,7 +429,7 @@ Each film page takes its color from the poster. When a film is added:
 
 A log is one row: a viewing with its rating, its review and its privacy. A review has no id of its own; it is its log's. A review is public when the log is not `only_me`, the review is not `review_private`, it has not been removed, and it has words. There is no table of ratings: which of a person's ratings of a film counts is worked out from their logs when it is read (#21, #192).
 
-Deleting an account deletes the person's rows. Two things stay without their name: reports they made, and invite codes, so a used code stays used.
+Deleting an account deletes the person's rows (`lib/auth/delete-account.ts`): one statement deletes the login in Supabase's `auth.users`, and every table that holds something of a person's follows through `on delete cascade`. A new table needs the same rule, and a test in `app/api/v1/me/route.test.ts` fails when a column points at a person without it. Two things stay without their name: reports they made, and invite codes, so a used code stays used. Reports about them stay too, and point at nobody. What a browser keeps is not touched.
 
 Version two adds `forums`, `threads`, `posts`, and `forum_members`.
 
@@ -553,7 +553,8 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `GET /admin/reports` | Admins only. The oldest open reports, with who reported and what each is about. Never words their writer keeps private: such a log is named with its writer and no words |
 | `POST /admin/reviews/:id/remove` | Admins only. Take a review's words down, so only its writer reads them, whatever they change the words to later. The log and its rating stay, and the Everyone score does not change |
 | `POST /admin/reports/:id/close` | Admins only. Close a report with what was decided: `review-removed` (refused while the review is still up) or `no-action` |
-| `GET /me/export`, `DELETE /me` | Data export, account deletion |
+| `DELETE /me` | Delete your own account and everything in it, and sign out of this browser. The body carries the username, typed out: any other username gets a 400 and nothing changes |
+| `GET /me/export` | Data export |
 
 ### Security and privacy
 
