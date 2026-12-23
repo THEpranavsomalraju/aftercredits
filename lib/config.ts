@@ -240,6 +240,18 @@ export const LOGGED_AT_EARLIEST = "1888-01-01T00:00:00.000Z";
 /** How many of other people's reviews of a film are read at a time. */
 export const REVIEWS_PAGE_SIZE = 20;
 
+/** The most characters a report's reason may have. Enough to say what is wrong, and too few to paste a review into. */
+export const REPORT_REASON_MAX_CHARS = 1_000;
+
+/**
+ * The most reports one person may have open at a time. A report stays open until an admin closes it, so this is
+ * also the most one person can add to what the admins have to read.
+ */
+export const REPORTS_OPEN_MAX = 20;
+
+/** How many open reports an admin reads at a time, the oldest first. */
+export const ADMIN_REPORTS_PAGE_SIZE = 50;
+
 /** How many times the browser sends one new log before it says the log was not saved, and how long it waits between tries. */
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;

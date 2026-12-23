@@ -11,16 +11,20 @@ import {
   LOG_STORED_TEXT_MAX_CHARS,
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
+  REPORTS_OPEN_MAX,
   REVIEWS_PAGE_SIZE,
   RATER_MIN_WEIGHT,
   SAVED_FILMS_MAX,
 } from "@/lib/config";
+import { closeReport, openReports, removeReview } from "@/lib/admin/saved";
 import { openFilm } from "@/lib/films/database";
 import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
 import { logBatchSchema, newLogSchema, type NewLog } from "@/lib/logs/wire";
 import { follow, listFollowing, unfollow } from "@/lib/people/follows";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
+import { idForNobody, saveReport } from "@/lib/reports/saved";
+import { newReportSchema } from "@/lib/reports/wire";
 import { countPublicReviews, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
 import { cursorSchema } from "@/lib/reviews/wire";
 import { addSavedFilm, listSavedFilms, removeSavedFilm } from "@/lib/saved/database";
@@ -724,6 +728,107 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         const [{ rows }] = await getDatabase().$client`select count(*)::int as rows from follows where follower_id = ${tess.id}`;
         expect(rows).toBe(0);
       }
+    });
+  });
+
+  describe("reports", () => {
+    const FILM = 4250;
+    const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    let names = 0;
+    /** A new person with a username. */
+    async function named(): Promise<{ id: string; username: string }> {
+      const who = await person();
+      const username = `reporter_${++names}`;
+      await saveProfile(who, { ...mara, username, displayName: "Reporter" });
+      return { id: who, username };
+    }
+    const report = (target: object) => newReportSchema.parse({ target, reason: "Calls people names." });
+
+    beforeAll(async () => {
+      await getDatabase().$client`insert into films (tmdb_id, title, release_date) values (${FILM}, 'Nostalghia', '1983-05-17')`;
+    });
+
+    it("saves one report when one person sends the same one many times at the same moment, on a review and on a person", async () => {
+      const [reporter, writer] = [await named(), await named()];
+      for (const target of [{ type: "review", id: uuid(9500) }, { type: "person", username: writer.username }, { type: "person", username: "nobody_has_this" }]) {
+        const answers = await Promise.all(Array.from({ length: 8 }, () => saveReport(reporter.id, report(target))));
+        expect(answers.filter((answer) => typeof answer === "object" && answer.made)).toHaveLength(1);
+        const ids = new Set(answers.map((answer) => (typeof answer === "object" ? answer.report.id : answer)));
+        expect(ids.size).toBe(1);
+      }
+      const saved = await getDatabase().$client`select target_type, target_id from reports where reporter_id = ${reporter.id} order by created_at`;
+      expect(saved.map((row) => ({ ...row }))).toEqual([
+        { target_type: "review", target_id: uuid(9500) },
+        { target_type: "person", target_id: writer.id },
+        { target_type: "person", target_id: idForNobody("nobody_has_this") },
+      ]);
+    });
+
+    it("never lets one person pass the most open reports, however many arrive at once", async () => {
+      const reporter = await named();
+      const answers = await Promise.all(
+        Array.from({ length: REPORTS_OPEN_MAX + 5 }, (_, n) => saveReport(reporter.id, report({ type: "review", id: uuid(9600 + n) }))),
+      );
+      expect(answers.filter((answer) => answer === "full")).toHaveLength(5);
+      const [{ open }] = await getDatabase().$client`select count(*)::int as open from reports where reporter_id = ${reporter.id} and status = 'open'`;
+      expect(open).toBe(REPORTS_OPEN_MAX);
+    });
+
+    it("refuses a report on yourself, and makes the profile row of a person who has none", async () => {
+      const writer = await named();
+      const log = newLogSchema.parse({ id: uuid(9700), tmdbId: FILM, watchedOn: "2026-12-20", rating: 4, text: "My own words." });
+      expect(await addLog(writer.id, log)).toMatchObject({ made: true });
+      expect(await saveReport(writer.id, report({ type: "review", id: uuid(9700) }))).toBe("own");
+      expect(await saveReport(writer.id, report({ type: "person", username: writer.username }))).toBe("own");
+
+      const newcomer = await person();
+      expect(await saveReport(newcomer, report({ type: "review", id: uuid(9700) }))).toMatchObject({ made: true, report: { targetType: "review", status: "open" } });
+    });
+
+    it("lets an admin read a report, remove the review and close the report, and the film's score does not move", async () => {
+      const [reporter, writer, other] = [await named(), await named(), await named()];
+      const words = "Everyone who likes this is a fool.";
+      expect(await addLog(writer.id, newLogSchema.parse({ id: uuid(9800), tmdbId: FILM, watchedOn: "2026-12-20", rating: 0.5, text: words }))).toMatchObject({ made: true });
+      expect(await addLog(other.id, newLogSchema.parse({ id: uuid(9801), tmdbId: FILM, watchedOn: "2026-12-20", rating: 4.5, text: "" }))).toMatchObject({ made: true });
+      const made = await saveReport(reporter.id, report({ type: "review", id: uuid(9800) }));
+      if (typeof made !== "object") throw new Error(`the report was not saved: ${made}`);
+
+      const mine = (await openReports()).reports.find((one) => one.id === made.report.id);
+      expect(mine).toEqual({
+        id: made.report.id,
+        reporter: { id: reporter.id, username: reporter.username },
+        reason: "Calls people names.",
+        createdAt: made.report.createdAt,
+        target: { type: "review", id: uuid(9800), review: { writer: { id: writer.id, username: writer.username }, words: "shown", text: words, removed: false } },
+      });
+
+      const now = Date.now();
+      const before = await readEveryone(FILM, now);
+      expect(await reviewFor(uuid(9800), reporter.id)).not.toBeNull();
+
+      const removed = await removeReview(uuid(9800));
+      expect(removed).toMatchObject({ made: true, review: { id: uuid(9800) } });
+      expect(new Date(removed!.review.removedAt).toISOString()).toBe(removed!.review.removedAt);
+      expect(await removeReview(uuid(9800))).toEqual({ ...removed, made: false });
+      // A log with no words can be removed too, so words written into it later stay down.
+      expect(await removeReview(uuid(9801))).toMatchObject({ made: true });
+      expect(await removeReview(uuid(9899))).toBeNull();
+
+      expect(await reviewFor(uuid(9800), reporter.id)).toBeNull();
+      expect(await reviewFor(uuid(9800), writer.id)).toMatchObject({ mine: true });
+      expect(await readEveryone(FILM, now)).toEqual(before);
+      expect(before?.ratings).toBeGreaterThanOrEqual(2);
+
+      // Not as "review-removed" for a report on a person, and yes for this one, whose review is down.
+      const onPerson = await saveReport(reporter.id, report({ type: "person", username: writer.username }));
+      if (typeof onPerson !== "object") throw new Error(`the report was not saved: ${onPerson}`);
+      expect(await closeReport(onPerson.report.id, "review-removed")).toBe("not-removed");
+      expect(await closeReport(made.report.id, "review-removed")).toEqual({ report: { id: made.report.id, status: "closed" }, made: true });
+      expect(await closeReport(made.report.id, "no-action")).toEqual({ report: { id: made.report.id, status: "closed" }, made: false });
+      expect(await closeReport(uuid(9899), "no-action")).toBeNull();
+      expect((await openReports()).reports.some((one) => one.id === made.report.id)).toBe(false);
+      // Closed, so the same person may report it again.
+      expect(await saveReport(reporter.id, report({ type: "review", id: uuid(9800) }))).toMatchObject({ made: true });
     });
   });
 
