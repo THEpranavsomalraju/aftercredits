@@ -366,6 +366,14 @@ describe("buildExportFiles", () => {
     const bothFromAccount = buildExportFiles({ ...empty, logsKeptIn: "account", wantToWatchKeptIn: "account" })["README.txt"];
     expect(bothFromAccount).toContain("Your log and Want to watch come from your account. Your lists come from");
     expect(bothFromAccount).not.toContain("Want to watch and your lists come from");
+
+    const listsToo = buildExportFiles({ ...empty, logsKeptIn: "account", listsKeptIn: "account" })["README.txt"];
+    expect(listsToo).toContain("Your log and your lists come from your account. Want to watch comes from");
+    expect(listsToo).not.toContain("your lists come from\n  the browser");
+
+    const allFromAccount = buildExportFiles({ ...empty, logsKeptIn: "account", wantToWatchKeptIn: "account", listsKeptIn: "account" })["README.txt"];
+    expect(allFromAccount).toContain("Your log, Want to watch and your lists come from your account.");
+    expect(allFromAccount).not.toContain("browser");
   });
 });
 

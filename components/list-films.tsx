@@ -136,7 +136,19 @@ export function ListFilms({ list, loggedFilmIds }: ListFilmsProps) {
                 )}
 
                 <div className="w-11 shrink-0">
-                  <Poster title={film.title} src={film.poster} color={film.accent} sizes="44px" decorative />
+                  {film.inCatalogue ? (
+                    // The poster opens the film's page, as its title does. Its name carries the year, so the two links differ.
+                    <Poster
+                      title={film.title}
+                      year={film.year}
+                      src={film.poster}
+                      color={film.accent}
+                      sizes="44px"
+                      href={`/films/${film.filmId}` as Route}
+                    />
+                  ) : (
+                    <Poster title={film.title} src={film.poster} color={film.accent} sizes="44px" decorative />
+                  )}
                 </div>
 
                 <div className="min-w-0 flex-1">

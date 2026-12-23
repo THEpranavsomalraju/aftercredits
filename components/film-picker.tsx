@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/button";
 import { TextInput } from "@/components/field";
 import { Poster } from "@/components/poster";
@@ -52,6 +52,8 @@ type FilmPickerProps = {
    */
   isPicked?: (film: FilmToSave) => boolean;
   onPick: (film: FilmToSave) => void;
+  /** False when the window puts the keyboard somewhere else to start with. */
+  takesFocus?: boolean;
 };
 
 type FilmSearchProps = {
@@ -61,25 +63,57 @@ type FilmSearchProps = {
   intro?: string;
   /** What to draw for one film: a button with its poster in it. */
   children: (film: ListedFilm) => ReactNode;
+  /** False when the window puts the keyboard somewhere else to start with. */
+  takesFocus?: boolean;
 };
 
 /**
  * A search of every film, and what it finds as a grid of posters. The log window and the film pickers
  * are both this. The films shown stay, dimmed, while the next ones load, so nothing jumps.
+ *
+ * From the field, the down and up arrows go through the films found and Enter presses the one marked, so a film
+ * can be picked without the keyboard leaving the field.
  */
-export function FilmSearch({ label, intro, children }: FilmSearchProps) {
+export function FilmSearch({ label, intro, children, takesFocus = true }: FilmSearchProps) {
   const { films, more, failed, loading, typed, showMore, tryAgain } = useFilmSearch();
+  // The place of the film the arrow keys have marked, or null when none is.
+  const [marked, setMarked] = useState<number | null>(null);
+  const found = useRef<HTMLUListElement>(null);
+  const foundId = useId();
+  const markedId = (at: number) => `${foundId}-${at}`;
+  const isMarked = marked !== null && films !== null && marked < films.length;
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (!films || films.length === 0 || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = isMarked ? Math.max(0, Math.min(films.length - 1, marked + step)) : step === 1 ? 0 : films.length - 1;
+      setMarked(next);
+      found.current?.children[next]?.scrollIntoView({ block: "nearest" });
+    } else if (event.key === "Enter" && isMarked) {
+      event.preventDefault();
+      found.current?.children[marked]?.querySelector("button")?.click();
+    }
+  }
 
   return (
-    <div ref={focusStep}>
+    <div ref={takesFocus ? focusStep : undefined}>
       {intro && <p className="mb-2.5 text-sm text-soft">{intro}</p>}
       <TextInput
         type="search"
         aria-label={label}
+        aria-controls={foundId}
+        aria-activedescendant={isMarked ? markedId(marked) : undefined}
         placeholder="Search title or director"
         maxLength={SEARCH_MAX_CHARS}
         autoComplete="off"
-        onChange={(event) => typed(event.target.value)}
+        onKeyDown={onKeyDown}
+        onChange={(event) => {
+          // Other films are on their way, so the mark would be on a film that is about to go.
+          setMarked(null);
+          typed(event.target.value);
+        }}
       />
       <div
         aria-live="polite"
@@ -99,9 +133,16 @@ export function FilmSearch({ label, intro, children }: FilmSearchProps) {
           <p className="text-soft">No films match.</p>
         ) : (
           <>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-3">
-              {films.map((film) => (
-                <li key={film.id}>{children(film)}</li>
+            <ul ref={found} id={foundId} className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-3">
+              {films.map((film, at) => (
+                <li
+                  key={film.id}
+                  id={markedId(at)}
+                  // The mark of the arrow keys: the same outline the browser draws around what has the keyboard.
+                  className={`rounded-poster ${marked === at ? "outline-2 outline-offset-2 outline-ink" : ""}`}
+                >
+                  {children(film)}
+                </li>
               ))}
             </ul>
             {more && (
@@ -120,18 +161,20 @@ export function FilmSearch({ label, intro, children }: FilmSearchProps) {
  * The film search, with each film kept the way a double bill or a favourite keeps it.
  * Double bills and favourites both pick their films with it.
  */
-export function FilmPicker({ label, intro, whyNot, isPicked, onPick }: FilmPickerProps) {
+export function FilmPicker({ label, intro, whyNot, isPicked, onPick, takesFocus }: FilmPickerProps) {
   return (
-    <FilmSearch label={label} intro={intro}>
+    <FilmSearch label={label} intro={intro} takesFocus={takesFocus}>
       {(found) => {
         const film = toKeptFilm(found);
+        // TMDB's lists name no director, so most films here have none to say.
+        const name = found.director ? `${nameOf(film)}, directed by ${found.director}` : nameOf(film);
         const picked = isPicked?.(film) ?? false;
         // A picked film can always be pressed again, to take it back.
         const reason = picked ? null : (whyNot?.(film) ?? null);
         return (
           <button
             type="button"
-            aria-label={reason ? `${nameOf(film)}, ${reason}` : nameOf(film)}
+            aria-label={reason ? `${name}, ${reason}` : name}
             aria-pressed={isPicked ? picked : undefined}
             title={reason ? `${film.title}: ${reason}` : undefined}
             disabled={reason !== null}

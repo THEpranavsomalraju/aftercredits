@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
-import { ListDetailsWindow } from "@/components/list-details-window";
+import { ListWindow } from "@/components/list-window";
 import { ListFilms } from "@/components/list-films";
+import { ListsNotSaved } from "@/components/lists-not-saved";
 import { formatCount, formatFilmCount } from "@/lib/format";
 import { findList, listIdSchema, watchedCount, type FilmList } from "@/lib/lists/model";
 import { useLists } from "@/lib/lists/use-lists";
@@ -26,13 +27,13 @@ type ListScreenProps = {
 };
 
 /**
- * One of the person's own lists. The lists are kept in the browser, so this
- * screen draws gray boxes until they have been read, and a short explanation
- * when this browser has no list with this id.
+ * One of the person's own lists. The lists are read in the browser, from the account or from the browser
+ * itself, so this screen draws gray boxes until they have been read, and a short explanation
+ * when the person has no list with this id.
  */
 export function ListScreen({ listId, around }: ListScreenProps) {
-  const { lists, ready: listsReady, remove } = useLists();
-  // Which films are watched comes from the person's own log, kept in the browser like the lists.
+  const { lists, ready: listsReady, failed, retry, keptIn, remove } = useLists();
+  // Which films are watched comes from the person's own log, read in the browser like the lists.
   const { logs, ready: logsReady, failed: logsFailed, catalogue } = useLogsAround(around);
   const logged = useMemo(() => loggedFilmIds(logs, catalogue), [logs, catalogue]);
   // A log that could not be read does not hold the list back. Its films only go unmarked.
@@ -40,6 +41,19 @@ export function ListScreen({ listId, around }: ListScreenProps) {
   const router = useRouter();
   // Set once the person deletes the list, so the moment before the profile opens does not say the list is missing.
   const [deleted, setDeleted] = useState(false);
+
+  if (failed) {
+    return (
+      <main className={pageClass}>
+        <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">This list didn’t load</h1>
+        <div className="mt-4">
+          <Button variant="quiet" onClick={retry}>
+            Try again
+          </Button>
+        </div>
+      </main>
+    );
+  }
 
   if (!ready) return <ListLoading />;
 
@@ -54,7 +68,7 @@ export function ListScreen({ listId, around }: ListScreenProps) {
   }
 
   const list = listIdSchema.safeParse(listId).success ? findList(lists, listId) : undefined;
-  if (!list) return <ListMissing />;
+  if (!list) return <ListMissing inAccount={keptIn === "account"} />;
 
   return (
     <ListFound
@@ -72,8 +86,9 @@ export function ListScreen({ listId, around }: ListScreenProps) {
 type ListFoundProps = { list: FilmList; loggedFilmIds: ReadonlySet<string>; onDelete: () => void };
 
 function ListFound({ list, loggedFilmIds, onDelete }: ListFoundProps) {
-  const { edit } = useLists();
   const [editing, setEditing] = useState(false);
+  // Where the window's keyboard starts: the search for "Add films", the name for "Edit list".
+  const [startAt, setStartAt] = useState<"name" | "search">("name");
   // Counts how many times the edit window has been opened. Each opening starts from the list as it is.
   const [editOpening, setEditOpening] = useState(0);
   // The confirm window is only built once it has been asked for.
@@ -110,16 +125,23 @@ function ListFound({ list, loggedFilmIds, onDelete }: ListFoundProps) {
         )}
       </p>
 
+      {/* While the window is open the reason stands in it, by its button. */}
+      {!editing && <ListsNotSaved className="mt-3" />}
+
       <div className="mt-4 flex flex-wrap gap-3">
-        <Button
-          variant="quiet"
-          onClick={() => {
-            setEditOpening(editOpening + 1);
-            setEditing(true);
-          }}
-        >
-          Edit list
-        </Button>
+        {(["search", "name"] as const).map((start) => (
+          <Button
+            key={start}
+            variant="quiet"
+            onClick={() => {
+              setStartAt(start);
+              setEditOpening(editOpening + 1);
+              setEditing(true);
+            }}
+          >
+            {start === "search" ? "Add films" : "Edit list"}
+          </Button>
+        ))}
         <Button
           variant="outlined"
           onClick={() => {
@@ -131,27 +153,9 @@ function ListFound({ list, loggedFilmIds, onDelete }: ListFoundProps) {
         </Button>
       </div>
 
-      {count === 0 ? (
-        <p className="mt-8 max-w-[52ch] text-soft">
-          <Link href="/films" className={quietLink}>
-            Browse films
-          </Link>
-        </p>
-      ) : (
-        <ListFilms list={list} loggedFilmIds={loggedFilmIds} />
-      )}
+      {count > 0 && <ListFilms list={list} loggedFilmIds={loggedFilmIds} />}
 
-      {editOpening > 0 && (
-        <ListDetailsWindow
-          key={editOpening}
-          open={editing}
-          title="Edit list"
-          action="Save"
-          start={list}
-          onClose={() => setEditing(false)}
-          onSave={(details) => edit(list.id, details)}
-        />
-      )}
+      {editOpening > 0 && <ListWindow key={editOpening} open={editing} list={list} startAt={startAt} onClose={() => setEditing(false)} />}
 
       {askedToDelete && (
         <Dialog open={deleting} onClose={() => setDeleting(false)} title="Delete this list?">
@@ -170,13 +174,18 @@ function ListFound({ list, loggedFilmIds, onDelete }: ListFoundProps) {
   );
 }
 
-/** Shown when this browser has no list with the id in the address. */
-function ListMissing() {
+/**
+ * Shown when the person has no list with the id in the address. Where the browser keeps the lists, that is most
+ * often a list made in another browser, so it says so.
+ */
+function ListMissing({ inAccount }: { inAccount: boolean }) {
   return (
     <main className={pageClass}>
-      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">This list isn’t in this browser</h1>
+      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">
+        {inAccount ? "This list wasn’t found" : "This list isn’t in this browser"}
+      </h1>
       <p className="mt-3 max-w-[52ch] text-soft">
-        A list only opens in the browser it was made in. Or it was deleted.
+        {inAccount ? "It may have been deleted." : "A list only opens in the browser it was made in. Or it was deleted."}
       </p>
       <p className="mt-4">
         <Link href="/profile" className={quietLink}>
