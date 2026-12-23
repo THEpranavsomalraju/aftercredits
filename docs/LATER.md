@@ -193,5 +193,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Show an admin the film a reported review is about, and how many open reports the same review or person has
 - A running count of calls landed within half a star (#253)
 - With the Your taste score shown, say how the call landed in the log window too. For now it keeps its own sentence there ("You gave 4. Halation said 3.6, you said 4.5. Halation was closer."), and only the film page has the line (#253)
-- When an account is deleted, offer to clear what this browser keeps as well (Want to watch, lists, favourites). For now it stays, and the window says so. It may be another person's, so it has to be asked (#37)
+- When an account is deleted, offer to clear what this browser keeps as well (Want to watch, lists, favourites). For now it stays, and the promises page says so. It may be another person's, so it has to be asked (#37)
+- Let a person with no username delete their account, by typing their email. For now they choose a username first, or "Do this later" gives them one (#37)
+- Sign a deleted person's other devices out of the pages at once. Every API route refuses them straight away, because it asks Supabase. The gate in `proxy.ts` may check the token by itself, so a page with nothing of theirs in it can still open until the token runs out (#37)
 - Ask for the sign-in again before an account is deleted. For now the person types their username, and somebody at an unlocked computer could do that (#37)

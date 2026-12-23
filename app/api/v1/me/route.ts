@@ -1,6 +1,8 @@
 import { answerWith, check, refuse, sentBody } from "@/lib/api/answers";
 import { deleteAccount, deleteAccountSchema } from "@/lib/auth/delete-account";
+import { MAY_BE_DELETED, NOT_YOUR_USERNAME } from "@/lib/auth/delete-account-lines";
 import { requireUser } from "@/lib/auth/session";
+import { logDatabaseFailure } from "@/lib/db";
 import { refuseOverLimit } from "@/lib/limits";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,15 +18,21 @@ export async function DELETE(request: Request) {
   if (body instanceof Response) return body;
 
   return answerWith("This copy has no accounts to delete.", async () => {
-    if (!(await deleteAccount(user.id, body.username))) return refuse(400, "That isn’t your username.");
+    try {
+      if (!(await deleteAccount(user.id, body.username))) return refuse(400, NOT_YOUR_USERNAME);
+    } catch (error) {
+      // The connection can be lost after the delete went through, so the usual "Nothing was changed" could be untrue.
+      logDatabaseFailure(error);
+      return refuse(503, MAY_BE_DELETED);
+    }
     await forgetSignIn();
     return Response.json({ deleted: true });
   });
 }
 
 /**
- * Takes the sign-in out of this browser. The account is gone by now, so Supabase refuses this sign-in already, here
- * and on every other device. A failure must not reach the person as "Nothing was changed".
+ * Takes the sign-in out of this browser. The account is gone by now, so requireUser() refuses this sign-in already,
+ * here and on every other device. A failure must not reach the person as an account that was not deleted.
  */
 async function forgetSignIn(): Promise<void> {
   try {

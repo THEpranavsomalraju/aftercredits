@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RATE_LIMITS } from "@/lib/config";
+import { MAY_BE_DELETED, NOT_YOUR_USERNAME } from "@/lib/auth/delete-account-lines";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { countAgain } from "@/lib/limits";
 import { fillLimit } from "@/lib/limits/test-limits";
@@ -33,7 +34,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 const TESS = "11111111-1111-4111-8111-111111111111";
 const MARA = "22222222-2222-4222-8222-222222222222";
-const NOT_YOURS = { error: "That isn’t your username." };
+const NOT_YOURS = { error: NOT_YOUR_USERNAME };
 
 let database: TestDatabase;
 let film: string;
@@ -152,12 +153,13 @@ describe("a request that is refused", () => {
     expect(await rowsWith(TESS)).toHaveProperty(["auth.users"]);
   });
 
-  it("gets an honest error when the database does not answer, or is not there", async () => {
+  it("is told the account may be deleted when the database does not answer, and that there is none where there is no database", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     test.database = null;
     const failed = await send({ username: "tess" });
     expect(failed.status).toBe(503);
-    expect(await failed.json()).toEqual({ error: "The site didn’t answer. Nothing was changed. Try again." });
+    // Never "Nothing was changed": the answer can be lost after the delete went through.
+    expect(await failed.json()).toEqual({ error: MAY_BE_DELETED });
 
     test.configured = false;
     const nowhere = await send({ username: "tess" });
@@ -199,7 +201,8 @@ describe("a person who types their username", () => {
 
   it("changes nothing of another person's, beyond the follow and the block between them", async () => {
     const before = await rowsWith(MARA);
-    await send({ username: "tess" });
+    expect((await send({ username: "tess" })).status).toBe(200);
+    expect(Object.keys(await rowsWith(TESS))).toEqual(["reports"]);
     const after = await rowsWith(MARA);
     for (const table of Object.keys(before).filter((table) => !["blocks", "follows", "reports"].includes(table))) {
       expect(after[table], table).toEqual(before[table]);
@@ -209,7 +212,7 @@ describe("a person who types their username", () => {
   });
 
   it("leaves the reports they made and a used invite code, without their name", async () => {
-    await send({ username: "tess" });
+    expect((await send({ username: "tess" })).status).toBe(200);
     expect(await sql("select reporter_id from reports where target_id = $1", [MARA])).toEqual([{ reporter_id: null }]);
     expect(await sql("select created_by, used_by, used_at is not null as used from invites where code = 'code-1'")).toEqual([
       { created_by: null, used_by: null, used: true },

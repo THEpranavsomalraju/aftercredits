@@ -4,23 +4,25 @@ import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { TextInput } from "@/components/field";
+import { MAY_BE_DELETED } from "@/lib/auth/delete-account-lines";
 import { useMyProfile } from "@/lib/profile/use-profile";
 
-const NO_ANSWER = "The site didn’t answer, so your account may not be deleted. Check your connection and try again.";
-
-/** Asks the server to delete the account. Gives null once it is deleted, or why not, in words for the person. */
-async function sendDelete(username: string): Promise<string | null> {
+/**
+ * Asks the server to delete the account, with the username as the person typed it: the server compares it with
+ * the account that is signed in. Gives null once it is deleted, or why not, in words for the person.
+ */
+async function sendDelete(typed: string): Promise<string | null> {
   try {
     const response = await fetch("/api/v1/me", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username }),
+      body: JSON.stringify({ username: typed }),
     });
     if (response.ok) return null;
     const { error } = await response.json();
-    return typeof error === "string" ? error : NO_ANSWER;
+    return typeof error === "string" ? error : MAY_BE_DELETED;
   } catch {
-    return NO_ANSWER;
+    return MAY_BE_DELETED;
   }
 }
 
@@ -49,6 +51,7 @@ export function DeleteAccount() {
     else setOpen(false);
   }
 
+  // Only holds the button back while the username is half typed. The server decides (deleteAccount).
   const matches = typed.trim().toLowerCase() === username.toLowerCase();
 
   async function submit(event: FormEvent) {
@@ -56,7 +59,7 @@ export function DeleteAccount() {
     if (!matches || step !== "asking") return;
     setStep("deleting");
     setFailed(null);
-    const reason = await sendDelete(username);
+    const reason = await sendDelete(typed);
     setFailed(reason);
     setStep(reason === null ? "deleted" : "asking");
     // The window may have been closed while the server worked. What came of it is shown either way.
@@ -78,8 +81,7 @@ export function DeleteAccount() {
         ) : (
           <form onSubmit={submit} className="grid gap-4">
             <p className="max-w-[52ch] text-soft">
-              Your profile, your log and reviews, and who you follow are deleted. This can’t be undone. Everything else
-              on your profile stays in this browser until you clear its data.
+              Your account and everything in it are deleted. This can’t be undone.
             </p>
             <div className="grid gap-1.5">
               <label htmlFor={fieldId} className="text-sm font-semibold wrap-anywhere">

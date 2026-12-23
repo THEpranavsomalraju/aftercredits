@@ -19,6 +19,8 @@ async function chooseName(page: Page, username: string) {
 
 const openWindow = (page: Page) => page.getByRole("button", { name: "Delete account" }).click();
 const inWindow = (page: Page) => page.getByRole("dialog");
+/** The cookies that hold the sign-in. */
+const signInCookies = async (page: Page) => (await page.context().cookies()).filter(({ name }) => name.startsWith("sb-"));
 
 test("a person deletes their account, is signed out everywhere, and starts from nothing when they come back", async ({ page, browser }) => {
   await signIn(page, "leaver@example.com");
@@ -32,9 +34,15 @@ test("a person deletes their account, is signed out everywhere, and starts from 
   await expect(confirm).toBeDisabled();
   await page.getByLabel("Type leaver to confirm").fill("leave");
   await expect(confirm).toBeDisabled();
-  await page.getByLabel("Type leaver to confirm").fill("leaver");
+  // Typed with a capital, so what reaches the server is what was typed and not the username the page holds.
+  await page.getByLabel("Type leaver to confirm").fill("Leaver");
+  expect(await signInCookies(page)).not.toEqual([]);
+  const sent = page.waitForRequest("**/api/v1/me");
   await confirm.click();
+  expect((await sent).postDataJSON()).toEqual({ username: "Leaver" });
   await expect(inWindow(page).getByText("You’re signed out.")).toBeVisible();
+  // The sign-in is gone from this browser, and not only refused by the server.
+  expect(await signInCookies(page)).toEqual([]);
   await inWindow(page).getByRole("button", { name: "Close" }).click();
   await expect(page).toHaveURL("/join");
 
@@ -62,7 +70,7 @@ test("a tab left open from before cannot delete the person who signed in since",
   await chooseName(later, "arriver");
 
   await inWindow(page).getByRole("button", { name: "Delete account" }).click();
-  await expect(inWindow(page).getByText("That isn’t your username.")).toBeVisible();
+  await expect(inWindow(page).getByText("That isn’t the username of the account signed in here.")).toBeVisible();
   await later.reload();
   await expect(later.getByText("@arriver")).toBeVisible();
 });
@@ -78,7 +86,7 @@ test("a person who cancels, or whose request fails, keeps their account", async 
   await openWindow(page);
   await page.getByLabel("Type keeper to confirm").fill("keeper");
   await inWindow(page).getByRole("button", { name: "Delete account" }).click();
-  await expect(inWindow(page).getByRole("alert")).toContainText("your account may not be deleted");
+  await expect(inWindow(page).getByRole("alert")).toContainText("your account may or may not be deleted");
   await page.reload();
   await expect(page.getByText("@keeper")).toBeVisible();
 });
