@@ -385,7 +385,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                   />
                   <CheckRow
                     label="Only you can see this"
-                    explanation="The film, date, rating and note stay private."
+                    explanation="The film, date, rating and review stay private."
                     checked={onlyMe}
                     onChange={(next) => {
                       setOnlyMe(next);

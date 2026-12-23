@@ -15,11 +15,15 @@ This is a film logging and review site built by four students. Favor clear code 
 ## Rules
 
 - Work on one GitHub issue at a time, in a branch named `<issue number>-<short-name>`, and open a pull request that says `Closes #<number>`.
+- Before you start an issue, check that it is assigned to the person you work for and that no pull request for it is open.
 - Run `npm run check` before you say the work is finished.
 - Build only what the issue asks for. Put other ideas in `docs/LATER.md`.
 - Every product number (review length, score thresholds) comes from `lib/config.ts`. Never write one inline.
 - Colors come from the tokens in `app/globals.css`. The Everyone score is always gray. The accent color is for the Your taste score, stars, and the main button.
 - Validate every input on the server with Zod, and check permissions on the server for every request.
+- Name each column in a database write, and answer with the row that was saved, not with what the browser sent.
+- Never edit a migration that is on `main`. Add the next numbered file in `db/migrations/`, and run `npm run db:test`.
+- When you move something from the browser to the database, never show, copy or delete what the browser kept without asking. It may be another person's.
 - Render reviews as text, never as HTML.
 - Text a visitor reads follows `docs/VOICE.md`.
 - Never commit secrets or a real person's Letterboxd export.

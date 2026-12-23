@@ -283,7 +283,7 @@ ${EXPORT_JSON_NAME}
 
 Things to know
 
-- Logs marked "Only you can see this" and your private notes are in these
+- Logs marked "Only you can see this" and your private reviews are in these
   files. Take them out of logs.csv before you give it to another site, or
   they may be shown there.
 - Your log, Want to watch and your lists come from the browser you downloaded

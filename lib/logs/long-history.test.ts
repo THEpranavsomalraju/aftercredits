@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { REVIEW_MIN_CHARS } from "@/lib/config";
 import { myTasteStory } from "@/lib/taste/mine";
 import { addLogs, countFilms, rewatchIds, type LogToAdd, type MyLog } from "./mine";
 import { orderLogs } from "./shown";
@@ -14,7 +13,7 @@ const FILMS = 7_000;
 const BOUND_MS = 1500;
 const NOW = "2026-12-22T10:00:00.000Z";
 
-const REVIEW = "The second hour is the one I would keep. ".repeat(REVIEW_MIN_CHARS).slice(0, REVIEW_MIN_CHARS * 3);
+const REVIEW = "The second hour is the one I would keep. ".repeat(15).trim();
 
 /** One made-up log on its way in: film `n % FILMS`, on its own day, so later ones are rewatches. */
 function incoming(n: number): LogToAdd {

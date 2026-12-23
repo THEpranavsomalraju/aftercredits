@@ -77,9 +77,9 @@ const logWordsSchema = logDetailsSchema.extend({
   tags: tagsSchema.optional(),
   /**
    * True when the person keeps the words to themself. This is the one field that says so, for
-   * words written here and words brought from another place alike. Words that are long enough
-   * (canPublish) and not marked this way are published. With the mark only the person can read
-   * them, and the rating does not count toward the Everyone score, however long the words are.
+   * words written here and words brought from another place alike. Words not marked this way
+   * are published, unless the whole log is private (onlyMe). With the mark only the person can
+   * read them, and the rating does not count toward the Everyone score.
    */
   unpublished: z.literal(true).optional(),
 });
@@ -355,7 +355,7 @@ export function tidyTags(tags: readonly string[]): string[] {
   return tidy.slice(0, LOG_TAGS_MAX);
 }
 
-/** True when a log's words could be published and are being kept private: long enough, and on a log others can see. */
+/** True when a log's words could be published and are being kept private: there are words, on a log others can see. */
 export function canBePublished(log: Pick<MyLog, "text" | "unpublished" | "onlyMe">): boolean {
   return Boolean(log.unpublished) && !log.onlyMe && canPublish(log.text);
 }

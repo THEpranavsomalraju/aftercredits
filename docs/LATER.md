@@ -126,12 +126,15 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Calls in "Download everything" (#178)
 - Hand-picked reviews on a film page, chosen by a person and not by votes. Not part of #186
 - A limit on one writer's reach, so no single account leads many films' reviews. Not part of #186
-- Short reactions shown behind a toggle on a film page. Today a short one stays a private note. Not part of #186
+- Short reactions shown behind a toggle on a film page. Not part of #186
 - Replace the `helpful_votes` table with one for the two appreciations (#186): review_id, user_id, kind (`changed` or `noticed`), created_at, unique on all three, with a rule that nobody can add one to their own review. Totals are read by the review's writer only, and nothing may sort by them. Needs a new migration: the first one is left as it is
 - People page: a section for critics, once there is a way to mark an account as one
 - People page: a way to find a person by name. There is none today, so someone with no match who is unfollowed leaves the page
 - Save follows (#31), so following someone on the People page survives a reload and changes the order of reviews
+- How the site works out which reviews of a film are the good ones to show first, now that length is no test. Pranav is deciding, and it is likely a model that reads the review. Not part of #191
+- Which ratings count toward the Everyone score. Today it is still only ratings with a published review, of any length. Pranav is deciding. Not part of #191
 - **Before the beta:** a scheduled job that refreshes or removes saved films before they are 6 months old. TMDB's terms do not allow keeping its data longer. A film is refreshed when somebody opens it after 30 days, so one nobody opens gets too old (#9)
+- A limit on how many new films one person can add in an hour, together with the other rate limits. Each new film is a question to TMDB and Wikidata and a poster download, and several people who open the same new film at once each ask (#9)
 - Show the TMDB logo and notice on every screen with film posters, or on one "About" page that every screen links to. For now they are on the film and crew pages only (#9)
 - Bring the TMDB notice in line with their terms, which now word it "uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB". Ours is the wording in their FAQ (#9)
 - Link the films on a crew screen that are not in our catalogue to their page at `/films/tmdb-<id>`. For now they are dimmed and go nowhere (#9)

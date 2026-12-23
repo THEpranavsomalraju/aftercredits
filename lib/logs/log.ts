@@ -9,7 +9,7 @@ import {
   type FilmCut,
   type HowWatched,
 } from "@/lib/config";
-import { canPublish, charsToPublish, isValidRating } from "@/lib/reviews";
+import { canPublish, isValidRating } from "@/lib/reviews";
 import type { Film } from "@/lib/films/types";
 
 /** The few film details the log window needs. It leaves the scores out, because they stay hidden until the person rates. */
@@ -70,13 +70,13 @@ export function marksSpoilers(log: { text: string; spoilers?: boolean }): boolea
 
 /**
  * The choices a person can make about a log. Left out means no.
- * `unpublished` keeps what they wrote to themself, however long it is: see lib/logs/mine.ts.
+ * `unpublished` keeps what they wrote to themself: see lib/logs/mine.ts.
  */
 export type LogChoices = { didNotFinish?: boolean; onlyMe?: boolean; unpublished?: boolean };
 
 /**
  * Does this log's rating count toward the Everyone score?
- * Only when the film was finished, the log is not private, and the review is full and published.
+ * Only when the film was finished, the log is not private, and it has a published review.
  */
 export function countsTowardEveryone(log: LogChoices & { text: string }): boolean {
   return !log.didNotFinish && !log.onlyMe && !log.unpublished && canPublish(log.text);
@@ -96,7 +96,6 @@ export type LogAudience = "only you" | "everyone";
  * Who can see this log: the film, the date, the rating and what was written.
  * A private log is seen by its author alone. It never appears on the home page,
  * a film page, the People page, or anyone else's view of the profile.
- * (Text too short to be a review stays a private note either way.)
  */
 export function whoCanSee(log: LogChoices): LogAudience {
   return log.onlyMe ? "only you" : "everyone";
@@ -115,16 +114,12 @@ export function detailsForOthers<T extends { watchedWith?: string | null }>(log:
 }
 
 /**
- * The line under the review box: how far what they have typed is from a review that is published.
- * Empty for a private log, where nothing is published. The tick that made it private already says who can see it.
+ * The line under the review box: "Optional" while the box is empty, and nothing once something is written.
+ * Empty for a private log as well. The tick that made it private already says who can see it.
  */
 export function reviewHint(text: string, choices: LogChoices = {}): string {
   if (whoCanSee(choices) === "only you") return "";
-  if (text.trim() === "") return "Optional";
-  if (canPublish(text)) return "Long enough to publish.";
-
-  const left = charsToPublish(text);
-  return `${left} more ${left === 1 ? "character" : "characters"} to publish. Until then it’s a private note.`;
+  return text.trim() === "" ? "Optional" : "";
 }
 
 /**
@@ -136,13 +131,12 @@ export function savedLine(choices: LogChoices, counted: boolean): string {
   if (choices.didNotFinish || whoCanSee(choices) === "only you") return "";
   return counted
     ? "Your rating counts toward the Everyone score."
-    : "Your rating counts toward the Everyone score once it has a review long enough to publish.";
+    : "Your rating counts toward the Everyone score once it has a published review.";
 }
 
 export type LogStatus =
   | "Reviewed"
   | "Private review"
-  | "Private note"
   | "No review yet"
   | "Did not finish"
   | "Private"
@@ -151,8 +145,8 @@ export type LogStatus =
 /**
  * What a row on the profile says about a log, in one short status.
  *
- * - A private log says "Private", whatever was written. It never says "Private note" as well.
- * - A full review the person keeps to themself says "Private review". The log itself is not private.
+ * - A private log says "Private", whatever was written.
+ * - A review the person keeps to themself says "Private review". The log itself is not private.
  * - A film they did not finish says so here when it has a rating. Without a
  *   rating the row says it where the stars would be, and this goes back to
  *   describing the writing.
@@ -162,8 +156,8 @@ export function logStatus(log: LogChoices & { text: string; rating?: number }): 
 
   if (log.onlyMe) return saysDidNotFinish ? "Private, did not finish" : "Private";
   if (saysDidNotFinish) return "Did not finish";
-  if (canPublish(log.text)) return log.unpublished ? "Private review" : "Reviewed";
-  return log.text.trim() === "" ? "No review yet" : "Private note";
+  if (!canPublish(log.text)) return "No review yet";
+  return log.unpublished ? "Private review" : "Reviewed";
 }
 
 /** The details a person can give about how they watched a film. All optional. */

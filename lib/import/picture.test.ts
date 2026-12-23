@@ -15,7 +15,6 @@ const stats = (changes: Partial<ImportStats> = {}): ImportStats => ({
   films: 1204,
   ratings: 980,
   reviews: 41,
-  publishableReviews: 12,
   averageRating: 3.62,
   watchedYears: { first: 2014, last: 2026 },
   decades: [

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { LOG_STORED_TEXT_MAX_CHARS, LOGS_MAX, REVIEW_MIN_CHARS } from "@/lib/config";
+import { LOG_STORED_TEXT_MAX_CHARS, LOGS_MAX } from "@/lib/config";
 import { canBePublished, parseLogs, undoLogs } from "@/lib/logs/mine";
 import { logsFromKept } from "./legacy";
 
 // Every film and review here is made up. These are entries as an older import kept them.
 const THEN = "2026-11-01T10:00:00.000Z";
-const LONG = "I kept thinking about the ferry. ".repeat(REVIEW_MIN_CHARS).slice(0, REVIEW_MIN_CHARS + 5);
+const LONG = "I kept thinking about the ferry. ".repeat(6).trim();
 
 const orbit = { tmdbId: 1, title: "A Quiet Orbit", year: 2019, poster: "https://image.tmdb.org/t/p/w500/o.jpg", rating: 4.5, importId: "old", importedAt: THEN };
 const halogen = { tmdbId: 2, title: "Halogen", importId: "old", importedAt: THEN };
@@ -36,7 +36,7 @@ describe("logsFromKept", () => {
     expect(logs[0]).toMatchObject({ text: LONG, unpublished: true, watchedOn: "2025-06-09", howWatched: "70mm", where: "The Rex", watchedWith: "Sam", onlyMe: true });
     // The words are the exact characters, and stay private until the person says otherwise.
     expect(logs[1]).toMatchObject({ text: markup, unpublished: true });
-    expect(canBePublished(logs[1])).toBe(false);
+    expect(canBePublished(logs[1])).toBe(true);
     expect(canBePublished({ ...logs[0], onlyMe: undefined })).toBe(true);
   });
 
