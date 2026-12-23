@@ -19,6 +19,9 @@ const EXPORT_PAGE = "https://letterboxd.com/settings/data/";
 /** Where the main button leads: the join page, which sends the person on to the import screen once they are signed in. */
 const SIGN_IN = `/join?next=${encodeURIComponent("/import")}`;
 
+/** What leaves the device, said before a file is chosen and again under what the file showed. */
+const WHAT_IS_SENT = `Your file is read on this device. Only the titles and years of up to ${TASTE_READ_LOOKUP_MAX} of your films are sent, to find their posters and public ratings.`;
+
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
@@ -113,27 +116,28 @@ export function TryScreen() {
 
       <h1 className="mt-10 text-4xl leading-tight font-bold tracking-tight text-balance">See your film history</h1>
 
-      <div className="mt-4 grid max-w-[60ch] gap-2 text-soft">
-        {!loaded && (
-          <>
-            <p>
-              Choose the file of your films, or drop it anywhere on this page. It can be an export from Letterboxd, your
-              ratings from IMDb, a download from {APP_NAME}, or any spreadsheet saved as CSV with a column of titles. We work
-              out which it is.
-            </p>
-            <p>
-              Letterboxd&rsquo;s export page gives you a zip. If your browser unzipped it, drop the folder. On IMDb, open Your
-              ratings and choose Export.
-            </p>
-          </>
-        )}
-        <p>
-          Your file is read on this device. Only the titles and years of up to {TASTE_READ_LOOKUP_MAX} of your films are sent, to
-          find their posters and public ratings. You do not need an account.
-        </p>
-      </div>
+      {/* Once a file is read, the words about choosing one give way to what it says. */}
+      {!loaded && (
+        <div className="mt-4 grid max-w-[60ch] gap-2 text-soft">
+          <p>
+            Choose the file of your films, or drop it anywhere on this page. It can be an export from Letterboxd, your
+            ratings from IMDb, a download from {APP_NAME}, or any spreadsheet saved as CSV with a column of titles. We work out
+            which it is.
+          </p>
+          <p>
+            Letterboxd&rsquo;s export page gives you a zip. If your browser unzipped it, drop the folder. On IMDb, open Your
+            ratings and choose Export.
+          </p>
+          <p>{WHAT_IS_SENT} You do not need an account.</p>
+        </div>
+      )}
 
-      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div
+        className={
+          loaded ? "mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-soft" : "mt-5 flex flex-wrap items-center gap-x-5 gap-y-2"
+        }
+      >
+        {loaded && <p>{loaded.source.about[0]}</p>}
         <label
           className={
             loaded
@@ -165,13 +169,14 @@ export function TryScreen() {
 
       {loaded && (
         <>
-          <div className="mt-6 grid max-w-[60ch] gap-1">
-            {loaded.source.about.map((line, index) => (
-              <p key={line} className={index === 0 ? "" : "text-soft"}>
-                {line}
-              </p>
-            ))}
-          </div>
+          {/* Whatever else there is to say about how the file was read. Most files have only the one line above. */}
+          {loaded.source.about.length > 1 && (
+            <div className="mt-2 grid max-w-[60ch] gap-1 text-sm text-soft">
+              {loaded.source.about.slice(1).map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+          )}
 
           <ImportStatsView
             whole={loaded.source.whole}
@@ -179,20 +184,17 @@ export function TryScreen() {
             asTheyWere={loaded.source.kind === "halation"}
             wanted={loaded.source.whole.wanted.length + (extras?.wantToWatch.length ?? 0)}
             lists={loaded.source.whole.lists.length + (extras?.lists.length ?? 0)}
-          >
-            {loaded.source.whole.warnings.length > 0 && (
-              <ul className="mt-4 grid max-w-[60ch] gap-1 text-sm text-soft">
+            footer={
+              <div className="mt-8 grid max-w-[60ch] gap-1 text-sm text-soft">
                 {loaded.source.whole.warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
+                  <p key={warning}>{warning}</p>
                 ))}
-              </ul>
-            )}
-
+                <p>{WHAT_IS_SENT}</p>
+              </div>
+            }
+          >
             <section aria-label="Keep these films" className="mt-10 max-w-[60ch]">
-              <p>
-                Keep these films as your log, with your ratings, dates and reviews, and get a Your taste score on films you
-                have not seen.
-              </p>
+              <p>Keep these films as your log, with your ratings, dates and reviews.</p>
               <Link href={SIGN_IN} prefetch={false} className={`${buttonClass("white")} mt-4`}>
                 Sign in to keep these films
               </Link>

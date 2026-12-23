@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  TASTE_READ_HIGHEST_LOOKED_UP,
   TASTE_READ_LOOKUP_MAX,
+  TASTE_READ_LOWEST_LOOKED_UP,
   TASTE_READ_MIN_GAP,
   TASTE_READ_MIN_RATED,
   TASTE_READ_MIN_VOTES,
   TASTE_READ_POSTERS,
-  TASTE_READ_SPLIT_POOL,
 } from "@/lib/config";
 import {
   filmsToLookUp,
@@ -17,6 +18,8 @@ import {
   ratingSentences,
   readFilms,
   readKey,
+  rowCandidates,
+  splitPool,
   starsInWords,
   toStarAverage,
   type FoundFilm,
@@ -85,25 +88,70 @@ describe("highestRated and lowestRated", () => {
   });
 });
 
-describe("posterRow", () => {
-  it("is the highest rated films, and no more than the row holds", () => {
-    const row = posterRow(filmsRated(Array.from({ length: 30 }, (_, index) => (index % 10) / 2 + 0.5)));
-    expect(row).toHaveLength(TASTE_READ_POSTERS);
-    expect(row.every((each) => each.rating !== null && each.rating >= 3.5)).toBe(true);
+describe("rowCandidates", () => {
+  it("is the highest rated films, more of them than the row holds", () => {
+    const candidates = rowCandidates(filmsRated(Array.from({ length: 60 }, (_, index) => (index % 10) / 2 + 0.5)));
+    expect(candidates).toHaveLength(TASTE_READ_HIGHEST_LOOKED_UP);
+    expect(TASTE_READ_HIGHEST_LOOKED_UP).toBeGreaterThan(TASTE_READ_POSTERS);
+    expect(candidates.every((each) => each.rating !== null && each.rating >= 4)).toBe(true);
   });
 
   it("leaves unrated films out when anything is rated", () => {
-    const row = posterRow([film("Unrated", null, "2025-01-01"), film("Three", 3), film("Four", 4)]);
-    expect(row.map((each) => each.title)).toEqual(["Four", "Three"]);
+    const candidates = rowCandidates([film("Unrated", null, "2025-01-01"), film("Three", 3), film("Four", 4)]);
+    expect(candidates.map((each) => each.title)).toEqual(["Four", "Three"]);
   });
 
   it("is the films watched most recently when nothing is rated", () => {
-    const row = posterRow([film("Older", null, "2020-01-01"), film("Undated", null), film("Newer", null, "2024-01-01")]);
-    expect(row.map((each) => each.title)).toEqual(["Newer", "Older", "Undated"]);
+    const candidates = rowCandidates([film("Older", null, "2020-01-01"), film("Undated", null), film("Newer", null, "2024-01-01")]);
+    expect(candidates.map((each) => each.title)).toEqual(["Newer", "Older", "Undated"]);
   });
 
   it("is empty for a file with no films", () => {
-    expect(posterRow([])).toEqual([]);
+    expect(rowCandidates([])).toEqual([]);
+  });
+});
+
+describe("posterRow", () => {
+  // Ten films at five stars, newest watch first: Film 9, Film 8 ... Film 0.
+  const fives = filmsRated(Array.from({ length: 10 }, () => 5));
+  const poster = { poster: "https://image.tmdb.org/t/p/w500/p.jpg" };
+
+  it("is the best films in order when every one has a poster", () => {
+    const all = found(Object.fromEntries(fives.map((each) => [each.title, poster])));
+    const row = posterRow(fives, all);
+    expect(row).toHaveLength(TASTE_READ_POSTERS);
+    expect(row.map((each) => each.title)).toEqual(["Film 9", "Film 8", "Film 7", "Film 6", "Film 5", "Film 4", "Film 3", "Film 2"]);
+  });
+
+  it("passes over a film with no poster when the next ones down can fill the row", () => {
+    const all = found(Object.fromEntries(fives.map((each) => [each.title, each.title === "Film 8" ? {} : poster])));
+    const row = posterRow(fives, new Map([...all].filter(([key]) => key !== readKey(fives[9]))));
+    // Film 9 was not found and Film 8 has no poster. The eight below them all have one.
+    expect(row.map((each) => each.title)).toEqual(["Film 7", "Film 6", "Film 5", "Film 4", "Film 3", "Film 2", "Film 1", "Film 0"]);
+  });
+
+  it("uses films with no poster, after the ones that have one, only when there are too few posters", () => {
+    const some = found({ "Film 2": poster, "Film 6": poster });
+    const row = posterRow(fives, some);
+    expect(row).toHaveLength(TASTE_READ_POSTERS);
+    expect(row.map((each) => each.title)).toEqual(["Film 6", "Film 2", "Film 9", "Film 8", "Film 7", "Film 5", "Film 4", "Film 3"]);
+  });
+
+  it("is the best films as they are when nothing was found", () => {
+    expect(posterRow(fives, new Map()).map((each) => each.title)).toEqual(rowCandidates(fives).slice(0, TASTE_READ_POSTERS).map((each) => each.title));
+  });
+});
+
+describe("splitPool", () => {
+  it("is the highest and then the lowest rated films", () => {
+    const pool = splitPool(filmsRated(Array.from({ length: 300 }, (_, index) => (index % 10) / 2 + 0.5)));
+    expect(pool).toHaveLength(TASTE_READ_HIGHEST_LOOKED_UP + TASTE_READ_LOWEST_LOOKED_UP);
+    expect(pool.slice(0, TASTE_READ_HIGHEST_LOOKED_UP).every((each) => each.rating === 5)).toBe(true);
+    expect(pool.slice(TASTE_READ_HIGHEST_LOOKED_UP).every((each) => each.rating === 0.5)).toBe(true);
+  });
+
+  it("is empty when too few films are rated", () => {
+    expect(splitPool(filmsRated([5, 1, 3]))).toEqual([]);
   });
 });
 
@@ -133,7 +181,7 @@ describe("filmsToLookUp", () => {
 
   it("asks for the films watched last when nothing is rated", () => {
     const films = Array.from({ length: 40 }, (_, index) => film(`Unrated ${index}`, null));
-    expect(filmsToLookUp(films)).toHaveLength(TASTE_READ_POSTERS);
+    expect(filmsToLookUp(films)).toHaveLength(TASTE_READ_HIGHEST_LOOKED_UP);
   });
 
   it("asks for nothing when the file has no films", () => {
@@ -141,7 +189,7 @@ describe("filmsToLookUp", () => {
   });
 
   it("keeps the two ends inside the limit the server checks", () => {
-    expect(Math.max(TASTE_READ_POSTERS, TASTE_READ_SPLIT_POOL) + TASTE_READ_SPLIT_POOL).toBeLessThanOrEqual(TASTE_READ_LOOKUP_MAX);
+    expect(TASTE_READ_HIGHEST_LOOKED_UP + TASTE_READ_LOWEST_LOOKED_UP).toBeLessThanOrEqual(TASTE_READ_LOOKUP_MAX);
   });
 });
 

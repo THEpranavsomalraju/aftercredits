@@ -96,18 +96,21 @@ export const IMPORT_FIX_RESULTS = 6;
  * person without an account can make the server look up.
  */
 
-/** How many posters the row of a person's highest rated films holds. Eight is one row on a laptop and two on a phone. */
+/** How many posters the row of a person's highest rated films holds. Eight is one row on a laptop. A phone shows six. */
 export const TASTE_READ_POSTERS = 8;
 
 /**
- * How many of a person's highest rated films, and as many of their lowest, are looked up to find
- * the two films where they are furthest from the public average. Twelve a side is enough to find
- * a real gap in most histories and keeps the whole lookup small.
+ * How many of a person's highest rated films are looked up. More than the row holds, so a film
+ * TMDB has no poster for can give its place to the next one down. The film they rated furthest
+ * above the public average is found among the same films.
  */
-export const TASTE_READ_SPLIT_POOL = 12;
+export const TASTE_READ_HIGHEST_LOOKED_UP = 14;
 
-/** The most films one lookup takes: the highest rated side, which the poster row is part of, and the lowest rated side. */
-export const TASTE_READ_LOOKUP_MAX = Math.max(TASTE_READ_POSTERS, TASTE_READ_SPLIT_POOL) + TASTE_READ_SPLIT_POOL;
+/** How many of a person's lowest rated films are looked up, to find the one they rated furthest below the public average. */
+export const TASTE_READ_LOWEST_LOOKED_UP = 10;
+
+/** The most films one lookup takes: both ends. The server refuses a longer request. */
+export const TASTE_READ_LOOKUP_MAX = TASTE_READ_HIGHEST_LOOKED_UP + TASTE_READ_LOWEST_LOOKED_UP;
 
 /** Below this many rated films there is too little to say how a person rates, so the read is only their posters. */
 export const TASTE_READ_MIN_RATED = 5;

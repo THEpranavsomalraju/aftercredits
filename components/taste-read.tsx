@@ -2,16 +2,14 @@ import Image from "next/image";
 import type { CSSProperties } from "react";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
-import { TASTE_READ_MIN_VOTES, TASTE_READ_POSTERS, TASTE_READ_SPLIT_POOL, TMDB_VOTE_MAX, RATING_MAX } from "@/lib/config";
+import { RATING_MAX, TASTE_READ_MIN_VOTES, TASTE_READ_POSTERS, TMDB_VOTE_MAX } from "@/lib/config";
 import { formatCount, formatScore } from "@/lib/format";
 import {
   findSplits,
-  hasEnoughRatings,
-  highestRated,
-  lowestRated,
   posterRow,
   ratingSentences,
   readKey,
+  splitPool,
   starsInWords,
   type ReadFilm,
   type Split,
@@ -20,9 +18,14 @@ import type { Found } from "@/lib/import/use-read-lookup";
 
 /**
  * When each part of the read arrives, counted in steps of the reveal (see .read-in in app/globals.css).
- * The posters come first, one after another, then the lines under them, then the rest of the page.
+ * The posters come first, one after another, then the lines under them, the way to keep the films, and the rest of the page.
  */
-const STEPS = { splits: TASTE_READ_POSTERS + 2, sentences: TASTE_READ_POSTERS + 5, rest: TASTE_READ_POSTERS + 8 };
+const STEPS = {
+  splits: TASTE_READ_POSTERS + 2,
+  sentences: TASTE_READ_POSTERS + 5,
+  signIn: TASTE_READ_POSTERS + 8,
+  rest: TASTE_READ_POSTERS + 11,
+};
 
 /** The style that sets when a part arrives: a poster by its place in the row, anything else by name. */
 export function revealStep(step: number | keyof typeof STEPS): CSSProperties {
@@ -42,21 +45,17 @@ type TasteReadProps = {
  * Each part is left out when there is nothing true to put in it.
  */
 export function TasteRead({ films, found }: TasteReadProps) {
-  const row = posterRow(films);
+  const row = posterRow(films, found);
   // With nothing in the row found, TMDB was not reachable, and a row of plain tiles would say nothing.
   const showRow = row.some((film) => found.has(readKey(film)));
   const sharedRating = row.length > 0 && row.every((film) => film.rating === row[0].rating) ? row[0].rating : null;
-  const enough = hasEnoughRatings(films);
-  const pool = enough
-    ? [...highestRated(films).slice(0, TASTE_READ_SPLIT_POOL), ...lowestRated(films).slice(0, TASTE_READ_SPLIT_POOL)]
-    : [];
-  const splits = findSplits(pool, found);
+  const splits = findSplits(splitPool(films), found);
   const sentences = ratingSentences(films);
 
   return (
     <>
       {showRow && (
-        <section aria-labelledby="read-posters" className="mt-9">
+        <section aria-labelledby="read-posters" className="mt-7">
           <h2 id="read-posters" className="read-in flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl leading-tight font-semibold" style={revealStep(0)}>
             {rowHeading(row)}
             {/* When every film in the row has the same rating, it is shown once here and not under each poster. */}
@@ -95,11 +94,11 @@ export function TasteRead({ films, found }: TasteReadProps) {
       )}
 
       {(splits.above || splits.below) && (
-        <section aria-labelledby="read-splits" className="read-in mt-12" style={revealStep("splits")}>
+        <section aria-labelledby="read-splits" className="read-in mt-10" style={revealStep("splits")}>
           <h2 id="read-splits" className="text-xl leading-tight font-semibold">
             Where you split from everyone
           </h2>
-          <ul className="mt-5 grid gap-x-10 gap-y-7 sm:grid-cols-2">
+          <ul className="mt-4 grid gap-x-10 gap-y-7 sm:grid-cols-2">
             {splits.above && <SplitFilm split={splits.above} side="above" />}
             {splits.below && <SplitFilm split={splits.below} side="below" />}
           </ul>
@@ -147,27 +146,32 @@ function rowHeading(row: ReadFilm[]): string {
 function SplitFilm({ split, side }: { split: Split; side: "above" | "below" }) {
   const { film, poster, average, gap } = split;
   return (
-    <li className="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-4">
-      <Poster title={film.title} year={film.year ?? undefined} src={poster} sizes="200px" decorative />
+    <li className="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[156px_minmax(0,1fr)] lg:gap-5">
+      <Poster title={film.title} year={film.year ?? undefined} src={poster} sizes="(max-width: 1024px) 200px, 280px" decorative />
       <div>
-        <h3 className="text-lg leading-snug font-semibold text-pretty">
+        <h3 className="text-lg leading-snug font-semibold">
           {film.title}
           {film.year !== null && <span className="font-normal text-soft"> {film.year}</span>}
         </h3>
-        <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5">
-          <dt className="text-sm text-soft">You</dt>
-          <dd className="flex items-baseline gap-2 font-semibold tabular-nums">
-            {/* The stars are read out as the rating, so the number beside them is only for the eye. */}
-            <span aria-hidden="true">{formatScore(film.rating)}</span>
-            <span className="text-sm">
-              <Stars rating={film.rating} />
-            </span>
-          </dd>
-          <dt className="text-sm text-soft">Public average</dt>
-          {/* Gray, like every figure made from other people's ratings. */}
-          <dd className="font-semibold text-everyone tabular-nums">{formatScore(average)}</dd>
+        {/* Each number stands over its name, so the two can be read down the side of the poster. */}
+        <dl className="mt-3 grid gap-y-2.5 lg:mt-4 lg:gap-y-3.5">
+          <div className="flex flex-col-reverse">
+            <dt className="text-sm text-soft">You</dt>
+            <dd className="flex items-baseline gap-2.5 text-2xl leading-tight font-bold tracking-tight tabular-nums">
+              {/* The stars are read out as the rating, so the number beside them is only for the eye. */}
+              <span aria-hidden="true">{formatScore(film.rating)}</span>
+              <span className="text-base">
+                <Stars rating={film.rating} />
+              </span>
+            </dd>
+          </div>
+          <div className="flex flex-col-reverse">
+            <dt className="text-sm text-soft">Public average</dt>
+            {/* Gray, like every figure made from other people's ratings. */}
+            <dd className="text-2xl leading-tight font-bold tracking-tight text-everyone tabular-nums">{formatScore(average)}</dd>
+          </div>
         </dl>
-        <p className="mt-3 text-sm text-soft">
+        <p className="mt-3 text-sm text-soft lg:mt-4">
           You are {starsInWords(gap)} {side} it.
         </p>
       </div>

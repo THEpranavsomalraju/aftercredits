@@ -1,12 +1,13 @@
 import {
   RATING_MAX,
   RATING_MIN,
+  TASTE_READ_HIGHEST_LOOKED_UP,
   TASTE_READ_LOOKUP_MAX,
+  TASTE_READ_LOWEST_LOOKED_UP,
   TASTE_READ_MIN_GAP,
   TASTE_READ_MIN_RATED,
   TASTE_READ_MIN_VOTES,
   TASTE_READ_POSTERS,
-  TASTE_READ_SPLIT_POOL,
   TMDB_VOTE_MAX,
 } from "@/lib/config";
 import { formatCount } from "@/lib/format";
@@ -103,26 +104,43 @@ export function hasEnoughRatings(films: ReadFilm[]): boolean {
 }
 
 /**
- * The films in the poster row: the highest rated. A person who rated nothing gets the films
- * they watched most recently instead, so the page still opens on their own posters.
+ * The films the poster row is chosen from, best first: the highest rated. A person who rated
+ * nothing gets the films they watched most recently instead, so the page still opens on their
+ * own posters. There are more of these than the row holds (see posterRow).
  */
-export function posterRow(films: ReadFilm[]): ReadFilm[] {
+export function rowCandidates(films: ReadFilm[]): ReadFilm[] {
   const rated = highestRated(films);
-  const row = rated.length > 0 ? rated : [...films].sort(newestFirst);
-  return row.slice(0, TASTE_READ_POSTERS);
+  const best = rated.length > 0 ? rated : [...films].sort(newestFirst);
+  return best.slice(0, TASTE_READ_HIGHEST_LOOKED_UP);
 }
 
 /**
- * The films to look up, each once: the poster row, and when the person rated enough, their
- * highest and lowest rated films to find the splits among. Never more than TASTE_READ_LOOKUP_MAX,
- * which the server checks again.
+ * The films in the poster row. Films with a poster come first, in the order of rowCandidates,
+ * and a film without one is only used when there are not enough posters to fill the row. So one
+ * film TMDB does not have never leaves a blank tile among a person's favourites.
+ */
+export function posterRow(films: ReadFilm[], found: ReadonlyMap<string, FoundFilm>): ReadFilm[] {
+  const candidates = rowCandidates(films);
+  const hasPoster = (film: ReadFilm) => found.get(readKey(film))?.poster !== undefined;
+  return [...candidates.filter(hasPoster), ...candidates.filter((film) => !hasPoster(film))].slice(0, TASTE_READ_POSTERS);
+}
+
+/**
+ * The rated films the splits are looked for among: the highest rated, then the lowest.
+ * Empty when the person rated too few films for a split to mean anything.
+ */
+export function splitPool(films: ReadFilm[]): RatedFilm[] {
+  if (!hasEnoughRatings(films)) return [];
+  return [...highestRated(films).slice(0, TASTE_READ_HIGHEST_LOOKED_UP), ...lowestRated(films).slice(0, TASTE_READ_LOWEST_LOOKED_UP)];
+}
+
+/**
+ * The films to look up, each once: the ones the poster row is chosen from, and the ones the
+ * splits are looked for among. Never more than TASTE_READ_LOOKUP_MAX, which the server checks again.
  */
 export function filmsToLookUp(films: ReadFilm[]): ReadFilm[] {
-  const pools = hasEnoughRatings(films)
-    ? [...highestRated(films).slice(0, TASTE_READ_SPLIT_POOL), ...lowestRated(films).slice(0, TASTE_READ_SPLIT_POOL)]
-    : [];
   const once = new Map<string, ReadFilm>();
-  for (const film of [...posterRow(films), ...pools]) {
+  for (const film of [...rowCandidates(films), ...splitPool(films)]) {
     if (!once.has(readKey(film))) once.set(readKey(film), film);
   }
   return [...once.values()].slice(0, TASTE_READ_LOOKUP_MAX);

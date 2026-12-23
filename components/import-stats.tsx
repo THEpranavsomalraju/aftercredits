@@ -20,18 +20,21 @@ type ImportStatsViewProps = {
   lists?: number;
   /** True for our own download: every review comes back as it was, so there is nothing to choose. */
   asTheyWere?: boolean;
-  /** What the screen puts under the history. It arrives with it, as the last step. */
+  /** What the screen puts straight after the read and before the counts: on the public screen, the way to keep the films. */
   children?: ReactNode;
+  /** What the screen puts under the counts. It arrives with them, as the last step. */
+  footer?: ReactNode;
 };
 
 /**
  * What a file says about a person's watching. First the short read of their taste, led by
- * their own posters (components/taste-read.tsx), then the plain counts and the films by decade.
+ * their own posters (components/taste-read.tsx), then whatever the screen puts after it, then the
+ * plain counts and the films by decade.
  *
  * Nothing shows until the few films the read needs have been looked up, or the wait is over,
  * so that all of it arrives in one moment. With nothing found, everything that needs no lookup still shows.
  */
-export function ImportStatsView({ whole, stats, wanted = 0, lists = 0, asTheyWere = false, children }: ImportStatsViewProps) {
+export function ImportStatsView({ whole, stats, wanted = 0, lists = 0, asTheyWere = false, children, footer }: ImportStatsViewProps) {
   const films = useMemo(() => readFilms(whole), [whole]);
   const found = useReadLookup(films);
   const busiest = Math.max(...stats.decades.map((decade) => decade.count), 1);
@@ -47,6 +50,12 @@ export function ImportStatsView({ whole, stats, wanted = 0, lists = 0, asTheyWer
   return (
     <>
       <TasteRead films={films} found={found} />
+
+      {children && (
+        <div className="read-in" style={revealStep("signIn")}>
+          {children}
+        </div>
+      )}
 
       <div className="read-in" style={revealStep("rest")}>
         <section aria-labelledby="import-history" className="mt-12">
@@ -101,7 +110,7 @@ export function ImportStatsView({ whole, stats, wanted = 0, lists = 0, asTheyWer
           <HistoryPictureButtons stats={stats} wanted={wanted} lists={lists} />
         </section>
 
-        {children}
+        {footer}
 
         {found.size > 0 && <TmdbNotice />}
       </div>
