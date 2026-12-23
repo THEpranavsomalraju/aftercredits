@@ -2,17 +2,17 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  EVERYONE_AGREED_MAX_SPREAD,
-  EVERYONE_DIVIDED_MIN_SPREAD,
   EVERYONE_HIGH_MIN_RATING,
   EVERYONE_LOW_MAX_RATING,
   EVERYONE_MIN_RATINGS,
 } from "@/lib/config";
-import { formatCount } from "@/lib/format";
+import { formatCount, formatScore } from "@/lib/format";
 import {
+  followedAverage,
   formatShare,
   hasEnoughRatings,
   scoreFigures,
+  shapeMeaning,
   totalRatings,
   type FollowedRating,
   type ScoreBreakdown,
@@ -99,16 +99,18 @@ function Breakdown({ filmTitle, breakdown }: { filmTitle: string; breakdown: Sco
       <RatingChart filmTitle={filmTitle} breakdown={breakdown} />
       <dl className="mt-6 grid border-t border-line min-[480px]:grid-cols-2 min-[480px]:gap-x-8">
         <Figure label="Ratings" value={formatCount(figures.total)}>
-          Only a rating with a published review is counted.
+          The Everyone score is a plain average of these: one rating per person, only ratings with a published
+          review, and nothing weighted.
         </Figure>
-        <Figure label="Middle rating" value={String(figures.median)}>
+        <Figure label="Middle rating" value={String(figures.median)} small>
           Half rated it this or higher, and half this or lower.
         </Figure>
-        <Figure label="How split" value={figures.split} wide>
-          On average a rating sits {figures.spread.toFixed(2)} stars from the film’s average rating.{" "}
-          {EVERYONE_AGREED_MAX_SPREAD} or less reads as Agreed, {EVERYONE_DIVIDED_MIN_SPREAD} or more as Divided, and
-          anything between as Mixed.
-        </Figure>
+        {/* Too few ratings have no shape to put a word to, so the figure is left out. */}
+        {figures.shape && (
+          <Figure label="How split" value={figures.shape.word} wide>
+            {shapeMeaning(figures.shape)}
+          </Figure>
+        )}
         <Figure label={`Gave ${EVERYONE_HIGH_MIN_RATING} or more`} value={formatShare(figures.highShare)}>
           The share of ratings at the very top.
         </Figure>
@@ -116,23 +118,33 @@ function Breakdown({ filmTitle, breakdown }: { filmTitle: string; breakdown: Sco
           The share of ratings at the very bottom.
         </Figure>
         <Figure label="Did not finish" value={formatCount(breakdown.didNotFinish)}>
-          People who stopped before the end. They are not in the score.
+          People who logged it as stopped before the end, for any reason. Their ratings are not in the score.
         </Figure>
         <Figure label="Watched more than once" value={formatCount(breakdown.watchedAgain)}>
-          People who logged it on more than one day.
+          People who logged it on more than one day, whatever they made of it.
         </Figure>
       </dl>
     </>
   );
 }
 
+type FigureProps = {
+  label: string;
+  value: string;
+  /** Takes the full width of the panel. */
+  wide?: boolean;
+  /** Sets the figure smaller, for one that matters less than the rest. */
+  small?: boolean;
+  children: ReactNode;
+};
+
 /** One figure: what it is, the figure itself, and a plain line on what it means. */
-function Figure({ label, value, wide = false, children }: { label: string; value: string; wide?: boolean; children: ReactNode }) {
+function Figure({ label, value, wide = false, small = false, children }: FigureProps) {
   return (
     <div className={`border-b border-line py-3 ${wide ? "min-[480px]:col-span-2" : ""}`}>
       <dt className="text-sm text-soft">{label}</dt>
       <dd>
-        <span className="block text-xl leading-snug font-semibold tabular-nums">{value}</span>
+        <span className={`block font-semibold tabular-nums ${small ? "text-base" : "text-xl leading-snug"}`}>{value}</span>
         <span className="block max-w-[58ch] text-sm text-soft text-pretty">{children}</span>
       </dd>
     </div>
@@ -156,6 +168,7 @@ function RatingChart({ filmTitle, breakdown }: { filmTitle: string; breakdown: S
   // Every bar leaves the same room at its end, enough for the row with the most marks.
   const mostMarks = Math.max(...ratings.map(({ rating }) => marksAt(rating).length + (rating === yours ? 1 : 0)));
   const markRoom = mostMarks * MARK_WIDTH_PX;
+  const followedScore = followedAverage(following);
 
   return (
     <>
@@ -223,6 +236,14 @@ function RatingChart({ filmTitle, breakdown }: { filmTitle: string; breakdown: S
               <span>
                 You: <span className="font-semibold tabular-nums">{yours}</span>
               </span>
+            </span>
+          )}
+          {followedScore !== null && (
+            // An average of other people's ratings is gray, like the Everyone score. Only the person's own mark has the accent.
+            <span>
+              People you follow:{" "}
+              <span className="font-semibold text-everyone tabular-nums">{formatScore(followedScore)}</span> average
+              from {following.length === 1 ? "1 person" : `${formatCount(following.length)} people`}
             </span>
           )}
           {following.map((person) => (

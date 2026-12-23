@@ -28,13 +28,30 @@ export const RATING_STEP = 0.5;
 export const EVERYONE_MIN_RATINGS = 3;
 
 /**
- * The closer look at an Everyone score (the panel a film page opens) says in one word how split people are.
- * The spread is how far a rating sits from the average rating, on average, in stars.
- * This much or less reads as "Agreed", and the higher number or more reads as "Divided". Between them is "Mixed".
- * Starting guesses. Set them again from real ratings (#23).
+ * The closer look at an Everyone score (the panel a film page opens) says in one word how people's ratings sit:
+ * "Agreed", "Mixed" or "Divided". The word comes from the shape of the chart, in lib/scores/breakdown.ts.
+ * Every number here is a starting guess. Set them again from real ratings (#23).
  */
-export const EVERYONE_AGREED_MAX_SPREAD = 0.6;
-export const EVERYONE_DIVIDED_MIN_SPREAD = 0.9;
+
+/** A film with fewer ratings than this gets no word. A chart of so few has no shape to speak of. */
+export const EVERYONE_SHAPE_MIN_RATINGS = 30;
+
+/**
+ * "Divided" means two camps: two peaks in the chart with a dip between them.
+ * Each camp holds at least this share of all ratings, from 0 to 1.
+ */
+export const EVERYONE_CAMP_MIN_SHARE = 0.2;
+/** The two peaks are at least this many half stars apart: 3 is a star and a half. */
+export const EVERYONE_CAMPS_MIN_HALF_STARS_APART = 3;
+/** The lowest bar between the two peaks is at most this part of the smaller peak. */
+export const EVERYONE_CAMPS_MAX_DIP = 0.6;
+
+/**
+ * "Agreed" means most ratings sit close to the rating most people gave:
+ * at least this share of them, from 0 to 1, within this many half stars of it.
+ */
+export const EVERYONE_AGREED_MIN_SHARE = 0.65;
+export const EVERYONE_AGREED_WITHIN_HALF_STARS = 1;
 
 /** The panel gives the share of people who rated a film this high or higher, and this low or lower. */
 export const EVERYONE_HIGH_MIN_RATING = 4.5;

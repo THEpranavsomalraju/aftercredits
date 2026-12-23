@@ -68,3 +68,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Mark every log a person has of a film on the Everyone score panel's chart. For now it marks their newest rating (#148)
 - Let a phone close the Everyone score panel by dragging it down or pressing outside it. For now it closes with "Close" or Escape, like every other window (#148)
 - A sheet from the bottom of a phone for every window, in `components/dialog.tsx`. For now only the Everyone score panel is one (#148)
+- A seasoned-viewers figure in the Everyone score panel: what people with many logged films gave it. It needs real data (#155)
+- Ratings by the year they were given, in the Everyone score panel. It needs real data (#155)
+- Set the numbers behind Agreed, Mixed and Divided again from real ratings. They were tuned on made-up charts (#155)

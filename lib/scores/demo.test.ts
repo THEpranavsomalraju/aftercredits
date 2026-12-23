@@ -38,10 +38,13 @@ describe("demoRatingCounts", () => {
   });
 
   it("gives each film the shape it was given, so every word shows somewhere", () => {
+    const shown = new Set<string>();
     for (const film of demoFilms.filter((one) => one.ratingCount >= 100)) {
       const shape = demoShapes[film.id] ?? "mixed";
-      expect(scoreFigures(demoRatingCounts(film)).split, film.id).toBe(words[shape]);
+      expect(scoreFigures(demoRatingCounts(film)).shape?.word, film.id).toBe(words[shape]);
+      shown.add(words[shape]);
     }
+    expect([...shown].sort()).toEqual(["Agreed", "Divided", "Mixed"]);
   });
 
   it("gives different films different charts", () => {
