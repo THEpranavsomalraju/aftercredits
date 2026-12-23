@@ -892,6 +892,13 @@ export const RATE_LIMITS = {
    */
   "reviews-read": { max: 120, seconds: 60 },
   /**
+   * Reading what another person shows: one list by its id, a page of a person's public lists, and their
+   * favourites. A count of its own, so reading other people never uses up what reading your own account needs.
+   * Two a second is more than a person opens profiles and lists, and it keeps one account from trying list ids
+   * or usernames quickly to see which exist.
+   */
+  "people-read": { max: 120, seconds: 60 },
+  /**
    * Reporting a review or a person. Reporting is rare, and a person can only have REPORTS_OPEN_MAX reports open,
    * so this is that many and half again in an hour: enough to fill the list and send some of them twice, and
    * few enough that the route cannot be asked over and over to find out what it answers.

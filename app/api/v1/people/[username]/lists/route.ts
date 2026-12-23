@@ -1,5 +1,6 @@
 import { check } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithPublicLists } from "@/lib/lists/answers";
 import { publicListsOf } from "@/lib/lists/public";
 import { listsPageSchema, personAddressSchema, type PublicListsAnswer } from "@/lib/lists/wire";
@@ -18,6 +19,9 @@ type Context = { params: Promise<{ username: string }> };
 export async function GET(request: Request, { params }: Context) {
   const reader = await requireUser();
   if (reader instanceof Response) return reader;
+
+  const over = await refuseOverLimit("people-read", reader.id);
+  if (over) return over;
 
   const page = check(listsPageSchema, { after: new URL(request.url).searchParams.get("after") ?? undefined });
   if (page instanceof Response) return page;

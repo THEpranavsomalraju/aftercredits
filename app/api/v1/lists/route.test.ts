@@ -2,10 +2,12 @@ import { readdir, readFile } from "node:fs/promises";
 import { eq, sql as fragment } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SIGNED_IN_AS_HEADER } from "@/lib/api/signed-in-as";
-import { LISTS_API_PAGE_SIZE } from "@/lib/config";
+import { LISTS_API_PAGE_SIZE, RATE_LIMITS } from "@/lib/config";
 import { blocks, lists, profiles } from "@/lib/db/schema";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { publicFavouritesAnswerSchema } from "@/lib/favourites/wire";
+import { countAgain } from "@/lib/limits";
+import { fillLimit } from "@/lib/limits/test-limits";
 import { isListPublic, listIsPublicTo } from "@/lib/lists/public";
 import { publicListAnswerSchema, publicListsAnswerSchema } from "@/lib/lists/wire";
 import { PATCH } from "../me/lists/[id]/route";
@@ -107,6 +109,9 @@ beforeAll(async () => {
 beforeEach(async () => {
   Object.assign(test, { database, configured: true, signedInAs: MARA });
   await sql("delete from profiles");
+  // Every test starts with nothing counted toward a rate limit, and with the counts being kept.
+  await sql("delete from rate_limits");
+  countAgain();
   await sql("insert into profiles (id, username, display_name) values ($1, 'tess', 'Tess Okafor'), ($2, 'mara', null), ($3, null, null)", [TESS, MARA, NOOR]);
   await sql(
     `insert into lists (id, user_id, name, description, only_me) values
@@ -442,5 +447,58 @@ describe("what other people can never be given", () => {
       expect(code, file).not.toMatch(/lib\/lists\/database|lib\/saved\/database/);
       expect(code, file).not.toMatch(/listFavourites|setFavourites/);
     }
+  });
+});
+
+describe("rate limits", () => {
+  const TOO_MANY = /^That’s too many in a short time\. Try again in \d+ (second|minute|hour)s?\.$/;
+
+  /** A 429 in the shape of every other refusal, that says when to try again in words and in the header. */
+  async function expectTooMany(response: Response, stretchSeconds: number): Promise<void> {
+    expect(response.status).toBe(429);
+    const wait = Number(response.headers.get("Retry-After"));
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(stretchSeconds);
+    expect(await response.json()).toEqual({ error: expect.stringMatching(TOO_MANY) });
+  }
+
+  it("stops reading other people's lists and favourites at the limit, and leaves another reader alone", async () => {
+    await fillLimit(database, "people-read", MARA);
+    for (const response of await Promise.all(as(MARA, () => [list(PUBLIC), listsOf("tess"), favouritesOf("tess")]))) {
+      await expectTooMany(response, RATE_LIMITS["people-read"].seconds);
+    }
+    expect((await as(TESS, () => list(PUBLIC))).status).toBe(200);
+  });
+
+  it("answers the same 429 for a public list, a private one, an id nobody has, and a person who is not there", async () => {
+    await fillLimit(database, "people-read", MARA);
+    const answers = [];
+    for (const send of [() => list(PUBLIC), () => list(PRIVATE), () => list(NOBODYS), () => list("not-a-list"), () => listsOf("tess"), () => listsOf("nobody_here"), () => favouritesOf("nobody_here")]) {
+      const { status, body } = await whole(as(MARA, send));
+      answers.push({ status, body });
+    }
+    expect(answers[0].status).toBe(429);
+    for (const answer of answers) expect(answer).toEqual(answers[0]);
+  });
+
+  it("lets the last read under the limit through, and stops the next", async () => {
+    await fillLimit(database, "people-read", MARA, 1);
+    expect((await as(MARA, () => list(PUBLIC))).status).toBe(200);
+    await expectTooMany(await list(PUBLIC), RATE_LIMITS["people-read"].seconds);
+  });
+
+  it("counts a read that finds nothing, so ids and usernames cannot be tried without end", async () => {
+    await fillLimit(database, "people-read", MARA, 2);
+    expect((await as(MARA, () => list(NOBODYS))).status).toBe(404);
+    expect((await listsOf("nobody_here")).status).toBe(404);
+    await expectTooMany(await list(NOBODYS), RATE_LIMITS["people-read"].seconds);
+  });
+
+  it("is apart from reading your own account, and from changing your own lists", async () => {
+    await fillLimit(database, "people-read", TESS);
+    expect((await as(TESS, () => change(PRIVATE, { ranked: true }))).status).toBe(200);
+    await fillLimit(database, "lists-write", TESS);
+    await expectTooMany(await as(TESS, () => change(PRIVATE, { onlyMe: false })), RATE_LIMITS["lists-write"].seconds);
+    expect(await sql("select only_me from lists where id = $1", [PRIVATE])).toEqual([{ only_me: true }]);
   });
 });

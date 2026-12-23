@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth/session";
 import { answerWithPublicFavourites } from "@/lib/favourites/answers";
 import { favouritesOf } from "@/lib/favourites/database";
+import { refuseOverLimit } from "@/lib/limits";
 import type { PublicFavouritesAnswer } from "@/lib/favourites/wire";
 import { personAddressSchema } from "@/lib/lists/wire";
 import { personNotFound } from "@/lib/people/answers";
@@ -14,6 +15,9 @@ type Context = { params: Promise<{ username: string }> };
 export async function GET(_request: Request, { params }: Context) {
   const reader = await requireUser();
   if (reader instanceof Response) return reader;
+
+  const over = await refuseOverLimit("people-read", reader.id);
+  if (over) return over;
 
   const person = personAddressSchema.safeParse(await params);
 
