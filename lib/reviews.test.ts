@@ -1,44 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { REVIEW_LONGER_CHARS } from "./config";
-import { canPublish, charsToPublish, isLongerReview, isValidRating, openingWords, SPOILER_NOTICE } from "./reviews";
+import { canPublish, isValidRating, openingWords, SPOILER_NOTICE } from "./reviews";
 
 describe("canPublish", () => {
-  it("refuses text under 200 characters", () => {
-    expect(canPublish("a".repeat(199))).toBe(false);
+  it("accepts a review of any length", () => {
+    expect(canPublish("Loved the ending.")).toBe(true);
+    expect(canPublish("a")).toBe(true);
+    expect(canPublish("a".repeat(5000))).toBe(true);
   });
 
-  it("accepts text of 200 characters", () => {
-    expect(canPublish("a".repeat(200))).toBe(true);
-  });
-
-  it("ignores spaces at the ends", () => {
-    expect(canPublish("  " + "a".repeat(198) + "  ")).toBe(false);
-  });
-});
-
-describe("charsToPublish", () => {
-  it("counts down to zero", () => {
-    expect(charsToPublish("")).toBe(200);
-    expect(charsToPublish("a".repeat(150))).toBe(50);
-    expect(charsToPublish("a".repeat(300))).toBe(0);
-  });
-});
-
-describe("isLongerReview", () => {
-  it("refuses text one character under the length", () => {
-    expect(isLongerReview("a".repeat(REVIEW_LONGER_CHARS - 1))).toBe(false);
-  });
-
-  it("accepts text of exactly the length", () => {
-    expect(isLongerReview("a".repeat(REVIEW_LONGER_CHARS))).toBe(true);
-  });
-
-  it("accepts text over the length", () => {
-    expect(isLongerReview("a".repeat(REVIEW_LONGER_CHARS + 1))).toBe(true);
-  });
-
-  it("ignores spaces at the ends", () => {
-    expect(isLongerReview("  " + "a".repeat(REVIEW_LONGER_CHARS - 2) + "  ")).toBe(false);
+  it("refuses nothing at all, and nothing but spaces", () => {
+    expect(canPublish("")).toBe(false);
+    expect(canPublish("  \n\t ")).toBe(false);
   });
 });
 

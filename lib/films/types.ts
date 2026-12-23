@@ -145,7 +145,7 @@ export type Log = {
   rating?: number;
   /** The day they watched it, as year-month-day: "2025-12-19". */
   watchedOn: string;
-  /** Empty when they only rated. Shorter than a full review, it is a private note. */
+  /** What they wrote: their review, of any length. Empty when they only rated. */
   text: string;
   /** How they watched it, when they said. One of the HOW_WATCHED ids in lib/config.ts. */
   howWatched?: HowWatched;
@@ -159,6 +159,6 @@ export type Log = {
   watchedWith?: string;
   /** True when they stopped watching before the end. It then counts toward no score. */
   didNotFinish?: boolean;
-  /** True when only they can see this log: the film, the date, the rating and the note. */
+  /** True when only they can see this log: the film, the date, the rating and the review. */
   onlyMe?: boolean;
 };

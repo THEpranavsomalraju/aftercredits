@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { REVIEW_MIN_CHARS } from "@/lib/config";
 import type { ImportedDiaryEntry, ImportedFilm } from "@/lib/letterboxd/parse";
 import { countByDecade, decadeOf, importStats } from "./stats";
 
@@ -38,15 +37,12 @@ describe("importStats", () => {
     expect(importStats({ films: [film("Nine Pears", 2015)], diary: [] }).averageRating).toBeNull();
   });
 
-  it("counts the reviews that are long enough to publish, by the same rule as a review written here", () => {
-    const long = "a".repeat(REVIEW_MIN_CHARS);
-    const almost = `  ${"a".repeat(REVIEW_MIN_CHARS - 1)}  `;
+  it("counts a review of any length, and none where nothing but spaces was written", () => {
     const stats = importStats({
-      films: [film("A Quiet Orbit", 2019, 5, long), film("Halogen", 2022, 2, almost), film("Nine Pears", 2015, null, "Fine.")],
+      films: [film("A Quiet Orbit", 2019, 5, "a".repeat(600)), film("Halogen", 2022, 2, "   "), film("Nine Pears", 2015, null, "Fine.")],
       diary: [],
     });
-    expect(stats.reviews).toBe(3);
-    expect(stats.publishableReviews).toBe(1);
+    expect(stats.reviews).toBe(2);
   });
 
   it("gives the first and last year of watching", () => {
@@ -72,7 +68,6 @@ describe("importStats", () => {
       films: 0,
       ratings: 0,
       reviews: 0,
-      publishableReviews: 0,
       averageRating: null,
       watchedYears: null,
       decades: [],
@@ -108,7 +103,7 @@ describe("countByDecade", () => {
 
 describe("importStats with a film reviewed more than once", () => {
   it("counts one review for each viewing that has writing", () => {
-    const long = "a".repeat(REVIEW_MIN_CHARS);
+    const long = "a".repeat(600);
     const viewing = (watchedOn: string, review: string | null) => ({
       title: "Solaris",
       year: 1972,
@@ -123,6 +118,5 @@ describe("importStats with a film reviewed more than once", () => {
     });
 
     expect(stats.reviews).toBe(2);
-    expect(stats.publishableReviews).toBe(1);
   });
 });

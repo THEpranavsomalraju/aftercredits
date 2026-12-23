@@ -1,7 +1,7 @@
 import type { Log } from "@/lib/films/types";
 
 // The signed-in person's made-up log from design/demo.html. For development only.
-// It has all three kinds of log: a full review, a short private note, and a rating alone.
+// It has all three kinds of log: a long review, a short one, and a rating alone.
 // Three of them also say how the film was watched, which cut, or both.
 // Two also carry the written details: a note on the version, where it was seen, and on one, who with.
 // One is a film they did not finish, and one is kept private.

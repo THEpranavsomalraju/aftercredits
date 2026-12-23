@@ -23,6 +23,10 @@ const SIGN_IN = `/join?next=${encodeURIComponent("/import")}`;
 /** What leaves the browser, said before a file is chosen. */
 const WHAT_IS_SENT = `Your file is read in this browser. Only the titles and years of up to ${TASTE_READ_LOOKUP_MAX} of your films are sent, to find their posters and public ratings.`;
 
+/** The same promise as "Reviews aren’t a popularity contest" on the promises page. Change both together. */
+const HOW_REVIEWS_ARE_ORDERED =
+  "No like counts on reviews. A film’s reviews come first from people you follow, then from taste closest to yours.";
+
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
@@ -199,6 +203,7 @@ export function TryScreen() {
               <p role="status" className="mt-3 text-sm text-soft empty:hidden">
                 {loaded.hold ? holdLine(loaded.hold) : ""}
               </p>
+              <p className="mt-3 text-sm text-soft">{HOW_REVIEWS_ARE_ORDERED}</p>
               <p className="mt-2 text-sm text-soft">
                 <Link href="/promises" prefetch={false} className={`${quietLink} inline-flex min-h-11 items-center`}>
                   What you can count on

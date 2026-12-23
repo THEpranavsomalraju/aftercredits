@@ -3,7 +3,6 @@
 import { useMemo, type ReactNode } from "react";
 import { HistoryPictureButtons } from "@/components/history-picture";
 import { TasteRead, TmdbNotice, revealStep } from "@/components/taste-read";
-import { REVIEW_MIN_CHARS } from "@/lib/config";
 import { formatCount, formatScore } from "@/lib/format";
 import type { ImportStats } from "@/lib/import/stats";
 import { readFilms } from "@/lib/import/taste";
@@ -74,7 +73,7 @@ export function ImportStatsView({ whole, stats, wanted = 0, lists = 0, asTheyWer
 
           <div className="mt-4 grid max-w-[60ch] gap-1 text-soft">
             {stats.watchedYears && <p>{watchedLine(stats.watchedYears)}</p>}
-            {stats.reviews > 0 && <p>{reviewLine(stats, asTheyWere)}</p>}
+            {stats.reviews > 0 && !asTheyWere && <p>{reviewLine(stats.reviews)}</p>}
           </div>
 
           {stats.decades.length > 0 && (
@@ -132,13 +131,8 @@ function watchedLine(years: { first: number; last: number }): string {
   return years.first === years.last ? `Watched in ${years.first}.` : `Watched from ${years.first} to ${years.last}.`;
 }
 
-function reviewLine(stats: ImportStats, asTheyWere: boolean): string {
-  const longEnough =
-    stats.reviews === 1
-      ? stats.publishableReviews === 1
-        ? "Your review is long enough to publish here"
-        : "Your review is too short to publish here"
-      : `${formatCount(stats.publishableReviews)} of your ${formatCount(stats.reviews)} reviews ${stats.publishableReviews === 1 ? "is" : "are"} long enough to publish here`;
-  const takes = `${longEnough}, which takes ${REVIEW_MIN_CHARS} characters.`;
-  return asTheyWere ? takes : `${takes} You choose whether they’re published or kept private.`;
+function reviewLine(reviews: number): string {
+  return reviews === 1
+    ? "You choose whether your review is published or kept private."
+    : "You choose whether your reviews are published or kept private.";
 }

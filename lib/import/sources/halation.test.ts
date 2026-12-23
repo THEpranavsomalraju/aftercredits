@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_NAME, EXPORT_FORMAT_VERSION, LOG_WHERE_MAX_CHARS, REVIEW_MIN_CHARS } from "@/lib/config";
+import { APP_NAME, EXPORT_FORMAT_VERSION, LOG_WHERE_MAX_CHARS } from "@/lib/config";
 import { exportJson, toExportLogs, type ExportLog } from "@/lib/export/build";
 import { keepWhole, type Everything } from "@/lib/import/whole";
 import { ImportError } from "@/lib/letterboxd/parse";
@@ -218,7 +218,7 @@ describe("our own download, out and back in", () => {
   const orbit = { filmId: "tmdb-101", tmdbId: 101, title: "Orbit", year: 2019, poster: "https://image.tmdb.org/t/p/w500/orbit.jpg" };
   const tide = { filmId: "tmdb-202", tmdbId: 202, title: "Low Tide", year: 2001 };
   const boats = { filmId: "tmdb-303", tmdbId: 303, title: "Paper Boats", year: 2018 };
-  const long = "The lighthouse keeper never speaks, and it is better for it. ".repeat(REVIEW_MIN_CHARS).slice(0, REVIEW_MIN_CHARS + 40);
+  const long = "The lighthouse keeper never speaks, and it is better for it. ".repeat(6).trim();
   // Made in the log window and brought from a file alike. None carries an import in the download.
   const logs: MyLog[] = [
     {
@@ -254,7 +254,7 @@ describe("our own download, out and back in", () => {
   it("comes back as it was: ids, when each was logged, what is unpublished, tags, rewatch, private details and poster", () => {
     const { after, summary } = bringBack("private");
     expect([...after.logs].sort(byId)).toEqual([...logs].sort(byId).map((one) => ({ ...one, importId: "back" })));
-    expect(summary.films).toMatchObject({ added: 3, logs: 4, published: 1, keptPrivate: 1, notes: 1, alreadyKept: 0, ratingsLeftOut: 0 });
+    expect(summary.films).toMatchObject({ added: 3, logs: 4, published: 1, keptPrivate: 2, alreadyKept: 0, ratingsLeftOut: 0 });
   });
 
   // SUSPECTED BUG, left for the owner of lib/export/build.ts and lib/import/sources/halation.ts.
