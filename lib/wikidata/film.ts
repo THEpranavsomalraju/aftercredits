@@ -147,9 +147,12 @@ export function wikipediaTitleOf(wikidataFilm: unknown): string | undefined {
  * An id that is not shaped like a Wikidata id is never sent, and a film Wikidata does not have is left out.
  *
  * Never throws. Null means Wikidata did not answer properly (it was down, slow, or said we ask too often),
- * so the caller knows the facts are missing and not just empty.
+ * so the caller knows the facts are missing and not just empty. "timeoutMs" is the longest one request may take.
  */
-export async function fetchFilmFacts(wikidataIds: string[]): Promise<Map<string, FilmFacts> | null> {
+export async function fetchFilmFacts(
+  wikidataIds: string[],
+  timeoutMs = WIKIDATA_TIMEOUT_MS,
+): Promise<Map<string, FilmFacts> | null> {
   const ids = [...new Set(wikidataIds.filter(isWikidataId))];
   const facts = new Map<string, FilmFacts>();
 
@@ -157,7 +160,7 @@ export async function fetchFilmFacts(wikidataIds: string[]): Promise<Map<string,
     // One request after another, never several at once, to stay well inside Wikidata's limits.
     for (let start = 0; start < ids.length; start += WIKIDATA_IDS_PER_REQUEST) {
       const asked = ids.slice(start, start + WIKIDATA_IDS_PER_REQUEST);
-      const films = await wikidataFilms(asked);
+      const films = await wikidataFilms(asked, timeoutMs);
       for (const id of asked) {
         if (films[id] === undefined) continue;
         // All are read from the one answer, so the awards and the article's title cost no extra request.
@@ -177,7 +180,7 @@ export async function fetchFilmFacts(wikidataIds: string[]): Promise<Map<string,
 }
 
 /** Wikidata's statements about these films, by id, not yet checked. Throws when Wikidata says no or takes too long. */
-async function wikidataFilms(ids: string[]): Promise<Record<string, unknown>> {
+async function wikidataFilms(ids: string[], timeoutMs: number): Promise<Record<string, unknown>> {
   // "wbgetentities" is the documented way to read several pages in one request. "claims" asks for the statements,
   // and "sitelinks" for the film's article on each Wikipedia, of which we ask only for the English one.
   const query = new URLSearchParams({
@@ -189,7 +192,7 @@ async function wikidataFilms(ids: string[]): Promise<Record<string, unknown>> {
   });
   const response = await fetch(`${API_URL}?${query}`, {
     headers: { "User-Agent": WIKIDATA_USER_AGENT, Accept: "application/json" },
-    signal: AbortSignal.timeout(WIKIDATA_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) throw new Error(`Wikidata answered ${response.status}`);
   return answerSchema.parse(await response.json()).entities;

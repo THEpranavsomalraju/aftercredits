@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { FILM_CAST_SHOWN, FILM_CREW_PER_ROLE, TMDB_AVERAGE_MAX, TMDB_TIMEOUT_MS } from "@/lib/config";
+import {
+  FILM_CAST_SHOWN,
+  FILM_CREW_PER_ROLE,
+  TMDB_ATTEMPT_TIMEOUT_MS,
+  TMDB_AVERAGE_MAX,
+  TMDB_MAX_ATTEMPTS,
+  TMDB_RETRY_WAIT_MS,
+  TMDB_TIMEOUT_MS,
+} from "@/lib/config";
 import type { CrewMember, CrewRole } from "@/lib/films/crew";
 import type { FilmDetails, TmdbRating } from "@/lib/films/types";
 import { isWikidataId } from "@/lib/wikidata/film";
@@ -24,6 +32,8 @@ export function tmdbImageUrl(path: string, size: string): string {
 // The parts of TMDB's film answer that we use. Anything else it sends is ignored.
 const filmSchema = z.object({
   id: z.number(),
+  // True for a film TMDB marks as adult content. We never save one.
+  adult: z.boolean().optional(),
   title: z.string().min(1),
   // "1982-06-25". Empty when TMDB has no date, which we treat as a film we cannot show.
   release_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -128,12 +138,18 @@ export function languageName(code: string): string {
 /** A film as TMDB describes it, in our own words. */
 export type TmdbFilm = {
   tmdbId: number;
+  /** True when TMDB marks the film as adult content. */
+  adult: boolean;
   title: string;
   year: number;
+  /** The day it came out, as year-month-day. */
+  releaseDate: string;
   /** Runtime in minutes. 0 when TMDB does not know it. */
   runtime: number;
   /** The first genre TMDB lists. "" when it lists none. */
   genre: string;
+  /** Every genre TMDB lists, in its order. */
+  genres: string[];
   synopsis: string;
   /** "" when TMDB credits no director. Two directors are joined with "and". */
   director: string;
@@ -164,10 +180,13 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
 
   return {
     tmdbId: film.id,
+    adult: film.adult ?? false,
     title: film.title,
     year: Number(film.release_date.slice(0, 4)),
+    releaseDate: film.release_date,
     runtime: film.runtime ?? 0,
     genre: film.genres[0]?.name ?? "",
+    genres: film.genres.map((genre) => genre.name),
     synopsis: film.overview,
     director: directors.map((person) => person.name).join(" and "),
     directors,
@@ -197,6 +216,26 @@ export async function fetchTmdbFilm(tmdbId: number, token: string): Promise<Tmdb
   return toTmdbFilm(await tmdbGet(`/movie/${tmdbId}?append_to_response=credits,external_ids,release_dates`, token, `film ${tmdbId}`));
 }
 
+/** What went wrong when TMDB did not give an answer we can use. */
+export class TmdbError extends Error {
+  /** The number TMDB answered with. Null when it gave no answer: the network failed, or it took too long. */
+  readonly status: number | null;
+  /** How long TMDB asked us to wait before the next try, in milliseconds. Null when it did not say. */
+  readonly retryAfterMs: number | null;
+
+  constructor(message: string, status: number | null, retryAfterMs: number | null = null, cause?: unknown) {
+    super(message, { cause });
+    this.name = "TmdbError";
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+/** True when TMDB answered that it has no such thing. False when it is down, slow, or refuses us. */
+export function isNotOnTmdb(error: unknown): boolean {
+  return error instanceof TmdbError && error.status === 404;
+}
+
 const ratingSchema = z.object({ vote_average: z.number().min(0).max(TMDB_AVERAGE_MAX), vote_count: z.number().int().min(0) });
 
 /** Checks a TMDB film answer and picks out only the public average. Throws when the answer has none. */
@@ -212,13 +251,52 @@ export async function fetchTmdbRating(tmdbId: number, token: string): Promise<Tm
 
 /**
  * Asks TMDB for one thing and gives back its answer, not yet checked.
- * "what" names the thing in the error: "film 101". Throws when TMDB says no or takes too long.
+ * "what" names the thing in the error: "film 101".
+ *
+ * A failure that may pass is tried again, at most TMDB_MAX_ATTEMPTS times and never past TMDB_TIMEOUT_MS in all.
+ * After that, or when TMDB says no, it throws a TmdbError.
  */
 export async function tmdbGet(path: string, token: string, what: string): Promise<unknown> {
-  const response = await fetch(`${API_URL}${path}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    signal: AbortSignal.timeout(TMDB_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`TMDB answered ${response.status} for ${what}`);
-  return response.json();
+  const giveUpAt = Date.now() + TMDB_TIMEOUT_MS;
+
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await askTmdb(path, token, what, Math.min(TMDB_ATTEMPT_TIMEOUT_MS, giveUpAt - Date.now()));
+    } catch (error) {
+      if (!(error instanceof TmdbError) || !mayPass(error) || attempt >= TMDB_MAX_ATTEMPTS) throw error;
+
+      const wait = error.retryAfterMs ?? TMDB_RETRY_WAIT_MS * 2 ** (attempt - 1);
+      if (Date.now() + wait >= giveUpAt) throw error;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+
+/** True for a failure worth another try: no answer at all, "too many requests" (429), or trouble on TMDB's side (5xx). */
+function mayPass({ status }: TmdbError): boolean {
+  return status === null || status === 429 || status >= 500;
+}
+
+/** One request to TMDB. Throws a TmdbError when there is no answer, or it is a no. */
+async function askTmdb(path: string, token: string, what: string, timeoutMs: number): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    // Read here, because the connection can also break halfway through an answer.
+    if (response.ok) return await response.json();
+  } catch (error) {
+    throw new TmdbError(`TMDB did not answer for ${what}`, null, null, error);
+  }
+  throw new TmdbError(`TMDB answered ${response.status} for ${what}`, response.status, retryAfterMs(response));
+}
+
+/** The "Retry-After" header in milliseconds. It holds a number of seconds, or a date. Null when there is none we can read. */
+function retryAfterMs(response: Response): number | null {
+  const text = response.headers.get("Retry-After");
+  if (!text) return null;
+  const ms = /^\d+$/.test(text) ? Number(text) * 1000 : Date.parse(text) - Date.now();
+  return Number.isNaN(ms) ? null : Math.max(ms, 0);
 }
