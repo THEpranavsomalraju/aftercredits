@@ -10,6 +10,9 @@ export type Film = {
   directors?: CrewMember[];
   /** TMDB's id for the film. Only real films from TMDB have this. */
   tmdbId?: number;
+  /** The film's id on Wikidata ("Q34414") and the title of its English Wikipedia article, when it has them. The fuller awards are found by these. */
+  wikidataId?: string;
+  wikipediaTitle?: string;
   year: number;
   /** Runtime in minutes. */
   runtime: number;
@@ -34,6 +37,7 @@ export type Film = {
  * A list is empty, and a text is "", when TMDB has nothing for it.
  * The aspect ratio, the colour, the awards and the registry year come from Wikidata.
  * They are missing when it has nothing for them. The premiere is missing when TMDB names no festival.
+ * The film page then looks for fuller awards, and checks the premiere, in lib/awards.
  */
 export type FilmDetails = {
   cinematography: CrewMember[];
@@ -54,6 +58,11 @@ export type FilmDetails = {
   colour?: string;
   /** The festival the film was first shown at. */
   premiere?: FilmPremiere;
+  /**
+   * The earliest showing TMDB calls a premiere, whatever its note says. Never shown as it is, because TMDB
+   * sometimes lists an ordinary release before it. The film page shows it when Wikipedia gives the same day.
+   */
+  earliestPremiere?: FilmPremiere;
   /** The major awards it won and was nominated for. Never an empty list: a film with none has no awards at all. */
   awards?: FilmAwards;
   /** The year it was added to the National Film Registry of the United States. */
@@ -62,7 +71,8 @@ export type FilmDetails = {
 
 /** Where and when a film was first shown: "Venice Film Festival", "1954-08-22". */
 export type FilmPremiere = {
-  festival: string;
+  /** The festival, or the place when it was not at a festival: "New York City, New York". May be "" in earliestPremiere. */
+  place: string;
   /** The day, as year-month-day. */
   date: string;
 };
@@ -75,6 +85,8 @@ export type FilmAward = {
   year?: number;
   /** True for a win, false for a nomination. */
   won: boolean;
+  /** Who it went to, for an award given to a person. Only the fuller awards from lib/awards have this. */
+  people?: string[];
 };
 
 /** A film's awards, wins first. Only the first few are listed, and the rest are counted. */

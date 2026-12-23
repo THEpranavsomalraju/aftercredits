@@ -30,6 +30,8 @@ export function overlayFilm(demo: Film, real: TmdbFilm, accent: string | null, f
     director: real.director || demo.director,
     directors: real.directors,
     tmdbId: real.tmdbId,
+    ...(real.wikidataId !== "" && { wikidataId: real.wikidataId }),
+    ...(facts?.wikipediaTitle !== undefined && { wikipediaTitle: facts.wikipediaTitle }),
     runtime: real.runtime || demo.runtime,
     genre: real.genre || demo.genre,
     synopsis: real.synopsis || demo.synopsis,

@@ -12,7 +12,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Store TMDB films in the database once #4 lands, replacing the development starter set. Until then real films only show on laptops and preview links that have a TMDB token
 - Hide scores until you have watched the film, as an opt-in setting. Needs saved settings (#58)
 - Free personal stats with crew breakdowns: most-watched cinematographers, countries, decades. Needs real logs (#21)
-- Give Wikidata a contact address in `WIKIDATA_USER_AGENT`, such as a team mailbox or the site's address. Without one it allows about 10 requests a minute, with one about 200. Matters once films are stored in the database (#4) and fetched one by one
+- Give Wikidata a contact address in `WIKIDATA_USER_AGENT`, such as a team mailbox or the site's address. Without one it allows about 10 requests a minute, with one about 200. Wikipedia asks for the same. Matters more now that each film page asks Wikidata and Wikipedia for its awards (#149), and once films are stored in the database (#4)
 - Say which aspect ratio is which when a film has several (IMAX scenes, a flashback), from Wikidata's "applies to part" notes
 - Each crew name on a film page links to that person's other films (TMDB person movie credits, filtered by job)
 - Filter the Films page by country, language and runtime, once #89 adds that data
@@ -22,8 +22,13 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Scores from other sites and canon-list ranks on the film page. The most-installed extension for other film sites adds this, but the data is not freely licensed
 - Follow a director or cinematographer and hear when they have a new film
 - Import screens (#29) wait on the import job (#28)
-- Awards that Wikidata keeps on a person's page and not the film's (an actor's or cinematographer's award "for work" on the film). Reading them needs a request per person, which waits on the contact address above
-- More awards on the film page than the short list in `lib/wikidata/recognition.ts`: acting prizes at Cannes, Venice and Berlin, the other BAFTA and César categories, critics' circles
+- More awards on the film page than the lists in `lib/wikidata/recognition.ts` and `lib/awards/catalogue.ts`: the other BAFTA and César categories, critics' circles, guilds
+- Teach `lib/awards/catalogue.ts` how Wikipedia writes each award added to `lib/wikidata/recognition.ts` after #149, and whether it goes to a person. Until then such an award is read from Wikidata only
+- The year of a César or BAFTA that Wikidata knows only to the year and Wikipedia has no table for. We show the award without a year (4 of 216 in `research/awards/report.md`)
+- Awards a Wikipedia article lists in sentences and not in a table (Pulp Fiction's Golden Globe nominations). Reading sentences is guessing, so we do not
+- A written request to the Academy, the Golden Globes and BAFTA for leave to read their awards databases. Their terms forbid it without one
+- Wikimedia Enterprise, the paid way to read Wikipedia in bulk, if film pages ever need more than the free limits allow
+- Run `research/awards` again when the awards code changes, and add films to its truth
 - Look in our own films before asking TMDB when matching an import (#27), once films are stored in the database (#4)
 - Fill the Tags column of the downloaded `logs.csv` from how a film was watched and which cut ("70mm", "restoration"), so that detail survives an import elsewhere
 - Check the downloaded `logs.csv` against Letterboxd's importer with a real import. Its help page could not be read while building #121, so the columns are from memory
