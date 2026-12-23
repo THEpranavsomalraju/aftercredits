@@ -35,8 +35,7 @@ export function SignInButton() {
   if (!supabaseConfigured) {
     return (
       <p className="text-sm text-soft">
-        Sign-in is not set up on this copy of the app yet. Add the Supabase keys to{" "}
-        <code>.env.local</code> to turn it on.
+        Sign-in isn&rsquo;t set up on this copy. Add the Supabase keys to <code>.env.local</code>.
       </p>
     );
   }
@@ -58,7 +57,7 @@ export function SignInButton() {
         Continue with Google
       </button>
       <p role="alert" className="text-sm text-soft empty:hidden">
-        {failed ? "That sign-in did not go through. Try again." : ""}
+        {failed ? "Sign-in didn’t work. Try again." : ""}
       </p>
     </div>
   );

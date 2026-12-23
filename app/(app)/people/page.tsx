@@ -33,7 +33,7 @@ async function PeopleList() {
     return (
       <>
         <p className="mt-2.5 max-w-[46ch] text-soft">
-          Nobody here yet. This is where the most helpful reviewers go.
+          Nobody here yet.
         </p>
         <Link href="/films" className={`${buttonClass("quiet")} mt-4`}>
           Browse films
@@ -44,9 +44,6 @@ async function PeopleList() {
 
   return (
     <>
-      <p className="mt-2.5 max-w-[52ch] text-soft">
-        Ordered by how helpful others found their reviews.
-      </p>
       <ul className="mt-8 border-t border-line">
         {reviewers.map((reviewer) => (
           <ReviewerRow

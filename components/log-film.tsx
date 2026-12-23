@@ -501,7 +501,7 @@ function PickStep({ onPick }: { onPick: (film: PickedFilm) => void }) {
       />
       <div aria-live="polite" className="mt-3.5 min-h-40">
         {failed ? (
-          <p className="text-soft">The search didn’t load. Try again.</p>
+          <p className="text-soft">The search didn&rsquo;t load. Type it again.</p>
         ) : films === null ? (
           <p className="sr-only">Loading films</p>
         ) : films.length === 0 ? (

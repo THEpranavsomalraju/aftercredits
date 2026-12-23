@@ -15,8 +15,8 @@ describe("problemWithFile", () => {
   });
 
   it("turns away a file that is not a zip", () => {
-    expect(problemWithFile({ name: "ratings.csv", size: 400 })).toMatch(/not a zip file/);
-    expect(problemWithFile({ name: "zip", size: 400 })).toMatch(/not a zip file/);
+    expect(problemWithFile({ name: "ratings.csv", size: 400 })).toMatch(/isn’t a zip file/);
+    expect(problemWithFile({ name: "zip", size: 400 })).toMatch(/isn’t a zip file/);
   });
 
   it("turns away a file over the limit, and names the limit", () => {
@@ -36,16 +36,16 @@ describe("readExport", () => {
 
   it("says so when the bytes are not a zip", () => {
     expect(() => readExport(strToU8("just some text"))).toThrow(ImportError);
-    expect(() => readExport(strToU8("just some text"))).toThrow(/not a zip we can read/);
+    expect(() => readExport(strToU8("just some text"))).toThrow(/That zip can’t be read/);
   });
 
   it("says so when the zip has none of the files an export has", () => {
-    expect(() => readExport(makeZip({ "holiday.csv": "Name\nA Quiet Orbit\n" }))).toThrow(/not a Letterboxd export/);
+    expect(() => readExport(makeZip({ "holiday.csv": "Name\nA Quiet Orbit\n" }))).toThrow(/isn’t a Letterboxd export/);
   });
 
   it("does not read a file by a path inside the zip, only the names it expects at the top", () => {
     const zip = makeZip({ "../ratings.csv": "Name,Year,Rating\nHalogen,2022,2\n", "deleted/ratings.csv": "Name,Year,Rating\nHalogen,2022,2\n" });
-    expect(() => readExport(zip)).toThrow(/not a Letterboxd export/);
+    expect(() => readExport(zip)).toThrow(/isn’t a Letterboxd export/);
   });
 
   it("says so when the export has the right files and no films", () => {

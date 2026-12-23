@@ -48,7 +48,7 @@ async function HomeFeed() {
           {feed.justWatched.length > 0 ? (
             <JustWatched entries={feed.justWatched} people={feed.people} />
           ) : (
-            <p className="text-soft">Nobody yet.</p>
+            <p className="text-soft">Nobody you follow has logged a film yet.</p>
           )}
         </section>
 

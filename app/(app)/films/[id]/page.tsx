@@ -354,7 +354,7 @@ async function Scores({ film }: { film: Film }) {
       </div>
       <div>
         <dt className="text-sm text-soft">Your taste</dt>
-        <dd className="mt-1.5 max-w-[16ch] text-xl leading-tight text-soft">Not enough people yet</dd>
+        <dd className="mt-1.5 max-w-[16ch] text-xl leading-tight text-soft">Not built yet</dd>
       </div>
     </dl>
   );

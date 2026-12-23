@@ -136,8 +136,8 @@ function WhoCanRead({ log, onChange }: { log: MyLog; onChange?: (publish: boolea
 function ReviewMissing() {
   return (
     <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">No review here</h1>
-      <p className="max-w-[46ch] text-soft">The link may be old, or the review was deleted. Your own reviews only open in the browser you wrote them in.</p>
+      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">That review isn&rsquo;t here</h1>
+      <p className="max-w-[46ch] text-soft">The link may be old, or the review was removed. Your own reviews only open in the browser you wrote them in.</p>
       <Link href="/" className={`${buttonClass("white")} mt-2`}>
         Go home
       </Link>
