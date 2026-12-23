@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { FILM_CAST_SHOWN, FILM_CREW_PER_ROLE } from "@/lib/config";
-import { crewWith, fetchTmdbFilm, languageName, tmdbImageUrl, toTmdbFilm } from "./client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FILM_CAST_SHOWN, FILM_CREW_PER_ROLE, TMDB_MAX_ATTEMPTS, TMDB_RETRY_WAIT_MS, TMDB_TIMEOUT_MS } from "@/lib/config";
+import { crewWith, fetchTmdbFilm, isNotOnTmdb, languageName, tmdbGet, tmdbImageUrl, toTmdbFilm } from "./client";
 
 // A TMDB film answer, cut down to the parts we read. The film is made up.
 const answer = {
@@ -29,10 +29,13 @@ describe("toTmdbFilm", () => {
   it("picks out the title, year, runtime, first genre, synopsis, director, and image paths", () => {
     expect(toTmdbFilm(answer)).toEqual({
       tmdbId: 101,
+      adult: false,
       title: "A Quiet Orbit",
       year: 2019,
+      releaseDate: "2019-03-08",
       runtime: 164,
       genre: "Science Fiction",
+      genres: ["Science Fiction", "Drama"],
       synopsis: "The last engineer on a repair station keeps answering calls.",
       director: "Ines Valdarno",
       directors: [{ id: 10, name: "Ines Valdarno" }],
@@ -268,5 +271,105 @@ describe("fetchTmdbFilm", () => {
   it("throws a clear error when TMDB says no", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
     await expect(fetchTmdbFilm(101, "bad-token")).rejects.toThrow("TMDB answered 401 for film 101");
+  });
+});
+
+describe("tmdbGet when TMDB fails", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const no = (status: number, headers?: HeadersInit) => () => Promise.resolve(new Response("{}", { status, headers }));
+  const yes = () => Promise.resolve(Response.json({ id: 101 }));
+  const broken = () => Promise.reject(new TypeError("fetch failed"));
+
+  /** Answers each try with the next of these, and the last one from then on. */
+  function answerWith(...answers: (() => Promise<Response>)[]) {
+    const fetchMock = vi.fn(() => (answers.length > 1 ? answers.shift()! : answers[0])());
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  /** Asks, and lets every pause pass. Gives the answer or the error, and how long it took. */
+  async function ask() {
+    const start = Date.now();
+    const outcome = tmdbGet("/movie/101", "token", "film 101").then(
+      (answer) => ({ answer, error: undefined as unknown, ms: Date.now() - start }),
+      (error: unknown) => ({ answer: undefined as unknown, error, ms: Date.now() - start }),
+    );
+    await vi.runAllTimersAsync();
+    return outcome;
+  }
+
+  it("tries again after a broken connection, a 500 and a 429, and gives the answer", async () => {
+    for (const failure of [broken, no(500), no(503), no(429)]) {
+      const fetchMock = answerWith(failure, yes);
+      expect((await ask()).answer).toEqual({ id: 101 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it("stops after the last try with one clear error", async () => {
+    const down = answerWith(no(503));
+    expect((await ask()).error).toMatchObject({ message: "TMDB answered 503 for film 101", status: 503 });
+    expect(down).toHaveBeenCalledTimes(TMDB_MAX_ATTEMPTS);
+
+    const unreachable = answerWith(broken);
+    expect((await ask()).error).toMatchObject({ message: "TMDB did not answer for film 101", status: null });
+    expect(unreachable).toHaveBeenCalledTimes(TMDB_MAX_ATTEMPTS);
+  });
+
+  it("never asks again after a no, and tells a missing film from a TMDB that is down", async () => {
+    for (const status of [400, 401, 404, 422]) {
+      const fetchMock = answerWith(no(status));
+      const { error } = await ask();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(isNotOnTmdb(error)).toBe(status === 404);
+    }
+    answerWith(no(503));
+    expect(isNotOnTmdb((await ask()).error)).toBe(false);
+    answerWith(broken);
+    expect(isNotOnTmdb((await ask()).error)).toBe(false);
+  });
+
+  it("waits longer before each try", async () => {
+    answerWith(no(503));
+    expect((await ask()).ms).toBe(TMDB_RETRY_WAIT_MS + 2 * TMDB_RETRY_WAIT_MS);
+  });
+
+  it("waits as long as TMDB asks, given in seconds or as a date", async () => {
+    answerWith(no(429, { "Retry-After": "2" }), yes);
+    expect(await ask()).toMatchObject({ answer: { id: 101 }, ms: 2000 });
+
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    answerWith(no(429, { "Retry-After": "Thu, 01 Jan 2026 00:00:03 GMT" }), yes);
+    expect(await ask()).toMatchObject({ answer: { id: 101 }, ms: 3000 });
+  });
+
+  it("gives up at once when TMDB asks for a longer wait than we have", async () => {
+    const fetchMock = answerWith(no(429, { "Retry-After": "3600" }));
+    expect(await ask()).toMatchObject({ error: { status: 429 }, ms: 0 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses its own pause when the header makes no sense", async () => {
+    answerWith(no(429, { "Retry-After": "soon" }), yes);
+    expect((await ask()).ms).toBe(TMDB_RETRY_WAIT_MS);
+  });
+
+  it("never takes longer in all than the one limit, when TMDB hangs", async () => {
+    // AbortSignal.timeout does not follow the fake clock, so this stands in for it.
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms);
+      return controller.signal;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_: string, { signal }: RequestInit) => new Promise((_, reject) => signal!.addEventListener("abort", () => reject(signal!.reason)))),
+    );
+    const { error, ms } = await ask();
+    expect(error).toMatchObject({ status: null });
+    expect(ms).toBeLessThanOrEqual(TMDB_TIMEOUT_MS);
+    vi.restoreAllMocks();
   });
 });

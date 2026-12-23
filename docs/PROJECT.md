@@ -168,7 +168,7 @@ Match `design/demo.html` for layout and motion.
 - A film under `EVERYONE_MIN_RATINGS` has no chart. Its "Not enough reviews yet" opens the same panel, which says so. With "Hide scores" on, the panel can only be opened after the person asks to see the score
 - The panel's numbers come through `getScoreBreakdown` in `lib/scores/source.ts`. Until the Everyone score is stored (#23) they are made-up demo numbers, and on the live site there are none and the score is not a button
 - Under the buttons, the person's own rating of the film and their logs of it (newest first, at most `FILM_OWN_LOGS_SHOWN`), each with its date, a "Rewatch" mark and a link to what they wrote. These come from the person's log (`lib/logs/store.ts`), so a film that came from a file shows them just as one logged here does, and "Log this film" on it adds a rewatch. When a film has several rated logs, the newest one made here is the rating shown, and otherwise the newest from a file. The "You" mark in the Everyone score panel follows the same rule
-- A film in the person's log that we have no page for opens at `/films/tmdb-<id>`, filled straight from TMDB (`lib/films/tmdb-film.ts`). It has no Everyone score and no Wikidata facts yet
+- A film in the person's log that we have no page for opens at `/films/tmdb-<id>`. It comes from our database, which saves it the first time (see TMDB in section 6). It has no Everyone score yet (#23). Where there is no database it comes straight from TMDB, without Wikidata facts (`lib/films/tmdb-film.ts`)
 - Reviews sorted by taste match, then by Helpful votes. The user's own review sits on top
 - "More like this"
 
@@ -322,7 +322,11 @@ The import screen works out what a chosen or dropped file is, and never asks (`r
 ### TMDB
 
 - Source for titles, years, directors, genres, runtimes, synopses, posters, and backdrops
-- Cache film data in our database. Do not call TMDB on every page view
+- Cache film data in our database (`lib/films/database.ts`). Do not call TMDB on every page view
+- A film is saved when somebody signed in opens it or logs it, never for only turning up in a search. Adult content is not saved
+- A saved film is shown from our database. One older than `FILM_REFRESH_AFTER_DAYS` is shown as it is and refreshed after the page is sent. When TMDB fails, the old copy stays. A refresh never changes the film's id
+- When TMDB or our database is down, a new film's page says it did not load. "We do not have that film" is for one TMDB does not have, or that we do not show. Where there is no database, both say the second
+- TMDB's terms (October 2023) do not allow keeping its data for longer than 6 months
 - Show the TMDB attribution their terms require
 - The API is free for non-commercial use. Ads or a paid tier need a commercial license, reported at $149 a month. **Verify** before turning on either one
 

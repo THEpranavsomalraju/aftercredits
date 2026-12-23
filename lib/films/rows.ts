@@ -1,0 +1,142 @@
+import { DEFAULT_ACCENT, TMDB_BACKDROP_SIZE, TMDB_POSTER_SIZE } from "@/lib/config";
+import type { filmGenres, films, peopleCredits } from "@/lib/db/schema";
+import { idWithoutPage } from "@/lib/saved/model";
+import { tmdbImageUrl, type TmdbFilm } from "@/lib/tmdb/client";
+import type { FilmFacts } from "@/lib/wikidata/film";
+import { CREW_ROLES, type CrewMember, type CrewRole } from "./crew";
+import type { Film, FilmDetails } from "./types";
+
+// Turns a film from TMDB into the rows of our tables, and those rows back into the film the pages show.
+// Everything here is a plain function of what it is given. lib/films/database.ts does the reading and writing.
+
+type FilmRow = typeof films.$inferSelect;
+type CreditRow = Omit<typeof peopleCredits.$inferSelect, "filmId">;
+type GenreRow = Omit<typeof filmGenres.$inferSelect, "filmId">;
+
+/** Everything our tables hold about one film. The credits and genres are in order of position. */
+export type FilmRows = { film: FilmRow; credits: CreditRow[]; genres: GenreRow[] };
+
+/** Everything we fetch about one film before saving it. */
+export type FetchedFilm = {
+  film: TmdbFilm;
+  /** The color taken from the poster. Null when it could not be worked out. */
+  accent: string | null;
+  /** What Wikidata says. Null when it did not answer, which is not the same as having nothing for the film. */
+  facts: FilmFacts | null;
+};
+
+/** What the "facts" column holds: the details only some films have. */
+type FactsColumn = Pick<FilmDetails, "aspectRatio" | "colour" | "premiere" | "awards" | "registryYear"> & {
+  /** There when Wikidata or the poster did not answer, so we ask again sooner. See FILM_INCOMPLETE_REFRESH_AFTER_DAYS. */
+  incomplete?: true;
+};
+
+/**
+ * The columns of a film's row. "kept" is the row as it is now, and a new film has an almost empty one.
+ * Where Wikidata or the poster did not answer, what an earlier save found stays.
+ */
+export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<FilmRow, "accentHex" | "facts">) {
+  const { language, countries, originalTitle, premiere } = film.details;
+  const incomplete = facts === null || (film.posterPath !== null && accent === null);
+  // The premiere is TMDB's, so an old one never stays.
+  const { aspectRatio, colour, awards, registryYear } = facts ?? (kept.facts as FactsColumn);
+
+  return {
+    title: film.title,
+    originalTitle: originalTitle || null,
+    year: film.year,
+    releaseDate: film.releaseDate,
+    runtime: film.runtime || null,
+    synopsis: film.synopsis || null,
+    language: language || null,
+    countries,
+    posterPath: film.posterPath,
+    backdropPath: film.backdropPath,
+    accentHex: film.posterPath === null ? null : (accent ?? kept.accentHex),
+    facts: {
+      ...(aspectRatio && { aspectRatio }),
+      ...(colour && { colour }),
+      ...(premiere && { premiere }),
+      ...(awards && { awards }),
+      ...(registryYear !== undefined && { registryYear }),
+      ...(incomplete && { incomplete }),
+    } satisfies FactsColumn,
+  };
+}
+
+/** Who made a film and who is in it, as rows. */
+export function toCreditRows({ directors, details }: TmdbFilm): CreditRow[] {
+  const crew: Record<CrewRole, CrewMember[]> = {
+    director: directors,
+    cinematography: details.cinematography,
+    editing: details.editing,
+    music: details.music,
+    writing: details.writing,
+  };
+  return [
+    ...CREW_ROLES.flatMap((role) =>
+      crew[role].map(({ id, name }, position) => ({ role, position, name, tmdbPersonId: id })),
+    ),
+    ...details.cast.map((name, position) => ({ role: "cast", position, name, tmdbPersonId: null })),
+  ];
+}
+
+/** A film's genres as rows, each genre once. */
+export function toGenreRows({ genres }: TmdbFilm): GenreRow[] {
+  return [...new Set(genres)].map((genre, position) => ({ genre, position }));
+}
+
+/** True when a saved film was missing something the last time we asked, because a service did not answer. */
+export function isIncomplete(film: FilmRow): boolean {
+  return (film.facts as FactsColumn).incomplete === true;
+}
+
+/**
+ * A saved film as the pages show it. It goes by the same "tmdb-" id as its address, because the logs and lists in
+ * people's browsers already know it by that id. Our tables point at the row's own id instead.
+ *
+ * The Everyone score is not stored yet (#23), so a rating count of 0 makes every page say "Not enough reviews yet".
+ */
+export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Film {
+  const { aspectRatio, colour, premiere, awards, registryYear } = film.facts as FactsColumn;
+  const directors = crewIn(credits, "director");
+
+  return {
+    id: idWithoutPage(tmdbId),
+    tmdbId,
+    title: film.title,
+    year: film.year ?? 0,
+    director: directors.map((person) => person.name).join(" and "),
+    directors,
+    runtime: film.runtime ?? 0,
+    genre: genres[0]?.genre ?? "",
+    synopsis: film.synopsis ?? "",
+    poster: film.posterPath ? tmdbImageUrl(film.posterPath, TMDB_POSTER_SIZE) : undefined,
+    backdrop: film.backdropPath ? tmdbImageUrl(film.backdropPath, TMDB_BACKDROP_SIZE) : undefined,
+    accent: film.accentHex ?? DEFAULT_ACCENT,
+    everyoneScore: 0,
+    ratingCount: 0,
+    details: {
+      cinematography: crewIn(credits, "cinematography"),
+      editing: crewIn(credits, "editing"),
+      music: crewIn(credits, "music"),
+      writing: crewIn(credits, "writing"),
+      cast: credits.filter((credit) => credit.role === "cast").map((credit) => credit.name),
+      countries: film.countries,
+      language: film.language ?? "",
+      originalTitle: film.originalTitle ?? "",
+      ...(aspectRatio && { aspectRatio }),
+      ...(colour && { colour }),
+      ...(premiere && { premiere }),
+      ...(awards && { awards }),
+      ...(registryYear !== undefined && { registryYear }),
+    },
+  };
+}
+
+/** The people credited in one role. Only cast has no TMDB id, so every crew member here has one. */
+function crewIn(credits: CreditRow[], role: CrewRole): CrewMember[] {
+  return credits.flatMap((credit) =>
+    credit.role === role && credit.tmdbPersonId !== null ? [{ id: credit.tmdbPersonId, name: credit.name }] : [],
+  );
+}

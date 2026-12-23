@@ -10,12 +10,13 @@ import { tmdbImageUrl } from "./client";
  * library Next.js already installs for its own image resizing. If it is
  * missing, or the download fails, the answer is null and the caller keeps the
  * color it had. A poster with no real color in it gets the fallback accent.
+ * "timeoutMs" is the longest it waits for the poster.
  */
-export async function posterAccent(posterPath: string): Promise<string | null> {
+export async function posterAccent(posterPath: string, timeoutMs = TMDB_TIMEOUT_MS): Promise<string | null> {
   try {
     const { default: sharp } = await import("sharp");
     const response = await fetch(tmdbImageUrl(posterPath, TMDB_SWATCH_SIZE), {
-      signal: AbortSignal.timeout(TMDB_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) return null;
 

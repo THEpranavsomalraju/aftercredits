@@ -246,8 +246,28 @@ export const TMDB_BACKDROP_SIZE = "w1280";
 /** The small poster we read a film's accent color from. Tiny, because only its main color matters. */
 export const TMDB_SWATCH_SIZE = "w92";
 
-/** How long to wait for TMDB before giving up on a request, in milliseconds. */
+/** How long to wait for TMDB before giving up, in milliseconds. Every try and every pause between tries fits in this. */
 export const TMDB_TIMEOUT_MS = 10_000;
+
+/**
+ * How many times we ask TMDB for one thing when it fails in a way that may pass, and how long one try may take.
+ * The first pause between tries is this many milliseconds, and each later one is twice as long.
+ */
+export const TMDB_MAX_ATTEMPTS = 3;
+export const TMDB_ATTEMPT_TIMEOUT_MS = 5_000;
+export const TMDB_RETRY_WAIT_MS = 300;
+
+/**
+ * A film saved in our database is asked for again when its copy is this many days old.
+ * TMDB's terms do not allow keeping a copy for longer than 6 months.
+ */
+export const FILM_REFRESH_AFTER_DAYS = 30;
+
+/** The same for a film saved without its poster color or its facts from Wikidata, because one of them did not answer. */
+export const FILM_INCOMPLETE_REFRESH_AFTER_DAYS = 1;
+
+/** How long the first person to open a film waits for those two, in milliseconds. The film is saved without them after that. */
+export const FILM_EXTRAS_TIMEOUT_MS = 3_000;
 
 /** The page color an accent has to be readable on. Keep it the same as --bg in app/globals.css. */
 export const ACCENT_PAGE_COLOR = "#191919";

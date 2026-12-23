@@ -1,3 +1,4 @@
+import { databaseConfigured } from "@/lib/db";
 import { isLiveSite } from "@/lib/env";
 import { demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
@@ -11,6 +12,7 @@ import {
   type FilmResults,
   type RuntimeRange,
 } from "./query";
+import { openFilm } from "./database";
 import { moreLikeThis, reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
 import { getTmdbFilm, tmdbIdOf } from "./tmdb-film";
@@ -55,16 +57,21 @@ export async function listFilms(query: FilmQuery): Promise<FilmResults & { choic
 /**
  * One film, or null when there is no film with that id.
  *
- * An id of "tmdb-" and a TMDB id names a film that is not in our catalogue: the films a person
- * brought from another place are known that way. When the catalogue has that very film it is the
- * one given back, so a film has one page. Otherwise the film comes straight from TMDB, on the live
- * site too: it is a real film with no score, never a made-up one.
+ * An id of "tmdb-" and a TMDB id names a film that is not in the development catalogue: the films a
+ * person brought from another place are known that way. When the catalogue has that very film it is the
+ * one given back, so a film has one page. Otherwise it is a real film with no score, never a made-up one,
+ * on the live site too.
+ *
+ * Such a film comes from our database, which saves it the first time somebody opens or logs it. This throws
+ * when the film could not be looked up. Where there is no database it comes straight from TMDB.
  */
 export async function getFilm(id: string): Promise<Film | null> {
   const films = await allFilms();
   const tmdbId = tmdbIdOf(id);
   const ours = films.find((film) => film.id === id || (tmdbId !== null && film.tmdbId === tmdbId));
-  return ours ?? getTmdbFilm(id);
+  if (ours || tmdbId === null) return ours ?? null;
+  if (!databaseConfigured()) return getTmdbFilm(id);
+  return (await openFilm(tmdbId))?.film ?? null;
 }
 
 export type FilmPage = {

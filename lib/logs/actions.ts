@@ -60,8 +60,9 @@ function toCheckedLog(log: LogInput): CheckedLog {
 /**
  * Checks a person's log of one film: a rating, unless they did not finish it, and what they wrote.
  *
- * There is no database yet, so the server stores nothing. It hands the checked log back, and the
- * browser keeps it in the person's own log (lib/logs/store.ts), where the Log API (#21) will take over.
+ * The film is saved in our database, where there is one (getFilm). The log itself is not stored yet: the server
+ * hands the checked log back, and the browser keeps it in the person's own log (lib/logs/store.ts), where the
+ * Log API (#21) will take over.
  */
 export async function saveLog(input: unknown): Promise<SaveLogResult> {
   if (!(await isSignedIn())) return { ok: false, message: "Sign in again to save this." };
@@ -69,7 +70,9 @@ export async function saveLog(input: unknown): Promise<SaveLogResult> {
   const parsed = logSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
-  const film = await getFilm(parsed.data.filmId);
+  // A failure is answered, not thrown, so what the person wrote stays in the window for another try.
+  const film = await getFilm(parsed.data.filmId).catch(() => "unavailable" as const);
+  if (film === "unavailable") return { ok: false, message: "We could not look that film up just now. Try again in a moment." };
   if (!film) return { ok: false, message: "We could not find that film. Pick it again." };
 
   // On the live site nothing reaches a score yet, so no score is shown and none is claimed.

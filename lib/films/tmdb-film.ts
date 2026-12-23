@@ -1,19 +1,23 @@
 import { cacheLife } from "next/cache";
+import { z } from "zod";
 import { DEFAULT_ACCENT, TMDB_BACKDROP_SIZE, TMDB_POSTER_SIZE } from "@/lib/config";
 import { fetchTmdbFilm, tmdbImageUrl, tmdbToken } from "@/lib/tmdb/client";
 import { posterAccent } from "@/lib/tmdb/poster-color";
 import type { Film } from "./types";
 
-// A page for a film that is not in our catalogue. A film a person brought from another place
-// is only known by its TMDB id, and its log links here. Server only: it uses the secret token.
+// The addresses of films that are not in the development catalogue, and their pages where there is no database.
+// A film a person brought from another place is only known by its TMDB id, and its log links here.
+// With a database these films are saved: see lib/films/database.ts. Server only: it uses the secret token.
 
-/** "tmdb-" and a TMDB id, the id a film without a page of ours goes by. At most nine digits, like TMDB's own. */
-const TMDB_FILM_ID = /^tmdb-([1-9]\d{0,8})$/;
+/** "tmdb-" and a TMDB id, the id such a film goes by. At most nine digits, like TMDB's own. */
+const tmdbFilmIdSchema = z
+  .string()
+  .regex(/^tmdb-[1-9]\d{0,8}$/)
+  .transform((id) => Number(id.slice("tmdb-".length)));
 
 /** The TMDB id inside "tmdb-27205", or null when the id is not one of those. */
 export function tmdbIdOf(filmId: string): number | null {
-  const digits = filmId.match(TMDB_FILM_ID)?.[1];
-  return digits ? Number(digits) : null;
+  return tmdbFilmIdSchema.safeParse(filmId).data ?? null;
 }
 
 /**
