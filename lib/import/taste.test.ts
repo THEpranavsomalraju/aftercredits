@@ -301,13 +301,13 @@ describe("ratingSentences", () => {
 
   it("names no rating when three or more are given equally often", () => {
     const films = filmsRated([2, 3, 4, 4.5, 5]);
-    expect(ratingSentences(films)[0]).toBe("You have never rated a film below 2 stars.");
+    expect(ratingSentences(films)[0]).toBe("You’ve never rated a film below 2 stars.");
   });
 
   it("says when the person has never used the top or the bottom of the scale", () => {
     const films = filmsRated([2, 3, 3, 3, 4, 4.5]);
     expect(ratingSentences(films)).toEqual([
-      "You have never rated a film below 2 stars, and you give 3 stars most often: 3 of your 6 ratings.",
+      "You’ve never rated a film below 2 stars, and you give 3 stars most often: 3 of your 6 ratings.",
       "Your highest rating is 4.5 stars, not 5, given to 1 film, about 1 in 6: Film 5.",
     ]);
   });

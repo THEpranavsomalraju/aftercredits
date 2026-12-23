@@ -34,7 +34,7 @@ function shortDetail(name: string, max: number) {
     .transform((value) => value || undefined);
 }
 
-const RATING_NEEDED = "Pick a rating from half a star to five stars.";
+const RATING_NEEDED = "Pick a rating.";
 
 /** What a person sends when they save a log. The server checks every part. */
 export const logSchema = z
@@ -114,43 +114,29 @@ export function detailsForOthers<T extends { watchedWith?: string | null }>(log:
   return rest;
 }
 
-/** The line under the review box. It tells the person what happens to what they have typed so far. */
+/**
+ * The line under the review box: how far what they have typed is from a review that is published.
+ * Empty for a private log, where nothing is published. The tick that made it private already says who can see it.
+ */
 export function reviewHint(text: string, choices: LogChoices = {}): string {
-  const empty = text.trim() === "";
+  if (whoCanSee(choices) === "only you") return "";
+  if (text.trim() === "") return "Optional";
+  if (canPublish(text)) return "Long enough to publish.";
 
-  if (whoCanSee(choices) === "only you") {
-    return empty ? "Optional. Only you will see what you write here." : "Only you can see this. It will not be published.";
-  }
-
-  if (canPublish(text)) {
-    return countsTowardEveryone({ ...choices, text })
-      ? "Ready to publish. Your rating counts toward the Everyone score."
-      : "Ready to publish. A film you did not finish does not count toward any score.";
-  }
-  if (empty) {
-    return choices.didNotFinish
-      ? "Optional. Only full reviews are published."
-      : "Optional. Only full reviews are published and count toward the Everyone score.";
-  }
   const left = charsToPublish(text);
-  return `${left} more ${left === 1 ? "character" : "characters"} to publish. Until then this is a private note.`;
+  return `${left} more ${left === 1 ? "character" : "characters"} to publish. Until then it’s a private note.`;
 }
 
 /**
- * The line shown once a log is saved. It says what the log counts toward and who can see it.
+ * The line shown once a log is saved: whether the rating is in the Everyone score, and what would put it there.
  * `counted` is the server's answer to "does the rating count toward the Everyone score?".
+ * Empty for a private log and for a film they did not finish. Each of those ticks already says it counts toward nothing.
  */
 export function savedLine(choices: LogChoices, counted: boolean): string {
-  const onlyYou = whoCanSee(choices) === "only you";
-
-  if (choices.didNotFinish) {
-    const line = "A film you did not finish does not count toward any score.";
-    return onlyYou ? `${line} Only you can see this log.` : line;
-  }
-  if (onlyYou) return "Only you can see this log. It does not count toward the Everyone score.";
+  if (choices.didNotFinish || whoCanSee(choices) === "only you") return "";
   return counted
     ? "Your rating counts toward the Everyone score."
-    : "Write a full review any time and your rating joins the Everyone score.";
+    : "Your rating counts toward the Everyone score once it has a review long enough to publish.";
 }
 
 export type LogStatus =

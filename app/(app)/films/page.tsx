@@ -36,7 +36,7 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
   // No films at all, before any search. This is what the live site shows until the catalog is loaded.
   if (total === 0 && !filtered) {
     return (
-      <p className="mt-4 max-w-[46ch] text-soft">No films here yet. The catalog is still being loaded.</p>
+      <p className="mt-4 max-w-[46ch] text-soft">No films yet. The catalogue is still loading.</p>
     );
   }
 
@@ -69,7 +69,7 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
       {films.length < total && (
         <div className="mt-10 flex flex-col items-center gap-3">
           <p className="text-sm text-soft tabular-nums">
-            Showing {formatCount(films.length)} of {formatCount(total)}
+            {formatCount(films.length)} of {formatCount(total)}
           </p>
           <Link
             href={filmsAddress({ ...query, page: query.page + 1 }) as Route}

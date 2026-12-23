@@ -4,57 +4,59 @@ import { APP_NAME } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: `What you can count on: ${APP_NAME}`,
-  description: `The promises ${APP_NAME} makes about ads, price, private logs and your Letterboxd data, and what is not built yet.`,
+  description: `What ${APP_NAME} promises about ads, price, private logs and your data, and what isn’t built yet.`,
 };
 
 // Change this by hand whenever the text below changes.
 const LAST_CHANGED = "December 2026";
 
-type Commitment = { statement: string; meaning: string };
+/** `meaning` is left out when the statement says it all. */
+type Commitment = { statement: string; meaning?: string };
 
 // Every line here must be true today or already decided in docs/PROJECT.md.
 // Do not add one that is neither.
 const PROMISES: Commitment[] = [
+  { statement: "No third-party ads, ever." },
   {
-    statement: "No third-party ads, ever.",
-    meaning: "Nobody else’s advertising appears on any page, and that will not change.",
-  },
-  {
-    statement: "Logging, scores and forums stay free.",
-    meaning:
-      "Keeping a log, seeing the scores on a film and taking part in forums will not cost money. Forums are not open yet, and will be free when they are. If we ever charge, it will be for extras on top of these.",
+    statement: "Logging, scores and discussion stay free.",
+    meaning: "Discussion isn’t open yet. If anything here ever costs money, it’ll be extras on top of these.",
   },
   {
     statement: "A private log stays private.",
     meaning:
-      "When you mark a log “Only you can see this”, its rating and review are never shown to anyone else. It still shapes your own Your taste score.",
+      "Mark a log “Only you can see this” and its rating and review are never shown to anyone else, and never count toward the Everyone score. It counts toward your own Your taste score and nobody else’s.",
   },
   {
-    statement: "Your Letterboxd data only ever comes from a file you upload.",
+    statement: "Your Letterboxd history only comes from a file you choose.",
     meaning:
-      "We do not scrape. The only way your history gets here is the export file you download yourself and hand to us. Once it is here, those films are in your log like any film you log here.",
+      "Nothing is scraped. Your export is read in your browser, and the file itself is never sent. Only film titles, years and IMDb ids are, to find each film.",
   },
   {
-    statement: "You decide whether the reviews you bring with you are published.",
+    statement: "You decide whether imported reviews are published.",
     meaning:
-      "When you bring your films from another place, you choose once: publish your reviews, or keep them private for now. Private is what you get if you choose nothing. Afterwards you can publish or make private any one of them, or publish all the private ones at once. Bringing your films never tells anyone and never shows up as something new.",
+      "You choose once, when you import: publish them, or keep them private. Private is what you get if you choose nothing. After that you can publish or make private any one of them, or publish every private one at once. Importing never tells anyone and never shows up as something new.",
   },
   {
-    statement: "You can download everything you have put in.",
+    statement: "You can download everything you’ve put in.",
     meaning:
-      "A button on your profile gives you one zip file: your log and reviews, Want to watch and your lists, as plain files other tools can read. Your private logs and private reviews are in it, because it is yours. It is put together in your browser, from the browser you press it in, the only place your log, Want to watch and your lists are kept for now.",
+      "One zip from your profile: your log and reviews, Want to watch and your lists, as plain files other tools can read. Private logs and private reviews are in it.",
   },
   {
     statement: "You can put your download back.",
     meaning:
-      "Choose that zip file on the import screen and every log comes back as it was: its date, rating, what you wrote, its details, and whether you had published it, along with Want to watch and your lists. Nothing is kept until you say so. For now it all comes back to the browser you do it in.",
+      "Import that zip and every log comes back as it was: its date, rating, what you wrote, its details and whether it was published, with Want to watch and your lists.",
   },
 ];
 
 const NOT_BUILT_YET: Commitment[] = [
   {
+    statement: "Your log on a server.",
+    meaning:
+      "Planned. Today your log, Want to watch and lists are kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
+  },
+  {
     statement: "Delete your account.",
-    meaning: "Planned. There is no way to do this on the site today.",
+    meaning: "Planned. There’s no way to do it on the site today.",
   },
 ];
 
@@ -69,12 +71,12 @@ export default function PromisesPage() {
       </p>
 
       <h1 className="mt-10 text-4xl leading-tight font-bold tracking-tight text-balance">What you can count on</h1>
-      <p className="mt-4 text-soft">Each line here is true today, or a rule we have already set for ourselves.</p>
+      <p className="mt-4 text-soft">Each line here is true today, or a rule already set. What isn&rsquo;t built yet says so.</p>
 
       <PromiseList promises={PROMISES} />
 
       <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
-      <p className="mt-2 text-soft">This one is a plan, not a fact. It does not exist today.</p>
+      <p className="mt-2 text-soft">None of these exist today.</p>
       <PromiseList promises={NOT_BUILT_YET} />
 
       <h2 className="mt-14 text-xl leading-tight font-semibold">Who makes it</h2>
@@ -91,7 +93,7 @@ function PromiseList({ promises }: { promises: Commitment[] }) {
       {promises.map(({ statement, meaning }) => (
         <li key={statement}>
           <p className="font-semibold">{statement}</p>
-          <p className="mt-1 text-soft">{meaning}</p>
+          {meaning && <p className="mt-1 text-soft">{meaning}</p>}
         </li>
       ))}
     </ul>

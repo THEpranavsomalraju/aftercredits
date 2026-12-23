@@ -10,7 +10,7 @@ import { formatCount, formatScore } from "@/lib/format";
  */
 export function EveryoneScore({ film, withCount = false }: { film: Film; withCount?: boolean }) {
   if (film.ratingCount < EVERYONE_MIN_RATINGS) {
-    return <span className="text-soft">Not enough reviews yet</span>;
+    return <span className="text-soft">Not enough ratings yet</span>;
   }
   return (
     <span className="text-everyone tabular-nums">

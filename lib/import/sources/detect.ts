@@ -14,14 +14,14 @@ import type { ChosenFile, SourceKind } from "./types";
 const BYTES_PER_MB = 1024 * 1024;
 
 /** The one message for a file we cannot place. It names everything we can read. */
-export const NOT_RECOGNISED = `We could not tell what that file is. Choose an export zip from Letterboxd, a ratings CSV from IMDb, a ${APP_NAME} download, or a CSV file with a column of film titles.`;
+export const NOT_RECOGNISED = `That file wasn’t recognised. Choose a Letterboxd export zip, an IMDb ratings CSV, a ${APP_NAME} download, or a CSV with a column of titles.`;
 
 /**
  * What is wrong with a chosen file before it is opened, in words we can show, or null when it is worth
  * opening. It runs before the file is read into memory, so a huge file is turned away without loading it.
  */
 export function problemWithChosenFile(file: { size: number }): string | null {
-  if (file.size === 0) return "That file is empty. Download it again from where it came from.";
+  if (file.size === 0) return "That file is empty. Download it again.";
   if (file.size > IMPORT_MAX_ZIP_BYTES) {
     return `That file is over ${IMPORT_MAX_ZIP_BYTES / BYTES_PER_MB} MB. A file of films is much smaller.`;
   }
@@ -131,7 +131,7 @@ export function readChosenFile(bytes: Uint8Array): ChosenFile {
 
 /** A Letterboxd export, read the way lib/import/files.ts reads it, as a chosen file. */
 function fromLetterboxd(whole: ChosenFile["whole"]): ChosenFile {
-  return { kind: "letterboxd", whole, about: ["This is an export from Letterboxd."] };
+  return { kind: "letterboxd", whole, about: ["Read as a Letterboxd export."] };
 }
 
 /** How many loose files are opened to see what they are, when none has a name we know. */

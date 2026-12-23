@@ -125,7 +125,7 @@ export function parseSaved(text: string | null): SavedFilm[] {
 
 /** The ways the list can be ordered. The id is kept in the page, and the label is what people read. */
 export const SAVED_ORDERS = [
-  { id: "saved", label: "Date saved" },
+  { id: "saved", label: "Date added" },
   { id: "runtime", label: "Runtime" },
   { id: "year", label: "Year" },
 ] as const;
