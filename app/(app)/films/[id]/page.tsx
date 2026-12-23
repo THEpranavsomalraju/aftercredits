@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddToListButton } from "@/components/add-to-list";
 import { CrewNames } from "@/components/crew-names";
+import { FilmCast } from "@/components/film-cast";
 import { StillAcross, stillAcrossHeight } from "@/components/film-still";
 import { FilmReviews } from "@/components/film-reviews";
 import { getSaidAboutMine } from "@/lib/appreciations/source";
@@ -54,6 +55,10 @@ const heroClass =
   "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
   "gap-[clamp(18px,4vw,44px)] px-4 pt-[clamp(28px,7vw,88px)]";
 
+// A director's name is set like a credit on a title card: the reading serif in italic, a step larger than the line
+// it sits in, and in the ink color. "Directed by" and the year around it stay as they are.
+const directorClass = "font-read text-[1.2em] leading-none text-ink italic";
+
 // Under a still: the poster starts a little above the still's lower edge, and the words start below it.
 // On a narrow screen the words are taller than the poster, so both start at the top and no gap opens above the poster.
 const heroUnderStillClass =
@@ -95,9 +100,9 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               {film.year}, directed by{" "}
               {/* A demo film has only the director's name, with no person to open. */}
               {film.directors && film.directors.length > 0 ? (
-                <CrewNames people={film.directors} role="director" separator=" and " />
+                <CrewNames people={film.directors} role="director" separator=" and " nameClass={directorClass} />
               ) : (
-                film.director
+                <span className={directorClass}>{film.director}</span>
               )}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
@@ -130,6 +135,8 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
           </p>
 
           <Scores film={film} />
+
+          <FilmCast cast={film.details?.cast ?? []} />
 
           <Credits film={film} />
 
@@ -215,7 +222,7 @@ function Credits({ film }: { film: Film }) {
   if (rows.length === 0) return null;
 
   return (
-    <dl className={`mt-8 ${creditsClass}`}>
+    <dl className={`mt-7 ${creditsClass}`}>
       {rows.map((row) => (
         // On a wide screen the div steps aside, so every label and value lines up on the one grid.
         <div key={row.label} className="min-[480px]:contents">

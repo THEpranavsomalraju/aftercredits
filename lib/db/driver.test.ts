@@ -113,7 +113,7 @@ describe.skipIf(!address)("the driver the live site uses", () => {
     // Each answer names other people, so a film made from two answers would show.
     const tmdb = vi.fn(async () => {
       const answer = tmdb.mock.calls.length;
-      const cast = Array.from({ length: 1 + (answer % 3) }, (_, order) => ({ name: `Actor ${order} of answer ${answer}`, order }));
+      const cast = Array.from({ length: 1 + (answer % 3) }, (_, order) => ({ id: 500 + order, name: `Actor ${order} of answer ${answer}`, order }));
       return Response.json({
         id: 101,
         title: `Answer ${answer}`,

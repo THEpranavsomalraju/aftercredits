@@ -407,8 +407,8 @@ Each film page takes its color from the poster. When a film is added:
 |---|---|
 | `profiles` | id (the Supabase user), username (unique, lowercase, empty until chosen), display_name, about, pronouns, link, show_counts, avatar_url, created_at |
 | `invites` | code (unique), created_by, used_by, used_at, expires_at, created_at |
-| `films` | id, tmdb_id (unique, empty for made-up films), title, original_title, year, release_date, runtime, synopsis, language, countries, poster_path, backdrop_path, accent_hex, facts (aspect ratio, colour, premiere, awards, registry year, TMDB’s public average), updated_at |
-| `people_credits` | film_id, role, position, name, tmdb_person_id (empty for cast). Unique on film, role and position |
+| `films` | id, tmdb_id (unique, empty for made-up films), title, original_title, year, release_date, runtime, synopsis, language, countries, poster_path, backdrop_path, accent_hex, facts (aspect ratio, colour, premiere, awards, registry year, TMDB’s public average, the cast as people with their TMDB id, character and photo path), updated_at |
+| `people_credits` | film_id, role, position, name, tmdb_person_id (empty for cast: who they are is in the film’s facts, and a film saved before that has only these names, and is refreshed the next time it is opened). Unique on film, role and position |
 | `film_genres` | film_id, genre, position. The app shows the first genre |
 | `logs` | id (the browser chooses it), user_id, film_id, watched_on (empty when a file gives no day), rewatch, rating (may be empty), review (`''` when nothing was written, kept trimmed), review_private, spoilers, review_removed_at (set when an admin takes the words down), how_watched, cut, version_note, place, watched_with (only the author sees it), did_not_finish, only_me, tags, import_id (empty for a log made in the log window), created_at (when the log says it was made), received_at (when our server got it), updated_at. One row per viewing, so a film watched twice has two rows, each with its own rating and review |
 | `saved_films` | user_id, film_id, saved_at. Want to watch: a film is saved once, and only its owner ever reads it |

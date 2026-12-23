@@ -79,7 +79,8 @@ describe("saveFilmsQuickly", () => {
       posterPath: "/poster-1398.jpg",
       // Nobody asked for the poster's color or for Wikidata.
       accentHex: null,
-      facts: { wikidataId: "Q1398", incomplete: true, extrasNotAsked: true },
+      // The cast are people from the start: TMDB's one answer has them.
+      facts: { wikidataId: "Q1398", incomplete: true, extrasNotAsked: true, cast: [{ id: 8, name: "Jun Sato", character: "" }] },
     });
     expect(await database.select().from(peopleCredits)).toEqual([
       { filmId: film.id, role: "director", position: 0, name: "Ana Reyes", tmdbPersonId: 7 },
@@ -218,7 +219,7 @@ describe("a film saved in a hurry, when somebody opens it", () => {
     expect(tmdb.asked).toEqual([1398]);
     const [film] = await database.select().from(films);
     expect(film.accentHex).toBe("#abcdef");
-    expect(film.facts).toEqual({ wikidataId: "Q1398" });
+    expect(film.facts).toEqual({ wikidataId: "Q1398", cast: [{ id: 8, name: "Jun Sato", character: "" }] });
     expect(film.id).toBe(opened?.rowId);
   });
 

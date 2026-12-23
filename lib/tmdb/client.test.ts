@@ -131,8 +131,27 @@ describe("toTmdbFilm details", () => {
   it("takes the top-billed cast by billing order, up to the cap", () => {
     const names = people(FILM_CAST_SHOWN + 2);
     // Last billed first, to show the order number decides and not the position in the list.
-    const cast = names.map((name, order) => ({ name, order })).reverse();
-    expect(detailsOf({ credits: { crew: [], cast } }).cast).toEqual(people(FILM_CAST_SHOWN));
+    const cast = names.map((name, order) => ({ id: 100 + order, name, order })).reverse();
+    expect(namesOf(detailsOf({ credits: { crew: [], cast } }).cast)).toEqual(people(FILM_CAST_SHOWN));
+  });
+
+  it("makes each of the cast a person: their id, their name, who they play and the path of their photo", () => {
+    const cast = [
+      { id: 20, name: "Flo Lead", order: 0, character: "The Engineer", profile_path: "/flo.jpg" },
+      { id: 21, name: "Gus Second", order: 1, character: "The Voice", profile_path: null },
+      // TMDB sometimes sends no character and no photo at all.
+      { id: 22, name: "Hal Third", order: 2 },
+    ];
+    expect(detailsOf({ credits: { crew: [], cast } }).cast).toEqual([
+      { id: 20, name: "Flo Lead", character: "The Engineer", photoPath: "/flo.jpg" },
+      { id: 21, name: "Gus Second", character: "The Voice" },
+      { id: 22, name: "Hal Third", character: "" },
+    ]);
+  });
+
+  it("reads a photo path it cannot use as no photo, and does not throw the film away for it", () => {
+    const cast = [{ id: 20, name: "Flo Lead", order: 0, character: "The Engineer", profile_path: 12 }];
+    expect(detailsOf({ credits: { crew: [], cast } }).cast).toEqual([{ id: 20, name: "Flo Lead", character: "The Engineer" }]);
   });
 
   it("gives the countries by name and the language as an English name", () => {
