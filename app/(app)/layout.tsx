@@ -3,6 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { buttonClass } from "@/components/button";
 import { HideScoresProvider } from "@/components/hide-scores";
 import { KeepRecord } from "@/components/keep-record";
+import { WelcomeGate } from "@/components/welcome-gate";
 import { readHideScores } from "@/lib/preferences/source";
 
 // The shell around every signed-in page: the header on top, and on phones the
@@ -20,6 +21,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       {/* The links read the page address, which is only known per request. */}
       <Suspense fallback={<div className="h-[68px]" />}>
         <AppHeader />
+      </Suspense>
+      <Suspense>
+        <WelcomeGate />
       </Suspense>
       {/* The bottom padding keeps content clear of the phone link bar. */}
       <div id="content" tabIndex={-1} className="flex flex-1 flex-col max-sm:pb-[84px]">

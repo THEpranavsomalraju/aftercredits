@@ -27,16 +27,24 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
-  # The database lives in its own Go program, so it gets its own job. The tests start a temporary Postgres.
+  # What needs a real Postgres: the Go programs in db/, the driver the app uses, and signing in with an account.
+  # Each starts a temporary one.
   database:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: db/go.mod
           cache-dependency-path: db/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - run: go vet ./...
         working-directory: db
       - run: npm run db:test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:account

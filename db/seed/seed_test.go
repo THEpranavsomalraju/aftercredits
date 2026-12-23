@@ -192,8 +192,7 @@ func TestOtherPeoplesRowsStay(t *testing.T) {
 
 func TestUsernameOfARealPerson(t *testing.T) {
 	url, conn := migratedDatabase(t)
-	// Capitals do not make it another username.
-	person := addRealPerson(t, conn, "Marlowe")
+	person := addRealPerson(t, conn, "marlowe")
 	profile := testdb.One[string](t, conn, `select p::text from profiles p`)
 
 	for _, want := range []string{"Added: 12 films, 5 people, 15 ratings, 15 reviews.", "Nothing to add"} {

@@ -26,6 +26,7 @@ import type { KeepSummary } from "@/lib/import/whole";
 import { FILES_TAKEN, UNZIPPED_HINT, countsInWords, nothingLeftOut, summaryInWords } from "@/lib/import/words";
 import { filmKey, type NamedFilm } from "@/lib/letterboxd/extras";
 import { ImportError } from "@/lib/letterboxd/parse";
+import { useMyProfile } from "@/lib/profile/use-profile";
 
 /** Letterboxd's own page for downloading an export. We only link to it: the person presses the button there themselves. */
 const EXPORT_PAGE = "https://letterboxd.com/settings/data/";
@@ -79,6 +80,7 @@ type Outcome = {
  */
 export function ImportScreen() {
   const { keep, undo, ready: storesRead, logsKept } = useImport();
+  const { status: profileStatus, needsUsername } = useMyProfile();
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -175,6 +177,8 @@ export function ImportScreen() {
 
   // A file read on the public screen before sign-in (/try) is held in this browser. It is loaded
   // here as though it had just been chosen, and taking it also throws the held copy away.
+  // A person without a username is about to be sent to the welcome step, so it is left held until they come back.
+  const mayTakeHeld = profileStatus !== "loading" && !needsUsername;
   const asked = useRef(false);
   const takeHeld = useEffectEvent(async () => {
     const held = await takeHeldFile();
@@ -183,10 +187,10 @@ export function ImportScreen() {
   });
   useEffect(() => {
     // Asked once, even when React runs this effect twice while developing: the second ask would find the copy already gone.
-    if (asked.current) return;
+    if (asked.current || !mayTakeHeld) return;
     asked.current = true;
     void takeHeld();
-  }, []);
+  }, [mayTakeHeld]);
 
   const whole = loaded?.whole;
   // Only our own download has these: films and lists we already know, which come back as they are.

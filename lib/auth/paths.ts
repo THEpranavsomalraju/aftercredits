@@ -5,15 +5,19 @@ export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.includes(pathname);
 }
 
+/** Stands in for our own address, which this file does not know. */
+const ANY_SITE = "https://site.invalid";
+
 /**
  * Where to send someone after sign-in. Only paths on our own site are
  * allowed, so a crafted link cannot bounce a person to another website.
  */
 export function safeNextPath(next: string | null | undefined): string {
-  if (!next) return "/";
-  // Must be "/something". "//evil.com" and "/\evil.com" are other sites.
-  if (!next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/";
-  if (next === "/join" || next.startsWith("/auth/")) return "/";
+  if (!next?.startsWith("/") || !URL.canParse(next, ANY_SITE)) return "/";
+  // Read it the way a browser will: "//evil.com", "/\evil.com" and "/<tab>/evil.com" are all another site.
+  const url = new URL(next, ANY_SITE);
+  if (url.origin !== ANY_SITE) return "/";
+  if (url.pathname === "/join" || url.pathname.startsWith("/auth/")) return "/";
   return next;
 }
 
@@ -24,13 +28,8 @@ function isWelcomePath(path: string): boolean {
   return path === WELCOME_PATH || path.startsWith(`${WELCOME_PATH}?`);
 }
 
-/**
- * Where sign-in ends: the welcome step, carrying the page the person was going to.
- * Every sign-in passes through it, because the profile is kept in the browser for now and the
- * server cannot tell a first sign-in from a later one. The welcome step sends a person who
- * already has a profile straight on. When profiles are saved (#58), decide it here instead.
- */
-export function afterSignInPath(next: string | null | undefined): string {
+/** The address of the welcome step, carrying the page the person was going to. */
+export function welcomePath(next: string | null | undefined): string {
   const safe = safeNextPath(next);
   if (isWelcomePath(safe)) return safe;
   return safe === "/" ? WELCOME_PATH : `${WELCOME_PATH}?next=${encodeURIComponent(safe)}`;

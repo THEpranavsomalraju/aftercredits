@@ -50,7 +50,7 @@ export const EVERYONE_LOW_MAX_RATING = 1;
 
 /**
  * The cookie that remembers "Hide scores until I ask", and how long the browser keeps it, in seconds.
- * A cookie for now. Saved settings (#58) will replace it.
+ * A cookie for now. Settings saved in the database will replace it.
  */
 export const HIDE_SCORES_COOKIE = "hide-scores";
 export const HIDE_SCORES_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
@@ -557,6 +557,27 @@ export const PROFILE_PRONOUNS_MAX_CHARS = 30;
 
 /** How many of a person's newest logs sit near the top of their profile, above the long lists. */
 export const PROFILE_RECENT_LOGS = 4;
+
+/** When a random username such as "grainy_projector" is taken, it gets a number between these two at the end. */
+export const RANDOM_USERNAME_NUMBER_MIN = 10;
+export const RANDOM_USERNAME_NUMBER_MAX = 99;
+
+/**
+ * How many random usernames the server tries for one person. There are 1,554 plain ones and 139,860 with a number.
+ * When most are taken, add words in lib/profile/random-username.ts.
+ */
+export const RANDOM_USERNAME_MAX_TRIES = 10;
+
+/** Many copies of the server share one database, so each opens only a few connections, and closes an idle one. */
+export const DATABASE_MAX_CONNECTIONS = 3;
+export const DATABASE_IDLE_SECONDS = 20;
+
+/** How many seconds to wait for a connection, and for an answer, before telling the person it failed. */
+export const DATABASE_CONNECT_SECONDS = 5;
+export const DATABASE_QUERY_SECONDS = 8;
+
+/** How many seconds to wait after a failed connection. Short, so the site works again soon after the database does. */
+export const DATABASE_RECONNECT_SECONDS = 0.5;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";

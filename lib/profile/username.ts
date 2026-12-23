@@ -2,7 +2,7 @@ import { z } from "zod";
 import { APP_NAME, USERNAME_MAX_CHARS, USERNAME_MIN_CHARS } from "@/lib/config";
 
 // The rules for a username, in one place. The welcome step checks with them as the person
-// types, and the server will check with the same schema when profiles are saved (#58).
+// types, and the server checks with the same schema when it saves a profile.
 
 /**
  * Names nobody can take. A username will be part of a person's address, so it must never
@@ -70,16 +70,4 @@ export const usernameSchema = z
 export function usernameProblem(typed: string): string | null {
   const checked = usernameSchema.safeParse(typed);
   return checked.success ? null : checked.error.issues[0].message;
-}
-
-/**
- * Whether someone else already has this username.
- *
- * THIS IS THE ONE PLACE #58 FILLS IN. Profiles are kept in the browser for now, so there is
- * nobody else to clash with and the answer is always "free". When the profiles table exists,
- * ask the server here. The screens already wait for the answer and show the "taken" reason.
- */
-export async function isUsernameTaken(username: string): Promise<boolean> {
-  void username;
-  return false;
 }
