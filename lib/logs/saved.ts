@@ -2,13 +2,13 @@ import "server-only";
 import { and, count, desc, eq, gt, inArray, isNotNull, not, sql, type SQL } from "drizzle-orm";
 import { LOGS_API_PAGE_MAX_CHARS, LOGS_API_PAGE_SIZE, LOGS_MAX, LOGS_TOTAL_CHARS_MAX, TMDB_POSTER_SIZE } from "@/lib/config";
 import { getDatabase, type DatabaseOrTransaction, type Transaction } from "@/lib/db";
-import { films, imports, logs, peopleCredits, profiles } from "@/lib/db/schema";
-import { ensureProfileRow } from "@/lib/profile/saved";
+import { films, imports, logs, peopleCredits } from "@/lib/db/schema";
+import { ensureProfileRow, holdPerson } from "@/lib/profile/saved";
 import { tmdbImageUrl } from "@/lib/tmdb/client";
 import { filmRowsFor, type FilmRowIds } from "./films";
 import { cutSchema, howWatchedSchema } from "./log";
 import { filmIdForTmdb, type MyLog } from "./mine";
-import type { BatchAdd, BatchAnswer, BatchChange, LogBatch, LogChange, NewLog, NotSavedReason } from "./wire";
+import { notInTheFuture, type BatchAdd, type BatchAnswer, type BatchChange, type LogBatch, type LogChange, type NewLog, type NotSavedReason } from "./wire";
 
 // A person's logs in the database. One row of the logs table is one viewing.
 //
@@ -172,18 +172,6 @@ export async function listLogs(userId: string, after?: string): Promise<LogsPage
 // Writing
 // ---------------------------------------------------------------------------------------------------------------
 
-/**
- * Holds the person's profile row until the transaction ends. Every write that adds a log or makes a review longer
- * starts here, so two of one person's writes never run at the same moment. That is what makes the LOGS_MAX and
- * LOGS_TOTAL_CHARS_MAX checks true when two requests arrive together: the second waits, and then counts the first.
- *
- * "No key update" is the weakest hold that still makes the second wait. A plain "for update" would also make
- * every other table's foreign-key check on this person wait (a follow, a report), and those have nothing to do with logs.
- */
-async function holdPerson(transaction: Transaction, userId: string): Promise<void> {
-  await transaction.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, userId)).for("no key update");
-}
-
 /** How much more one person's log may hold. A write takes from it as it goes, so one batch cannot pass either limit. */
 type Room = { logs: number; chars: number };
 
@@ -215,11 +203,6 @@ type Added = {
   alreadyThere: string[];
   notSaved: NotSaved[];
 };
-
-/** The moment a log says it was made, but never later than the server's own clock. */
-function notInTheFuture(loggedAt: string, now: Date): string {
-  return Date.parse(loggedAt) > now.getTime() ? now.toISOString() : loggedAt;
-}
 
 /**
  * Adds logs for one person, inside a transaction that holds them (holdPerson), taking from `room`.

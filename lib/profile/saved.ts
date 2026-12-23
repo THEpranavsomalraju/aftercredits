@@ -1,7 +1,7 @@
 import "server-only";
 import { eq, isNull } from "drizzle-orm";
 import { RANDOM_USERNAME_MAX_TRIES } from "@/lib/config";
-import { getDatabase, isAlreadyTaken, type DatabaseOrTransaction } from "@/lib/db";
+import { getDatabase, isAlreadyTaken, type DatabaseOrTransaction, type Transaction } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import type { ProfileDetails } from "./details";
 import { profileLinkSchema } from "./link";
@@ -52,6 +52,20 @@ export async function openProfile(userId: string): Promise<ProfileDetails | null
 export async function ensureProfileRow(userId: string, database: DatabaseOrTransaction = getDatabase()): Promise<void> {
   // Two requests can arrive at once for a new person. The second finds the row already there, which is fine.
   await database.insert(profiles).values({ id: userId }).onConflictDoNothing({ target: profiles.id });
+}
+
+/**
+ * Holds the person's profile row until the transaction ends. A write that must count what the person already has
+ * (their logs, the films they saved, the people they follow) starts here, so two of one person's writes never run
+ * at the same moment. That is what makes a limit true when two requests arrive together: the second waits, and
+ * then counts the first.
+ *
+ * "No key update" is the weakest hold that still makes the second wait. A plain "for update" would also make
+ * every other table's foreign-key check on this person wait (someone following them, a report), and those have
+ * nothing to do with what the person is writing.
+ */
+export async function holdPerson(transaction: Transaction, userId: string): Promise<void> {
+  await transaction.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, userId)).for("no key update");
 }
 
 /**

@@ -6,24 +6,31 @@ import {
   EVERYONE_START_RATINGS,
   FILMS_FOR_LOGS_BUDGET_MS,
   FILM_REFRESH_AFTER_DAYS,
+  FOLLOWS_MAX,
   LOG_BATCH_MAX,
   LOG_STORED_TEXT_MAX_CHARS,
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
+  RATE_LIMITS,
   REPORTS_OPEN_MAX,
   REVIEWS_PAGE_SIZE,
   RATER_MIN_WEIGHT,
+  SAVED_FILMS_MAX,
 } from "@/lib/config";
 import { closeReport, openReports, removeReview } from "@/lib/admin/saved";
 import { openFilm } from "@/lib/films/database";
+import { countAgain, overLimit, sweepEnded } from "@/lib/limits";
 import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
 import { logBatchSchema, newLogSchema, type NewLog } from "@/lib/logs/wire";
+import { follow, listFollowing, unfollow } from "@/lib/people/follows";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
 import { idForNobody, saveReport } from "@/lib/reports/saved";
 import { newReportSchema } from "@/lib/reports/wire";
 import { countPublicReviews, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
 import { cursorSchema } from "@/lib/reviews/wire";
+import { addSavedFilm, listSavedFilms, removeSavedFilm } from "@/lib/saved/database";
+import { savedFilmSchema } from "@/lib/saved/model";
 import { readEveryone, readSiteMean } from "@/lib/scores/saved";
 import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { getDatabase, isAlreadyTaken } from "./index";
@@ -559,6 +566,248 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         expect(new Set(ids).size).toBe(count);
       });
     });
+  });
+
+  describe("Want to watch", () => {
+    /** Stands in for TMDB. It has every film, and nothing here reaches the real one. */
+    const tmdb = testTmdb();
+    const savedCount = async (userId: string) => (await listSavedFilms(userId)).length;
+
+    beforeAll(async () => {
+      await getDatabase().$client`
+        insert into films (tmdb_id, title, year, runtime, release_date, poster_path, accent_hex)
+        values (800001, 'Mirror', 1975, 107, '1975-03-07', '/mirror.jpg', '#a1b2c3'), (800002, 'Nostalghia', 1983, null, null, null, null)`;
+      vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+      vi.stubGlobal("fetch", tmdb.fetch);
+    });
+    afterAll(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("saves a film and reads it back, in the shape the screens draw", async () => {
+      const tess = await person();
+      const added = await addSavedFilm(tess, { tmdbId: 800001, savedAt: "2026-11-02T19:30:00.000Z" });
+      expect(added).toEqual({
+        made: true,
+        film: {
+          filmId: "tmdb-800001",
+          tmdbId: 800001,
+          savedAt: "2026-11-02T19:30:00.000Z",
+          title: "Mirror",
+          inCatalogue: true,
+          year: 1975,
+          runtime: 107,
+          // This driver reads a day in its own way, so the day is read here as well.
+          releaseDate: "1975-03-07",
+          poster: "https://image.tmdb.org/t/p/w500/mirror.jpg",
+          accent: "#a1b2c3",
+        },
+      });
+      await addSavedFilm(tess, { tmdbId: 800002 });
+      const films = await listSavedFilms(tess);
+      expect(films.map((film) => film.tmdbId)).toEqual([800002, 800001]);
+      for (const film of films) expect(savedFilmSchema.parse(film)).toEqual(film);
+      expect(Math.abs(Date.parse(films[0].savedAt) - Date.now())).toBeLessThan(60_000);
+
+      expect(await removeSavedFilm(tess, 800001)).toBe(800001);
+      expect(await removeSavedFilm(tess, 800001)).toBeNull();
+      expect(await savedCount(tess)).toBe(1);
+    });
+
+    it("saves a film once when the same save arrives many times at the same moment", async () => {
+      // No profile row yet, so the first of them also has to make it.
+      const tess = await person();
+      const outcomes = await Promise.all(Array.from({ length: 8 }, () => addSavedFilm(tess, { tmdbId: 800001 })));
+      expect(outcomes.filter((outcome) => typeof outcome === "object" && outcome.made)).toHaveLength(1);
+      expect(outcomes.filter((outcome) => typeof outcome === "object" && !outcome.made)).toHaveLength(7);
+      expect(await savedCount(tess)).toBe(1);
+    });
+
+    it("saves a film we do not have yet once, when several people save it at the same moment", async () => {
+      const people = await Promise.all(Array.from({ length: 5 }, person));
+      const outcomes = await Promise.all(people.map((id) => addSavedFilm(id, { tmdbId: 800500 })));
+      expect(outcomes.every((outcome) => typeof outcome === "object" && outcome.made)).toBe(true);
+      const [{ rows }] = await getDatabase().$client`select count(*)::int as rows from films where tmdb_id = 800500`;
+      expect(rows).toBe(1);
+    });
+
+    it("never goes over the limit when many films arrive together", async () => {
+      const tess = await person();
+      await openProfile(tess);
+      await getDatabase().$client`
+        insert into films (tmdb_id, title) select 810000 + n, 'Filler ' || n from generate_series(1, ${SAVED_FILMS_MAX + 4}) n`;
+      await getDatabase().$client`
+        insert into saved_films (user_id, film_id) select ${tess}, id from films where tmdb_id between 810001 and ${810000 + SAVED_FILMS_MAX - 2}`;
+
+      const outcomes = await Promise.all(
+        Array.from({ length: 6 }, (_, i) => addSavedFilm(tess, { tmdbId: 810000 + SAVED_FILMS_MAX - 1 + i })),
+      );
+      expect(outcomes.filter((outcome) => outcome === "full")).toHaveLength(4);
+      expect(await savedCount(tess)).toBe(SAVED_FILMS_MAX);
+    });
+
+    it("lets a save and a removal of one film arrive together and end as one or the other", async () => {
+      const tess = await person();
+      await addSavedFilm(tess, { tmdbId: 800001 });
+      const [added, removed] = await Promise.all([addSavedFilm(tess, { tmdbId: 800001 }), removeSavedFilm(tess, 800001)]);
+      expect(removed).toBe(800001);
+      // Whichever went first, the answer says what the database then held.
+      const made = typeof added === "object" && added.made;
+      expect(await savedCount(tess)).toBe(made ? 1 : 0);
+    });
+  });
+
+  describe("follows", () => {
+    let named = 0;
+    /** A new person who has chosen a username. Gives their id and the username. */
+    async function namedPerson(): Promise<{ id: string; username: string }> {
+      const id = await person();
+      const username = `follow_test_${++named}`;
+      await getDatabase().$client`insert into profiles (id, username) values (${id}, ${username})`;
+      return { id, username };
+    }
+    const followCount = async (userId: string) => (await listFollowing(userId)).length;
+
+    it("follows a person, reads them back and stops following", async () => {
+      const [tess, mara] = [await namedPerson(), await namedPerson()];
+      const outcome = await follow(tess.id, mara.username);
+      expect(outcome).toMatchObject({ made: true, followed: { username: mara.username } });
+      const following = await listFollowing(tess.id);
+      expect(following).toEqual([(outcome as { followed: unknown }).followed]);
+      // This driver writes a moment in its own way, so the moment is read here as well.
+      expect(following[0].since).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+      expect(Math.abs(Date.parse(following[0].since) - Date.now())).toBeLessThan(60_000);
+
+      expect(await unfollow(tess.id, mara.username)).toBe(mara.username);
+      expect(await unfollow(tess.id, mara.username)).toBeNull();
+      expect(await followCount(tess.id)).toBe(0);
+    });
+
+    it("follows a person once when the same follow arrives many times at the same moment", async () => {
+      const mara = await namedPerson();
+      // No profile row yet, so the first of them also has to make it.
+      const tess = await person();
+      const outcomes = await Promise.all(Array.from({ length: 8 }, () => follow(tess, mara.username)));
+      expect(outcomes.filter((outcome) => typeof outcome === "object" && outcome.made)).toHaveLength(1);
+      expect(outcomes.filter((outcome) => typeof outcome === "object" && !outcome.made)).toHaveLength(7);
+      expect(await followCount(tess)).toBe(1);
+    });
+
+    it("lets two people follow each other at the same moment without either waiting for the other", { timeout: 20_000 }, async () => {
+      for (let round = 0; round < 5; round++) {
+        const [tess, mara] = [await namedPerson(), await namedPerson()];
+        const outcomes = await Promise.all([follow(tess.id, mara.username), follow(mara.id, tess.username)]);
+        expect(outcomes).toMatchObject([{ made: true }, { made: true }]);
+      }
+    });
+
+    it("never goes over the limit when many follows arrive together", { timeout: 30_000 }, async () => {
+      const tess = await namedPerson();
+      const sql = getDatabase().$client;
+      // The people to follow: enough to fill the list but for two, and six more who all arrive at once.
+      await sql`
+        with made as (insert into auth.users (id) select gen_random_uuid() from generate_series(1, ${FOLLOWS_MAX + 4}) returning id)
+        insert into profiles (id, username) select id, 'limit_test_' || row_number() over () from made`;
+      await sql`
+        insert into follows (follower_id, followee_id)
+        select ${tess.id}, id from profiles
+        where username ~ '^limit_test_[0-9]+$' and substring(username from 12)::int <= ${FOLLOWS_MAX - 2}`;
+
+      const outcomes = await Promise.all(Array.from({ length: 6 }, (_, i) => follow(tess.id, `limit_test_${FOLLOWS_MAX - 1 + i}`)));
+      expect(outcomes.filter((outcome) => outcome === "full")).toHaveLength(4);
+      expect(await followCount(tess.id)).toBe(FOLLOWS_MAX);
+    });
+
+    it("leaves no follow behind when the person followed deletes their account at the same moment", { timeout: 20_000 }, async () => {
+      for (let round = 0; round < 5; round++) {
+        const [tess, mara] = [await namedPerson(), await namedPerson()];
+        const [outcome] = await Promise.all([
+          follow(tess.id, mara.username),
+          getDatabase().$client`delete from auth.users where id = ${mara.id}`,
+        ]);
+        // Either the account went first and there was nobody to follow, or the follow went first and went with the account.
+        expect(outcome === "not-found" || (typeof outcome === "object" && outcome.made)).toBe(true);
+        const [{ rows }] = await getDatabase().$client`select count(*)::int as rows from follows where follower_id = ${tess.id}`;
+        expect(rows).toBe(0);
+      }
+    });
+  });
+
+  describe("rate limits", () => {
+    const { max } = RATE_LIMITS["profile-write"];
+    const count = (name: string) => getDatabase().$client<{ count: number }[]>`select count from rate_limits where name = ${name}`;
+
+    beforeEach(async () => {
+      countAgain();
+      await getDatabase().$client`delete from rate_limits`;
+    });
+
+    it("never lets more through than the rule says, when many requests from one person arrive at once", async () => {
+      const tess = await person();
+      const told = await Promise.all(Array.from({ length: max * 3 }, () => overLimit("profile-write", tess)));
+      expect(told.filter((wait) => wait === null)).toHaveLength(max);
+      for (const wait of told.filter((wait) => wait !== null)) {
+        expect(wait).toBeGreaterThan(0);
+        expect(wait).toBeLessThanOrEqual(RATE_LIMITS["profile-write"].seconds);
+      }
+
+      // Every one of them was counted, and another person has a count of their own.
+      const mara = await person();
+      expect(await overLimit("profile-write", mara)).toBeNull();
+      expect((await count("profile-write")).map((row) => row.count).sort((a, b) => a - b)).toEqual([1, max * 3]);
+    });
+
+    it("never lets more films through than the rule says, when requests that each cost many arrive at once", async () => {
+      const tess = await person();
+      const films = RATE_LIMITS["films-fetch"].max;
+      // Each asks for a tenth of the limit, and there are three times too many of them.
+      const told = await Promise.all(Array.from({ length: 30 }, () => overLimit("films-fetch", tess, { cost: films / 10 })));
+      expect(told.filter((wait) => wait === null)).toHaveLength(10);
+    });
+
+    it("starts a count again once, when many requests arrive after its stretch ended", async () => {
+      const tess = await person();
+      await Promise.all(Array.from({ length: max * 2 }, () => overLimit("logs-write", tess)));
+      await getDatabase().$client`update rate_limits set expires_at = now() - interval '1 second' where name = 'logs-write'`;
+
+      const told = await Promise.all(Array.from({ length: 30 }, () => overLimit("logs-write", tess)));
+      expect(told).toEqual(Array(30).fill(null));
+      expect(await count("logs-write")).toEqual([{ count: 30 }]);
+    });
+
+    it("deletes ended counts while requests are being counted, and loses none of those", async () => {
+      const tess = await person();
+      await overLimit("search", await person());
+      await getDatabase().$client`update rate_limits set expires_at = now() - interval '1 second' where name = 'search'`;
+
+      const asked = Array.from({ length: 40 }, (_, n) => (n % 4 === 0 ? sweepEnded() : overLimit("me-read", tess)));
+      expect((await Promise.all(asked)).filter((wait) => wait !== undefined)).toEqual(Array(30).fill(null));
+      expect(await count("me-read")).toEqual([{ count: 30 }]);
+      expect(await count("search")).toEqual([]);
+    });
+  });
+
+  it("lets every request through while the database is away, and counts again when it is back", { timeout: 30_000 }, async () => {
+    const serverLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const tess = await person();
+    door.close();
+    for (const socket of open) socket.destroy();
+
+    expect(await overLimit("profile-write", tess)).toBeNull();
+    // The one kind of request that is refused instead.
+    expect(await overLimit("taste-read", null, { whenDown: "refuse" })).toBeGreaterThan(0);
+    expect(serverLog).toHaveBeenCalledWith(expect.stringContaining("could not be counted"));
+    // Nothing that was logged holds the address of the database, which has the password in it.
+    expect(JSON.stringify(serverLog.mock.calls)).not.toContain("127.0.0.1");
+
+    await openDoor();
+    while (!(await openProfile(tess).then(() => true, () => false)));
+    // On the site this happens by itself, RATE_LIMIT_PAUSE_SECONDS after the failure.
+    countAgain();
+    const told: (number | null)[] = [];
+    for (let n = 0; n <= RATE_LIMITS["profile-write"].max; n++) told.push(await overLimit("profile-write", tess));
+    expect(told.at(-1)).not.toBeNull();
+    serverLog.mockRestore();
   });
 
   describe("reports", () => {
