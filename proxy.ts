@@ -1,17 +1,23 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdmin, isAdminPath } from "@/lib/admin/ids";
-import { isPublicPath } from "@/lib/auth/paths";
+import { afterWelcomePath, isPublicPath, WELCOME_PATH, welcomePath } from "@/lib/auth/paths";
 import { signInFirst } from "@/lib/auth/sign-in-first";
+import { HAS_USERNAME_COOKIE, HAS_USERNAME_COOKIE_MAX_AGE_SECONDS } from "@/lib/config";
+import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
+import { hasUsername } from "@/lib/profile/saved";
 import { supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
 /**
  * The sign-in gate. Runs before every page and API route.
  *
- * It does three jobs:
+ * It does four jobs:
  * 1. Keeps the person's session fresh.
  * 2. Sends signed-out visitors to /join.
  * 3. Answers anyone who is not an admin, at any address under /api/v1/admin, as if no route were there.
+ * 4. Sends a signed-in person with no username to the welcome step, and one who has a username on from it.
+ *
+ * Each of these is decided here, before a page is drawn, so nobody sees a page for a moment and is then moved.
  *
  * This is the first check, not the only one. Every API route must still
  * check the user itself before reading or changing data.
@@ -69,7 +75,58 @@ export async function proxy(request: NextRequest) {
     return withCookies(NextResponse.redirect(new URL("/import", request.url)), response);
   }
 
+  const userId = data?.claims.sub;
+  if (userId && needsAccount(request)) {
+    const named = await isNamed(request, userId);
+    const atWelcome = pathname === WELCOME_PATH;
+    // The same two rules as WelcomeGate and WelcomeScreen, which stay as the second check.
+    if (named === false && !atWelcome) {
+      return withCookies(NextResponse.redirect(new URL(welcomePath(pathname + search), request.url)), response);
+    }
+    if (named && atWelcome) {
+      const onward = afterWelcomePath(request.nextUrl.searchParams.get("next"));
+      response = withCookies(NextResponse.redirect(new URL(onward, request.url)), response);
+    }
+    if (named) rememberNamed(request, response, userId);
+  }
+
   return response;
+}
+
+/** True for a request to open a page that only a signed-in person may open. Those are the pages the welcome step comes before. */
+function needsAccount(request: NextRequest): boolean {
+  const { pathname } = request.nextUrl;
+  return (request.method === "GET" || request.method === "HEAD") && !pathname.startsWith("/api/") && !isPublicPath(pathname);
+}
+
+/**
+ * Whether the person has a username. Null when that is not known: on a copy of the site with no database, where
+ * the browser keeps the profile, and when the database did not answer. Nobody is moved then.
+ *
+ * The cookie only saves asking again. It holds the id of the person it is about, so it says nothing about the
+ * next person to sign in on this browser. Someone who writes it by hand skips nothing: WelcomeGate still asks.
+ */
+async function isNamed(request: NextRequest, userId: string): Promise<boolean | null> {
+  if (request.cookies.get(HAS_USERNAME_COOKIE)?.value === userId) return true;
+  if (!databaseConfigured()) return null;
+  try {
+    return await hasUsername(userId);
+  } catch (error) {
+    logDatabaseFailure(error);
+    return null;
+  }
+}
+
+/** Keeps the answer in the browser, so the next page is not held up by the same question. */
+function rememberNamed(request: NextRequest, response: NextResponse, userId: string) {
+  if (request.cookies.get(HAS_USERNAME_COOKIE)?.value === userId) return;
+  response.cookies.set(HAS_USERNAME_COOKIE, userId, {
+    maxAge: HAS_USERNAME_COOKIE_MAX_AGE_SECONDS,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: request.nextUrl.protocol === "https:",
+    path: "/",
+  });
 }
 
 /** API routes get a 401. Pages get sent to /join, remembering where they were going. */

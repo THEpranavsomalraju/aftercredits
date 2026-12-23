@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AccountValue, Sent } from "@/lib/account-store";
 import type { SavedFilm } from "./model";
-import { createSavedStore, forgetSavedFilm, NOTHING_SAVED, SAVED_KEY } from "./store";
+import { createMySaved, createSavedStore, forgetSavedFilm, NOTHING_SAVED, SAVED_KEY } from "./store";
 
 const orbit: SavedFilm = { filmId: "orbit", savedAt: "2026-01-01T10:00:00.000Z", title: "Orbit", inCatalogue: true };
 const motel: SavedFilm = { filmId: "motel", savedAt: "2026-01-02T10:00:00.000Z", title: "Motel", inCatalogue: true };
+/** Films as an account holds them: known by their TMDB ids. */
+const stalker: SavedFilm = { filmId: "tmdb-1398", tmdbId: 1398, savedAt: "2026-01-03T10:00:00.000Z", title: "Stalker", inCatalogue: true };
+const solaris: SavedFilm = { filmId: "tmdb-593", tmdbId: 593, savedAt: "2026-01-04T10:00:00.000Z", title: "Solaris", inCatalogue: true };
+const TESS = "11111111-1111-4111-8111-111111111111";
 
 /** Stands in for the browser: its storage, and the event another tab's change sends. */
 function browser(kept?: string) {
@@ -126,20 +131,88 @@ describe("the browser store", () => {
   });
 });
 
+/** A made-up account that holds Tess's list. A write is saved as the server would save it: with the film's year. */
+function madeUpAccount(held: SavedFilm[]) {
+  const account = {
+    held,
+    load: vi.fn(async (): Promise<AccountValue<SavedFilm[]>> => ({ keptIn: "account", person: TESS, value: account.held })),
+    send: vi.fn(async (_person: string, _before: SavedFilm[], after: SavedFilm[]): Promise<Sent<SavedFilm[]>> => {
+      account.held = after.map((film) => ({ ...film, year: 1979 }));
+      return { ok: true, value: account.held };
+    }),
+  };
+  return account;
+}
+
+const NO_TABS = { watch: () => () => {}, announce: () => {} };
+const neverMade = (): never => {
+  throw new Error("The browser's own list must never be opened where the account keeps the list.");
+};
+
+describe("createMySaved, where the account keeps the list", () => {
+  it("never reads or writes what this browser kept under want-to-watch:v1", async () => {
+    // Someone's list from before accounts kept it. It may be another person's.
+    const tab = browser(JSON.stringify([motel]));
+    const getItem = vi.spyOn(localStorage, "getItem");
+    const setItem = vi.spyOn(localStorage, "setItem");
+    const account = madeUpAccount([stalker]);
+    const store = createMySaved(true, account, createSavedStore, NO_TABS, null);
+    const stop = store.subscribe(() => {});
+    await store.ready();
+
+    expect(store.read()).toEqual([stalker]);
+    store.write([stalker, solaris]);
+    expect(await store.kept()).toBe(true);
+    await forgetSavedFilm(stalker, store);
+    stop();
+
+    expect(getItem).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(tab.storageListeners.size).toBe(0);
+    expect(tab.items.get(SAVED_KEY)).toBe(JSON.stringify([motel]));
+  });
+
+  it("uses this browser's list when the server says the browser keeps it", async () => {
+    browser(JSON.stringify([motel]));
+    const account = madeUpAccount([]);
+    account.load.mockResolvedValue({ keptIn: "browser" });
+    const store = createMySaved(true, account, createSavedStore, NO_TABS, null);
+    store.subscribe(() => {});
+    await store.ready();
+    expect(store.read()).toEqual([motel]);
+  });
+});
+
 describe("forgetSavedFilm", () => {
-  it("takes a logged film off the list", () => {
+  it("takes a logged film off the list", async () => {
     browser(JSON.stringify([orbit, motel]));
-    const store = createSavedStore();
-    forgetSavedFilm("orbit", store);
+    const store = createMySaved(false);
+    await forgetSavedFilm({ filmId: "orbit" }, store);
     expect(store.read()).toEqual([motel]);
   });
 
-  it("writes nothing when the film was not on the list", () => {
+  it("writes nothing when the film was not on the list", async () => {
     browser(JSON.stringify([motel]));
-    const store = createSavedStore();
+    const store = createMySaved(false);
     const onChange = vi.fn();
     store.subscribe(onChange);
-    forgetSavedFilm("orbit", store);
+    await forgetSavedFilm({ filmId: "orbit" }, store);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("reads the account's list first when no screen has, and takes the film off there by its TMDB id", async () => {
+    const account = madeUpAccount([stalker, solaris]);
+    const store = createMySaved(true, account, neverMade, NO_TABS, null);
+    // The film's own page knows it by another id than the account does.
+    await forgetSavedFilm({ filmId: "stalker", tmdbId: stalker.tmdbId }, store);
+    expect(account.send).toHaveBeenCalledWith(TESS, [stalker, solaris], [solaris]);
+    expect(account.held).toEqual([{ ...solaris, year: 1979 }]);
+  });
+
+  it("leaves the list alone when it could not be read", async () => {
+    const account = madeUpAccount([stalker]);
+    account.load.mockResolvedValue("failed");
+    await forgetSavedFilm(stalker, createMySaved(true, account, neverMade, NO_TABS, null));
+    expect(account.send).not.toHaveBeenCalled();
   });
 });

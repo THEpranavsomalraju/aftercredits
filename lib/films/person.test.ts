@@ -7,6 +7,10 @@ import type { Film } from "./types";
 // Outside Next.js there is no cache to set a lifetime on.
 vi.mock("next/cache", () => ({ cacheLife: () => {} }));
 
+// TMDB's answer for a person, so getCrewPage can be asked without the network.
+const fetchTmdbPerson = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/tmdb/person", () => ({ fetchTmdbPerson }));
+
 const noFilms = { films: [], total: 0, upcoming: [] };
 
 // A made-up person with two films as cinematographer and one as director.
@@ -142,5 +146,16 @@ describe("getCrewPage", () => {
 
     expect(await getCrewPage(151, undefined)).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows a person on the live site, every film by its TMDB id and none of the development films", async () => {
+    vi.stubEnv("TMDB_READ_TOKEN", "a-token");
+    vi.stubEnv("VERCEL_ENV", "production");
+    fetchTmdbPerson.mockResolvedValue(person);
+
+    const page = await getCrewPage(151, "cinematography");
+
+    expect(page?.name).toBe("Ann Lens");
+    expect(page?.films.map((film) => film.filmId)).toEqual(["tmdb-20", "tmdb-10"]);
   });
 });

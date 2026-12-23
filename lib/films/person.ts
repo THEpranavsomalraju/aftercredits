@@ -56,16 +56,16 @@ export type CrewPage = {
  * A person's films in one job, or null when we cannot show that person:
  * no TMDB token, TMDB failed, or they have no films in any job we know.
  *
- * Like the film pages, this is for laptops and preview links only. The live
- * site has no films yet, so nothing there links to a person.
+ * On the live site every film goes by its TMDB id: the development films, with
+ * their made-up reviews, are for laptops and preview links only.
  */
 export async function getCrewPage(personId: number, asked: PersonJob | undefined): Promise<CrewPage | null> {
-  if (isLiveSite() || tmdbToken() === "") return null;
+  if (tmdbToken() === "") return null;
 
   const person = await cachedPerson(personId);
   if (!person) return null;
 
-  return toCrewPage(person, asked, await getDevFilms());
+  return toCrewPage(person, asked, isLiveSite() ? [] : await getDevFilms());
 }
 
 /**

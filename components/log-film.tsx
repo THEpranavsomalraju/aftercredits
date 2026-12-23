@@ -184,7 +184,8 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
       if (!result.ok) return setProblem(result.reason);
 
       clearDraft();
-      forgetSavedFilm(film.id);
+      // Not waited for: the log is saved, whatever comes of taking the film off Want to watch.
+      void forgetSavedFilm({ filmId: film.id, tmdbId: film.tmdbId });
       // A rating answers the site's guess for this film, and the person's call if they made one.
       // The last step says how it came out. An entry settled before this press is old news.
       await keepRecordSoon(before, logStore.read(), pressed);
