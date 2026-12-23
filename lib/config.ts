@@ -332,7 +332,7 @@ export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
 /**
  * How much the Your taste score doubts a film or a person with few ratings. It counts as this many extra ratings
  * that are exactly average, so one 5-star rating does not make a film look perfect.
- * Picked on MovieLens (docs/MOVIELENS.md). Pick it again on real imports (#47).
+ * A starting guess. On MovieLens, 3 to 5 all came within 0.4% of the best value. Pick it on real imports (#47).
  */
 export const TASTE_SCORE_DOUBT = 5;
 
