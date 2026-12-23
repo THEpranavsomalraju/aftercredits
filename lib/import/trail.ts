@@ -1,13 +1,24 @@
 import { z } from "zod";
-import { IMPORT_ASIDE_MAX, IMPORT_TITLE_MAX_CHARS, IMPORT_UNDO_MAX, LIST_NOTE_MAX_CHARS, LISTS_MAX } from "@/lib/config";
+import {
+  IMPORT_ASIDE_ENTRIES_MAX,
+  IMPORT_ASIDE_MAX,
+  IMPORT_TITLE_MAX_CHARS,
+  IMPORT_UNDO_MAX,
+  LIST_NOTE_MAX_CHARS,
+  LISTS_MAX,
+  LOG_STORED_TEXT_MAX_CHARS,
+} from "@/lib/config";
 import { listIdSchema } from "@/lib/lists/model";
+import { logToAddSchema, myLogSchema, type MyLog } from "@/lib/logs/mine";
 import { isValidRating } from "@/lib/reviews";
-import { importedReviewSchema, keptFilmSchema } from "./model";
 
 // What an import leaves behind besides its films: the films it could not find, set
 // aside to be found later, and a note of what it added, so it can be undone exactly.
 
 const importIdSchema = z.string().min(1).max(64);
+
+/** One viewing of a film that is set aside: everything a log says, except which film it is about. */
+const entrySchema = logToAddSchema.omit({ film: true });
 
 /** A film from an export that was not found, and everything that should happen once it is. */
 export const asideFilmSchema = z.object({
@@ -17,10 +28,16 @@ export const asideFilmSchema = z.object({
   /** The title and year as the export has them. */
   title: z.string().min(1).max(IMPORT_TITLE_MAX_CHARS),
   year: z.number().int().nullable(),
-  /** True when the person logged it, so once found it is kept with what they said about it. */
+  /** True when the person logged it, so once found it goes into their log with what they said about it. */
   logged: z.boolean(),
+  /** Every viewing of it the file had, newest first, each as the log it will become. */
+  entries: z.array(entrySchema).max(IMPORT_ASIDE_ENTRIES_MAX).optional(),
+  /**
+   * A film set aside before every viewing was kept has these three and no entries. They are
+   * read as one log (see entriesOfAside).
+   */
   rating: z.number().refine(isValidRating).optional(),
-  review: importedReviewSchema.optional(),
+  review: z.object({ text: z.string().min(1).max(LOG_STORED_TEXT_MAX_CHARS) }).optional(),
   watchedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** True when it was saved for later, so once found it goes into Want to watch. */
   wanted: z.boolean(),
@@ -31,6 +48,20 @@ export const asideFilmSchema = z.object({
 });
 
 export type AsideFilm = z.infer<typeof asideFilmSchema>;
+
+/** The logs a film that was set aside becomes once it is found. None when the person did not log it. */
+export function entriesOfAside(film: AsideFilm): z.infer<typeof entrySchema>[] {
+  if (!film.logged) return [];
+  if (film.entries) return film.entries;
+  return [
+    {
+      ...(film.rating !== undefined && { rating: film.rating }),
+      ...(film.watchedOn && { watchedOn: film.watchedOn }),
+      text: film.review?.text ?? "",
+      ...(film.review && { unpublished: true as const }),
+    },
+  ];
+}
 
 /** What one import added outside its own films. Undo takes back exactly this. */
 export const importRecordSchema = z.object({
@@ -49,8 +80,16 @@ export const importRecordSchema = z.object({
       filmIds: z.array(z.string().min(1).max(64)),
     }),
   ),
-  /** The kept films it updated, as they were before. */
-  before: z.array(keptFilmSchema),
+  /**
+   * The logs it gave a watch date to, as they were before. An entry that is not a log is dropped
+   * on its own, so a record from before logs were kept this way still reads.
+   */
+  before: z.array(z.unknown()).transform((entries): MyLog[] =>
+    entries.flatMap((entry) => {
+      const log = myLogSchema.safeParse(entry);
+      return log.success ? [log.data] : [];
+    }),
+  ),
   /**
    * What it put back from our own download (see lib/import/sources/restore.ts). Unlike the films above,
    * these keep the moments the download gave them, so they are noted one by one.

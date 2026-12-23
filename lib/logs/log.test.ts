@@ -178,6 +178,12 @@ describe("countsTowardEveryone", () => {
   it("reads a log without the choices as finished and public", () => {
     expect(countsTowardEveryone({ text: full })).toBe(true);
   });
+
+  it("does not count a full review the person keeps unpublished", () => {
+    expect(countsTowardEveryone({ text: full, unpublished: true })).toBe(false);
+    expect(countsTowardEveryone({ ...plain, text: full, unpublished: true })).toBe(false);
+    expect(countsTowardEveryone({ ...plain, text: full, unpublished: false })).toBe(true);
+  });
 });
 
 describe("countsTowardTaste", () => {
@@ -351,6 +357,20 @@ describe("logStatus", () => {
     expect(logStatus({ rating: 4, text: full })).toBe("Reviewed");
     expect(logStatus({ rating: 4, text: "Loved the ending." })).toBe("Private note");
     expect(logStatus({ rating: 4, text: "  " })).toBe("No review yet");
+  });
+
+  it("says Private review for a full review the person keeps unpublished", () => {
+    expect(logStatus({ rating: 4, text: full, unpublished: true })).toBe("Private review");
+    // With no rating too: a review brought from a file may have none.
+    expect(logStatus({ text: full, unpublished: true })).toBe("Private review");
+    // Words too short to publish are a private note either way, and no words are no review.
+    expect(logStatus({ rating: 4, text: "Loved the ending.", unpublished: true })).toBe("Private note");
+    expect(logStatus({ rating: 4, text: "", unpublished: true })).toBe("No review yet");
+  });
+
+  it("says Private, not Private review, when the whole log is private", () => {
+    expect(logStatus({ rating: 4, text: full, unpublished: true, onlyMe: true })).toBe("Private");
+    expect(logStatus({ rating: 2, text: full, unpublished: true, didNotFinish: true })).toBe("Did not finish");
   });
 
   it("says Private for a private log, whatever was written", () => {

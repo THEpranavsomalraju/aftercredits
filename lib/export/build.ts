@@ -9,9 +9,10 @@ import {
   type FilmCut,
   type HowWatched,
 } from "@/lib/config";
-import type { Film, Log } from "@/lib/films/types";
 import type { FilmList } from "@/lib/lists/model";
 import { watchDetailsLine } from "@/lib/logs/log";
+import { newestFirst, type MyLog } from "@/lib/logs/mine";
+import type { Catalogue } from "@/lib/logs/view";
 import { localDay, type SavedFilm } from "@/lib/saved/model";
 import { toCsv } from "./csv";
 
@@ -27,7 +28,9 @@ export type ExportLog = {
   year?: number;
   directors: string[];
   tmdbId?: number;
-  /** The day they watched it, as year-month-day. */
+  /** The address of the film's poster, so a log that comes back can be drawn without asking anyone. */
+  poster?: string;
+  /** The day they watched it, as year-month-day. "" when the log has no watch date. */
   watchedOn: string;
   rating?: number;
   text: string;
@@ -40,6 +43,17 @@ export type ExportLog = {
   didNotFinish: boolean;
   onlyMe: boolean;
   spoilers: boolean;
+  /**
+   * True when the log itself is marked as a rewatch, which only a file a person brought can do.
+   * A log is also a rewatch when the same film has an earlier one: logs.csv works that out (see logsCsv),
+   * and it is not written here, so a log that comes back is exactly the log that went out.
+   */
+  rewatch: boolean;
+  tags: string[];
+  /** True when the person keeps what they wrote to themself, however long it is. */
+  unpublished: boolean;
+  /** When the log was made, as a full date and time. */
+  loggedAt?: string;
 };
 
 /** Everything a person has put in, and the moment they asked for it. */
@@ -55,37 +69,40 @@ export type ExportData = {
  * A person's logs as the download keeps them, newest first. Every log is kept,
  * private ones too, because the download is the owner's own.
  */
-export function toExportLogs(logs: (Log & { spoilers?: boolean })[], films: Film[]): ExportLog[] {
-  return [...logs]
-    .sort((a, b) => b.watchedOn.localeCompare(a.watchedOn))
-    .map((log) => {
-      const film = films.find((one) => one.id === log.filmId);
-      const directors = film?.directors?.map((person) => person.name) ?? (film?.director ? [film.director] : []);
-      return {
-        id: log.id,
-        filmId: log.filmId,
-        title: film?.title ?? "",
-        year: film?.year,
-        directors,
-        tmdbId: film?.tmdbId,
-        watchedOn: log.watchedOn,
-        rating: log.rating,
-        text: log.text,
-        howWatched: log.howWatched,
-        cut: log.cut,
-        versionNote: log.versionNote,
-        where: log.where,
-        watchedWith: log.watchedWith,
-        didNotFinish: Boolean(log.didNotFinish),
-        onlyMe: Boolean(log.onlyMe),
-        spoilers: Boolean(log.spoilers) && log.text.trim() !== "",
-      };
-    });
+export function toExportLogs(logs: MyLog[], catalogue: Catalogue): ExportLog[] {
+  return [...logs].sort(newestFirst).map((log) => {
+    const known = catalogue.find(log.film);
+    const director = known?.director || log.film.director;
+    return {
+      id: log.id,
+      filmId: known?.id ?? log.film.filmId,
+      title: known?.title ?? log.film.title,
+      year: known?.year ?? log.film.year,
+      directors: known?.directorNames ?? (director ? [director] : []),
+      tmdbId: known?.tmdbId ?? log.film.tmdbId,
+      poster: known?.poster ?? log.film.poster,
+      watchedOn: log.watchedOn ?? "",
+      rating: log.rating,
+      text: log.text,
+      howWatched: log.howWatched,
+      cut: log.cut,
+      versionNote: log.versionNote,
+      where: log.where,
+      watchedWith: log.watchedWith,
+      didNotFinish: Boolean(log.didNotFinish),
+      onlyMe: Boolean(log.onlyMe),
+      spoilers: Boolean(log.spoilers) && log.text.trim() !== "",
+      rewatch: Boolean(log.rewatch),
+      tags: log.tags ?? [],
+      unpublished: Boolean(log.unpublished) && log.text.trim() !== "",
+      loggedAt: log.loggedAt,
+    };
+  });
 }
 
 /**
  * The columns Letterboxd's CSV importer reads, by its own names.
- * We have no tags, so that column is always empty. It is there so the layout is complete.
+ * Tags only come from a file a person brought, so most logs have none.
  */
 export const LOGS_CSV_HEADER = [
   "tmdbID",
@@ -101,10 +118,17 @@ export const LOGS_CSV_HEADER = [
 
 /**
  * The log as CSV, one row per log, newest first as given. A log counts as a
- * rewatch when the same film has an earlier log. How it was watched, the cut,
+ * rewatch when it is marked as one or the same film has an earlier log. A log's tags
+ * are joined with commas, the way Letterboxd writes them. How it was watched, the cut,
  * and the three choices do not fit this layout: the JSON file has them.
  */
 export function logsCsv(logs: ExportLog[]): string {
+  // The earliest day each film was logged. A log with no date counts as earlier than any day.
+  const earliest = new Map<string, string>();
+  for (const log of logs) {
+    const known = earliest.get(log.filmId);
+    if (known === undefined || log.watchedOn < known) earliest.set(log.filmId, log.watchedOn);
+  }
   const rows = logs
     .filter((log) => log.title !== "")
     .map((log) => [
@@ -114,8 +138,8 @@ export function logsCsv(logs: ExportLog[]): string {
       log.directors.join(", "),
       log.rating,
       log.watchedOn,
-      logs.some((other) => other.filmId === log.filmId && other.watchedOn < log.watchedOn),
-      "",
+      log.rewatch || log.watchedOn > (earliest.get(log.filmId) ?? ""),
+      log.tags.join(", "),
       log.text,
     ]);
   return toCsv(LOGS_CSV_HEADER, rows);
@@ -159,12 +183,13 @@ export function reviewFiles(logs: ExportLog[]): Record<string, string> {
     const about = [
       log.year === undefined ? log.title : `${log.title} (${log.year})`,
       log.directors.length > 0 ? `Directed by ${log.directors.join(", ")}` : "",
-      `Watched ${log.watchedOn}`,
+      log.watchedOn === "" ? "" : `Watched ${log.watchedOn}`,
       log.rating === undefined ? "" : `Rating: ${log.rating} out of ${RATING_MAX}`,
       watchDetailsLine(log),
       log.didNotFinish ? "Did not finish" : "",
       log.onlyMe ? "Only you can see this" : "",
       log.spoilers ? "Gives away the plot" : "",
+      log.tags.length > 0 ? `Tags: ${log.tags.join(", ")}` : "",
     ];
     files[path] = `${about.filter(Boolean).join("\n")}\n\n${log.text}\n`;
   }
@@ -238,7 +263,8 @@ logs.csv
   Every film you logged, one row each, newest first. The columns are the ones
   Letterboxd's CSV importer reads: tmdbID, Title, Year, Directors, Rating
   (${RATING_MIN} to ${RATING_MAX}), WatchedDate (year-month-day), Rewatch, Tags and Review.
-  A film counts as a rewatch when you logged it before. Tags is always empty.
+  A film counts as a rewatch when you logged it before. A log with no watch
+  date has an empty WatchedDate.
 
 reviews/
   One plain text file for each log you wrote something on, long or short.
@@ -252,16 +278,16 @@ lists.csv
 
 ${EXPORT_JSON_NAME}
   Everything above in one file, plus what the CSV files cannot hold: how you
-  watched a film, which cut, did not finish, only you can see this, and gives
-  away the plot.
+  watched a film, which cut, did not finish, only you can see this, gives
+  away the plot, and whether you keep a review private.
 
 Things to know
 
 - Logs you marked "Only you can see this" and your private notes are in these
   files, because this download is yours. Take them out of logs.csv before you
   hand it to another site, or they may be shown there.
-- Want to watch and your lists are read from the browser you downloaded this in.
-  For now that is the only place they are kept.
+- Your log, Want to watch and your lists are read from the browser you downloaded
+  this in. For now that is the only place they are kept.
 - In the CSV files, text that starts with =, +, - or @ has a single quote put in
   front, so a spreadsheet shows it and does not run it as a formula.
   ${EXPORT_JSON_NAME} and the review files have your words exactly as written.

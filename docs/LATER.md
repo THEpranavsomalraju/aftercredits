@@ -12,7 +12,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Store TMDB films in the database once #4 lands, replacing the development starter set. Until then real films only show on laptops and preview links that have a TMDB token
 - Hide scores until you have watched the film, as an opt-in setting. Needs saved settings (#58)
 - Free personal stats with crew breakdowns: most-watched cinematographers, countries, decades. Needs real logs (#21)
-- Give Wikidata a contact address in `WIKIDATA_USER_AGENT`, such as a team mailbox or the site's address. Without one it allows about 10 requests a minute, with one about 200. Matters once films are stored in the database (#4) and fetched one by one
+- Give Wikidata a contact address in `WIKIDATA_USER_AGENT`, such as a team mailbox or the site's address. Without one it allows about 10 requests a minute, with one about 200. Wikipedia asks for the same. Matters more now that each film page asks Wikidata and Wikipedia for its awards (#149), and once films are stored in the database (#4)
 - Say which aspect ratio is which when a film has several (IMAX scenes, a flashback), from Wikidata's "applies to part" notes
 - Each crew name on a film page links to that person's other films (TMDB person movie credits, filtered by job)
 - Filter the Films page by country, language and runtime, once #89 adds that data
@@ -22,8 +22,13 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Scores from other sites and canon-list ranks on the film page. The most-installed extension for other film sites adds this, but the data is not freely licensed
 - Follow a director or cinematographer and hear when they have a new film
 - Import screens (#29) wait on the import job (#28)
-- Awards that Wikidata keeps on a person's page and not the film's (an actor's or cinematographer's award "for work" on the film). Reading them needs a request per person, which waits on the contact address above
-- More awards on the film page than the short list in `lib/wikidata/recognition.ts`: acting prizes at Cannes, Venice and Berlin, the other BAFTA and César categories, critics' circles
+- More awards on the film page than the lists in `lib/wikidata/recognition.ts` and `lib/awards/catalogue.ts`: the other BAFTA and César categories, critics' circles, guilds
+- Teach `lib/awards/catalogue.ts` how Wikipedia writes each award added to `lib/wikidata/recognition.ts` after #149, and whether it goes to a person. Until then such an award is read from Wikidata only
+- The year of a César or BAFTA that Wikidata knows only to the year and Wikipedia has no table for. We show the award without a year (4 of 216 in `research/awards/report.md`)
+- Awards a Wikipedia article lists in sentences and not in a table (Pulp Fiction's Golden Globe nominations). Reading sentences is guessing, so we do not
+- A written request to the Academy, the Golden Globes and BAFTA for leave to read their awards databases. Their terms forbid it without one
+- Wikimedia Enterprise, the paid way to read Wikipedia in bulk, if film pages ever need more than the free limits allow
+- Run `research/awards` again when the awards code changes, and add films to its truth
 - Look in our own films before asking TMDB when matching an import (#27), once films are stored in the database (#4)
 - Fill the Tags column of the downloaded `logs.csv` from how a film was watched and which cut ("70mm", "restoration"), so that detail survives an import elsewhere
 - Check the downloaded `logs.csv` against Letterboxd's importer with a real import. Its help page could not be read while building #121, so the columns are from memory
@@ -58,9 +63,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Keep a changed username's old address pointing at the person for a while (#144)
 - Hours watched and the top rated decade in the history figures and on the picture. They need runtimes, so they wait on finding the films (#141)
 - Check "Share" on a real phone. It is only shown where the browser can share a file, and no test browser here can (#141)
-- Open a film's page from its poster under "Brought over" on the profile, once imported films are looked up in our own films. For now the poster is a plain picture (#140)
-- Show the watch date on each film under "Brought over". For now it only decides the order (#140)
-- Show the films an import could not find under "Brought over" too, by title and year. For now they are only behind the "still to find" link (#140)
+- Show the films an import could not find on the profile itself, by title and year. For now they are only behind the "still to find" link (#140)
 - On a big screen the browser's own zoom does nothing until it passes the enlarging the page already has (160% on a 2560px screen). After that it works as before. CSS cannot tell the two apart (#147)
 - Ask for sharper poster pictures on a big screen. The `sizes` hints are in laptop pixels, so an enlarged poster can be drawn from a slightly small picture (#147)
 - Decide whether a screen wider than 2800px should keep enlarging. For now it stops at 1.75 times and the sides grow (#147)
@@ -87,3 +90,11 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Run the accessibility pass over what merged while it was being done: the Everyone score panel (its button is 38px tall on phones), the "set up your profile" line on Home (it sits outside the page's main area), the welcome and profile-editing screens, double bills and the share picture (#42)
 - Put favourites into "Download everything". For now the download holds logs, Want to watch and lists (#154)
 - Drag double bills and list films with `lib/use-drag-to-place.ts`, which favourites use, so there is one copy of the dragging (#154)
+- Genre and runtime for films that came from a file. Without them the taste story leaves out hours watched, the top genre and the runtime line when a log's film has none (#151)
+- Wikidata facts (aspect ratio, awards) on a film page opened by its TMDB id. For now it shows what TMDB has (#151)
+- Edit or delete one log from "Your log". For now a log can only be added, or removed by undoing its import (#151)
+- Read the other files in a Letterboxd export: likes, comments and profile. Only the log, ratings, reviews, Want to watch and lists are read (#151)
+- Publishing a review that came from a file changes only what is stored in the browser until the Log API exists (#21). Check then that it joins the Everyone score and that no feed shows it as new (#151)
+- Raise `EXPORT_FORMAT_VERSION` when the Log API settles the shape of a log. The download gained fields and an empty watch date without a new version, because older files still read (#151)
+- The following count on the profile is still the demo's when the person has logs of their own (#151)
+- Undo for any earlier import, not only the latest one (#151)

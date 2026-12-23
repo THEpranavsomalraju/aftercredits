@@ -3,7 +3,7 @@ import type { WholeExport } from "@/lib/import/files";
 import type { ImportedFilm } from "@/lib/letterboxd/parse";
 import type { FilmList } from "@/lib/lists/model";
 import type { SavedFilm } from "@/lib/saved/model";
-import type { LogDetails } from "./details";
+import type { FileEntry } from "@/lib/import/model";
 
 /** The kinds of file the import screen reads. */
 export type SourceKind = "letterboxd" | "halation" | "imdb" | "csv";
@@ -14,8 +14,11 @@ export type SourceFilm = ImportedFilm & {
   imdbId?: string;
   /** The TMDB film it already is, from our own download. Such a film needs no matching. */
   known?: MatchedFilm;
-  /** The details of the log it came from, from our own download. */
-  log?: LogDetails;
+  /**
+   * Every log of the film as it was, newest first, from our own download. A film that has these
+   * comes back exactly as them: nothing is worked out from its rating, its review or the diary.
+   */
+  entries?: FileEntry[];
 };
 
 /** What our own download holds besides logs. */

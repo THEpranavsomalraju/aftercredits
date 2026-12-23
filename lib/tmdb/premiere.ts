@@ -75,11 +75,68 @@ export function festivalPremiere(releases: Release[]): FilmPremiere | undefined 
     const festival = festivalName(release.note);
     if (festival === "") continue;
     // Dates written as year-month-day sort the same as text and as days.
-    if (first === undefined || release.date < first.date) first = { festival, date: release.date };
+    if (first === undefined || release.date < first.date) first = { place: festival, date: release.date };
   }
   if (first === undefined) return undefined;
 
   const firstDate = first.date;
   const somethingCameBefore = releases.some((release) => release.date < firstDate);
   return somethingCameBefore ? undefined : first;
+}
+
+/**
+ * The earliest showing TMDB calls a premiere, with its note as written when the note is short enough to be
+ * a place: "New York City, New York". This is not yet something to show: see confirmedPremiere.
+ */
+export function earliestPremiere(releases: Release[]): FilmPremiere | undefined {
+  let first: Release | undefined;
+  for (const release of releases) {
+    if (release.type !== PREMIERE) continue;
+    if (first === undefined || release.date < first.date) first = release;
+  }
+  if (first === undefined) return undefined;
+
+  const note = first.note.trim();
+  return { place: note.length <= FILM_PREMIERE_NOTE_MAX_LENGTH ? note : "", date: first.date };
+}
+
+/**
+ * A premiere that two sources agree on: TMDB's earliest premiere, when the first release date in the film's
+ * Wikipedia article is the same day. This finds the premieres festivalPremiere will not show, where the film
+ * was first shown in a city and not at a festival, or where TMDB lists some stray release before it.
+ *
+ * The place is the festival either source names, else TMDB's note, else what Wikipedia writes after the date.
+ * Undefined when the days differ, or when neither source names a place.
+ */
+export function confirmedPremiere(
+  earliest: FilmPremiere | undefined,
+  wikipedia: { date: string; place: string } | undefined,
+): FilmPremiere | undefined {
+  if (!earliest || !wikipedia || earliest.date !== wikipedia.date) return undefined;
+  // Wikipedia writes a festival by its city alone: "Venice", "Cannes", "Telluride".
+  const festival = festivalName(earliest.place) || festivalName(wikipedia.place);
+  const place = festival || earliest.place || wikipedia.place;
+  return place === "" ? undefined : { place, date: earliest.date };
+}
+
+/**
+ * The premiere to show, once the film's Wikipedia article has been read.
+ *
+ * "shown" is the festival premiere the page already has from TMDB. It stays, with one exception: when a film
+ * played two festivals on its first day, TMDB lists them in no order. If Wikipedia's first release is that
+ * same day and names a different festival, that one is the premiere (Venice, not Toronto, for Nomadland).
+ * With no festival premiere from TMDB, this is the premiere the two sources agree on, if there is one.
+ */
+export function checkedPremiere(
+  shown: FilmPremiere | undefined,
+  earliest: FilmPremiere | undefined,
+  wikipedia: { date: string; place: string } | undefined,
+): FilmPremiere | undefined {
+  if (!shown) return confirmedPremiere(earliest, wikipedia);
+  if (!wikipedia || wikipedia.date !== shown.date) return shown;
+
+  const other = festivalName(wikipedia.place);
+  // "Cannes" is not a different festival from "Critics' Week, Cannes": TMDB is only being more exact.
+  const sameFestival = shown.place.toLowerCase().includes(wikipedia.place.trim().toLowerCase());
+  return other !== "" && other !== shown.place && !sameFestival ? { place: other, date: shown.date } : shown;
 }

@@ -105,3 +105,24 @@ describe("countByDecade", () => {
     expect(countByDecade([null, null])).toEqual([]);
   });
 });
+
+describe("importStats with a film reviewed more than once", () => {
+  it("counts one review for each viewing that has writing", () => {
+    const long = "a".repeat(REVIEW_MIN_CHARS);
+    const viewing = (watchedOn: string, review: string | null) => ({
+      title: "Solaris",
+      year: 1972,
+      watchedOn,
+      rating: null,
+      rewatch: false,
+      review,
+    });
+    const stats = importStats({
+      films: [film("Solaris", 1972, 4, long)],
+      diary: [viewing("2020-01-01", "Short."), viewing("2021-01-01", long), viewing("2022-01-01", null)],
+    });
+
+    expect(stats.reviews).toBe(2);
+    expect(stats.publishableReviews).toBe(1);
+  });
+});
