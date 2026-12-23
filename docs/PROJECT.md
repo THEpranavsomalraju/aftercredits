@@ -326,22 +326,28 @@ Each film page takes its color from the poster. When a film is added:
 
 | Table | Key columns |
 |---|---|
-| `profiles` | id, username (unique), display_name, avatar_url, created_at |
-| `invites` | code (unique), created_by, used_by, used_at, expires_at |
-| `films` | id, tmdb_id (unique), title, year, runtime, synopsis, poster_path, backdrop_path, accent_hex |
-| `people_credits` | film_id, name, role |
-| `film_genres` | film_id, genre |
-| `ratings` | user_id, film_id, value, source (`site` or `import`), updated_at. Unique on user and film |
-| `diary_entries` | id, user_id, film_id, watched_on, rewatch |
-| `reviews` | id, user_id, film_id, body, status (`private`, `published`, `removed`), published_at. Unique on user and film |
-| `helpful_votes` | review_id, user_id. Unique together |
-| `follows` | follower_id, followee_id. Unique together |
-| `blocks` | blocker_id, blocked_id |
-| `reports` | id, reporter_id, target_type, target_id, reason, status |
+| `profiles` | id (the Supabase user), username (unique, ignoring capitals, empty until chosen), display_name, about, avatar_url, created_at |
+| `invites` | code (unique), created_by, used_by, used_at, expires_at, created_at |
+| `films` | id, tmdb_id (unique, empty for made-up films), title, original_title, year, release_date, runtime, synopsis, language, countries, poster_path, backdrop_path, accent_hex, facts (aspect ratio, colour, premiere, awards, registry year), updated_at |
+| `people_credits` | film_id, role, position, name, tmdb_person_id (empty for cast). Unique on film, role and position |
+| `film_genres` | film_id, genre, position. The app shows the first genre |
+| `ratings` | user_id, film_id, value, source (`site` or `import`), updated_at. The one public rating: unique on user and film |
+| `diary_entries` | id, user_id, film_id, watched_on, rewatch, how_watched, cut, version_note, place, watched_with (only the author sees it), did_not_finish, only_me, rating, note, created_at. One row per viewing |
+| `reviews` | id, user_id, film_id, body, status (`private`, `published`, `removed`), spoilers, published_at. Unique on user and film |
+| `helpful_votes` | review_id, user_id, created_at. Unique together |
+| `follows` | follower_id, followee_id, created_at. Unique together |
+| `blocks` | blocker_id, blocked_id, created_at. Unique together |
+| `reports` | id, reporter_id, target_type (`review`, `person`), target_id, reason, status (`open`, `closed`), created_at |
 | `taste_matches` | user_id, match_id, similarity, shared_count, computed_at |
 | `film_scores` | film_id, everyone_avg, everyone_count, histogram |
 | `user_film_scores` | user_id, film_id, taste_avg, taste_count |
-| `imports` | id, user_id, status, total, matched, unmatched, error |
+| `imports` | id, user_id, status (`waiting`, `running`, `done`, `failed`), total, matched, unmatched, error, created_at |
+
+`taste_matches`, `film_scores` and `user_film_scores` do not exist yet. The tickets that need them add them.
+
+A diary entry keeps its own rating and note so that a log marked "Only you can see this" never changes the person's public row in `ratings` or `reviews`.
+
+Deleting an account deletes the person's rows. Two things stay without their name: reports they made, and invite codes, so a used code stays used.
 
 Version two adds `forums`, `threads`, `posts`, and `forum_members`.
 
@@ -411,7 +417,8 @@ Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contra
 | Styling | Tailwind CSS, with the tokens above as CSS variables |
 | Database | Postgres on Supabase |
 | Auth | Supabase Auth: Google and email link |
-| Schema and queries | Drizzle ORM with SQL migrations |
+| Schema | SQL migrations in `db/migrations/`, run by a small Go program |
+| Queries | Drizzle ORM. Its TypeScript types are pulled from the database (`drizzle-kit pull`) when the first query needs them |
 | Validation | Zod on every input |
 | Jobs | Start with a jobs table and a scheduled worker |
 | Tests | Vitest for logic, Playwright for main flows |

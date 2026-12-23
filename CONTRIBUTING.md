@@ -15,6 +15,7 @@ New to this? Read this page once. It takes five minutes.
    ```
    npm run check
    ```
+   Changed something in `db/`? Run `npm run db:test` too.
 5. **Open a pull request.** Write `Closes #16` in the description so the issue closes when it merges. Add a screenshot for anything visual.
 6. **Get one review.** Ask in the group chat. Fix what the reviewer asks for, or explain why not.
 7. **Merge** with "Squash and merge" once the checks are green and you have an approval.
@@ -51,7 +52,7 @@ You do not need to be an expert to review. Check these:
 | `app/` | Pages and API routes |
 | `components/` | Shared UI |
 | `lib/` | Logic: scores, import, TMDB. `lib/config.ts` holds every product number |
-| `db/` | Schema, migrations, seed |
+| `db/` | The database tables as SQL migrations, the small Go program that runs them, and later the seed. See [Change the database](README.md#change-the-database) |
 | `tests/e2e/` | Playwright tests. Unit tests sit next to the code as `name.test.ts` |
 | `research/` | The MovieLens experiment |
 | `design/` | `demo.html`, the visual reference |
