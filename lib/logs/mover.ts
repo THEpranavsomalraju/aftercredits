@@ -3,7 +3,7 @@ import { supabaseConfigured } from "@/lib/supabase/env";
 import { accountKeeper, type AccountKeeper } from "./account";
 import { browserAnswers, browserLeftHere, type LeftHere, type LeftHereAnswers } from "./left-here";
 import type { MyLog } from "./mine";
-import { logsToMove, type LogsToMove } from "./move";
+import { logsToMove, saysTheSame, type LogsToMove } from "./move";
 import { sendToAccount, type MoveSender, type NotMoved } from "./move-send";
 import { signedInReader, type Reader } from "./reader";
 import { logStore, otherTabs, type LogStore, type OtherTabs } from "./store";
@@ -18,22 +18,24 @@ import { logStore, otherTabs, type LogStore, type OtherTabs } from "./store";
 // - "Add them to my account" is the first time the logs are read. They are sent to the batch route the log store
 //   uses, by lib/logs/move-send.ts, which says what came of each log.
 // - Only when all that can be saved now is saved is the second question asked. "Delete the copy" asks the account once
-//   more what it holds, and deletes from the browser exactly the logs it holds. What it does not hold is never deleted.
+//   more what it holds, and deletes from the browser exactly the logs it holds: each one compared, by what it says,
+//   with the account's log (saysTheSame in lib/logs/move.ts). A log the account does not hold, or holds saying
+//   something else, is never deleted.
 // - The person is not asked again once they have answered, unless the browser still holds a log that may be added
 //   another day (the account was full, or the server refused the request). Then the card comes back on a later visit.
 // - All of it is forgotten the moment someone else is signed in, and they are asked their own question.
 
 /** How the browser's logs came out of a move. Every log is under exactly one heading. */
 export type Tally = {
-  /** Added to the account by this card, on this visit. */
+  /** Added to the account by this card, on this visit: not there when the account was read, and there, saying the same, after it was sent. */
   added: number;
-  /** In the account before this card sent anything. */
+  /** In the account, saying the same, before this card sent anything. */
   alreadyThere: number;
   /** Not added this time, for a reason that may pass: the account is full, or the server refused the request. */
   notNow: number;
   /** In another account already. */
   elsewhere: number;
-  /** The account has a different log of the same film and day. */
+  /** The account has a different log under the same id, or of the same film and day. */
   differ: number;
   /** Can never be added: no TMDB id, a film TMDB does not have, or a log that breaks a rule of the account's. */
   cannot: number;
@@ -104,10 +106,12 @@ export function createMover(
   let resuming = false;
   /**
    * What is known of each of the browser's logs, by its id in the browser, for this person on this visit.
-   * "added" was saved by this card. "already" was in the account before it sent anything. The others are why the
-   * server refused the log. It is forgotten with everything else when the person changes.
+   * "added" was saved by this card. "already" was in the account before it sent anything. "differ" was sent, and
+   * the server answered with a log of that id that says something else: one the person had already, which it left
+   * as it was. The others are why the server refused the log. It is forgotten with everything else when the person changes.
    */
-  const known = new Map<string, "added" | "already" | NotMoved>();
+  type Known = "added" | "already" | "differ" | NotMoved;
+  const known = new Map<string, Known>();
 
   function show(next: MoveStep): void {
     state = next;
@@ -166,7 +170,7 @@ export function createMover(
   /** True while the logs on screen are still the account's of the person the work began for. */
   const stillFor = (mine: number, who: string) => mine === run && store.keptIn() === "account" && store.person() === who;
 
-  const countKnown = (logs: MyLog[], what: "added" | "already" | NotMoved) => logs.filter((log) => known.get(log.id) === what).length;
+  const countKnown = (logs: MyLog[], what: Known) => logs.filter((log) => known.get(log.id) === what).length;
 
   /** Every one of the browser's logs under one heading, from what the account held and what the server said of each sent. */
   function tallyOf(plan: LogsToMove): Tally {
@@ -177,7 +181,7 @@ export function createMover(
       alreadyThere: countKnown(inAccount, "already"),
       notNow: countKnown(sent, "not-now"),
       elsewhere: countKnown(sent, "elsewhere"),
-      differ: plan.differ.length,
+      differ: plan.differ.length + countKnown(sent, "differ"),
       cannot: plan.noFilm.length + countKnown(sent, "never"),
     };
   }
@@ -220,8 +224,10 @@ export function createMover(
       return;
     }
     if (mine !== run) return;
+    // Another tab moved and deleted them since this card asked. There is nothing left to ask about.
+    if (fromBrowser.length === 0) return show(NONE);
 
-    const plan = logsToMove(held.logs, fromBrowser, who);
+    const plan = logsToMove(held.logs, fromBrowser, who, new Date());
     // A log found in the account is "already there" unless this card put it there earlier on this visit.
     for (const log of plan.alreadyThere) {
       if (known.get(log.id) !== "added") known.set(log.id, "already");
@@ -233,29 +239,38 @@ export function createMover(
     let done = 0;
     show({ step: "moving", count, done, of: total });
 
+    /** The screens behind the card read the account again, as they do when another tab saved. Once, when the run ends. */
+    const tellTheScreens = () => {
+      if (done > 0) tabs.announce();
+    };
     // A request's worth at a time, so the card can say how far it is.
     for (let at = 0; at < total; at += LOG_BATCH_MAX) {
       const chunk = plan.toMove.slice(at, at + LOG_BATCH_MAX);
       const sent = await send(who, chunk.map((one) => one.as));
-      if (mine !== run) return;
+      if (mine !== run) return tellTheScreens();
       for (const { from, as } of chunk) {
+        const row = sent.saved.get(as.id);
         const refused = sent.refused.get(as.id);
-        if (sent.saved.has(as.id)) known.set(from.id, "added");
+        // The account was read before this was sent and did not hold the id. A log that comes back saying what was
+        // sent was added. One that says something else was the person's already (another browser sent it in
+        // between) and was left as it was: this card did not write it, and the browser's copy is not in the account.
+        if (row !== undefined) known.set(from.id, saysTheSame(row, as, new Date()) ? "added" : "differ");
         else if (refused !== undefined) known.set(from.id, refused);
       }
-      // The screens behind the card read the account again, as they do when another tab saved.
-      if (sent.saved.size > 0) tabs.announce();
+      done += chunk.filter(({ from }) => known.get(from.id) === "added").length;
       if (sent.someoneElse) {
+        tellTheScreens();
         // The store finds out who is signed in now. When it is someone else, all of this is forgotten there.
         if (await store.stillTheirs()) lost();
         return;
       }
-      done += sent.saved.size;
-      // The site or a film could not be reached, or the server asked for a pause. It stops, and "Try again" sends
-      // what is still missing. None of that is called refused.
-      if (sent.mayYetSave) break;
+      // The site could not be reached or asked for a long pause, so the rest would be told the same. It stops, and
+      // "Try again" sends what is still missing. A film that did not load holds up only its own log: the rest is
+      // still sent, and what is left is reported once. None of that is called refused.
+      if (sent.stopped) break;
       show({ step: "moving", count, done, of: total });
     }
+    tellTheScreens();
 
     const tally = tallyOf(plan);
     const left = plan.toMove.filter(({ from }) => !known.has(from.id)).length;
@@ -283,7 +298,7 @@ export function createMover(
       // The account is asked what it holds, now. Only a log it holds is deleted from the browser.
       const held = await account.load();
       if (!stillFor(mine, who) || held === "failed" || held.keptIn !== "account" || held.person !== who) return failed();
-      const now = logsToMove(held.logs, await leftHere.read(), who);
+      const now = logsToMove(held.logs, await leftHere.read(), who, new Date());
       if (!stillFor(mine, who)) return failed();
       const removed = await leftHere.remove(new Set(now.alreadyThere.map((log) => log.id)));
       if (mine !== run) return;

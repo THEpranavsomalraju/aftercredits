@@ -31,7 +31,8 @@ describe("what the card says", () => {
     expect(movedWords({ ...none, added: 2 })).toBe("2 added to your account.");
     expect(movedWords({ ...none, added: 60 })).toBe("60 added to your account.");
     expect(movedWords({ ...none, added: 1, notNow: 5 })).toBe("1 added to your account. 5 couldn’t be added this time and stay in this browser.");
-    expect(movedWords({ ...none, added: 1, differ: 2 })).toBe("1 added to your account. 2 differ from what your account has for the same film and day, and stay in this browser.");
+    expect(movedWords({ ...none, added: 1, differ: 2 })).toBe("1 added to your account. 2 differ from the logs your account has, and stay in this browser.")
+    expect(movedWords({ ...none, added: 1, differ: 1 })).toBe("1 added to your account. 1 differs from the log your account has, and stays in this browser.");
   });
 
   it("says a log is in another account, and nothing about that account", () => {

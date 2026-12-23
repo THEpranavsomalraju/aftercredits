@@ -12,7 +12,8 @@ const orbit = { filmId: "tmdb-27205", tmdbId: 27205, title: "A Quiet Orbit", yea
 const halogen = { filmId: "tmdb-555", tmdbId: 555, title: "Halogen", year: 2001 };
 const log = (n: number, more: Partial<MyLog> = {}): MyLog => ({ id: id(n), film: orbit, watchedOn: "2026-03-01", rating: 4, text: "", loggedAt: "2025-06-01T10:00:00.000Z", ...more });
 
-const move = (inAccount: MyLog[], fromBrowser: MyLog[], person = TESS) => logsToMove(inAccount, fromBrowser, person);
+const NOW = new Date("2026-12-23T12:00:00.000Z");
+const move = (inAccount: MyLog[], fromBrowser: MyLog[], person = TESS, now = NOW) => logsToMove(inAccount, fromBrowser, person, now);
 /** The logs as the account would hold them after everything to move was saved. */
 const saved = (plan: ReturnType<typeof logsToMove>) => plan.toMove.map((one) => one.as);
 
@@ -66,11 +67,9 @@ describe("an id the account cannot take", () => {
     expect(idSchema.safeParse(first.toMove[0].as.id).success).toBe(true);
   });
 
-  it("is found in the account by that id afterwards, never by its film and day", () => {
+  it("is found in the account by that id afterwards, and is already there while the account's says the same", () => {
     const kept = log(0, { id: "kept-27205" });
-    // The account's copy came back with another day and other words. It is still this log.
-    const inAccount = [{ ...saved(move([], [kept]))[0], watchedOn: "2020-01-01", text: "Changed since." }];
-    const second = move(inAccount, [kept]);
+    const second = move(saved(move([], [kept])), [kept]);
     expect(second.toMove).toEqual([]);
     expect(second.alreadyThere).toEqual([kept]);
   });
@@ -139,7 +138,6 @@ describe("a film the account already has a log for on the same day", () => {
       { rewatch: true },
       { onlyMe: true },
       { unpublished: true },
-      { spoilers: true },
       { loggedAt: "2025-06-01T10:00:01.000Z" },
     ];
     for (const more of differences) {
@@ -149,9 +147,13 @@ describe("a film the account already has a log for on the same day", () => {
       expect(plan.differ, JSON.stringify(more)).toEqual([mine]);
     }
     // And the other way: the account's log has a choice the browser's does not.
-    for (const choice of ["didNotFinish", "rewatch", "onlyMe", "unpublished", "spoilers"] as const) {
+    for (const choice of ["didNotFinish", "rewatch", "onlyMe", "unpublished"] as const) {
       expect(move([log(70, { [choice]: true })], [log(1)]).alreadyThere, choice).toEqual([]);
     }
+    // The spoiler mark is about the words, so it counts where there are words.
+    const words = { text: "The ending is the whole film." };
+    expect(move([log(70, words)], [log(1, { ...words, spoilers: true })]).differ).toHaveLength(1);
+    expect(move([log(70, { ...words, spoilers: true })], [log(1, words)]).differ).toHaveLength(1);
   });
 
   it("lets one log of the account stand for one log of the browser, and no more", () => {
@@ -177,5 +179,69 @@ describe("a film the account already has a log for on the same day", () => {
     const again = move([log(1)], browser);
     expect(again.toMove.map((one) => one.from)).toEqual([log(2)]);
     expect(again.alreadyThere).toEqual([log(1)]);
+  });
+});
+
+describe("a log the account holds under the same id", () => {
+  it("is not already there when the account's says something else: it differs, and is not sent again", () => {
+    const differences: Partial<MyLog>[] = [
+      { rating: 2 },
+      { text: "Changed in this browser since." },
+      { watchedOn: "2020-01-01" },
+      { where: "Prism Cinema" },
+      { tags: ["35mm"] },
+      { didNotFinish: true },
+      { rewatch: true },
+      { onlyMe: true },
+      { unpublished: true },
+      // An earlier moment than the account's. (A later one is what the server's clock does to a fast browser's: see below.)
+      { loggedAt: "2025-06-01T09:59:59.000Z" },
+    ];
+    for (const more of differences) {
+      const here = log(1, more);
+      const plan = move([log(1)], [here]);
+      expect(plan.alreadyThere, JSON.stringify(more)).toEqual([]);
+      expect(plan.differ, JSON.stringify(more)).toEqual([here]);
+      expect(plan.toMove, JSON.stringify(more)).toEqual([]);
+    }
+  });
+
+  it("differs when the account's says more than the browser's: one of the two was changed", () => {
+    const plan = move([log(1, { text: "Written in another browser.", where: "Prism Cinema" })], [log(1)]);
+    expect(plan.alreadyThere).toEqual([]);
+    expect(plan.differ).toEqual([log(1)]);
+  });
+
+  it("differs for an old import's film that another browser moved with another rating", () => {
+    const here = log(0, { id: "kept-27205", rating: 2 });
+    const fromTheOther = saved(move([], [log(0, { id: "kept-27205", rating: 5 })]));
+    const plan = move(fromTheOther, [here]);
+    expect(plan.alreadyThere).toEqual([]);
+    expect(plan.differ).toEqual([here]);
+    expect(plan.toMove).toEqual([]);
+  });
+
+  it("is already there whichever import brought it: an import is how a log came, not what it says", () => {
+    expect(move([log(1, { importId: id(60) })], [log(1)]).alreadyThere).toEqual([log(1)]);
+  });
+});
+
+describe("a log as the account keeps it", () => {
+  it("is held when the account trimmed its words, tidied its tags and dropped a spoiler mark with no words", () => {
+    const here = [
+      log(1, { text: "  Slow, and right to be. \n" }),
+      log(2, { film: halogen, tags: [" 35mm ", "35MM", ""] as string[], spoilers: true }),
+    ];
+    const inAccount = [log(1, { text: "Slow, and right to be." }), log(2, { film: halogen, tags: ["35mm"] })];
+    const plan = move(inAccount, here);
+    expect(plan.alreadyThere).toEqual(here);
+    expect(plan.differ).toEqual([]);
+  });
+
+  it("is held when the browser's clock ran fast and the account kept its own clock's earlier moment", () => {
+    const here = log(1, { loggedAt: "2026-12-23T12:05:00.000Z" });
+    expect(move([log(1, { loggedAt: "2026-12-23T12:00:03.000Z" })], [here]).alreadyThere).toEqual([here]);
+    // A later moment in the account is never the server's clamp.
+    expect(move([log(1, { loggedAt: "2026-12-23T12:06:00.000Z" })], [here]).differ).toEqual([here]);
   });
 });

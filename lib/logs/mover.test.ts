@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { LEFT_HERE_COUNT_WAIT_MS, LOG_BATCH_MAX } from "@/lib/config";
-import type { AccountKeeper, AccountLogs } from "./account";
+import { toAdd, type AccountKeeper, type AccountLogs } from "./account";
 import type { LeftHere, LeftHereAnswer, LeftHereAnswers, Removed } from "./left-here";
 import type { MyLog } from "./mine";
 import { accountIdOf } from "./move";
@@ -8,6 +8,7 @@ import type { Moved, NotMoved } from "./move-send";
 import { createMover, type MoveStep, type Tally } from "./mover";
 import type { Reader } from "./reader";
 import { createMyLogs, type LogStore, type OtherTabs } from "./store";
+import { batchAddSchema, notInTheFuture } from "./wire";
 
 // Every person, film and log here is made up. The server and the browser are fakes; the log store is the real one.
 vi.mock("./actions", () => ({ checkLog: async () => ({ ok: false, message: "Not used here." }) }));
@@ -27,8 +28,34 @@ const moved = (tally: Partial<Tally>): MoveStep => ({ step: "moved", ...NONE_OF,
 const noneMoved = (tally: Partial<Tally>): MoveStep => ({ step: "none-moved", ...NONE_OF, ...tally });
 
 /**
- * A server with one log per person. It saves what it is sent, unless the test says otherwise. An id is one
- * person's: a log whose id another person holds is refused as "elsewhere", as the real one refuses it.
+ * A log as the real server keeps one a batch adds: checked and tidied by its own schema (the words trimmed, the
+ * spoiler mark dropped with no words, the tags tidied), and never made later than its clock. Null when it refuses it.
+ */
+function asTheServerKeeps(sent: MyLog, now: Date): MyLog | null {
+  const checked = sent.film.tmdbId === undefined ? null : batchAddSchema.safeParse(toAdd(sent, sent.film.tmdbId));
+  if (!checked?.success) return null;
+  const { id, rating, text, watchedOn, howWatched, cut, versionNote, where, watchedWith, didNotFinish, onlyMe, spoilers, unpublished, rewatch, tags, importId, loggedAt } = checked.data;
+  const said = { watchedOn, rating, howWatched, cut, versionNote, where, watchedWith, importId };
+  return {
+    id,
+    film: sent.film,
+    ...(Object.fromEntries(Object.entries(said).filter(([, value]) => value !== undefined)) as typeof said),
+    text,
+    ...(didNotFinish && { didNotFinish: true as const }),
+    ...(onlyMe && { onlyMe: true as const }),
+    ...(spoilers && { spoilers: true as const }),
+    ...(rewatch && { rewatch: true as const }),
+    ...(tags.length > 0 && { tags }),
+    ...(unpublished && { unpublished: true as const }),
+    loggedAt: notInTheFuture(loggedAt ?? now.toISOString(), now),
+  };
+}
+
+/**
+ * A server with one log per person, that behaves as the real one does (saveBatch in lib/logs/saved.ts):
+ * - It keeps a log as its own schema tidies it, and answers with the log as kept, not as sent.
+ * - A log the person already has under an id is left exactly as it was, and is given back in `saved` as it is.
+ * - An id is one person's: a log whose id another person holds is refused as "elsewhere".
  */
 function fakeServer(signedIn: string = TESS) {
   const server = {
@@ -36,26 +63,35 @@ function fakeServer(signedIn: string = TESS) {
     held: new Map<string, MyLog[]>(),
     /** Ids the server refuses, and why. */
     refused: new Map<string, NotMoved>(),
+    /** Ids whose film does not load in time. They are neither saved nor refused, and the rest of the request is saved. */
+    unloaded: new Set<string>(),
     /** True while the site cannot be reached. */
     down: false,
-    /** True while the server asks for a pause before it takes more (429). */
+    /** True while the server asks for a long pause before it takes more (429). */
     busy: false,
+    /** The server's clock. */
+    now: () => new Date(),
     of: (person: string) => server.held.get(person) ?? [],
     load: vi.fn(async (): Promise<AccountLogs> => (server.down ? "failed" : { keptIn: "account", person: server.signedIn, logs: [...server.of(server.signedIn)] })),
     add: vi.fn<AccountKeeper["add"]>(),
     // The move does not write through the store, so this is never called.
     save: vi.fn<AccountKeeper["save"]>(),
     send: vi.fn(async (person: string, sent: MyLog[]): Promise<Moved> => {
-      const answer: Moved = { saved: new Set(), refused: new Map(), mayYetSave: false, someoneElse: false };
+      const answer: Moved = { saved: new Map(), refused: new Map(), mayYetSave: false, stopped: false, someoneElse: false };
       if (person !== server.signedIn) return { ...answer, someoneElse: true };
-      if (server.down || server.busy) return { ...answer, mayYetSave: true };
+      if (server.down || server.busy) return { ...answer, mayYetSave: true, stopped: true };
       for (const one of sent) {
+        if (server.unloaded.has(one.id)) {
+          answer.mayYetSave = true;
+          continue;
+        }
         const owner = [...server.held].find(([, theirs]) => theirs.some((held) => held.id === one.id))?.[0];
-        const why = server.refused.get(one.id) ?? (owner !== undefined && owner !== person ? "elsewhere" : undefined);
+        const kept = asTheServerKeeps(one, server.now());
+        const why = server.refused.get(one.id) ?? (owner !== undefined && owner !== person ? "elsewhere" : kept === null ? "never" : undefined);
         if (why !== undefined) answer.refused.set(one.id, why);
         else {
-          if (owner === undefined) server.held.set(person, [...server.of(person), one]);
-          answer.saved.add(one.id);
+          if (owner === undefined) server.held.set(person, [...server.of(person), kept!]);
+          answer.saved.set(one.id, server.of(person).find((held) => held.id === one.id)!);
         }
       }
       return answer;
@@ -299,7 +335,7 @@ describe("“Add them to my account”", () => {
     const { mover, server, browser } = await open(kept);
     // The first request is saved. The site is gone for the second.
     const real = server.send.getMockImplementation()!;
-    server.send.mockImplementationOnce(real).mockImplementationOnce(async () => ({ saved: new Set(), refused: new Map(), mayYetSave: true, someoneElse: false }));
+    server.send.mockImplementationOnce(real).mockImplementationOnce(async () => ({ saved: new Map(), refused: new Map(), mayYetSave: true, stopped: true, someoneElse: false }));
     await mover.add();
 
     expect(mover.read()).toEqual({ step: "stopped", count: kept.length, added: LOG_BATCH_MAX, left: 20 });
@@ -316,7 +352,7 @@ describe("“Add them to my account”", () => {
     const kept = logs(1, LOG_BATCH_MAX + 20);
     const { mover, server } = await open(kept);
     const real = server.send.getMockImplementation()!;
-    server.send.mockImplementationOnce(real).mockImplementationOnce(async () => ({ saved: new Set(), refused: new Map(), mayYetSave: true, someoneElse: false }));
+    server.send.mockImplementationOnce(real).mockImplementationOnce(async () => ({ saved: new Map(), refused: new Map(), mayYetSave: true, stopped: true, someoneElse: false }));
     await mover.add();
     await mover.add();
 
@@ -694,5 +730,171 @@ describe("a second person on the same browser", () => {
     expect(browser.read).toBe(0);
     expect(server.send).not.toHaveBeenCalled();
     expect(mover.read()).toEqual({ step: "ask", count: 1, newest: "2026-03-01" });
+  });
+});
+
+describe("a log the account holds saying something else", () => {
+  it("is not called already there, and is not deleted, when it was changed in this browser after the account got it", async () => {
+    // The person downloaded their log, changed one log here, and later imported the old download into the account.
+    const old = log(1, { rating: 2, text: "First thoughts." });
+    const here = log(1, { rating: 5, text: "Came round to it." });
+    const server = fakeServer();
+    server.held.set(TESS, [old]);
+    const { mover, browser, answers } = await open([here, log(2)], server);
+    await mover.add();
+
+    expect(server.send.mock.calls.flatMap((call) => call[1])).toEqual([log(2)]);
+    expect(mover.read()).toEqual(moved({ added: 1, differ: 1 }));
+
+    await mover.remove();
+    expect(browser.removed).toEqual([[id(2)]]);
+    expect(browser.kept).toEqual([here]);
+    expect(server.of(TESS)).toEqual([old, log(2)]);
+    expect(mover.read()).toEqual({ step: "deleted", left: 1 });
+    // It can never be added, so the person is not asked about it again.
+    expect(answers.said.get(TESS)).toBe("moved");
+  });
+
+  it("is not added, counted as added, or deleted, when another browser moved the same old import's film with another rating", async () => {
+    const server = fakeServer();
+    const first = await open([log(1, { id: "kept-1", rating: 5 })], server);
+    await first.mover.add();
+    await first.mover.remove();
+    expect(first.browser.kept).toEqual([]);
+    first.stop();
+
+    const here = log(1, { id: "kept-1", rating: 2, text: "Not for me." });
+    const second = await open([here], server);
+    server.send.mockClear();
+    await second.mover.add();
+
+    expect(server.send).not.toHaveBeenCalled();
+    expect(second.mover.read()).toEqual(noneMoved({ differ: 1 }));
+    expect(second.browser.removed).toEqual([]);
+    expect(second.browser.kept).toEqual([here]);
+    expect(server.of(TESS)).toEqual([{ ...log(1, { rating: 5 }), id: accountIdOf("kept-1", TESS) }]);
+  });
+
+  it("is not counted as added when the server answers that the person already has that id, with other words", async () => {
+    // The other browser's copy reached the account after this card read it and before this card sent its own.
+    const server = fakeServer();
+    const theirs = { ...log(1, { rating: 5 }), id: accountIdOf("kept-1", TESS) };
+    const here = log(1, { id: "kept-1", rating: 2 });
+    const { mover, browser } = await open([here, log(2)], server);
+    server.load.mockImplementationOnce(async () => {
+      const before = { keptIn: "account" as const, person: TESS, logs: [] };
+      server.held.set(TESS, [theirs]);
+      return before;
+    });
+    await mover.add();
+
+    expect(server.send).toHaveBeenCalledTimes(1);
+    expect(server.of(TESS)).toEqual([theirs, log(2)]);
+    expect(mover.read()).toEqual(moved({ added: 1, differ: 1 }));
+
+    await mover.remove();
+    expect(browser.removed).toEqual([[id(2)]]);
+    expect(browser.kept).toEqual([here]);
+  });
+
+  it("is held, and deleted when asked, when all the account did was trim its words and tidy its tags", async () => {
+    const untidy = log(1, { text: "  Slow, and right to be. \n", tags: [" 35mm ", "35MM"], spoilers: true });
+    const { mover, browser, server } = await open([untidy, log(2, { spoilers: true })]);
+    await mover.add();
+
+    expect(server.of(TESS)[0]).toEqual(log(1, { text: "Slow, and right to be.", tags: ["35mm"], spoilers: true }));
+    expect(server.of(TESS)[1]).toEqual(log(2));
+    expect(mover.read()).toEqual(moved({ added: 2 }));
+
+    await mover.remove();
+    expect(browser.kept).toEqual([]);
+    expect(mover.read()).toEqual({ step: "deleted", left: 0 });
+  });
+
+  it("is already there on a later visit, though the account trimmed its words", async () => {
+    const untidy = log(1, { text: "Slow, and right to be.  " });
+    const server = fakeServer();
+    const first = await open([untidy], server);
+    await first.mover.add();
+    first.mover.leave();
+    first.stop();
+
+    const again = await open([untidy], server);
+    await again.mover.add();
+    expect(again.mover.read()).toEqual(moved({ alreadyThere: 1 }));
+  });
+
+  it("is held when the browser's clock ran ahead of the server's, which kept its own moment", async () => {
+    const server = fakeServer();
+    server.now = () => new Date("2026-12-23T12:00:00.000Z");
+    const ahead = log(1, { loggedAt: "2026-12-23T12:04:00.000Z" });
+    const { mover, browser } = await open([ahead], server);
+    await mover.add();
+
+    expect(server.of(TESS)[0].loggedAt).toBe("2026-12-23T12:00:00.000Z");
+    expect(mover.read()).toEqual(moved({ added: 1 }));
+    await mover.remove();
+    expect(browser.kept).toEqual([]);
+  });
+});
+
+describe("a card whose logs another tab already moved and deleted", () => {
+  it("goes away when “Add them” finds nothing left in the browser: no empty card, and no “Don’t ask again”", async () => {
+    const { mover, browser, server } = await open([log(1), log(2)]);
+    expect(mover.read().step).toBe("ask");
+    // The other tab added them and deleted the copy.
+    server.held.set(TESS, [log(1), log(2)]);
+    browser.kept = [];
+    await mover.add();
+
+    expect(mover.read()).toEqual({ step: "none" });
+    expect(server.send).not.toHaveBeenCalled();
+  });
+});
+
+describe("a run of many requests", () => {
+  it("is not stopped by a film that did not load: the rest is sent, and what is left is said once", async () => {
+    const kept = logs(1, LOG_BATCH_MAX * 2 + 10);
+    const { mover, server } = await open(kept);
+    server.unloaded.add(id(3));
+    await mover.add();
+
+    expect(server.send).toHaveBeenCalledTimes(3);
+    expect(server.of(TESS)).toHaveLength(kept.length - 1);
+    expect(mover.read()).toEqual({ step: "stopped", count: kept.length, added: kept.length - 1, left: 1 });
+
+    // One press sends the one that is left, and nothing else.
+    server.unloaded.clear();
+    server.send.mockClear();
+    await mover.add();
+    expect(server.send.mock.calls.map((call) => call[1])).toEqual([[log(3)]]);
+    expect(mover.read()).toEqual(moved({ added: kept.length }));
+  });
+
+  it("tells the screens behind the card to read the account once, when the run ends, not after every request", async () => {
+    const { mover, server, tabs } = await open(logs(1, LOG_BATCH_MAX * 2 + 10));
+    const reads = server.load.mock.calls.length;
+    await mover.add();
+    await settle();
+
+    expect(server.send).toHaveBeenCalledTimes(3);
+    expect(tabs.announced).toBe(1);
+    // One read by the card before it sends, and one by the screens after.
+    expect(server.load.mock.calls.length - reads).toBe(2);
+  });
+
+  it("tells the screens what was saved before the site went away", async () => {
+    const { mover, server, tabs } = await open(logs(1, LOG_BATCH_MAX + 20));
+    const real = server.send.getMockImplementation()!;
+    server.send.mockImplementationOnce(real).mockImplementationOnce(async () => ({ saved: new Map(), refused: new Map(), mayYetSave: true, stopped: true, someoneElse: false }));
+    await mover.add();
+    expect(tabs.announced).toBe(1);
+  });
+
+  it("tells the screens nothing when nothing was saved", async () => {
+    const { mover, server, tabs } = await open([log(1)]);
+    server.down = true;
+    await mover.add();
+    expect(tabs.announced).toBe(0);
   });
 });

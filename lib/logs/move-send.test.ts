@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LOG_BATCH_MAX } from "@/lib/config";
+import { LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX } from "@/lib/config";
 import type { MyLog } from "./mine";
-import { sendToAccount } from "./move-send";
+import { createSender, sendToAccount } from "./move-send";
 import { SIGNED_IN_AS_HEADER, SIGNED_IN_AS_SOMEONE_ELSE } from "./wire";
 
 // Every person, film and log here is made up. The server is a made-up `fetch`.
@@ -43,7 +43,9 @@ describe("sending a browser's logs to the account", () => {
     const requests = serve((request) => saved(request));
     const moved = await sendToAccount(TESS, logs(1, 3));
 
-    expect([...moved.saved]).toEqual([id(1), id(2), id(3)]);
+    expect([...moved.saved.keys()]).toEqual([id(1), id(2), id(3)]);
+    // Each as the server gave it back, which is what the account holds.
+    expect(moved.saved.get(id(2))).toEqual(log(2));
     expect(moved.refused.size).toBe(0);
     expect(moved.mayYetSave).toBe(false);
     expect(requests).toHaveLength(1);
@@ -54,7 +56,7 @@ describe("sending a browser's logs to the account", () => {
     serve((request) => saved(request, { [id(1)]: "not-found", [id(2)]: "film-not-found", [id(3)]: "full", [id(4)]: "too-much-text" }));
     const moved = await sendToAccount(TESS, logs(1, 5));
 
-    expect([...moved.saved]).toEqual([id(5)]);
+    expect([...moved.saved.keys()]).toEqual([id(5)]);
     expect(Object.fromEntries(moved.refused)).toEqual({ [id(1)]: "elsewhere", [id(2)]: "never", [id(3)]: "not-now", [id(4)]: "not-now" });
     expect(moved.mayYetSave).toBe(false);
   });
@@ -76,9 +78,11 @@ describe("sending a browser's logs to the account", () => {
     });
     const moved = await sendToAccount(TESS, logs(1, 3));
 
-    expect([...moved.saved]).toEqual([id(3)]);
+    expect([...moved.saved.keys()]).toEqual([id(3)]);
     expect(moved.refused.size).toBe(0);
     expect(moved.mayYetSave).toBe(true);
+    // Only those logs are held up. Nothing says the next request would fail.
+    expect(moved.stopped).toBe(false);
   });
 
   it("stops at a request that gets no answer: what was saved before it is said, and the rest may yet be saved", async () => {
@@ -89,33 +93,79 @@ describe("sending a browser's logs to the account", () => {
     expect(moved.saved.size).toBe(LOG_BATCH_MAX);
     expect(moved.refused.size).toBe(0);
     expect(moved.mayYetSave).toBe(true);
+    expect(moved.stopped).toBe(true);
   });
 
-  it("takes a pause the server asks for, a timeout and a failure as “may yet be saved”, never as refused", async () => {
+  it("takes a long pause the server asks for, a timeout and a failure as “may yet be saved”, never as refused", async () => {
+    const longer = String(LOG_BATCH_WAIT_MAX_MS / 1000 + 1);
     for (const status of [429, 408, 500, 503]) {
-      const requests = serve(() => ({ status, body: { error: "Slow down." }, headers: { "Retry-After": "30" } }));
+      const requests = serve(() => ({ status, body: { error: "Slow down." }, headers: { "Retry-After": longer } }));
       const moved = await sendToAccount(TESS, logs(1, LOG_BATCH_MAX + 1));
 
       expect(moved.mayYetSave, String(status)).toBe(true);
+      expect(moved.stopped, String(status)).toBe(true);
       expect(moved.refused.size, String(status)).toBe(0);
       expect(moved.saved.size).toBe(0);
       expect(requests).toHaveLength(1);
       vi.unstubAllGlobals();
     }
-    // And a pause that answers with something that is not JSON.
+    // And a pause that answers with something that is not JSON, and does not say how long.
     serve(() => ({ status: 429 }));
     expect((await sendToAccount(TESS, [log(1)])).mayYetSave).toBe(true);
   });
 
-  it("takes any other refusal of a request as “not now” for its logs, and still sends the next request", async () => {
-    const requests = serve((request, nth) => (nth === 1 ? { status: 400, body: { error: "Check what you sent." } } : saved(request)));
-    const moved = await sendToAccount(TESS, logs(1, LOG_BATCH_MAX + 2));
+  it("waits out a short pause by itself and sends the same request again, so nobody has to press for it", async () => {
+    const waited: number[] = [];
+    const send = createSender(async (ms) => void waited.push(ms));
+    const requests = serve((request, nth) => (nth === 2 ? { status: 429, body: { error: "Slow down." }, headers: { "Retry-After": "2" } } : saved(request)));
+    const moved = await send(TESS, logs(1, LOG_BATCH_MAX + 1));
 
-    expect(requests).toHaveLength(2);
-    expect(moved.refused.size).toBe(LOG_BATCH_MAX);
-    expect(new Set(moved.refused.values())).toEqual(new Set(["not-now"]));
-    expect(moved.saved.size).toBe(2);
+    expect(waited).toEqual([2000]);
+    expect(requests).toHaveLength(3);
+    expect(requests[2].add).toEqual(requests[1].add);
+    expect(moved.saved.size).toBe(LOG_BATCH_MAX + 1);
     expect(moved.mayYetSave).toBe(false);
+    expect(moved.stopped).toBe(false);
+  });
+
+  it("stops waiting after as many pauses as the log store allows, and then it may yet be saved", async () => {
+    const waited: number[] = [];
+    const send = createSender(async (ms) => void waited.push(ms));
+    const requests = serve(() => ({ status: 429, headers: { "Retry-After": "1" } }));
+    const moved = await send(TESS, [log(1)]);
+
+    expect(waited).toHaveLength(LOG_BATCH_WAITS_MAX);
+    expect(requests).toHaveLength(LOG_BATCH_WAITS_MAX + 1);
+    expect(moved.stopped).toBe(true);
+    expect(moved.refused.size).toBe(0);
+  });
+
+  it("takes a request the server will not read (400, 413, 422) as never for its logs, and still sends the next request", async () => {
+    for (const status of [400, 413, 422]) {
+      const requests = serve((request, nth) => (nth === 1 ? { status, body: { error: "Check what you sent." } } : saved(request)));
+      const moved = await sendToAccount(TESS, logs(1, LOG_BATCH_MAX + 2));
+
+      expect(requests, String(status)).toHaveLength(2);
+      expect(moved.refused.size, String(status)).toBe(LOG_BATCH_MAX);
+      expect(new Set(moved.refused.values()), String(status)).toEqual(new Set(["never"]));
+      expect(moved.saved.size, String(status)).toBe(2);
+      expect(moved.mayYetSave, String(status)).toBe(false);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("takes a refusal that is not about what was sent (403, 404) as “not now”, and still sends the next request", async () => {
+    for (const status of [403, 404]) {
+      const requests = serve((request, nth) => (nth === 1 ? { status, body: { error: "Not here." } } : saved(request)));
+      const moved = await sendToAccount(TESS, logs(1, LOG_BATCH_MAX + 2));
+
+      expect(requests, String(status)).toHaveLength(2);
+      expect(moved.refused.size, String(status)).toBe(LOG_BATCH_MAX);
+      expect(new Set(moved.refused.values()), String(status)).toEqual(new Set(["not-now"]));
+      expect(moved.saved.size, String(status)).toBe(2);
+      expect(moved.stopped, String(status)).toBe(false);
+      vi.unstubAllGlobals();
+    }
   });
 
   it("stops, and says so, when the person is not the one signed in any more", async () => {

@@ -39,7 +39,7 @@ export function movedWords({ added, alreadyThere, notNow, elsewhere, differ, can
   if (notNow > 0) lines.push(`${formatCount(notNow)} couldn’t be added this time and ${stay(notNow)} in this browser.`);
   // Nothing is said about the other account, and nothing is known: only that the log is not free to add.
   if (elsewhere > 0) lines.push(`${formatCount(elsewhere)} ${elsewhere === 1 ? "is" : "are"} already in another account and ${stay(elsewhere)} in this browser.`);
-  if (differ > 0) lines.push(`${formatCount(differ)} ${differ === 1 ? "differs" : "differ"} from what your account has for the same film and day, and ${stay(differ)} in this browser.`);
+  if (differ > 0) lines.push(`${formatCount(differ)} ${differ === 1 ? "differs from the log" : "differ from the logs"} your account has, and ${stay(differ)} in this browser.`);
   if (cannot > 0) lines.push(`${formatCount(cannot)} can’t be added and ${stay(cannot)} in this browser.`);
   return lines.join(" ");
 }

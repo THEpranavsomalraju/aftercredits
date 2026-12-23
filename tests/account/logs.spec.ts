@@ -458,7 +458,8 @@ test("“Add them” puts the logs in the account once, and the copy stays in th
   await addFilm(950006, "Low Sun");
   await page.goto("/join");
   const kept = [
-    before(5, 950004, "Salt and Ember", { text: "Kept to myself.", unpublished: true, onlyMe: true, loggedAt: "2024-03-04T05:06:07.000Z" }),
+    // The words end in spaces the server trims. The account then holds the log all the same.
+    before(5, 950004, "Salt and Ember", { text: "Kept to myself.  \n", unpublished: true, onlyMe: true, loggedAt: "2024-03-04T05:06:07.000Z" }),
     before(6, 950005, "A Borrowed Coat", { importId: "00000000-0000-4000-8000-00000000aaaa", rating: 2.5 }),
   ];
   await plant(page, kept);
