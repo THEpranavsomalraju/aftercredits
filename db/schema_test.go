@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/THEpranavsomalraju/halation/db/testdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -37,9 +38,9 @@ func TestRatingsAreHalfSteps(t *testing.T) {
 	limits := []any{configNumber(t, "RATING_MIN"), configNumber(t, "RATING_MAX"), configNumber(t, "RATING_STEP")}
 
 	// Postgres does the sums, so no rating is changed by rounding on the way.
-	allowed := list[string](t, conn,
+	allowed := testdb.List[string](t, conn,
 		`select value::text from generate_series($1::text::numeric, $2::text::numeric, $3::text::numeric) value`, limits...)
-	refused := list[string](t, conn, `
+	refused := testdb.List[string](t, conn, `
 		with limits as (select $1::text::numeric as low, $2::text::numeric as high, $3::text::numeric as step)
 		select unnest(array[
 			low - step, low - 0.01, low + step / 2, low + 0.01,
@@ -72,7 +73,7 @@ func TestRatingsAreHalfSteps(t *testing.T) {
 	}
 
 	// A viewing may have no rating at all.
-	mustExec(t, conn, `insert into diary_entries (user_id, film_id) values ($1, $2)`, person, film)
+	testdb.MustExec(t, conn, `insert into diary_entries (user_id, film_id) values ($1, $2)`, person, film)
 }
 
 // Every character JavaScript's trim() removes.
@@ -125,7 +126,7 @@ func TestPublishedReviewsAreLongEnough(t *testing.T) {
 	}
 
 	// Publishing a note that is already saved is checked as well.
-	mustExec(t, conn, save, person, film, short, "private")
+	testdb.MustExec(t, conn, save, person, film, short, "private")
 	if by := refusedBy(t, conn, `update reviews set status = 'published'`); by != constraint {
 		t.Errorf("publishing a short note should be refused by %s, got %q", constraint, by)
 	}
@@ -139,8 +140,8 @@ func TestNobodyFollowsThemselves(t *testing.T) {
 	if by := refusedBy(t, conn, follow, mara, mara); by != "follows_not_yourself" {
 		t.Errorf("following yourself should be refused by follows_not_yourself, got %q", by)
 	}
-	mustExec(t, conn, follow, mara, theo)
-	mustExec(t, conn, follow, theo, mara)
+	testdb.MustExec(t, conn, follow, mara, theo)
+	testdb.MustExec(t, conn, follow, theo, mara)
 }
 
 func TestOnlyOnePerPersonPerFilm(t *testing.T) {
@@ -148,15 +149,15 @@ func TestOnlyOnePerPersonPerFilm(t *testing.T) {
 	mara, theo, film := addPerson(t, conn), addPerson(t, conn), addFilm(t, conn)
 
 	const rate = `insert into ratings (user_id, film_id, value, source) values ($1, $2, 4, $3)`
-	mustExec(t, conn, rate, mara, film, "site")
-	mustExec(t, conn, rate, theo, film, "site")
+	testdb.MustExec(t, conn, rate, mara, film, "site")
+	testdb.MustExec(t, conn, rate, theo, film, "site")
 	if by := refusedBy(t, conn, rate, mara, film, "import"); by != "ratings_pkey" {
 		t.Errorf("a second rating should be refused by ratings_pkey, got %q", by)
 	}
 
 	const review = `insert into reviews (user_id, film_id, body) values ($1, $2, 'A note')`
-	mustExec(t, conn, review, mara, film)
-	mustExec(t, conn, review, theo, film)
+	testdb.MustExec(t, conn, review, mara, film)
+	testdb.MustExec(t, conn, review, theo, film)
 	if by := refusedBy(t, conn, review, mara, film); by != "reviews_user_id_film_id_key" {
 		t.Errorf("a second review should be refused by reviews_user_id_film_id_key, got %q", by)
 	}
@@ -168,7 +169,7 @@ func TestUsernamesIgnoreCapitals(t *testing.T) {
 	mara, theo := addPerson(t, conn), addPerson(t, conn)
 
 	const choose = `update profiles set username = $2 where id = $1`
-	mustExec(t, conn, choose, mara, "mara_k")
+	testdb.MustExec(t, conn, choose, mara, "mara_k")
 	if by := refusedBy(t, conn, choose, theo, "Mara_K"); by != "profiles_username_key" {
 		t.Errorf("a taken username should be refused by profiles_username_key, got %q", by)
 	}
@@ -180,24 +181,24 @@ func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
 	t.Helper()
 	person, other = addPerson(t, conn), addPerson(t, conn)
 	film := addFilm(t, conn)
-	mustExec(t, conn, `insert into people_credits (film_id, role, position, name) values ($1, 'director', 0, 'Made Up')`, film)
-	mustExec(t, conn, `insert into film_genres (film_id, position, genre) values ($1, 0, 'Drama')`, film)
+	testdb.MustExec(t, conn, `insert into people_credits (film_id, role, position, name) values ($1, 'director', 0, 'Made Up')`, film)
+	testdb.MustExec(t, conn, `insert into film_genres (film_id, position, genre) values ($1, 0, 'Drama')`, film)
 
-	mustExec(t, conn, `insert into invites (code, created_by) values ('MADE-BY-PERSON', $1)`, person)
-	mustExec(t, conn, `insert into invites (code, created_by, used_by, used_at) values ('USED-BY-PERSON', $1, $2, now())`, other, person)
-	mustExec(t, conn, `insert into imports (user_id) values ($1)`, person)
-	mustExec(t, conn, `insert into reports (reporter_id, target_type, target_id, reason) values ($1, 'person', $2, 'Rude')`, person, other)
+	testdb.MustExec(t, conn, `insert into invites (code, created_by) values ('MADE-BY-PERSON', $1)`, person)
+	testdb.MustExec(t, conn, `insert into invites (code, created_by, used_by, used_at) values ('USED-BY-PERSON', $1, $2, now())`, other, person)
+	testdb.MustExec(t, conn, `insert into imports (user_id) values ($1)`, person)
+	testdb.MustExec(t, conn, `insert into reports (reporter_id, target_type, target_id, reason) values ($1, 'person', $2, 'Rude')`, person, other)
 
 	for _, one := range []string{person, other} {
-		mustExec(t, conn, `insert into ratings (user_id, film_id, value, source) values ($1, $2, 4, 'site')`, one, film)
-		mustExec(t, conn, `insert into diary_entries (user_id, film_id, watched_on) values ($1, $2, '2026-01-01')`, one, film)
-		mustExec(t, conn, `insert into reviews (user_id, film_id, body) values ($1, $2, 'A note')`, one, film)
+		testdb.MustExec(t, conn, `insert into ratings (user_id, film_id, value, source) values ($1, $2, 4, 'site')`, one, film)
+		testdb.MustExec(t, conn, `insert into diary_entries (user_id, film_id, watched_on) values ($1, $2, '2026-01-01')`, one, film)
+		testdb.MustExec(t, conn, `insert into reviews (user_id, film_id, body) values ($1, $2, 'A note')`, one, film)
 	}
 	// Each marks the other's review as helpful, follows them, and blocks them.
-	mustExec(t, conn, `insert into helpful_votes (review_id, user_id)
+	testdb.MustExec(t, conn, `insert into helpful_votes (review_id, user_id)
 		select reviews.id, profiles.id from reviews join profiles on profiles.id <> reviews.user_id`)
 	for _, table := range []string{"follows (follower_id, followee_id)", "blocks (blocker_id, blocked_id)"} {
-		mustExec(t, conn, `insert into `+table+` values ($1, $2), ($2, $1)`, person, other)
+		testdb.MustExec(t, conn, `insert into `+table+` values ($1, $2), ($2, $1)`, person, other)
 	}
 	return person, other
 }
@@ -206,7 +207,7 @@ func TestDeletingAnAccount(t *testing.T) {
 	conn := migratedDatabase(t)
 	person, other := fillEveryTable(t, conn)
 
-	mustExec(t, conn, `delete from auth.users where id = $1`, person)
+	testdb.MustExec(t, conn, `delete from auth.users where id = $1`, person)
 
 	// What is left belongs to the other person, or to nobody.
 	rowsLeft := map[string]int{
@@ -215,22 +216,22 @@ func TestDeletingAnAccount(t *testing.T) {
 		"reports": 1, "invites": 2, "films": 1,
 	}
 	for table, want := range rowsLeft {
-		if got := one[int](t, conn, `select count(*) from `+table); got != want {
+		if got := testdb.One[int](t, conn, `select count(*) from `+table); got != want {
 			t.Errorf("%s has %d rows left, want %d", table, got, want)
 		}
 	}
 	for _, table := range []string{"ratings", "diary_entries", "reviews"} {
-		if left := one[string](t, conn, `select user_id::text from `+table); left != other {
+		if left := testdb.One[string](t, conn, `select user_id::text from `+table); left != other {
 			t.Errorf("%s kept the row of the deleted person", table)
 		}
 	}
-	if !one[bool](t, conn, `select reporter_id is null from reports`) {
+	if !testdb.One[bool](t, conn, `select reporter_id is null from reports`) {
 		t.Error("the report should no longer say who made it")
 	}
-	if !one[bool](t, conn, `select created_by is null from invites where code = 'MADE-BY-PERSON'`) {
+	if !testdb.One[bool](t, conn, `select created_by is null from invites where code = 'MADE-BY-PERSON'`) {
 		t.Error("the invite should no longer say who made it")
 	}
-	if !one[bool](t, conn, `select used_by is null and used_at is not null from invites where code = 'USED-BY-PERSON'`) {
+	if !testdb.One[bool](t, conn, `select used_by is null and used_at is not null from invites where code = 'USED-BY-PERSON'`) {
 		t.Error("a used code should stay used and no longer say who used it")
 	}
 }
@@ -242,7 +243,7 @@ const publicTables = `select relname::text from pg_class
 func TestEveryTableIsLocked(t *testing.T) {
 	conn := migratedDatabase(t)
 
-	tables := list[string](t, conn, publicTables)
+	tables := testdb.List[string](t, conn, publicTables)
 	for _, table := range []string{
 		"profiles", "invites", "films", "people_credits", "film_genres", "ratings", "diary_entries",
 		"reviews", "helpful_votes", "follows", "blocks", "reports", "imports", "goose_db_version",
@@ -252,12 +253,12 @@ func TestEveryTableIsLocked(t *testing.T) {
 		}
 	}
 
-	open := list[string](t, conn, `select relname::text from pg_class
+	open := testdb.List[string](t, conn, `select relname::text from pg_class
 		where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity`)
 	if len(open) > 0 {
 		t.Errorf("these tables need \"enable row level security\" in their migration: %v", open)
 	}
-	policies := list[string](t, conn, `select tablename || ': ' || policyname from pg_policies where schemaname = 'public'`)
+	policies := testdb.List[string](t, conn, `select tablename || ': ' || policyname from pg_policies where schemaname = 'public'`)
 	if len(policies) > 0 {
 		t.Errorf("the public key must reach nothing, so there should be no policies: %v", policies)
 	}
@@ -267,19 +268,19 @@ func TestThePublicKeyReachesNothing(t *testing.T) {
 	conn := migratedDatabase(t)
 	fillEveryTable(t, conn)
 	// The worst case: the roles may do anything, and only row-level security is in the way.
-	mustExec(t, conn, `grant usage on schema public to anon, authenticated`)
-	mustExec(t, conn, `grant all privileges on all tables in schema public to anon, authenticated`)
-	mustExec(t, conn, `grant all privileges on all sequences in schema public to anon, authenticated`)
+	testdb.MustExec(t, conn, `grant usage on schema public to anon, authenticated`)
+	testdb.MustExec(t, conn, `grant all privileges on all tables in schema public to anon, authenticated`)
+	testdb.MustExec(t, conn, `grant all privileges on all sequences in schema public to anon, authenticated`)
 
-	for _, table := range list[string](t, conn, publicTables) {
+	for _, table := range testdb.List[string](t, conn, publicTables) {
 		name := pgx.Identifier{table}.Sanitize()
-		if one[int](t, conn, `select count(*) from `+name) == 0 {
+		if testdb.One[int](t, conn, `select count(*) from `+name) == 0 {
 			t.Errorf("%s is empty, so this test proves nothing about it. Add a row in fillEveryTable", table)
 		}
 		for _, role := range []string{"anon", "authenticated"} {
-			mustExec(t, conn, `set role `+role)
+			testdb.MustExec(t, conn, `set role `+role)
 
-			if rows := one[int](t, conn, `select count(*) from `+name); rows != 0 {
+			if rows := testdb.One[int](t, conn, `select count(*) from `+name); rows != 0 {
 				t.Errorf("%s can read %d rows of %s", role, rows, table)
 			}
 			// Row-level security is checked before the columns are, so an empty row is enough to try.
@@ -289,7 +290,7 @@ func TestThePublicKeyReachesNothing(t *testing.T) {
 				t.Errorf("%s adding to %s should be refused by row-level security, got: %v", role, table, err)
 			}
 
-			mustExec(t, conn, `reset role`)
+			testdb.MustExec(t, conn, `reset role`)
 		}
 	}
 }

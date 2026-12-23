@@ -34,8 +34,9 @@ This is a film logging and review site built by four students. Favor clear code 
 | `npm run check` | Type check, lint, tests, and build |
 | `npm run test:watch` | Re-run tests as you edit |
 | `npm run test:e2e` | Run the browser tests in `tests/e2e/` |
-| `npm run db:test` | Test the migrations in `db/` on a temporary Postgres. Needs Go |
+| `npm run db:test` | Test the Go programs and migrations in `db/` on a temporary Postgres. Needs Go |
 | `npm run db:migrate` | Run new migrations on the database in `DATABASE_URL`. The team shares it, so ask before you run this |
+| `npm run seed` | Add the demo's made-up data to the database in `DATABASE_URL`. The team shares it, so ask before you run this |
 
 <!-- BEGIN:nextjs-agent-rules -->
 

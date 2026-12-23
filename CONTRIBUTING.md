@@ -52,7 +52,7 @@ You do not need to be an expert to review. Check these:
 | `app/` | Pages and API routes |
 | `components/` | Shared UI |
 | `lib/` | Logic: scores, import, TMDB. `lib/config.ts` holds every product number |
-| `db/` | The database tables as SQL migrations, the small Go program that runs them, and later the seed. See [Change the database](README.md#change-the-database) |
+| `db/` | The database tables as SQL migrations, the small Go program that runs them, and the one that adds made-up data (`db/seed/`). See [Change the database](README.md#change-the-database) |
 | `tests/e2e/` | Playwright tests. Unit tests sit next to the code as `name.test.ts` |
 | `research/` | The MovieLens experiment |
 | `design/` | `demo.html`, the visual reference |
