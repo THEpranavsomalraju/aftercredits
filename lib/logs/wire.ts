@@ -29,6 +29,9 @@ import { myLogSchema, tidyTags } from "./mine";
  */
 export const SIGNED_IN_AS_HEADER = "X-Signed-In-As";
 
+/** The line a write is refused with when the header names someone other than the person signed in now. */
+export const SIGNED_IN_AS_SOMEONE_ELSE = "You’re signed in as someone else in this browser now. Reload the page.";
+
 const MS_IN_A_DAY = 24 * 60 * 60 * 1000;
 
 /** A day as year-month-day. Postgres has no year 0, so neither do we. */

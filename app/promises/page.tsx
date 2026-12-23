@@ -16,6 +16,21 @@ type Commitment = { statement: string; meaning?: string };
 
 // Every line here must be true today or already decided in docs/PROJECT.md.
 // Do not add one that is neither.
+const FROM_A_FILE = "Your Letterboxd history only comes from a file you choose.";
+const FILE_READ_HERE = "Nothing is scraped. Your export is read in your browser, and the file itself is never sent.";
+
+/** The promise about an imported file, where the browser keeps the log: only what finds each film is sent. */
+const LETTERBOXD_FILE: Commitment = {
+  statement: FROM_A_FILE,
+  meaning: `${FILE_READ_HERE} Only film titles, years and IMDb ids are, to find each film.`,
+};
+
+/** The same promise where the account keeps the log: the logs a person keeps are sent to it (lib/logs/account.ts). */
+const LETTERBOXD_FILE_IN_ACCOUNT: Commitment = {
+  statement: FROM_A_FILE,
+  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included.`,
+};
+
 const PROMISES: Commitment[] = [
   { statement: "No third-party ads, ever." },
   {
@@ -32,11 +47,7 @@ const PROMISES: Commitment[] = [
     meaning:
       "Mark a log “Only you can see this” and its rating and review are never shown to anyone else, and never count toward the Everyone score. It counts toward your own Your taste score and nobody else’s.",
   },
-  {
-    statement: "Your Letterboxd history only comes from a file you choose.",
-    meaning:
-      "Nothing is scraped. Your export is read in your browser, and the file itself is never sent. Only film titles, years and IMDb ids are, to find each film.",
-  },
+  LETTERBOXD_FILE,
   {
     statement: "You decide whether imported reviews are published.",
     meaning:
@@ -88,7 +99,9 @@ const DELETE_ACCOUNT: Commitment = {
 // A public page: signed-out visitors can read it (see lib/auth/paths.ts).
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
-  const promises = inAccount ? [...PROMISES, LOG_IN_ACCOUNT] : PROMISES;
+  const promises = inAccount
+    ? [...PROMISES.map((promise) => (promise === LETTERBOXD_FILE ? LETTERBOXD_FILE_IN_ACCOUNT : promise)), LOG_IN_ACCOUNT]
+    : PROMISES;
   const notBuiltYet = inAccount ? [...NOT_IN_ACCOUNT_YET, DELETE_ACCOUNT] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 
   return (

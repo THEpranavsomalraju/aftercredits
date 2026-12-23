@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES } from "@/lib/config";
-import { accountKeeper, NO_ANSWER, toBatches } from "./account";
+import { LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
+import { accountKeeper, ID_USED, NO_ANSWER, toBatches } from "./account";
 import type { LogChanges } from "./changes";
 import type { MyLog } from "./mine";
-import { logBatchSchema, newLogSchema, SIGNED_IN_AS_HEADER } from "./wire";
+import { logBatchSchema, logChangeSchema, newLogSchema, SIGNED_IN_AS_HEADER, SIGNED_IN_AS_SOMEONE_ELSE } from "./wire";
 
 // Every person, film and log here is made up. The server is a made-up `fetch`.
 const TESS = "7f0c3a52-1111-4222-8333-444455556666";
@@ -139,7 +139,7 @@ describe("sending changes", () => {
     const to = { ...from, rating: 4.5, where: undefined, unpublished: undefined };
     server.mockResolvedValueOnce(Response.json({ saved: [added, to], removed: [id(3)], notSaved: [] }));
 
-    expect(await keeper.save(TESS, changes({ added: [added], changed: [{ from, to }], removed: [id(3)] }))).toEqual({ saved: [added, to], complete: true });
+    expect(await keeper.save(TESS, changes({ added: [added], changed: [{ from, to }], removed: [id(3)] }))).toEqual({ saved: [added, to], notSaved: 0, tryAgain: false, someoneElse: false });
     expect(server).toHaveBeenCalledWith("/api/v1/me/logs/batch", expect.objectContaining({ method: "POST" }));
     expect(sentAs(0)).toBe(TESS);
     const body = sentBody(0);
@@ -154,7 +154,7 @@ describe("sending changes", () => {
   it("sends nothing for a log whose film details alone are different", async () => {
     const from = log(1);
     const to = { ...from, film: { ...from.film, director: "Ines Varga" } };
-    expect(await keeper.save(TESS, changes({ changed: [{ from, to }] }))).toEqual({ saved: [], complete: true });
+    expect(await keeper.save(TESS, changes({ changed: [{ from, to }] }))).toEqual({ saved: [], notSaved: 0, tryAgain: false, someoneElse: false });
     expect(server).not.toHaveBeenCalled();
   });
 
@@ -163,52 +163,178 @@ describe("sending changes", () => {
     server.mockImplementation(async (_route, init) => Response.json({ saved: JSON.parse(init.body as string).add.map((one: { id: string }) => log(Number(one.id.slice(-12)))), removed: [], notSaved: [] }));
 
     const outcome = await keeper.save(TESS, changes({ added }));
-    expect(outcome.complete).toBe(true);
+    expect(outcome.notSaved).toBe(0);
     expect(outcome.saved).toHaveLength(added.length);
     expect(server.mock.calls.map((_, call) => sentBody(call).add.length)).toEqual([LOG_BATCH_MAX, LOG_BATCH_MAX, 1]);
   });
 
   it("starts a new request before the words pass LOG_BATCH_MAX_CHARS", () => {
-    const long = "x".repeat(LOG_BATCH_MAX_CHARS / 2 - 1);
-    const { batches, complete } = toBatches(changes({ added: [log(1, { text: long }), log(2, { text: long }), log(3, { text: long })] }));
-    expect(complete).toBe(true);
-    expect(batches.map((batch) => batch.add.length)).toEqual([2, 1]);
+    // The longest writing one stored log may hold, as an import can bring.
+    const long = "x".repeat(LOG_STORED_TEXT_MAX_CHARS);
+    const fit = Math.floor(LOG_BATCH_MAX_CHARS / LOG_STORED_TEXT_MAX_CHARS);
+    const { batches, setAside } = toBatches(changes({ added: Array.from({ length: fit + 1 }, (_, n) => log(n + 1, { text: long, importId: id(900) })) }));
+    expect(setAside).toBe(0);
+    expect(batches.map((batch) => batch.add.length)).toEqual([fit, 1]);
   });
 
-  it("is not complete when the server names a log it did not save, and still sends the rest", async () => {
+  it("counts a log the server names as not saved, and still sends the rest", async () => {
     const added = Array.from({ length: LOG_BATCH_MAX + 1 }, (_, n) => log(n + 1));
     server
       .mockResolvedValueOnce(Response.json({ saved: added.slice(1, LOG_BATCH_MAX), removed: [], notSaved: [{ id: id(1), reason: "film-not-found" }] }))
       .mockResolvedValueOnce(Response.json({ saved: added.slice(LOG_BATCH_MAX), removed: [], notSaved: [] }));
 
     const outcome = await keeper.save(TESS, changes({ added }));
-    expect(outcome.complete).toBe(false);
+    expect(outcome).toMatchObject({ notSaved: 1, tryAgain: false, someoneElse: false });
     expect(outcome.saved).toHaveLength(LOG_BATCH_MAX);
     expect(server).toHaveBeenCalledTimes(2);
   });
 
-  it("stops at a request that is refused or gets no answer, and keeps what was saved before it", async () => {
+  it("stops when another person is signed in now, says so, and keeps what was saved before it", async () => {
     const added = Array.from({ length: LOG_BATCH_MAX * 2 + 1 }, (_, n) => log(n + 1));
     server
       .mockResolvedValueOnce(Response.json({ saved: added.slice(0, LOG_BATCH_MAX), removed: [], notSaved: [] }))
       .mockResolvedValueOnce(Response.json({ error: "You’re signed in as someone else in this browser now. Reload the page." }, { status: 409 }));
 
     const outcome = await keeper.save(TESS, changes({ added }));
-    expect(outcome.complete).toBe(false);
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX, tryAgain: false, someoneElse: true });
     expect(outcome.saved).toHaveLength(LOG_BATCH_MAX);
     expect(server).toHaveBeenCalledTimes(2);
   });
 
-  it("is not complete for a log the account cannot hold: no TMDB id, or an id of another kind", async () => {
+  it("sets aside a log the account cannot hold: no TMDB id, or an id of another kind", async () => {
     const noTmdb = log(1, { film: { filmId: "pears", title: "Pears", year: 2021 } });
     const oldId = log(2, { id: "kept-27205" });
     const oldImport = log(3, { importId: "old" });
     server.mockResolvedValueOnce(Response.json({ saved: [log(4)], removed: [], notSaved: [] }));
 
     const outcome = await keeper.save(TESS, changes({ added: [noTmdb, oldId, oldImport, log(4)], removed: ["kept-1"] }));
-    expect(outcome).toEqual({ saved: [log(4)], complete: false });
+    expect(outcome).toEqual({ saved: [log(4)], notSaved: 3, tryAgain: false, someoneElse: false });
     expect(sentBody(0).add.map((one: { id: string }) => one.id)).toEqual([id(4)]);
     // An id of another kind was never in the account, so nothing is asked to be removed.
     expect(sentBody(0).remove).toEqual([]);
+  });
+});
+
+describe("a new log whose id the account already holds", () => {
+  // The first try was saved and its answer was lost. The server answers the next try with 200 and the row it has.
+  it("is saved as it is when the row the account holds says what was sent", async () => {
+    server.mockResolvedValueOnce(Response.json({ log: log(1) }, { status: 200 }));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: true, log: log(1) });
+    expect(server).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes the row to what the form holds now, and only then says it is saved", async () => {
+    const edited = newLogSchema.parse({ id: id(1), tmdbId: 27205, watchedOn: "2026-03-01", rating: 2.5, text: "Changed my mind.", onlyMe: true });
+    const stored = log(1, { rating: 4, text: "", where: "Prism Cinema" });
+    const afterChange = log(1, { rating: 2.5, text: "Changed my mind.", onlyMe: true });
+    server.mockResolvedValueOnce(Response.json({ log: stored }, { status: 200 })).mockResolvedValueOnce(Response.json({ log: afterChange }));
+
+    expect(await keeper.add(TESS, edited)).toEqual({ ok: true, log: afterChange });
+    expect(server.mock.calls[1][0]).toBe(`/api/v1/me/logs/${id(1)}`);
+    expect(server.mock.calls[1][1].method).toBe("PATCH");
+    expect(sentAs(1)).toBe(TESS);
+    // Only what differs, and a part the form no longer has is taken away.
+    expect(sentBody(1)).toEqual({ rating: 2.5, text: "Changed my mind.", onlyMe: true, where: null });
+    expect(logChangeSchema.safeParse(sentBody(1)).success).toBe(true);
+  });
+
+  it("is not called saved when the change is refused or gets no answer", async () => {
+    const edited = newLogSchema.parse({ id: id(1), tmdbId: 27205, watchedOn: "2026-03-01", rating: 2, text: "" });
+    server.mockResolvedValueOnce(Response.json({ log: log(1) }, { status: 200 })).mockRejectedValue(new TypeError("Failed to fetch"));
+
+    expect(await keeper.add(TESS, edited)).toEqual({ ok: false, reason: NO_ANSWER });
+    expect(server).toHaveBeenCalledTimes(1 + LOG_SAVE_TRIES);
+  });
+
+  it("is not saved when the row the account holds is of another film", async () => {
+    const other = log(1, { film: { filmId: "tmdb-600", tmdbId: 600, title: "Pears", year: 2021 } });
+    server.mockResolvedValueOnce(Response.json({ log: other }, { status: 200 }));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: ID_USED });
+    expect(server).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("who is signed in now", () => {
+  it("says so when the server answers that it is someone else, or nobody", async () => {
+    server.mockResolvedValueOnce(Response.json({ error: SIGNED_IN_AS_SOMEONE_ELSE }, { status: 409 }));
+    expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: SIGNED_IN_AS_SOMEONE_ELSE, someoneElse: true });
+
+    server.mockResolvedValueOnce(Response.json({ error: "Sign in first." }, { status: 401 }));
+    expect(await keeper.add(TESS, newLog)).toMatchObject({ ok: false, someoneElse: true });
+
+    server.mockResolvedValueOnce(Response.json({ error: "Sign in first." }, { status: 401 }));
+    expect(await keeper.save(TESS, changes({ added: [log(1)] }))).toEqual({ saved: [], notSaved: 1, tryAgain: false, someoneElse: true });
+  });
+});
+
+describe("how many logs the account holds", () => {
+  it("reads once more when the pages do not add up to the total, and then gives what was read", async () => {
+    server
+      .mockResolvedValueOnce(Response.json({ keptIn: "account", person: TESS, logs: [log(1)], next: null, total: 2 }))
+      .mockResolvedValueOnce(Response.json({ keptIn: "account", person: TESS, logs: [log(1), log(2)], next: null, total: 2 }));
+    expect(await keeper.load()).toEqual({ keptIn: "account", person: TESS, logs: [log(1), log(2)] });
+
+    // Still not the total the second time: what was read shows, and nothing is asked a third time or written.
+    server.mockReset();
+    server.mockImplementation(async () => Response.json({ keptIn: "account", person: TESS, logs: [log(1)], next: null, total: 5 }));
+    expect(await keeper.load()).toEqual({ keptIn: "account", person: TESS, logs: [log(1)] });
+    expect(server).toHaveBeenCalledTimes(2);
+    expect(server.mock.calls.every(([, init]) => init.method === "GET")).toBe(true);
+  });
+});
+
+describe("an import the account does not take all of", () => {
+  const echo = async (_route: string, init: RequestInit) =>
+    Response.json({ saved: JSON.parse(init.body as string).add.map((one: { id: string }) => log(Number(one.id.slice(-12)))), removed: [], notSaved: [] });
+
+  it("sets aside a log the server's rules refuse, such as a day that does not exist, and sends the rest", async () => {
+    server.mockImplementation(echo);
+    const outcome = await keeper.save(TESS, changes({ added: [log(1), log(2, { watchedOn: "2026-02-30" }), log(3)] }));
+
+    expect(outcome).toMatchObject({ notSaved: 1, tryAgain: false, someoneElse: false });
+    expect(outcome.saved).toEqual([log(1), log(3)]);
+    expect(sentBody(0).add.map((one: { id: string }) => one.id)).toEqual([id(1), id(3)]);
+    expect(logBatchSchema.safeParse(sentBody(0)).success).toBe(true);
+  });
+
+  it("goes on past a request the server refuses, and counts its logs as not saved", async () => {
+    const added = Array.from({ length: LOG_BATCH_MAX * 2 + 1 }, (_, n) => log(n + 1));
+    server
+      .mockResolvedValueOnce(Response.json({ error: "That can’t be saved." }, { status: 400 }))
+      .mockImplementation(echo);
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(server).toHaveBeenCalledTimes(3);
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX, tryAgain: false, someoneElse: false });
+    expect(outcome.saved).toHaveLength(LOG_BATCH_MAX + 1);
+  });
+
+  it("says importing again may help when the site cannot be reached, and counts everything not sent", async () => {
+    const added = Array.from({ length: LOG_BATCH_MAX * 2 + 1 }, (_, n) => log(n + 1));
+    server.mockImplementationOnce(echo).mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const outcome = await keeper.save(TESS, changes({ added }));
+    expect(server).toHaveBeenCalledTimes(2);
+    expect(outcome).toMatchObject({ notSaved: LOG_BATCH_MAX + 1, tryAgain: true, someoneElse: false });
+    expect(outcome.saved).toHaveLength(LOG_BATCH_MAX);
+  });
+
+  it("says importing again may help when the server fails, or a film did not load just now", async () => {
+    server.mockResolvedValueOnce(Response.json({ error: "That didn’t save. Try again." }, { status: 500 }));
+    expect(await keeper.save(TESS, changes({ added: [log(1)] }))).toMatchObject({ notSaved: 1, tryAgain: true });
+
+    server.mockResolvedValueOnce(Response.json({ saved: [], removed: [], notSaved: [{ id: id(1), reason: "film-unavailable" }] }));
+    expect(await keeper.save(TESS, changes({ added: [log(1)] }))).toMatchObject({ notSaved: 1, tryAgain: true });
+
+    server.mockResolvedValueOnce(Response.json({ saved: [], removed: [], notSaved: [{ id: id(1), reason: "too-much-text" }] }));
+    expect(await keeper.save(TESS, changes({ added: [log(1)] }))).toMatchObject({ notSaved: 1, tryAgain: false });
+  });
+
+  it("puts at most LOG_BATCH_IMPORTS_MAX imports in one request", () => {
+    const added = Array.from({ length: LOG_BATCH_IMPORTS_MAX + 2 }, (_, n) => log(n + 1, { importId: id(900 + n) }));
+    const { batches, setAside } = toBatches(changes({ added }));
+    expect(setAside).toBe(0);
+    expect(batches.map((batch) => batch.add.length)).toEqual([LOG_BATCH_IMPORTS_MAX, 2]);
+    for (const batch of batches) expect(logBatchSchema.safeParse(batch).success).toBe(true);
   });
 });

@@ -107,9 +107,10 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
     };
   });
 
-  // The log's id, made once for this opening of the window. A second press of Save after no answer came back
-  // sends the same id, so the log is never saved twice.
-  const [logId] = useState(() => crypto.randomUUID());
+  // The log's id, made for one film in this opening of the window. A second press of Save after no answer came back
+  // sends the same id, so the log is never saved twice. Another film is another log, so it gets an id of its own:
+  // with the old one the account would answer with the first film's log and this one would not be saved.
+  const [logId, setLogId] = useState(() => crypto.randomUUID());
   const [film, setFilm] = useState<PickedFilm | null>(start?.film ?? null);
   const [rating, setRating] = useState<number | null>(start?.rating ?? null);
   const [text, setText] = useState(start?.text ?? "");
@@ -151,11 +152,13 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   }
 
   function pick(picked: PickedFilm) {
+    if (picked.id !== film?.id) setLogId(crypto.randomUUID());
     setFilm(picked);
     keepDraft({ film: picked });
   }
 
   function pickAgain() {
+    setLogId(crypto.randomUUID());
     setFilm(null);
     setProblem("");
     clearDraft();

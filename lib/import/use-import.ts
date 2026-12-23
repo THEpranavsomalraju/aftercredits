@@ -66,6 +66,8 @@ export function useImport(stores: ImportStores = STORES) {
     },
     /** Resolves once what the last change did to the log is kept: true when it is really in the account or on this device. */
     logsKept: () => stores.logs.kept(),
+    /** The same, with how many logs the account did not take and whether importing again might add them. */
+    logsOutcome: () => stores.logs.outcome(),
     /** Where the log is kept: the person's account, or this browser. */
     logsKeptIn,
     /** Takes back everything one import did. */

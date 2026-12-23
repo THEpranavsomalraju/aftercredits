@@ -29,11 +29,16 @@ export function useMyLogs(standIn: MyLog[] = NO_LOGS, store: LogStore = logStore
     retry: store.retry,
     /** Where the logs are kept: the person's account, or this browser. Null until that is known. */
     keptIn,
-    /** Changes the person's own logs. `change` gets them as they are and gives them as they should be. */
-    change: (apply: (logs: MyLog[]) => MyLog[]) => {
+    /**
+     * Changes the person's own logs. `change` gets them as they are and gives them as they should be.
+     * Resolves once the change is kept: true when it is really in the account or in this browser.
+     */
+    change: (apply: (logs: MyLog[]) => MyLog[]): Promise<boolean> => {
       const before = store.read();
       const after = apply(before);
-      if (after !== before) store.write(after);
+      if (after === before) return Promise.resolve(true);
+      store.write(after);
+      return store.kept();
     },
   };
 }

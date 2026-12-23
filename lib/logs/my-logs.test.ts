@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AccountKeeper, AccountLogs, Added, SavedChanges } from "./account";
 import type { LogChanges } from "./changes";
 import { NO_LOGS, type MyLog } from "./mine";
+import type { Reader } from "./reader";
 import { createLogStore, createMyLogs, type LogKeeper, type LogStore, type LogToSave, type OtherTabs } from "./store";
 import type { NewLog } from "./wire";
 
@@ -65,6 +66,21 @@ function fakeTabs() {
   return tabs;
 }
 
+/** This browser's sign-in. It says who is signed in when asked, and when the test says a tab was looked at again. */
+function fakeReader(first: string | null | "unknown" = TESS) {
+  const watchers = new Set<(id: string | null) => void>();
+  const reader: Reader & { signedIn: string | null | "unknown"; looked: () => void } = {
+    signedIn: first,
+    now: async () => reader.signedIn,
+    watch(onPerson) {
+      watchers.add(onPerson);
+      return () => watchers.delete(onPerson);
+    },
+    looked: () => watchers.forEach((watcher) => reader.signedIn !== "unknown" && watcher(reader.signedIn)),
+  };
+  return reader;
+}
+
 /** A browser that kept `stored`, and counts how often it was opened. */
 function fakeBrowser(stored: MyLog[] = []) {
   const browser = { opened: 0, made: 0, store: (): LogStore => NO_STORE };
@@ -85,11 +101,12 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** The store as a screen sees it, once the first answer is in. */
 async function open(account: ReturnType<typeof fakeAccount>, browser = fakeBrowser(), hasSignIn = true) {
   const tabs = fakeTabs();
-  const store = createMyLogs(hasSignIn, account, browser.store, tabs);
+  const reader = fakeReader();
+  const store = createMyLogs(hasSignIn, account, browser.store, tabs, hasSignIn ? reader : null);
   const seen = { changes: 0 };
   const stop = store.subscribe(() => seen.changes++);
   await store.ready().catch(() => {});
-  return { store, tabs, browser, seen, stop };
+  return { store, tabs, browser, seen, stop, reader };
 }
 
 describe("where the logs are kept", () => {
@@ -129,7 +146,7 @@ describe("where the logs are kept", () => {
     expect(seen.changes).toBe(1);
 
     // Not for a write, an add or another tab either.
-    account.save.mockResolvedValue({ saved: [], complete: true });
+    account.save.mockResolvedValue({ saved: [], notSaved: 0, tryAgain: false, someoneElse: false });
     account.add.mockResolvedValue({ ok: false, reason: "No." });
     store.write([]);
     await store.kept();
@@ -191,7 +208,7 @@ describe("an answer that comes late", () => {
     const slow = later<AccountLogs>();
     const account = fakeAccount(slow.promise, inAccount([log(2)], MARA));
     const tabs = fakeTabs();
-    const store = createMyLogs(true, account, fakeBrowser().store, tabs);
+    const store = createMyLogs(true, account, fakeBrowser().store, tabs, fakeReader());
 
     // Tess opens a page and leaves before her logs arrive. Then Mara signs in on the same page.
     const stop = store.subscribe(() => {});
@@ -220,7 +237,7 @@ describe("an answer that comes late", () => {
     expect(store.read()).toEqual([log(2)]);
 
     // A write goes in as the person the newest answer named.
-    account.save.mockResolvedValue({ saved: [], complete: true });
+    account.save.mockResolvedValue({ saved: [], notSaved: 0, tryAgain: false, someoneElse: false });
     store.write([]);
     await store.kept();
     expect(account.save).toHaveBeenCalledWith(MARA, expect.anything());
@@ -246,7 +263,7 @@ describe("writing to the account", () => {
     expect(account.save).toHaveBeenCalledWith(TESS, { added: [added], changed: [{ from: two, to: changed }], removed: [] });
 
     const savedAdded = { ...added, film: { ...orbit, director: "Ines Varga" } };
-    answer.settle({ saved: [changed, savedAdded], complete: true });
+    answer.settle({ saved: [changed, savedAdded], notSaved: 0, tryAgain: false, someoneElse: false });
     expect(await store.kept()).toBe(true);
     expect(store.read()).toEqual([one, changed, savedAdded]);
     expect(store.read()[2]).toBe(savedAdded);
@@ -266,7 +283,7 @@ describe("writing to the account", () => {
   it("goes back to what the account really holds when a write is not all saved, and says it was not kept", async () => {
     const account = fakeAccount(inAccount([log(1)]), inAccount([log(1), log(2)]));
     const { store } = await open(account);
-    account.save.mockResolvedValueOnce({ saved: [log(2)], complete: false });
+    account.save.mockResolvedValueOnce({ saved: [log(2)], notSaved: 1, tryAgain: true, someoneElse: false });
 
     store.write([...store.read(), log(2), log(3)]);
     expect(store.read()).toHaveLength(3);
@@ -277,7 +294,7 @@ describe("writing to the account", () => {
     expect(account.load).toHaveBeenCalledTimes(2);
 
     // A later write that the server takes is kept again.
-    account.save.mockResolvedValueOnce({ saved: [log(4)], complete: true });
+    account.save.mockResolvedValueOnce({ saved: [log(4)], notSaved: 0, tryAgain: false, someoneElse: false });
     store.write([...store.read(), log(4)]);
     expect(await store.kept()).toBe(true);
   });
@@ -285,7 +302,7 @@ describe("writing to the account", () => {
   it("drops a write that was waiting behind one that failed, because it was made on logs that were never saved", async () => {
     const account = fakeAccount(inAccount([log(1)]), inAccount([log(1)]));
     const { store } = await open(account);
-    account.save.mockResolvedValueOnce({ saved: [], complete: false });
+    account.save.mockResolvedValueOnce({ saved: [], notSaved: 1, tryAgain: true, someoneElse: false });
 
     store.write([...store.read(), log(2)]);
     store.write([...store.read(), log(3)]);
@@ -297,7 +314,7 @@ describe("writing to the account", () => {
   it("shows no log at all, as failed, when the account cannot be read again after a failed write", async () => {
     const account = fakeAccount(inAccount([log(1)]), "failed", inAccount([log(1)]));
     const { store } = await open(account);
-    account.save.mockResolvedValueOnce({ saved: [], complete: false });
+    account.save.mockResolvedValueOnce({ saved: [], notSaved: 1, tryAgain: true, someoneElse: false });
 
     store.write([...store.read(), log(2)]);
     expect(await store.kept()).toBe(false);
@@ -380,7 +397,7 @@ describe("adding one log to the account", () => {
     const { store } = await open(account);
     const answer = later<Added>();
     account.add.mockReturnValueOnce(answer.promise);
-    account.save.mockResolvedValueOnce({ saved: [], complete: false });
+    account.save.mockResolvedValueOnce({ saved: [], notSaved: 1, tryAgain: true, someoneElse: false });
 
     const adding = store.add(typed(5));
     await settle();
@@ -427,7 +444,7 @@ describe("another tab", () => {
     await settle();
     expect(account.load).toHaveBeenCalledTimes(1);
 
-    answer.settle({ saved: [log(2)], complete: true });
+    answer.settle({ saved: [log(2)], notSaved: 0, tryAgain: false, someoneElse: false });
     await store.kept();
     await settle();
     expect(account.load).toHaveBeenCalledTimes(2);
@@ -441,5 +458,174 @@ describe("another tab", () => {
     tabs.anotherTabSaved();
     await settle();
     expect(account.load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a log saved while the account is being read", () => {
+  it("is still shown when it started and finished during another tab's read", async () => {
+    const slow = later<AccountLogs>();
+    const account = fakeAccount(inAccount([log(1)]), slow.promise, inAccount([log(1), log(2), log(5)]));
+    const { store, tabs } = await open(account);
+    account.add.mockResolvedValueOnce({ ok: true, log: log(5) });
+
+    // Another tab saved log 2. This tab starts reading, and the first pages come back without log 5.
+    tabs.anotherTabSaved();
+    expect((await store.add(typed(5))).ok).toBe(true);
+    expect(store.isSaving()).toBe(false);
+    expect(store.read()).toEqual([log(1), log(5)]);
+
+    slow.settle(inAccount([log(1), log(2)]));
+    await settle();
+    // The older answer is not shown in place of the saved log. The account is read once more.
+    expect(account.load).toHaveBeenCalledTimes(3);
+    expect(store.read()).toEqual([log(1), log(2), log(5)]);
+  });
+
+  it("is still shown when a write started and finished during that read", async () => {
+    const slow = later<AccountLogs>();
+    const account = fakeAccount(inAccount([log(1)]), slow.promise, inAccount([log(1), log(2), log(3)]));
+    const { store, tabs } = await open(account);
+    account.save.mockResolvedValueOnce({ saved: [log(3)], notSaved: 0, tryAgain: false, someoneElse: false });
+
+    tabs.anotherTabSaved();
+    store.write([...store.read(), log(3)]);
+    expect(await store.kept()).toBe(true);
+    await settle();
+
+    slow.settle(inAccount([log(1), log(2)]));
+    await settle();
+    expect(store.read()).toEqual([log(1), log(2), log(3)]);
+  });
+});
+
+describe("another person signs in on this browser", () => {
+  it("forgets the logs at once, and reads the logs of whoever is signed in now", async () => {
+    const maras = later<AccountLogs>();
+    const account = fakeAccount(inAccount([log(1)]), maras.promise);
+    const { store, reader, seen } = await open(account);
+    expect(store.person()).toBe(TESS);
+
+    // Mara signed in from another tab, and this tab is looked at again.
+    reader.signedIn = MARA;
+    reader.looked();
+    // Before the server has said anything, nothing of Tess's is on screen.
+    expect(store.read()).toBe(NO_LOGS);
+    expect(store.isReady()).toBe(false);
+    expect(store.status()).toBe("loading");
+    expect(store.person()).toBeNull();
+    expect(seen.changes).toBe(2);
+
+    maras.settle(inAccount([log(7)], MARA));
+    await settle();
+    expect(store.read()).toEqual([log(7)]);
+    expect(store.person()).toBe(MARA);
+
+    // Her own writes go out under her name.
+    account.save.mockResolvedValueOnce({ saved: [], notSaved: 0, tryAgain: false, someoneElse: false });
+    store.write([]);
+    await store.kept();
+    expect(account.save).toHaveBeenCalledWith(MARA, { added: [], changed: [], removed: [id(7)] });
+  });
+
+  it("forgets the logs when the person signs out, and shows nothing when nobody's log can be read", async () => {
+    const account = fakeAccount(inAccount([log(1)]), "failed");
+    const { store, reader } = await open(account);
+
+    reader.signedIn = null;
+    reader.looked();
+    expect(store.read()).toBe(NO_LOGS);
+    await settle();
+    expect(store.status()).toBe("failed");
+    expect(store.read()).toBe(NO_LOGS);
+  });
+
+  it("reads nothing again while the same person is signed in", async () => {
+    const account = fakeAccount(inAccount([log(1)]));
+    const { store, reader } = await open(account);
+    reader.looked();
+    reader.looked();
+    await settle();
+    expect(account.load).toHaveBeenCalledTimes(1);
+    expect(store.read()).toEqual([log(1)]);
+  });
+
+  it("reads again once, not on every look, when the sign-in never agrees with the server", async () => {
+    const account = fakeAccount(inAccount([log(1)]));
+    const { store, reader } = await open(account);
+    reader.signedIn = null;
+    reader.looked();
+    await settle();
+    reader.looked();
+    reader.looked();
+    await settle();
+    expect(account.load).toHaveBeenCalledTimes(2);
+    expect(store.read()).toEqual([log(1)]);
+  });
+
+  it("shows none of the first person's logs between a write the server refuses as someone else's and the next read", async () => {
+    const maras = later<AccountLogs>();
+    const account = fakeAccount(inAccount([log(1)]), maras.promise);
+    const { store } = await open(account);
+    account.save.mockResolvedValueOnce({ saved: [], notSaved: 1, tryAgain: false, someoneElse: true });
+
+    store.write([...store.read(), log(2)]);
+    expect(await store.outcome()).toEqual({ kept: false, notSaved: 1, tryAgain: false });
+    expect(store.read()).toBe(NO_LOGS);
+    expect(store.isReady()).toBe(false);
+
+    maras.settle(inAccount([log(7)], MARA));
+    await settle();
+    expect(store.read()).toEqual([log(7)]);
+  });
+
+  it("shows none of the first person's logs after a new log is refused as someone else's", async () => {
+    const maras = later<AccountLogs>();
+    const account = fakeAccount(inAccount([log(1)]), maras.promise);
+    const { store } = await open(account);
+    account.add.mockResolvedValueOnce({ ok: false, reason: "Someone else.", someoneElse: true });
+
+    expect(await store.add(typed(5))).toEqual({ ok: false, reason: "Someone else." });
+    expect(store.read()).toBe(NO_LOGS);
+    maras.settle(inAccount([log(7)], MARA));
+    await settle();
+    expect(store.read()).toEqual([log(7)]);
+  });
+
+  it("says the logs are not theirs any more when asked, as the download asks before it writes a file", async () => {
+    const maras = later<AccountLogs>();
+    const account = fakeAccount(inAccount([log(1)]), maras.promise);
+    const { store, reader } = await open(account);
+    expect(await store.stillTheirs()).toBe(true);
+
+    reader.signedIn = "unknown";
+    expect(await store.stillTheirs()).toBe(true);
+
+    reader.signedIn = MARA;
+    expect(await store.stillTheirs()).toBe(false);
+    expect(store.read()).toBe(NO_LOGS);
+    maras.settle(inAccount([log(7)], MARA));
+    await settle();
+    expect(store.read()).toEqual([log(7)]);
+    expect(await store.stillTheirs()).toBe(true);
+  });
+});
+
+describe("what came of a write", () => {
+  it("says how many logs the account did not take, and whether writing again may help", async () => {
+    const account = fakeAccount(inAccount([log(1)]), inAccount([log(1), log(2)]));
+    const { store } = await open(account);
+    account.save.mockResolvedValueOnce({ saved: [log(2)], notSaved: 3, tryAgain: false, someoneElse: false });
+
+    store.write([...store.read(), log(2), log(3)]);
+    expect(await store.outcome()).toEqual({ kept: false, notSaved: 3, tryAgain: false });
+    expect(store.read()).toEqual([log(1), log(2)]);
+  });
+
+  it("is kept, with nothing left out, where the browser keeps the log", async () => {
+    const { store } = await open(fakeAccount({ keptIn: "browser" }));
+    store.write([log(1)]);
+    expect(await store.outcome()).toEqual({ kept: true, notSaved: 0, tryAgain: false });
+    expect(store.person()).toBeNull();
+    expect(await store.stillTheirs()).toBe(true);
   });
 });

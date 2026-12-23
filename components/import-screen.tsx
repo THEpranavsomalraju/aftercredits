@@ -68,9 +68,14 @@ type Outcome = {
    * browser refuses. An account starts as "waiting", because nothing is called saved before the server has answered.
    */
   kept: "waiting" | "yes" | "no";
+  /** How many logs the account did not take, when it could count them. */
+  notSaved: number;
+  /** True when importing the file again might add what was not saved. */
+  tryAgain: boolean;
   /** Where the log is kept. */
   keptIn: "account" | "browser";
-  undone: boolean;
+  /** Whether the import was taken back. An account answers a moment after the press, so it is "waiting" first. */
+  undone: "no" | "waiting" | "yes" | "failed";
 };
 
 /**
@@ -82,9 +87,10 @@ type Outcome = {
  * like any film logged here. Films that were not found never
  * hold that up: the ones left undecided are set aside for a later visit. The file is read here
  * in the browser and never uploaded: only titles, years and IMDb ids are sent, to find each film.
+ * Where logs are kept in the account, keeping the films sends each log there, with its rating, watch date, review and tags.
  */
 export function ImportScreen() {
-  const { keep, undo, ready: storesRead, logsKept, logsKeptIn } = useImport();
+  const { keep, undo, ready: storesRead, logsOutcome, logsKeptIn } = useImport();
   const { status: profileStatus, needsUsername } = useMyProfile();
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
@@ -236,10 +242,20 @@ export function ImportScreen() {
     const download = isDownload ? { extras } : undefined;
     const summary = keep({ whole, chosen, skipped, reviews }, importId, download);
     const keptIn = logsKeptIn ?? "browser";
-    setOutcome({ summary, importId, warnings: whole.warnings, kept: keptIn === "account" ? "waiting" : "yes", keptIn, undone: false });
+    const kept = keptIn === "account" ? "waiting" : "yes";
+    setOutcome({ summary, importId, warnings: whole.warnings, kept, notSaved: 0, tryAgain: false, keptIn, undone: "no" });
     // Whether the log was really kept is only known a moment later.
-    void logsKept().then((kept) => {
-      setOutcome((now) => (now?.importId === importId ? { ...now, kept: kept ? "yes" : "no" } : now));
+    void logsOutcome().then(({ kept, notSaved, tryAgain }) => {
+      setOutcome((now) => (now?.importId === importId ? { ...now, kept: kept ? "yes" : "no", notSaved, tryAgain } : now));
+    });
+  }
+
+  /** Takes the import back. In an account it is called undone only once the server has answered. */
+  function undoIt(importId: string, keptIn: Outcome["keptIn"]) {
+    undo(importId);
+    setOutcome((now) => (now?.importId === importId ? { ...now, undone: keptIn === "account" ? "waiting" : "yes" } : now));
+    void logsOutcome().then(({ kept }) => {
+      setOutcome((now) => (now?.importId === importId ? { ...now, undone: kept ? "yes" : "failed" } : now));
     });
   }
 
@@ -260,23 +276,15 @@ export function ImportScreen() {
       <h1 className="text-4xl leading-tight font-bold tracking-tight">Import your films</h1>
 
       {outcome ? (
-        <Kept
-          outcome={outcome}
-          onUndo={() => {
-            undo(outcome.importId);
-            setOutcome({ ...outcome, undone: true });
-          }}
-        />
+        <Kept outcome={outcome} onUndo={() => undoIt(outcome.importId, outcome.keptIn)} />
       ) : (
         <>
           {!loaded && (
             <div className="mt-2.5 grid max-w-[60ch] gap-2 text-soft">
               <p>{FILES_TAKEN}</p>
               <p>{UNZIPPED_HINT}</p>
-              <p>
-                The file is read in this browser. Only film titles, years and IMDb ids are sent, to find each film. Nothing is
-                kept until you say so.
-              </p>
+              {/* Which line is true is known once the store has asked where the log is kept. Neither is said before. */}
+              {logsKeptIn && <p>{WHAT_IS_SENT[logsKeptIn]}</p>}
             </div>
           )}
 
@@ -505,16 +513,45 @@ const WHERE_KEPT = {
   account: {
     waiting: "Saving to your account.",
     yes: "Your log is kept in your account.",
-    no: "Not all of this was saved to your account. Import the file again to add the rest.",
+    no: "",
   },
 };
 
+/**
+ * What leaves the browser, said before a file is chosen. Each is true of one way the log is kept: matching sends
+ * titles, years and IMDb ids either way, and an account is also sent every log that is kept
+ * (accountKeeper in lib/logs/account.ts). Want to watch and lists are not sent anywhere.
+ */
+const WHAT_IS_SENT = {
+  browser: "The file is read in this browser. Only film titles, years and IMDb ids are sent, to find each film. Nothing is kept until you say so.",
+  account:
+    "The file is read in this browser. To find each film, only titles, years and IMDb ids are sent. Nothing is kept until you say so. Then each film’s rating, watch date, review and tags are saved to your account. Private logs and reviews are saved there too.",
+};
+
+/**
+ * What to say when an account did not take all of an import. Importing again is only suggested when it can help:
+ * a log the account refuses for what is in it would be refused again.
+ */
+function notSavedLine({ notSaved, tryAgain }: Pick<Outcome, "notSaved" | "tryAgain">): string {
+  if (notSaved === 0) return "This wasn’t saved to your account. Reload the page and import the file again.";
+  const one = notSaved === 1;
+  const count = one ? "1 log wasn’t" : `${formatCount(notSaved)} logs weren’t`;
+  return tryAgain
+    ? `${count} saved to your account. Import the file again to add ${one ? "it" : "them"}.`
+    : `${count} saved to your account. Importing the file again won’t add ${one ? "it" : "them"}.`;
+}
+
+/** The account did not take the whole undo. What is left of the import is on screen again, and Undo is still there. */
+const UNDO_NOT_FINISHED = "The undo didn’t finish. Some of what that import added is still in your account. Try again.";
+
 /** After the main button: what the import did, a way to take it back, and the films still to find. */
 function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
-  if (outcome.undone) {
+  if (outcome.undone === "waiting" || outcome.undone === "yes") {
     return (
       <div className="mt-4 max-w-[60ch]">
-        <p role="status">That import is undone. What it added is gone, and nothing else was touched.</p>
+        <p role="status">
+          {outcome.undone === "waiting" ? "Undoing that import." : "That import is undone. What it added is gone, and nothing else was touched."}
+        </p>
         <p className="mt-5">
           <Link href="/profile" className={quietLink}>
             Back to your profile
@@ -526,7 +563,9 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
 
   const { summary } = outcome;
   const { headline, details } = summaryInWords(summary);
-  const complete = nothingLeftOut(summary, outcome.warnings.length);
+  // "Nothing was left out" is only true once the log is kept, which an account says a moment later.
+  const complete = outcome.kept === "yes" ? nothingLeftOut(summary, outcome.warnings.length) : "";
+  const whereKept = outcome.keptIn === "account" && outcome.kept === "no" ? notSavedLine(outcome) : WHERE_KEPT[outcome.keptIn][outcome.kept];
   const changed =
     summary.films.logs + summary.films.updated + summary.want.added + summary.lists.added + summary.aside.added > 0;
 
@@ -543,7 +582,8 @@ function Kept({ outcome, onUndo }: { outcome: Outcome; onUndo: () => void }) {
           {/* What the reader of the file skipped was said before the button. It is said again here, with what was left out. */}
           {changed && outcome.warnings.map((warning) => <p key={warning}>{warning}</p>)}
           {complete && <p>{complete}</p>}
-          {changed && <p>{WHERE_KEPT[outcome.keptIn][outcome.kept]}</p>}
+          {changed && <p>{whereKept}</p>}
+          {outcome.undone === "failed" && <p role="alert">{UNDO_NOT_FINISHED}</p>}
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">

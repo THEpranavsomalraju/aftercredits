@@ -27,6 +27,9 @@ export function DownloadData({ around }: { around: LogSurroundings }) {
     try {
       // The logs may not have been read yet when the button is pressed early.
       await logStore.ready();
+      // Another person may have signed in on this browser from another tab. The logs on this page are then not
+      // theirs to take away: nothing is written, and the store reads the log of whoever is signed in now.
+      if (!(await logStore.stillTheirs())) return setOutcome("failed");
       const own = logStore.read();
       const now = new Date();
       const name = exportZipName(now);

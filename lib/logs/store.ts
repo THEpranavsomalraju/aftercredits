@@ -6,6 +6,7 @@ import { accountKeeper, type AccountKeeper } from "./account";
 import { checkLog, type CheckLogResult } from "./actions";
 import { changesBetween, nothingChanged } from "./changes";
 import { addLog, isLogFull, NO_LOGS, parseLogs, toCheckedLog, type LogFilm, type MyLog } from "./mine";
+import { signedInReader, type Reader } from "./reader";
 import { newLogSchema } from "./wire";
 
 /**
@@ -35,6 +36,8 @@ export type LogStore = {
    * when the server or the browser refused. After a false, an account's log shows what the account really holds.
    */
   kept: () => Promise<boolean>;
+  /** The same, with how much of the last write was not kept and whether writing it again might help. */
+  outcome: () => Promise<WriteOutcome>;
   /** Checks one new log from the log window and keeps it. See addToAccount and the browser's `add` below. */
   add: (log: LogToSave) => Promise<AddOutcome>;
   /** "failed" is when the server could not say what the person has logged. That is never shown as an empty log. */
@@ -45,7 +48,17 @@ export type LogStore = {
   keptIn: () => KeptIn | null;
   /** True while something shown here is still on its way to the account, and so may yet be taken back. */
   isSaving: () => boolean;
+  /** Whose account these logs are from, as the server named them. Null where the browser keeps the log, and until read. */
+  person: () => string | null;
+  /**
+   * Asks who is signed in right now. False when it is not the person these logs belong to: they are then forgotten
+   * at once and read again. Anything that hands the logs to someone, such as the download, asks this first.
+   */
+  stillTheirs: () => Promise<boolean>;
 };
+
+/** What came of a write. `notSaved` counts the logs the account did not take, when it could count them. */
+export type WriteOutcome = { kept: boolean; notSaved: number; tryAgain: boolean };
 
 export type LogsStatus = "loading" | "failed" | "ready";
 export type KeptIn = "account" | "browser";
@@ -212,6 +225,7 @@ export function createLogStore(keeper: LogKeeper, older: OlderLogs = NO_OLDER_LO
       };
     },
     kept: () => lastSave,
+    outcome: () => lastSave.then((kept) => ({ kept, notSaved: 0, tryAgain: false })),
     /** The server checks the log and hands it back, and this browser keeps exactly that. */
     async add(typed) {
       const { id, film, watchedOn, loggedAt, ...words } = typed;
@@ -231,6 +245,8 @@ export function createLogStore(keeper: LogKeeper, older: OlderLogs = NO_OLDER_LO
     retry() {},
     keptIn: () => "browser",
     isSaving: () => false,
+    person: () => null,
+    stillTheirs: async () => true,
   };
 }
 
@@ -337,6 +353,10 @@ const keptFilms: OlderLogs = {
   },
 };
 
+const KEPT: WriteOutcome = { kept: true, notSaved: 0, tryAgain: false };
+/** A write that was never sent, because the logs it was made on turned out not to be saved, or not to be this person's. */
+const DROPPED: WriteOutcome = { kept: false, notSaved: 0, tryAgain: false };
+
 /** What the log window shows where logs are kept in the account: no score is claimed before scores are built (#192). */
 const NOT_SCORED: ShownAfterSaving = { everyoneScore: null, ratingCount: 0, counted: false, scored: false };
 
@@ -370,6 +390,7 @@ export function createMyLogs(
   account: AccountKeeper = accountKeeper(),
   inBrowser: () => LogStore = () => createLogStore(browserKeeper(), keptFilms),
   tabs: OtherTabs = otherTabs(),
+  reader: Reader | null = hasSignIn ? signedInReader() : null,
 ): LogStore {
   const listeners = new Set<() => void>();
   let where: KeptIn | null = null;
@@ -381,14 +402,19 @@ export function createMyLogs(
   let browser: LogStore | null = null;
   let stopBrowser = () => {};
   let stopTabs = () => {};
+  let stopReader = () => {};
+  /** Who this browser's sign-in last said is signed in. Undefined until it has said. */
+  let signedInAs: string | null | undefined;
 
   // The rest is only for a log kept in the account.
   let logs = NO_LOGS;
   /** Who the server took the reader to be. Every write sends it back, so a tab never writes into another person's account. */
   let person = "";
-  let lastSave: Promise<boolean> = Promise.resolve(true);
+  let lastSave: Promise<WriteOutcome> = Promise.resolve(KEPT);
   /** How many adds and writes are on their way to the account. */
   let sending = 0;
+  /** How many adds and writes have ever started. A read that began before one of them may not have it. */
+  let started = 0;
   // Goes up when the account is read again after a write failed. A write that was waiting its turn is then dropped:
   // it was made on top of logs that turned out not to be saved.
   let generation = 0;
@@ -456,12 +482,16 @@ export function createMyLogs(
       return;
     }
     const question = ++asked;
+    const since = started;
     const answer = await account.load();
     if (question !== asked || where !== "account") return;
     if (sending > 0) {
       readLater = true;
       return;
     }
+    // A log was saved while this was being read, and the pages read first may not have it. Showing them would
+    // make a saved log vanish, so the account is read once more.
+    if (started !== since) return catchUp();
     // When the reading fails, what this tab already has stays.
     if (answer === "failed" || answer.keptIn !== "account") return;
     person = answer.person;
@@ -472,19 +502,60 @@ export function createMyLogs(
   /** A write was not saved, or not all of it. The account is read again, so only what it really holds is shown. */
   async function showWhatWasSaved(): Promise<void> {
     generation++;
-    const question = ++asked;
-    const answer = await account.load();
-    if (question !== asked) return;
-    // A write made while this was being read was made on top of logs that are about to go, so it is dropped too.
-    generation++;
-    if (answer !== "failed" && answer.keptIn === "account") {
-      person = answer.person;
-      logs = asList(answer.logs);
-    } else {
-      where = null;
-      failed = true;
-      logs = NO_LOGS;
+    for (;;) {
+      const question = ++asked;
+      const since = started;
+      const answer = await account.load();
+      if (question !== asked) return;
+      // A log was added while this was being read. What was read may not have it, so it is read once more.
+      if (started !== since && answer !== "failed") continue;
+      // A write made while this was being read was made on top of logs that are about to go, so it is dropped too.
+      generation++;
+      if (answer !== "failed" && answer.keptIn === "account") {
+        person = answer.person;
+        logs = asList(answer.logs);
+      } else {
+        where = null;
+        failed = true;
+        logs = NO_LOGS;
+      }
+      return;
     }
+  }
+
+  /**
+   * The logs on screen are not, or may not be, the logs of whoever is signed in now. They are taken off the screen
+   * at once, before anything is asked, and then the server is asked whose logs to show.
+   */
+  function startAgain(): void {
+    forget();
+    choosing = choose();
+    tell();
+  }
+
+  /**
+   * This browser's sign-in says `id` is signed in now, or nobody. True when that made the logs start again.
+   *
+   * They start again when the sign-in names someone other than it named last. The first time it speaks, they
+   * start again only when logs of an account are on screen and it names someone else. A sign-in that never agrees
+   * with the server therefore costs one more read, and not one on every look at the tab.
+   */
+  function personIs(id: string | null): boolean {
+    const before = signedInAs;
+    signedInAs = id;
+    // The browser's own log is one list for whoever uses the browser, so there is nothing to change.
+    if (where === "browser") return false;
+    if (before === undefined ? where !== "account" || id === person : id === before) return false;
+    startAgain();
+    signedInAs = id;
+    return true;
+  }
+
+  async function stillTheirs(): Promise<boolean> {
+    if (where !== "account" || !reader) return true;
+    const id = await reader.now();
+    if (id === "unknown" || where !== "account") return true;
+    return !personIs(id);
   }
 
   /** One add or write is done. */
@@ -497,26 +568,32 @@ export function createMyLogs(
     }
   }
 
-  /** Sends what turns `before` into `next`. True when the account now holds all of it. */
-  async function send(before: MyLog[], next: MyLog[], mine: number): Promise<boolean> {
-    if (mine !== generation || where !== "account") return false;
+  /** Sends what turns `before` into `next`, and says whether the account now holds all of it. */
+  async function send(before: MyLog[], next: MyLog[], mine: number): Promise<WriteOutcome> {
+    if (mine !== generation || where !== "account") return DROPPED;
     const changes = changesBetween(before, next);
-    if (nothingChanged(changes)) return true;
+    if (nothingChanged(changes)) return KEPT;
 
     const outcome = await account.save(person, changes);
-    if (mine !== generation) return false;
+    if (mine !== generation) return DROPPED;
     // Even a write that was not all saved may have saved some of it.
     tabs.announce();
-    if (!outcome.complete) {
+    const { notSaved, tryAgain } = outcome;
+    if (outcome.someoneElse) {
+      // Another person is signed in now. Their logs are read, and nothing of the person before stays on screen meanwhile.
+      startAgain();
+      return { kept: false, notSaved, tryAgain: false };
+    }
+    if (notSaved > 0) {
       await showWhatWasSaved();
-      return false;
+      return { kept: false, notSaved, tryAgain };
     }
     // The rows as the server saved them replace the ones shown meanwhile. A log changed again since then is left
     // alone: that change is on its way in a later write.
     const shown = new Set([...changes.added, ...changes.changed.map(({ to }) => to)]);
     const saved = new Map(outcome.saved.map((log) => [log.id, log]));
     logs = logs.map((log) => (shown.has(log) ? (saved.get(log.id) ?? log) : log));
-    return true;
+    return KEPT;
   }
 
   function write(next: MyLog[]): void {
@@ -527,6 +604,7 @@ export function createMyLogs(
     const mine = generation;
     logs = asList(next);
     sending++;
+    started++;
     tell();
     // One write after another, so an older one can never land on top of a newer one.
     lastSave = lastSave.then(() => send(before, next, mine)).finally(sent);
@@ -552,18 +630,21 @@ export function createMyLogs(
     const mine = session;
     logs = [...logs, shown];
     sending++;
+    started++;
     tell();
 
     const added = await account.add(person, checked.data);
     if (mine === session && where === "account") {
-      if (!added.ok) logs = asList(logs.filter((log) => log !== shown));
+      // Another person is signed in now. Nothing of the person before stays on screen while their logs are read.
+      if (!added.ok && added.someoneElse) startAgain();
+      else if (!added.ok) logs = asList(logs.filter((log) => log !== shown));
       else if (logs.includes(shown)) logs = logs.map((log) => (log === shown ? added.log : log));
       // The account was read again meanwhile. What was read has the log, unless it was read a moment too early.
       else if (!logs.some((log) => log.id === added.log.id)) logs = [...logs, added.log];
     }
     if (added.ok) tabs.announce();
     sent();
-    return added.ok ? { ok: true, log: added.log, shown: NOT_SCORED } : added;
+    return added.ok ? { ok: true, log: added.log, shown: NOT_SCORED } : { ok: false, reason: added.reason };
   }
 
   /** The next person to sign in on this page starts from nothing. */
@@ -577,6 +658,7 @@ export function createMyLogs(
     logs = NO_LOGS;
     person = "";
     readLater = false;
+    signedInAs = undefined;
   }
 
   return {
@@ -588,6 +670,7 @@ export function createMyLogs(
       listeners.add(onChange);
       if (listeners.size === 1) {
         if (hasSignIn) stopTabs = tabs.watch(() => void catchUp());
+        if (reader) stopReader = reader.watch((id) => void personIs(id));
         if (where === "browser" && browser) stopBrowser = browser.subscribe(tell);
       }
       // A failure is shown by status(), so nothing is thrown here.
@@ -597,11 +680,13 @@ export function createMyLogs(
         if (listeners.size > 0) return;
         stopTabs();
         stopBrowser();
-        stopTabs = stopBrowser = () => {};
+        stopReader();
+        stopTabs = stopBrowser = stopReader = () => {};
         if (hasSignIn) forget();
       };
     },
-    kept: () => (where === "browser" && browser ? browser.kept() : lastSave),
+    kept: () => (where === "browser" && browser ? browser.kept() : lastSave.then((outcome) => outcome.kept)),
+    outcome: () => (where === "browser" && browser ? browser.outcome() : lastSave),
     async add(typed) {
       await ready().catch(() => {});
       if (failed) {
@@ -617,6 +702,8 @@ export function createMyLogs(
     retry,
     keptIn: () => where,
     isSaving: () => where === "account" && sending > 0,
+    person: () => (where === "account" ? person : null),
+    stillTheirs,
   };
 }
 
