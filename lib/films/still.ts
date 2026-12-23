@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import { FILM_STILL_CACHE, TMDB_BACKDROP_SIZE, TMDB_STILL_SIZE } from "@/lib/config";
+import { DEMO_STILL_SIZE, FILM_STILL_CACHE, TMDB_BACKDROP_SIZE, TMDB_STILL_SIZE } from "@/lib/config";
 import { tmdbGet, tmdbImageUrl, tmdbToken } from "@/lib/tmdb/client";
 import { pickStill, stillsPath, type TmdbStill } from "@/lib/tmdb/stills";
 import type { Film } from "./types";
@@ -19,22 +19,23 @@ const HAND_PICKED_STILLS: Record<number, string> = {
 };
 
 /**
- * The still for a film, or null when it has none worth showing.
+ * The still for a film, or null when it has none worth showing. The page then has a plain top.
  *
- * A real film's still is chosen from all of TMDB's pictures for it (see pickStill). When TMDB cannot be asked,
- * and for a made-up demo film, it is the picture the film already has.
+ * A real film's still is chosen from all of TMDB's pictures for it (see pickStill), each time the kept choice
+ * runs out. It does not come from the film's saved copy, so a film saved long ago gets the same still as a new one.
+ * When TMDB cannot be asked there is no still: the small picture the film already has would be a blur across a screen.
+ * A made-up demo film shows the picture it has.
  */
 export async function getFilmStill(film: Pick<Film, "tmdbId" | "backdrop">): Promise<FilmStill | null> {
-  // The picture a film already has is TMDB_BACKDROP_SIZE wide at most, and TMDB's wide pictures are 16:9.
-  const kept = film.backdrop ? { src: film.backdrop, width: 1280, height: 720 } : null;
-  if (film.tmdbId === undefined || tmdbToken() === "") return kept;
+  if (film.tmdbId === undefined) return film.backdrop ? { src: film.backdrop, ...DEMO_STILL_SIZE } : null;
+  if (tmdbToken() === "") return null;
 
   try {
     const still = await cachedStill(film.tmdbId, defaultPathOf(film.backdrop));
     return still ? { src: tmdbImageUrl(still.path, TMDB_STILL_SIZE), width: still.width, height: still.height } : null;
   } catch (error) {
     console.warn(`Could not load the stills of film ${film.tmdbId} from TMDB.`, error);
-    return kept;
+    return null;
   }
 }
 

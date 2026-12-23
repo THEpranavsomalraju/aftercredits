@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STILL_MIN_WIDTH } from "@/lib/config";
+import { STILL_FALLBACK_MIN_WIDTH, STILL_MIN_WIDTH } from "@/lib/config";
 import { pickStill, stillsPath } from "./stills";
 
 // Made-up pictures, in the shape TMDB lists them.
@@ -46,6 +46,16 @@ describe("pickStill", () => {
     const narrow = (path: string) => picture(path, { width: 1280, height: 720 });
     const answer = { backdrops: [narrow("/other.jpg"), narrow("/default.jpg")] };
     expect(pickStill(answer, "/default.jpg")).toEqual({ path: "/default.jpg", width: 1280, height: 720 });
+  });
+
+  it("picks nothing when the default picture is too narrow to stretch across a screen", () => {
+    const small = picture("/default.jpg", { width: STILL_FALLBACK_MIN_WIDTH - 1, height: 719 });
+    expect(pickStill({ backdrops: [small] }, "/default.jpg")).toBeNull();
+  });
+
+  it("picks the wider of two pictures voted the same", () => {
+    const answer = { backdrops: [picture("/hd.jpg", { width: 1920, height: 1080 }), picture("/4k.jpg")] };
+    expect(pickStill(answer, null)?.path).toBe("/4k.jpg");
   });
 
   it("picks nothing when the default picture has words on it and nothing else will do", () => {

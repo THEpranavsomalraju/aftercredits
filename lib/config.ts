@@ -492,6 +492,13 @@ export const TMDB_STILL_SIZE = "original";
 /** The narrowest still worth showing across a page, in pixels. A narrower one is soft on a common large screen. */
 export const STILL_MIN_WIDTH = 1920;
 /**
+ * When a film has no still that wide, its default picture stands in if it is at least this wide.
+ * A narrower one is left out and the page has a plain top, because stretched across a screen it is a blur.
+ */
+export const STILL_FALLBACK_MIN_WIDTH = 1280;
+/** The size of a made-up demo film's picture, in pixels. Real films carry the size TMDB gives. */
+export const DEMO_STILL_SIZE = { width: 1280, height: 720 };
+/**
  * How TMDB's votes on a still are weighed. A still starts with this many made-up votes at this average, so
  * one with a high average from a handful of votes does not beat one that many people liked.
  */

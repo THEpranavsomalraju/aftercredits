@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { STILL_MIN_WIDTH, STILL_PRIOR_AVERAGE, STILL_PRIOR_VOTES } from "@/lib/config";
+import { STILL_FALLBACK_MIN_WIDTH, STILL_MIN_WIDTH, STILL_PRIOR_AVERAGE, STILL_PRIOR_VOTES } from "@/lib/config";
 
 // Choosing the still for the top of a film page from the pictures TMDB has for the film.
 // No fetching here, so it can be tested with made-up answers.
@@ -30,7 +30,8 @@ export function stillsPath(tmdbId: number): string {
  *
  * Only pictures TMDB lists as having no words on them count, so a title card is never chosen.
  * A hand-picked still wins when TMDB still has it. Otherwise it is the best voted of those at least
- * STILL_MIN_WIDTH wide. When none is that wide it is the film's default picture, if that one has no words.
+ * STILL_MIN_WIDTH wide, and the wider of two voted the same. When none is that wide it is the film's default
+ * picture, if that one has no words and is at least STILL_FALLBACK_MIN_WIDTH wide.
  *
  * TMDB cannot tell a frame of the film from a poster-like collage: both count as pictures with no words.
  */
@@ -41,11 +42,11 @@ export function pickStill(answer: unknown, defaultPath: string | null, handPicke
     .filter((picture) => picture.iso_639_1 === null);
 
   const wide = textless.filter((picture) => picture.width >= STILL_MIN_WIDTH);
-  const best = [...wide].sort((a, b) => weighedVote(b) - weighedVote(a))[0];
+  const best = [...wide].sort((a, b) => weighedVote(b) - weighedVote(a) || b.width - a.width)[0];
   const chosen =
     textless.find((picture) => picture.file_path === handPicked) ??
     best ??
-    textless.find((picture) => picture.file_path === defaultPath);
+    textless.find((picture) => picture.file_path === defaultPath && picture.width >= STILL_FALLBACK_MIN_WIDTH);
 
   return chosen ? { path: chosen.file_path, width: chosen.width, height: chosen.height } : null;
 }
