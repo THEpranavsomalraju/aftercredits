@@ -43,7 +43,7 @@ it("sends a person with a username to the page they were going to", async () => 
 
 it("opens nobody's profile when the password is wrong, or while the email is not confirmed", async () => {
   supabase.signInWithPassword.mockResolvedValue({ data: { user: null }, error: new Error("wrong") });
-  expect(await submit("sign-in")).toEqual({ message: "That email and password do not match an account." });
+  expect(await submit("sign-in")).toEqual({ message: "That email and password don’t match an account." });
   supabase.signUp.mockResolvedValue({ data: { session: null }, error: null });
   expect(await submit("sign-up")).toMatchObject({ sent: true });
   expect(profiles.openProfile).not.toHaveBeenCalled();

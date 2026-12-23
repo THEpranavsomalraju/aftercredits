@@ -167,7 +167,7 @@ function yearsLine(years: { first: number; last: number }): string {
 /** The films saved for later and the lists, in one line. Empty when the export has neither. */
 function moreLine(wanted: number, lists: number): string {
   const pieces = [];
-  if (wanted > 0) pieces.push(`${formatCount(wanted)} still to watch`);
+  if (wanted > 0) pieces.push(`${formatCount(wanted)} in Want to watch`);
   if (lists > 0) pieces.push(lists === 1 ? "1 list" : `${formatCount(lists)} lists`);
   return pieces.join("  ·  ");
 }

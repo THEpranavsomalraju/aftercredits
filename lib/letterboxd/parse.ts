@@ -3,9 +3,13 @@ import {
   IMPORT_MAX_ROWS_PER_FILE,
   IMPORT_MAX_UNZIPPED_BYTES,
   IMPORT_MAX_ZIP_BYTES,
+  RATING_MAX,
+  RATING_MIN,
 } from "../config";
 import { isValidRating } from "../reviews";
 import { parseCsvRecords } from "./csv";
+
+const BYTES_PER_MB = 1024 * 1024;
 
 /** One film from the export, with everything the person recorded about it. */
 export type ImportedFilm = {
@@ -66,13 +70,13 @@ export type FileName = (typeof FILES)[number];
  */
 export function parseLetterboxdExport(zip: Uint8Array): ParsedExport {
   if (zip.byteLength > IMPORT_MAX_ZIP_BYTES) {
-    throw new ImportError("That file is over 20 MB. A Letterboxd export is much smaller.");
+    throw new ImportError(`That file is over ${IMPORT_MAX_ZIP_BYTES / BYTES_PER_MB} MB. A Letterboxd export is much smaller.`);
   }
 
   const texts = readCsvFiles(zip);
   if (texts.size === 0) {
     throw new ImportError(
-      "That zip is not a Letterboxd export. It should contain ratings.csv or diary.csv.",
+      "That zip isn’t a Letterboxd export. It should contain ratings.csv or diary.csv.",
     );
   }
   return parseExportFiles(texts);
@@ -158,7 +162,11 @@ export function parseExportFiles(texts: ReadonlyMap<FileName, string>): ParsedEx
   }
 
   if (badRatings > 0) {
-    warnings.push(`${badRatings} ratings were not between 0.5 and 5, so they were skipped.`);
+    warnings.push(
+      badRatings === 1
+        ? `1 rating wasn’t between ${RATING_MIN} and ${RATING_MAX} and was skipped.`
+        : `${badRatings} ratings weren’t between ${RATING_MIN} and ${RATING_MAX} and were skipped.`,
+    );
   }
 
   return {
@@ -186,7 +194,7 @@ function readCsvFiles(zip: Uint8Array): Map<FileName, string> {
     });
   } catch (error) {
     if (error instanceof ImportError) throw error;
-    throw new ImportError("That file is not a zip we can read. Upload the export from Letterboxd as it is.");
+    throw new ImportError("That zip can’t be read. Choose the export from Letterboxd as it came.");
   }
 
   const texts = new Map<FileName, string>();
@@ -215,11 +223,11 @@ function rows(
   if (text === undefined) return [];
   const records = parseCsvRecords(text);
   if (records.length > 0 && !("name" in records[0])) {
-    warnings.push(`${file} has no Name column, so it was skipped.`);
+    warnings.push(`${file} has no Name column and was skipped.`);
     return [];
   }
   if (records.length > IMPORT_MAX_ROWS_PER_FILE) {
-    warnings.push(`${file} has more rows than we import, so the extra rows were skipped.`);
+    warnings.push(`Only the first ${IMPORT_MAX_ROWS_PER_FILE.toLocaleString("en-US")} rows of ${file} were read.`);
     return records.slice(0, IMPORT_MAX_ROWS_PER_FILE);
   }
   return records;

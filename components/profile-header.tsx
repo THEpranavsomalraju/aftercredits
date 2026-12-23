@@ -38,7 +38,7 @@ export function ProfileHeader() {
         <h1 className="text-4xl leading-tight font-bold tracking-tight">Your profile</h1>
         {status === "failed" ? (
           <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="text-soft">We could not load your name and username just now.</p>
+            <p className="text-soft">Your name and username didn’t load.</p>
             <Button variant="quiet" onClick={retry}>
               Try again
             </Button>

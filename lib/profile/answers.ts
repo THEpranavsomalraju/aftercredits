@@ -7,14 +7,14 @@ import { USERNAME_REASONS } from "./username";
  * When the database fails, the reason goes to the server's log and never to the person.
  */
 export async function answerWith(work: () => Promise<ProfileDetails | null | "taken">): Promise<Response> {
-  if (!databaseConfigured()) return refuse(503, "Profiles cannot be saved on this copy of the site yet.");
+  if (!databaseConfigured()) return refuse(503, "Profiles can’t be saved on this copy yet.");
   try {
     const profile = await work();
     if (profile === "taken") return refuse(409, USERNAME_REASONS.taken);
     return Response.json({ keptIn: "account", profile } satisfies ProfileAnswer);
   } catch (error) {
     logDatabaseFailure(error);
-    return refuse(503, "We could not reach your profile just now. Nothing was changed. Try again in a moment.");
+    return refuse(503, "The site didn’t answer. Nothing was changed. Try again.");
   }
 }
 

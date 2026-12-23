@@ -1,6 +1,6 @@
 import { ImportError, type ImportedDiaryEntry } from "@/lib/letterboxd/parse";
 import { guessRatingScale, toHalfStars } from "./rating";
-import { findColumn, readDay, readTable, readYear, type Table } from "./table";
+import { findColumn, readDay, readTable, readYear, ROWS_CUT, type Table } from "./table";
 import type { ChosenFile, SourceFilm } from "./types";
 
 // Reading a plain CSV file: any spreadsheet with a column of film titles. There is no screen for
@@ -38,7 +38,7 @@ export function readPlainCsv(table: Table): ChosenFile {
   const cell = (row: Record<string, string>, column: string | null) => (column === null ? "" : (row[column] ?? ""));
 
   const rows = table.rows.filter((row) => cell(row, columns.title) !== "");
-  if (rows.length === 0) throw new ImportError("That file has no films in it, so there is nothing to bring over.");
+  if (rows.length === 0) throw new ImportError("That file has no films in it.");
 
   const written = rows.map((row) => cell(row, columns.rating)).filter((text) => text !== "");
   const scale = guessRatingScale(written.map(Number));
@@ -84,25 +84,25 @@ export function readPlainCsv(table: Table): ChosenFile {
     seen.add(key);
   }
 
-  const about = ["This is a CSV file with a column of film titles."];
-  if (scale === 5) about.push("Its ratings look like they are out of 5, so they are kept as they are.");
-  if (scale === 10) about.push("Its ratings look like they are out of 10, so each one is halved: 7 becomes 3.5 stars.");
-  if (scale === 100) about.push("Its ratings look like they are out of 100, so 70 becomes 3.5 stars.");
+  const about = ["Read as a CSV with a column of titles."];
+  if (scale === 5) about.push("Its ratings look like they’re out of 5 and are kept as they are.");
+  if (scale === 10) about.push("Its ratings look like they’re out of 10 and are halved: 7 becomes 3.5 stars.");
+  if (scale === 100) about.push("Its ratings look like they’re out of 100: 70 becomes 3.5 stars.");
 
   const warnings: string[] = [];
-  if (table.cut) warnings.push("That file has more rows than we read, so the extra rows were skipped.");
+  if (table.cut) warnings.push(ROWS_CUT);
   if (badRatings > 0) {
     warnings.push(
       scale === null && written.length > 0
-        ? "We could not tell what scale the ratings are on, so they were skipped. Ratings out of 5, 10 or 100 can be read."
+        ? "The scale of the ratings isn’t clear, and they were skipped. Ratings out of 5, 10 or 100 can be read."
         : badRatings === 1
-          ? "1 rating could not be read, so it was skipped."
-          : `${badRatings.toLocaleString("en-US")} ratings could not be read, so they were skipped.`,
+          ? "1 rating couldn’t be read and was skipped."
+          : `${badRatings.toLocaleString("en-US")} ratings couldn’t be read and were skipped.`,
     );
   }
   if (badDates > 0) {
     warnings.push(
-      `${badDates === 1 ? "1 date was" : `${badDates.toLocaleString("en-US")} dates were`} not written year-month-day, like 2026-03-01, so ${badDates === 1 ? "it was" : "they were"} skipped.`,
+      `${badDates === 1 ? "1 date wasn’t" : `${badDates.toLocaleString("en-US")} dates weren’t`} written year-month-day (2026-03-01) and ${badDates === 1 ? "was" : "were"} skipped.`,
     );
   }
 

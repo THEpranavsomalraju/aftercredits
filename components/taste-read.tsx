@@ -103,8 +103,8 @@ export function TasteRead({ films, found }: TasteReadProps) {
             {splits.below && <SplitFilm split={splits.below} side="below" />}
           </ul>
           <p className="mt-5 max-w-[60ch] text-sm text-soft">
-            The public average is TMDB&rsquo;s, which is out of {TMDB_VOTE_MAX} and shown here out of {RATING_MAX}. A film counts
-            when it has at least {formatCount(TASTE_READ_MIN_VOTES)} votes there.
+            The public average is TMDB&rsquo;s, scaled from {TMDB_VOTE_MAX} to {RATING_MAX}. Films with fewer than{" "}
+            {formatCount(TASTE_READ_MIN_VOTES)} votes there are left out.
           </p>
         </section>
       )}
@@ -172,7 +172,7 @@ function SplitFilm({ split, side }: { split: Split; side: "above" | "below" }) {
           </div>
         </dl>
         <p className="mt-3 text-sm text-soft lg:mt-4">
-          You are {starsInWords(gap)} {side} it.
+          You&rsquo;re {starsInWords(gap)} {side} it.
         </p>
       </div>
     </li>

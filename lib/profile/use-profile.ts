@@ -26,7 +26,7 @@ const LOADING: MyProfile = { status: "loading", keptIn: null, details: null };
 const FAILED: MyProfile = { status: "failed", keptIn: null, details: null };
 
 const PROFILE_ROUTE = "/api/v1/me/profile";
-const NO_ANSWER = "We did not hear back from the site, so this may not be saved. Check your connection and try again.";
+const NO_ANSWER = "The site didn’t answer, so this may not be saved. Check your connection and try again.";
 
 /**
  * The person's own profile, shared by every screen. The server says where profiles live: in the database, or in

@@ -109,16 +109,16 @@ export function readHalationJson(text: string): ChosenFile {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new ImportError(`That ${APP_NAME} download could not be read. Download it again from your profile.`);
+    throw new ImportError(`That ${APP_NAME} download couldn’t be read. Download it again from your profile.`);
   }
 
   const file = fileSchema.safeParse(data);
   if (!file.success) {
-    throw new ImportError(`That file is not a ${APP_NAME} download. It should be the zip from "Download everything" on your profile.`);
+    throw new ImportError(`That file isn’t a ${APP_NAME} download. Choose the zip from “Download everything” on your profile.`);
   }
   if (file.data.formatVersion > EXPORT_FORMAT_VERSION) {
     throw new ImportError(
-      `That download was made by a newer version of ${APP_NAME} than this one, so it cannot be read here. Nothing was changed.`,
+      `That download is from a newer version of ${APP_NAME} and can’t be read here. Nothing was changed.`,
     );
   }
 
@@ -164,20 +164,20 @@ export function readHalationJson(text: string): ChosenFile {
   const lists = parseLists(JSON.stringify(file.data.lists ?? []));
 
   if (films.size === 0 && wantToWatch.length === 0 && lists.length === 0) {
-    throw new ImportError(`That ${APP_NAME} download has nothing in it, so there is nothing to put back.`);
+    throw new ImportError(`That ${APP_NAME} download is empty.`);
   }
 
   const day = readDay(file.data.exportedAt);
-  const about = [day ? `This is a ${APP_NAME} download from ${formatFullDate(day)}.` : `This is a ${APP_NAME} download.`];
+  const about = [day ? `Read as a ${APP_NAME} download from ${formatFullDate(day)}.` : `Read as a ${APP_NAME} download.`];
   if (logs.length > films.size) {
     about.push(
-      `It has ${formatCount(logs.length)} logs of ${formatFilmCount(films.size)}. Every log comes back as it was.`,
+      `${formatCount(logs.length)} logs of ${formatFilmCount(films.size)}. Every log comes back as it was.`,
     );
   }
 
   const warnings: string[] = [];
   if (unreadable > 0) {
-    warnings.push(unreadable === 1 ? "1 log could not be read, so it was skipped." : `${formatCount(unreadable)} logs could not be read, so they were skipped.`);
+    warnings.push(unreadable === 1 ? "1 log couldn’t be read and was skipped." : `${formatCount(unreadable)} logs couldn’t be read and were skipped.`);
   }
 
   return {
