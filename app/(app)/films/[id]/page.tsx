@@ -24,6 +24,7 @@ import { ScoreBreakdownButton } from "@/components/score-breakdown";
 import { creditRows } from "@/lib/films/credits";
 import { getFilmAwards } from "@/lib/awards/film";
 import { recognition, wikidataSentence, type Recognition } from "@/lib/films/recognition";
+import { getMoreLikeThis } from "@/lib/films/more-like-this";
 import { getFilm, getFilmPage } from "@/lib/films/source";
 import type { Film } from "@/lib/films/types";
 import { toPickedFilm } from "@/lib/logs/log";
@@ -57,7 +58,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
   const page = await getFilmPage(id);
   if (!page) notFound();
 
-  const { film, reviews, people, reader, moreLikeThis } = page;
+  const { film, reviews, people, reader } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
 
   return (
@@ -147,27 +148,10 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
           />
         </div>
 
-        {moreLikeThis.length > 0 && (
-          <aside>
-            <h2 className="text-xl leading-tight font-semibold">More like this</h2>
-            <ul className="mt-3.5 grid max-w-[420px] grid-cols-3 gap-2.5">
-              {moreLikeThis.map((other) => (
-                <li key={other.id}>
-                  <Lean>
-                    <Poster
-                      title={other.title}
-                      year={other.year}
-                      src={other.poster}
-                      color={other.accent}
-                      href={`/films/${other.id}` as Route}
-                      sizes="140px"
-                    />
-                  </Lean>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        )}
+        {/* The row waits on TMDB, and the page does not wait on the row. */}
+        <Suspense fallback={null}>
+          <MoreLikeThis film={film} />
+        </Suspense>
       </div>
 
       {/* TMDB's terms ask for their logo next to this notice. */}
@@ -179,6 +163,35 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
         </span>
       </p>
     </main>
+  );
+}
+
+/** Films that go with this one, each a poster that opens its film. Nothing at all, heading included, when there are none. */
+async function MoreLikeThis({ film }: { film: Film }) {
+  const films = await getMoreLikeThis(film);
+  if (films.length === 0) return null;
+
+  return (
+    <aside>
+      <h2 className="text-xl leading-tight font-semibold">More like this</h2>
+      {/* Three across under the page on a narrow screen, two across in the column beside it on a wide one. */}
+      <ul className="mt-3.5 grid max-w-[420px] grid-cols-3 gap-2.5 min-[820px]:grid-cols-2">
+        {films.map((other) => (
+          <li key={other.id}>
+            <Lean>
+              <Poster
+                title={other.title}
+                year={other.year}
+                src={other.poster}
+                color={other.accent}
+                href={`/films/${other.id}` as Route}
+                sizes="(min-width: 820px) 125px, 140px"
+              />
+            </Lean>
+          </li>
+        ))}
+      </ul>
+    </aside>
   );
 }
 

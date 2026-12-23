@@ -148,3 +148,4 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - The crew screen on the live site. A director's name in a search finds their films there, but the screen a film page's crew names link to is still for laptops and preview links only (#15)
 - Limit how often one person can search, together with the other rate limits. Each new search is up to `SEARCH_DIRECTORS_MAX` + 2 questions to TMDB, and TMDB allows about 40 a second for the whole site (#15)
 - Find a film by an actor's or a cinematographer's name. A search reads titles and directors only (#15)
+- Taste joins the "More like this" ranking: put the films this person is likely to rate highest first. For now the row is in TMDB's order, the same for everyone (#209)
