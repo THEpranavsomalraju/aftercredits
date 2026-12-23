@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   APP_NAME,
+  CALL_CLOSE_STARS,
+  CALL_FAR_STARS,
   RATING_MAX,
   RATING_MIN,
   RECORD_LAST_FILMS,
@@ -347,24 +349,37 @@ export function closerLine(closer: Closer): string {
 }
 
 /**
+ * How a call landed, once the film has a rating: one line by how far the rating is from the call, and which way.
+ * Every line of it is here. "Called it. 4." when they are the same, and otherwise a few words and the two numbers.
+ */
+export function callLine(said: number, gave: number): string {
+  if (gave === said) return `Called it. ${formatRating(gave)}.`;
+  const numbers = `You said ${formatRating(said)}, gave ${formatRating(gave)}.`;
+  const out = Math.abs(gave - said);
+  if (out <= CALL_CLOSE_STARS) return `Half a star out. ${numbers}`;
+  if (gave > said) return `${out >= CALL_FAR_STARS ? "You didn’t see that coming." : "Better than you expected."} ${numbers}`;
+  return `${out >= CALL_FAR_STARS ? "That one let you down." : "Not what you hoped."} ${numbers}`;
+}
+
+/**
  * The line under a kept guess on the film's own page. The guess is the number above it, so the line does not say it again.
- * With no call: "You gave 4." With a call: "You said 4.5 and gave 4. Halation was closer."
- * Without the site's side it is "You said 4.5 and gave 4.", and "" for an entry with no call.
+ * With no call: "You gave 4." With a call: "Half a star out. You said 4.5, gave 4. Halation was closer."
+ * Without the site's side it is "Half a star out. You said 4.5, gave 4.", and "" for an entry with no call.
  */
 export function keptLine(entry: Entry & Settled, withSite: boolean = TASTE_SCORE_SHOWN): string {
-  const gave = formatRating(entry.settled.gave);
-  if (!withSite) return entry.mine === undefined ? "" : `You said ${formatRating(entry.mine)} and gave ${gave}.`;
+  const gave = entry.settled.gave;
+  if (!withSite) return entry.mine === undefined ? "" : callLine(entry.mine, gave);
   const closer = closerOf(entry);
-  if (entry.mine === undefined) return `You gave ${gave}.`;
-  if (closer === null) return `You said ${formatRating(entry.mine)} and gave ${gave}. ${APP_NAME} had no guess.`;
-  return `You said ${formatRating(entry.mine)} and gave ${gave}. ${closerLine(closer)}`;
+  if (entry.mine === undefined) return `You gave ${formatRating(gave)}.`;
+  if (closer === null) return `${callLine(entry.mine, gave)} ${APP_NAME} had no guess.`;
+  return `${callLine(entry.mine, gave)} ${closerLine(closer)}`;
 }
 
 /**
  * One line for a settled entry, in the fewest words that are whole.
  * With no call: "Halation guessed 4.3. You gave 4."
  * With a call: "You gave 4. Halation said 3.6, you said 4.5. Halation was closer."
- * Without the site's side it is "You said 4.5 and gave 4.", and "" for an entry with no call.
+ * Without the site's side it is how the call landed ("Half a star out. You said 4.5, gave 4."), and "" for an entry with no call.
  */
 export function resultLine(entry: Entry & Settled, withSite: boolean = TASTE_SCORE_SHOWN): string {
   if (!withSite) return keptLine(entry, false);
