@@ -20,7 +20,7 @@ export default function JoinPage() {
           <span className="block">What was the film going for?</span>
           <span className="block">Did it get there?</span>
         </h1>
-        <p className="mt-4 text-pretty text-soft">Reviews here answer that. No like counts, no ads.</p>
+        <p className="mt-4 text-pretty text-soft">Reviews here answer that. No popularity contest, no ads.</p>
       </div>
 
       {/* Both read the page address, which is only known per request. */}
