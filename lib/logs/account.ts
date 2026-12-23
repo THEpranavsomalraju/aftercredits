@@ -1,4 +1,4 @@
-import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES } from "@/lib/config";
+import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_SAVE_WAIT_MAX_MS, LOG_SAVE_WAITS_MAX } from "@/lib/config";
 import { countChanges, type LogChanges } from "./changes";
 import type { MyLog } from "./mine";
 import {
@@ -127,6 +127,16 @@ const notThem = (status: number, reason: string | null) => status === 401 || (st
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/**
+ * How long to wait before sending the same request again, when the server asked the browser to slow down (a 429
+ * from a rate limit, lib/limits) and the wait is no longer than `longestMs`. Null for any other answer, for a
+ * longer wait, and for one that does not say how long: the person is told about those.
+ */
+function shortWait(answer: Answer, longestMs: number): number | null {
+  if (!answer.answered || answer.status !== 429 || answer.retryAfterMs === null) return null;
+  return answer.retryAfterMs <= longestMs ? answer.retryAfterMs : null;
+}
+
 type WholeLog = { keptIn: "account"; person: string; logs: MyLog[]; total: number };
 
 /** Reads every page once. `total` is how many logs the server said the person has, on the last page. */
@@ -159,8 +169,13 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
    * send twice. A new log carries its own id, and a change says what the log should be, not what to add to it.
    */
   async function send(method: "POST" | "PATCH", route: string, person: string, body: unknown): Promise<Sent> {
+    /** How many times this log has waited because the server asked it to slow down. */
+    let waits = 0;
     for (let tries = 1; ; tries++) {
       const answer = await ask(method, route, { person, body });
+      // Asked to slow down. A person is watching, so only a short wait is sat through, and only LOG_SAVE_WAITS_MAX
+      // times. Anything longer is theirs to know about, and the server's line says how long.
+      const waitMs = waits < LOG_SAVE_WAITS_MAX && tries < LOG_SAVE_TRIES ? shortWait(answer, LOG_SAVE_WAIT_MAX_MS) : null;
       if (answer.answered) {
         const saved = logAnswerSchema.safeParse(answer.body);
         if (answer.ok && saved.success) return { ok: true, made: answer.status === 201, log: saved.data.log };
@@ -168,10 +183,11 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
         // 503 is a film that did not load in time (filmUnavailable in lib/logs/answers.ts). It may load on the next
         // try, so the log is sent again. After the last try the person gets the server's own line.
         const mayLoadYet = answer.status === 503 && tries < LOG_SAVE_TRIES;
-        if (reason !== null && !mayLoadYet) return { ok: false, reason, ...(notThem(answer.status, reason) && { someoneElse: true }) };
+        if (reason !== null && !mayLoadYet && waitMs === null) return { ok: false, reason, ...(notThem(answer.status, reason) && { someoneElse: true }) };
       }
       if (tries >= LOG_SAVE_TRIES) return { ok: false, reason: NO_ANSWER };
-      await wait(LOG_SAVE_RETRY_WAIT_MS);
+      if (waitMs !== null) waits++;
+      await wait(waitMs ?? LOG_SAVE_RETRY_WAIT_MS);
     }
   }
 
@@ -229,9 +245,9 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
         for (const [sent, batch] of batches.entries()) {
           let answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
           // Asked to slow down. A short wait is waited out here, and the same request is sent again.
-          while (answer.answered && answer.status === 429 && answer.retryAfterMs !== null && answer.retryAfterMs <= LOG_BATCH_WAIT_MAX_MS && waits < LOG_BATCH_WAITS_MAX) {
+          for (let ms = shortWait(answer, LOG_BATCH_WAIT_MAX_MS); ms !== null && waits < LOG_BATCH_WAITS_MAX; ms = shortWait(answer, LOG_BATCH_WAIT_MAX_MS)) {
             waits++;
-            await wait(answer.retryAfterMs);
+            await wait(ms);
             answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
           }
           if (answer.answered && answer.status === 429) {
@@ -373,7 +389,7 @@ export function toBatches(changes: LogChanges): { batches: Batch[]; setAside: nu
 }
 
 /** One log as a batch adds it. See batchAddSchema in lib/logs/wire.ts. */
-function toAdd(log: MyLog, tmdbId: number) {
+export function toAdd(log: MyLog, tmdbId: number) {
   return {
     id: log.id,
     tmdbId,

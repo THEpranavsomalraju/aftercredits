@@ -62,6 +62,7 @@ Where each fact is said:
 |---|---|
 | What leaves the browser when a file is chosen | Above the file button, on the history page and on the import screen |
 | Where a person's log is kept | The import's result, and "Not built yet" on the promises page |
+| What happens to a log a browser kept before accounts | The card on the profile and the import screen, and the promises page |
 | Taste data is never sold, and the age to join | The join page |
 | Everything else that is promised | The promises page |
 
