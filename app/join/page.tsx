@@ -27,7 +27,7 @@ export default function JoinPage() {
         {supabaseConfigured && (
           <>
             <p className="flex items-center gap-3 text-sm text-soft before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-              or use your email
+              or
             </p>
             <EmailSignInForm />
           </>
@@ -35,7 +35,7 @@ export default function JoinPage() {
       </Suspense>
 
       <p className="text-sm text-soft">
-        We never sell your taste data. You must be 13 or older to join.{" "}
+        Your taste data is never sold. You need to be 13 or older to join.{" "}
         <Link href="/promises" className="underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink">
           What you can count on
         </Link>

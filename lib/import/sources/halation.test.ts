@@ -101,7 +101,7 @@ describe("readHalationJson", () => {
       },
     ]);
     expect(read.whole.diary).toEqual([{ title: "Orbit", year: 2019, watchedOn: "2026-03-01", rewatch: true, rating: 4 }]);
-    expect(read.about).toEqual([`This is a ${APP_NAME} download from 22 December 2026.`]);
+    expect(read.about).toEqual([`Read as a ${APP_NAME} download from 22 December 2026.`]);
     expect(read.extras).toBeUndefined();
   });
 
@@ -194,9 +194,9 @@ describe("readHalationJson", () => {
         entries: [{ watchedOn: "2026-03-01", text: "", where: "x".repeat(LOG_WHERE_MAX_CHARS) }],
       },
     ]);
-    expect(read.whole.warnings).toEqual(["3 logs could not be read, so they were skipped."]);
+    expect(read.whole.warnings).toEqual(["3 logs couldn’t be read and were skipped."]);
     expect(read.extras).toEqual({ wantToWatch: [saved], lists: [list] });
-    expect(read.about[0]).toBe(`This is a ${APP_NAME} download.`);
+    expect(read.about[0]).toBe(`Read as a ${APP_NAME} download.`);
   });
 
   it("refuses a download from a newer version, in plain words", () => {
@@ -206,10 +206,10 @@ describe("readHalationJson", () => {
   });
 
   it("refuses what is not a download, and one with nothing in it", () => {
-    expect(() => readHalationJson("{not json")).toThrow(/could not be read/);
-    expect(() => readHalationJson('{"hello":"there"}')).toThrow(/is not a .* download/);
+    expect(() => readHalationJson("{not json")).toThrow(/couldn’t be read/);
+    expect(() => readHalationJson('{"hello":"there"}')).toThrow(/isn’t a .* download/);
     expect(() => readHalationJson("[]")).toThrow(ImportError);
-    expect(() => readHalationJson(download([]))).toThrow(/nothing in it/);
+    expect(() => readHalationJson(download([]))).toThrow(/is empty/);
   });
 });
 

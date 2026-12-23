@@ -18,7 +18,7 @@ const textButton =
 type UnmatchedFilmProps = {
   /** The film as the export names it. `rating` is null when the person did not rate it. */
   film: { title: string; year: number | null; rating: number | null };
-  /** Where the film comes from when it is not one the person logged, in place of its rating: "Saved for later". */
+  /** Where the film comes from when it is not one the person logged, in place of its rating: "For Want to watch". */
   from?: string;
   /** Undefined while the person has not decided. */
   fix: Fix | undefined;
@@ -38,7 +38,7 @@ export function UnmatchedFilm({ film, from, fix, onFix, skipLabel = "Skip" }: Un
         <div className="min-w-0">
           <p className={`font-semibold [overflow-wrap:anywhere] ${fix === "skipped" ? "text-soft" : ""}`}>{name}</p>
           <p className="text-sm text-soft">
-            {fix === "skipped" && "Skipped. It will not be kept."}
+            {fix === "skipped" && "Skipped"}
             {fix && fix !== "skipped" && `Matched to ${nameOf(fix)}.`}
             {!fix && film.rating !== null && <Stars rating={film.rating} />}
             {!fix && film.rating === null && (from ?? "Not rated")}
@@ -122,7 +122,7 @@ function FilmSearch({ startWith, onPick, onCancel }: FilmSearchProps) {
       }
     } catch {
       setFilms(null);
-      setMessage("The search did not go through. Try again.");
+      setMessage("The search didn’t load. Try again.");
     }
     setWaiting(false);
   }

@@ -43,7 +43,7 @@ describe("readImdbRatings", () => {
   it("leaves out what is not a film, and says how many", () => {
     const read = readImdbRatings(file(ORBIT, SERIES));
     expect(read.whole.films).toHaveLength(1);
-    expect(read.about[1]).toMatch(/^1 row is a series/);
+    expect(read.about[1]).toMatch(/^1 row isn’t a film/);
   });
 
   it("reads the older file without an Original Title column, and the older type names", () => {
@@ -67,7 +67,7 @@ describe("readImdbRatings", () => {
       ["Quiet Hours", null, "tt9000005"],
       ["Paper Boats", 3.5, undefined],
     ]);
-    expect(read.whole.warnings).toEqual(["1 film has no IMDb id, so it is looked up by its title."]);
+    expect(read.whole.warnings).toEqual(["1 film has no IMDb id and is looked up by title."]);
   });
 
   it("refuses a file with nothing but series", () => {
@@ -80,6 +80,6 @@ describe("readImdbRatings", () => {
       "Position,Const,Created,Modified,Description,Title,Original Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Release Date,Directors,Your Rating,Date Rated\n1,tt9000001,2026-01-01,2026-01-01,,Orbit,Orbit,,Movie,,,2019,,,,,,",
     );
     expect(isImdbTable(list)).toBe(true);
-    expect(() => readImdbRatings(list)).toThrow(/a list from IMDb/);
+    expect(() => readImdbRatings(list)).toThrow(/an IMDb list/);
   });
 });

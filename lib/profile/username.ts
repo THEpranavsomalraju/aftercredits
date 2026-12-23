@@ -47,7 +47,7 @@ export const USERNAME_REASONS = {
   letters: "Use only lowercase letters, numbers and underscores.",
   short: `Use at least ${USERNAME_MIN_CHARS} characters.`,
   long: `Use ${USERNAME_MAX_CHARS} characters or fewer.`,
-  reserved: "That name is kept for the site. Choose another.",
+  reserved: "That name is reserved. Choose another.",
   taken: "That username is taken. Choose another.",
 } as const;
 

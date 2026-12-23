@@ -70,7 +70,7 @@ describe("unzipExport and readWholeExport", () => {
       unzipExport(makeZip({ "ratings.csv": RATINGS, "lists/rewatch.csv": REWATCH, "lists/broken.csv": "\u0000\u0001 not a list", "lists/empty.csv": "" })),
     );
     expect(whole.lists.map((one) => one.name)).toEqual(["Rewatch"]);
-    expect(whole.warnings).toEqual(["2 list files could not be read, so they were skipped."]);
+    expect(whole.warnings).toEqual(["2 list files couldn’t be read and were skipped."]);
   });
 
   it("brings no more lists than a person may have, and says how many were left out", () => {
@@ -78,7 +78,7 @@ describe("unzipExport and readWholeExport", () => {
     for (let n = 0; n < LISTS_MAX + 2; n++) files[`lists/list-${String(n).padStart(2, "0")}.csv`] = list(`List${n}`, "1,Halogen,2022,,\n");
     const whole = readWholeExport(unzipExport(makeZip(files)));
     expect(whole.lists).toHaveLength(LISTS_MAX);
-    expect(whole.warnings).toEqual([`Up to ${LISTS_MAX} lists can be brought over, so 2 lists were left out.`]);
+    expect(whole.warnings).toEqual([`Only ${LISTS_MAX} lists can be imported. 2 lists were left out.`]);
   });
 
   it("reads an export that has only a saved-for-later file", () => {
@@ -89,11 +89,11 @@ describe("unzipExport and readWholeExport", () => {
 
   it("does not read a file by a path inside the zip, only the names it expects", () => {
     const zip = makeZip({ "../ratings.csv": RATINGS, "deleted/ratings.csv": RATINGS, "lists/../watchlist.csv": SAVED, "holiday.csv": "Name\nHalogen\n" });
-    expect(() => readWholeExport(unzipExport(zip))).toThrow(/not a Letterboxd export/);
+    expect(() => readWholeExport(unzipExport(zip))).toThrow(/isn’t a Letterboxd export/);
   });
 
   it("says so when the bytes are not a zip, and when the export has no films", () => {
-    expect(() => unzipExport(strToU8("just some text"))).toThrow(/not a zip we can read/);
+    expect(() => unzipExport(strToU8("just some text"))).toThrow(/That zip can’t be read/);
     expect(() => readWholeExport(unzipExport(makeZip({ "ratings.csv": "Date,Name,Year,Letterboxd URI,Rating\n" })))).toThrow(/no films in it/);
   });
 });
@@ -133,7 +133,7 @@ describe("readPickedFiles", () => {
   });
 
   it("turns away files that are not from an export", async () => {
-    await expect(readPickedFiles([picked("holiday.csv", "Name\nHalogen\n"), picked("notes.txt", "hello")])).rejects.toThrow(/not a Letterboxd export/);
+    await expect(readPickedFiles([picked("holiday.csv", "Name\nHalogen\n"), picked("notes.txt", "hello")])).rejects.toThrow(/isn’t a Letterboxd export/);
     await expect(readPickedFiles([])).rejects.toThrow(ImportError);
   });
 

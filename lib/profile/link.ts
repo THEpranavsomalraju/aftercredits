@@ -9,8 +9,8 @@ import { PROFILE_LINK_MAX_CHARS } from "@/lib/config";
 
 /** Why a link is refused, in words for the person. */
 export const LINK_REASONS = {
-  notHttps: "Use a link that starts with https://. Other kinds of link are not shown.",
-  notAnAddress: "That is not a web address. Try one like https://example.com/writing.",
+  notHttps: "Use a link that starts with https://.",
+  notAnAddress: "That isn’t a web address. Try one like https://example.com/writing.",
   signIn: "Leave out the name and password before the @.",
   numbers: "Use the site's name, not its number address.",
   tooLong: `Use a link of ${PROFILE_LINK_MAX_CHARS} characters or fewer.`,

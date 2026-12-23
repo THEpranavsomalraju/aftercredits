@@ -77,7 +77,7 @@ Approved or verified raters, weekly matches, small group chats, swiping through 
 |---|---|
 | Final name | Decided: Halation |
 | Must new users send 1 or 2 invites to get in? | No. Show the taste card first, then offer 2 invites that can be skipped |
-| Are imported Letterboxd reviews published? | The person chooses once, before anything is kept: "Publish my reviews" or "Keep my reviews private for now". Private is the default. Only reviews that meet the 200 character minimum can be published, and shorter ones stay private notes. Afterwards any one can be published or made private, and "Your log" can publish every private one at once |
+| Are imported Letterboxd reviews published? | The person chooses once, before anything is kept: "Publish my reviews" or "Keep my reviews private". Private is the default. Only reviews that meet the 200 character minimum can be published, and shorter ones stay private notes. Afterwards any one can be published or made private, and "Your log" can publish every private one at once |
 | Do imported ratings feed the Your taste score? | Yes. They feed matching and Your taste, never the Everyone score |
 
 ---
@@ -420,8 +420,11 @@ Clean and minimal, close to Notion in feel. Posters carry the color and everythi
 The demo's moving posters are hand-drawn. Real posters are still images, so do not try to animate them.
 
 ### Writing
-- Short, plain sentences in sentence case
+The voice, the words that are decided and the tests for every string are in `docs/VOICE.md`. In short:
+
+- Say less, and never explain the interface or repeat what the screen shows
 - A button names what happens: "Log a film," "Read reviews"
+- Flat and exact about data, privacy, import and errors
 - No slogans inside the app
 
 ### Do not copy Letterboxd

@@ -16,7 +16,7 @@ const SAVED_FILE = "watchlist.csv";
 /** The folder with one CSV per list. */
 const LISTS_FOLDER = "lists/";
 
-const NOT_AN_EXPORT = "That is not a Letterboxd export. Choose the zip as it came, or the CSV files from inside it.";
+const NOT_AN_EXPORT = "That isn’t a Letterboxd export. Choose the zip as it came, or the CSV files inside it.";
 const TOO_LARGE = "That export is too large to import.";
 
 /** What a file in an export is, going by where it sits. Null is a file we do not read. */
@@ -84,7 +84,7 @@ export function unzipExport(zip: Uint8Array): ExportTexts {
     });
   } catch (error) {
     if (error instanceof ImportError) throw error;
-    throw new ImportError("That file is not a zip we can read. Choose the export from Letterboxd as it came.");
+    throw new ImportError("That zip can’t be read. Choose the export from Letterboxd as it came.");
   }
   return toTexts(Object.entries(unzipped).map(([path, bytes]) => ({ path, bytes })));
 }
@@ -106,7 +106,7 @@ export function readWholeExport(texts: ExportTexts): WholeExport {
   const readable = texts.lists.flatMap((text) => parseListFile(text) ?? []);
   const lists = readable.slice(0, LISTS_MAX);
   if (parsed.films.length === 0 && wanted.length === 0 && lists.length === 0) {
-    throw new ImportError("That export has no films in it, so there is nothing to bring over.");
+    throw new ImportError("That export has no films in it.");
   }
 
   const warnings = [...parsed.warnings];
@@ -114,14 +114,14 @@ export function readWholeExport(texts: ExportTexts): WholeExport {
   if (unreadable > 0) {
     warnings.push(
       unreadable === 1
-        ? "1 list file could not be read, so it was skipped."
-        : `${unreadable} list files could not be read, so they were skipped.`,
+        ? "1 list file couldn’t be read and was skipped."
+        : `${unreadable} list files couldn’t be read and were skipped.`,
     );
   }
   if (readable.length > lists.length) {
     const extra = readable.length - lists.length;
     warnings.push(
-      `Up to ${LISTS_MAX} lists can be brought over, so ${extra === 1 ? "1 list was" : `${extra} lists were`} left out.`,
+      `Only ${LISTS_MAX} lists can be imported. ${extra === 1 ? "1 list was" : `${extra} lists were`} left out.`,
     );
   }
   return { ...parsed, wanted, lists, warnings };

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { WelcomeScreen } from "@/components/welcome-screen";
-import { APP_NAME } from "@/lib/config";
 
-export const metadata: Metadata = { title: `Welcome to ${APP_NAME}` };
+export const metadata: Metadata = { title: "Choose your name" };
 
 // Where sign-in ends for a new person: they choose a username and a name.
 // Like the join page it sits outside the signed-in shell, so it has no header. It still needs sign-in (proxy.ts).

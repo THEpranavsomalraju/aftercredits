@@ -62,11 +62,9 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
   const usernameId = useId();
   const usernameHelpId = useId();
   const nameId = useId();
-  const nameHelpId = useId();
   const aboutId = useId();
   const aboutHelpId = useId();
   const pronounsId = useId();
-  const pronounsHelpId = useId();
   const linkId = useId();
   const linkHelpId = useId();
   const countsHelpId = useId();
@@ -152,7 +150,6 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
         )}
       </div>
 
-      {/* The line under each field is its description, not part of its name, so a screen reader says the label alone first. */}
       <div className="grid gap-1.5">
         <label htmlFor={nameId} className="text-sm font-semibold">
           Name
@@ -165,11 +162,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
           maxLength={DISPLAY_NAME_MAX_CHARS}
           autoComplete="name"
           required
-          aria-describedby={nameHelpId}
         />
-        <p id={nameHelpId} className="text-sm text-soft">
-          Shown beside what you write.
-        </p>
       </div>
 
       <div className="grid gap-1.5">
@@ -186,7 +179,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
           aria-describedby={aboutHelpId}
         />
         <p id={aboutHelpId} className="text-sm text-soft">
-          One line. What you watch, or what you look for.
+          What you watch, or what you look for.
         </p>
       </div>
 
@@ -204,11 +197,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
               maxLength={PROFILE_PRONOUNS_MAX_CHARS}
               autoComplete="off"
               autoCapitalize="none"
-              aria-describedby={pronounsHelpId}
             />
-            <p id={pronounsHelpId} className="text-sm text-soft">
-              In your own words. Shown beside your username.
-            </p>
           </div>
 
           <div className="grid gap-1.5">
@@ -233,7 +222,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
             />
             {/* One line under the field: what the link is for, or the reason this one is refused. */}
             <p id={linkHelpId} aria-live="polite" className={`text-sm ${linkReason ? "text-ink" : "text-soft"}`}>
-              {linkReason ?? "Where you write about films, or anywhere else of yours. It must be an https address."}
+              {linkReason ?? "Where you write about films, or anywhere else of yours."}
             </p>
           </div>
 
@@ -244,7 +233,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
               <Switch checked={showCounts} onChange={(event) => setShowCounts(event.target.checked)} disabled={locked} aria-describedby={countsHelpId} />
             </label>
             <p id={countsHelpId} className="text-sm text-soft">
-              How many films you have logged and how many people you follow. Turn it off and your profile shows neither.
+              Films logged and people you follow.
             </p>
           </div>
         </>

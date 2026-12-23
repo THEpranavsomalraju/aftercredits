@@ -14,11 +14,11 @@ const export_: ChosenFile = {
       { title: "Halogen", year: null, rating: null, review: null },
     ],
     diary: [{ title: "A Quiet Orbit", year: 2019, watchedOn: "2024-03-02", rewatch: false, rating: 4.5, review: "Slow and sure, and the last shot earns it.", tags: ["35mm"] }],
-    warnings: ["2 ratings were not between 0.5 and 5, so they were skipped."],
+    warnings: ["2 ratings weren’t between 0.5 and 5 and were skipped."],
     wanted: [{ title: "Nine Pears", year: 2015 }],
     lists: [{ name: "Films to rewatch", description: "", url: "", films: [{ title: "Halogen", year: null, note: "The ending" }] }],
   },
-  about: ["This is an export from Letterboxd."],
+  about: ["Read as a Letterboxd export."],
 };
 
 const ratings: ChosenFile = {
@@ -30,7 +30,7 @@ const ratings: ChosenFile = {
     wanted: [],
     lists: [],
   },
-  about: ["This is a ratings file from IMDb."],
+  about: ["Read as an IMDb ratings file."],
 };
 
 const savedFilm = { filmId: "tmdb-101", savedAt: "2026-12-01T10:00:00.000Z", title: "Nine Pears", inCatalogue: false, year: 2015, tmdbId: 101 };
@@ -55,7 +55,7 @@ const download: ChosenFile = {
     wanted: [],
     lists: [],
   },
-  about: ["This is a download."],
+  about: ["Read as a download."],
   extras: {
     wantToWatch: [savedFilm],
     lists: [

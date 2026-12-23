@@ -80,7 +80,7 @@ describe("every route", () => {
     for (const response of [await GET(), await send(tess), await skip()]) {
       expect(response.status).toBe(503);
       expect(await response.json()).toEqual({
-        error: "We could not reach your profile just now. Nothing was changed. Try again in a moment.",
+        error: "The site didn’t answer. Nothing was changed. Try again.",
       });
     }
     expect(log).toHaveBeenCalledTimes(3);

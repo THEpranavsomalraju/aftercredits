@@ -209,7 +209,7 @@ export function ratingSentences(films: ReadFilm[]): string[] {
   let range: string;
   if (lowest === RATING_MIN && highest === RATING_MAX) range = "Your ratings run the whole scale";
   else if (lowest === RATING_MIN) range = `Your ratings go as low as ${starsInWords(lowest)}`;
-  else range = `You have never rated a film below ${starsInWords(lowest)}`;
+  else range = `You’ve never rated a film below ${starsInWords(lowest)}`;
 
   let often = "";
   if (mostGiven.length === 1) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KeepSummary } from "./whole";
-import { IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, REVIEW_MIN_CHARS, SAVED_FILMS_MAX } from "@/lib/config";
+import { IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import { countsInWords, nothingLeftOut, reviewsInWords, stillToFind, summaryInWords } from "./words";
 
@@ -30,15 +30,15 @@ describe("summaryInWords", () => {
   it("says how many were new and how many were here already", () => {
     const { headline, details } = summaryInWords({ ...nothing, films: { ...nothing.films, added: 2, logs: 3, alreadyKept: 25 } });
     expect(headline).toBe("3 new logs are in your log.");
-    expect(details).toEqual(["25 logs were in your log already and have not changed."]);
+    expect(details).toEqual(["25 logs were in your log already and haven’t changed."]);
   });
 
   it("says what happened to the writing: published, kept private, and the shorter notes", () => {
     const { details } = summaryInWords({ ...nothing, films: { ...nothing.films, added: 9, logs: 9, published: 4, keptPrivate: 1, notes: 2 } });
     expect(details).toEqual([
       "4 reviews are published.",
-      "1 review is private. You can publish it from your log whenever you like.",
-      "2 shorter pieces of writing are kept as private notes on their logs.",
+      "1 review is private. You can publish it from your log.",
+      "2 shorter pieces of writing are kept as private notes.",
     ]);
   });
 
@@ -54,14 +54,14 @@ describe("summaryInWords", () => {
     expect(details).toEqual([
       "9 films are in Want to watch.",
       "2 lists are with your lists.",
-      "1 film you saved for later is one you have logged, so it was left out of Want to watch.",
+      "1 film for Want to watch is already in your log and was left out.",
     ]);
   });
 
   it("says a log was given a watch date, on its own or beside new logs", () => {
     expect(summaryInWords({ ...nothing, films: { ...nothing.films, updated: 3 } }).headline).toBe("3 logs in your log have a watch date now.");
     const beside = summaryInWords({ ...nothing, films: { ...nothing.films, added: 1, logs: 1, updated: 1 } });
-    expect(beside.details).toEqual(["1 log that had no watch date has one now, from this file."]);
+    expect(beside.details).toEqual(["1 log that had no watch date has one now."]);
   });
 
   it("says so plainly when nothing changed", () => {
@@ -80,14 +80,14 @@ describe("summaryInWords", () => {
     });
     expect(details).toEqual([
       "1 list is with your lists.",
-      "1 film has one rating in the file\u2019s list of ratings and another on its latest dated viewing. The viewing\u2019s rating was kept and the other was left out.",
+      "1 film has two ratings in the file. The one from the latest dated viewing was kept.",
       "2 films you skipped were left out.",
-      `2 logs did not fit. Your log holds up to ${formatCount(LOGS_MAX)} for now.`,
-      `1 film did not fit in Want to watch, which holds up to ${formatCount(SAVED_FILMS_MAX)}.`,
-      `3 lists did not fit. You can have up to ${formatCount(LISTS_MAX)} lists.`,
-      `4 films did not fit in the list. A list holds up to ${formatCount(LIST_FILMS_MAX)} films.`,
-      "3 films could not be found yet. They are set aside, and you can find them whenever you like.",
-      `1 more film could not be found and did not fit in the ones set aside, which holds up to ${formatCount(IMPORT_ASIDE_MAX)}.`,
+      `2 logs didn’t fit. Your log holds ${formatCount(LOGS_MAX)}.`,
+      `1 film didn’t fit in Want to watch, which holds ${formatCount(SAVED_FILMS_MAX)}.`,
+      `3 lists didn’t fit. You can have ${formatCount(LISTS_MAX)} lists.`,
+      `4 films didn’t fit in the list. A list holds ${formatCount(LIST_FILMS_MAX)} films.`,
+      "3 films weren’t found. They’re set aside to find later.",
+      `1 more film wasn’t found and didn’t fit with the ones set aside, which hold ${formatCount(IMPORT_ASIDE_MAX)}.`,
     ]);
   });
 
@@ -113,7 +113,7 @@ describe("nothingLeftOut", () => {
   const added = { ...nothing, films: { ...nothing.films, added: 3, logs: 4 } };
 
   it("says everything we read is on its log when nothing was left out", () => {
-    expect(nothingLeftOut(added, 0)).toBe("Every rating, watch date, rewatch, tag and review we read in the file is on its log.");
+    expect(nothingLeftOut(added, 0)).toBe("Every rating, watch date, rewatch, tag and review read from the file is on its log.");
   });
 
   it("says nothing when anything was left out, skipped by the reader, or nothing was added", () => {
@@ -128,10 +128,10 @@ describe("nothingLeftOut", () => {
 describe("reviewsInWords", () => {
   it("says how many reviews are long enough to publish, and how many are not", () => {
     expect(reviewsInWords(3, 1)).toBe(
-      `3 reviews in this file are long enough to publish, which takes ${formatCount(REVIEW_MIN_CHARS)} characters. 1 shorter one stays a private note on its log either way.`,
+      "3 reviews are long enough to publish. 1 shorter one stays a private note either way.",
     );
-    expect(reviewsInWords(1, 0)).toBe(`1 review in this file is long enough to publish, which takes ${formatCount(REVIEW_MIN_CHARS)} characters.`);
-    expect(reviewsInWords(0, 2)).toBe("2 shorter ones stay private notes on their logs either way.");
+    expect(reviewsInWords(1, 0)).toBe("1 review is long enough to publish.");
+    expect(reviewsInWords(0, 2)).toBe("2 shorter ones stay private notes either way.");
     expect(reviewsInWords(0, 0)).toBe("");
   });
 });

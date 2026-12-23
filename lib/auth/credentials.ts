@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PASSWORD_MIN_CHARS } from "@/lib/config";
+import { PASSWORD_MAX_CHARS, PASSWORD_MIN_CHARS } from "@/lib/config";
 
 /** What the email form on the join page sends. Checked on the server. */
 export const credentialsSchema = z.object({
@@ -9,7 +9,7 @@ export const credentialsSchema = z.object({
   password: z
     .string()
     .min(PASSWORD_MIN_CHARS, `Use at least ${PASSWORD_MIN_CHARS} characters for your password.`)
-    .max(72, "Use 72 characters or fewer for your password."),
+    .max(PASSWORD_MAX_CHARS, `Use ${PASSWORD_MAX_CHARS} characters or fewer for your password.`),
 });
 
 export type Credentials = z.infer<typeof credentialsSchema>;

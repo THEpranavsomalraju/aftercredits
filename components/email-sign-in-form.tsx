@@ -47,13 +47,13 @@ export function EmailSignInForm() {
       </p>
 
       <p className="-mt-1 text-sm text-soft">
-        {creating ? "Already have an account?" : "New here?"}{" "}
+        {creating ? "Have an account?" : "New here?"}{" "}
         <button
           type="button"
           onClick={() => setMode(creating ? "sign-in" : "sign-up")}
           className="min-h-11 min-w-11 cursor-pointer font-semibold text-ink underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink"
         >
-          {creating ? "Sign in" : "Create an account"}
+          {creating ? "Sign in" : "Create account"}
         </button>
       </p>
     </form>

@@ -24,12 +24,12 @@ const SIGNED_OUT: ImportRefusal = { ok: false, reason: "signed-out", message: "S
 const UNAVAILABLE: ImportRefusal = {
   ok: false,
   reason: "unavailable",
-  message: "Matching films is not available right now, so nothing can be kept yet.",
+  message: "Films can’t be matched right now. Try again later.",
 };
 const FAILED: ImportRefusal = {
   ok: false,
   reason: "failed",
-  message: "We could not reach the film database. Try again in a moment.",
+  message: "The film database didn’t answer. Try again.",
 };
 
 export type MatchChunkResult =
@@ -44,7 +44,7 @@ export async function matchImportedFilms(input: unknown): Promise<MatchChunkResu
   if (!(await isSignedIn())) return SIGNED_OUT;
 
   const films = chunkSchema.safeParse(input);
-  if (!films.success) return { ok: false, reason: "invalid", message: "Those films could not be read. Choose the file again." };
+  if (!films.success) return { ok: false, reason: "invalid", message: "Those films couldn’t be read. Choose the file again." };
 
   if (tmdbToken() === "") return UNAVAILABLE;
 
@@ -62,9 +62,9 @@ export async function searchFilmsToFix(input: unknown): Promise<FixSearchResult>
   if (!(await isSignedIn())) return { ...SIGNED_OUT, message: "Sign in again to search." };
 
   const query = searchSchema.safeParse(input);
-  if (!query.success) return { ok: false, reason: "invalid", message: "Type a title to search for." };
+  if (!query.success) return { ok: false, reason: "invalid", message: "Type a title." };
 
-  if (tmdbToken() === "") return { ...UNAVAILABLE, message: "Search is not available right now." };
+  if (tmdbToken() === "") return { ...UNAVAILABLE, message: "Search isn’t available right now." };
 
   const candidates = await searchTmdb(query.data, null);
   if (candidates === null) return FAILED;
