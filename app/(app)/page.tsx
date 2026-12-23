@@ -4,14 +4,19 @@ import { buttonClass } from "@/components/button";
 import { JustWatched } from "@/components/just-watched";
 import { LovedCarousel } from "@/components/loved-carousel";
 import { ReviewPreview } from "@/components/review-preview";
+import { SetUpProfileLine } from "@/components/set-up-profile-line";
 import { getHomeFeed } from "@/lib/home/source";
 
 // The home page: what the people you follow love, what they just watched, and what they wrote.
 export default function Home() {
   return (
-    <Suspense fallback={<HomeLoading />}>
-      <HomeFeed />
-    </Suspense>
+    <>
+      {/* Only for a person who has not chosen a username yet. */}
+      <SetUpProfileLine className="mx-auto w-full max-w-[1120px] px-4 pb-2 text-center" />
+      <Suspense fallback={<HomeLoading />}>
+        <HomeFeed />
+      </Suspense>
+    </>
   );
 }
 

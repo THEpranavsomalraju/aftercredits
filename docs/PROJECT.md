@@ -133,6 +133,12 @@ Match `design/demo.html` for layout and motion.
 - What was read is held in the browser's IndexedDB across sign-in, so the file is not chosen again. It is capped at `IMPORT_HELD_MAX_BYTES`, used once, and never used when older than `IMPORT_HELD_MAX_AGE_MS`. The import screen checks it again with Zod (`lib/import/held.ts`)
 - A signed-in person who opens `/try` is sent to the import screen
 
+### Welcome
+- A screen at `/welcome`, with no header, where a new person chooses a username, a name, and an optional one-line "about". One main button, "Continue", and a quiet "Do this later"
+- The username is checked as it is typed, against one schema the server will reuse (`lib/profile/username.ts`): lowercase letters, numbers and underscores, lengths from `lib/config.ts`, and a short list of reserved names. A refused one gets a plain reason under the field
+- The step after offers "Bring your films with you" (to the import screen) or "Start fresh". A person holding a file from `/try` skips that step and goes straight to the import screen, where the file is waiting
+- Every sign-in ends here (`afterSignInPath` in `lib/auth/paths.ts`), and a person who already has a profile passes straight through. The profile is kept in the browser until the database exists (#58), on the same kind of store as "Want to watch", so it is only on the device it was made on. "Is this username taken" is one function, `isUsernameTaken`, that answers "free" until then
+
 ### Home
 1. Poster carousel, "Loved by people you follow." Films rated 4 or higher by people the user follows, ranked by number of those people, then by Helpful votes. The page color follows the centered film. With no follows, show "Loved this week."
 2. "Friends just watched." Each poster has the friend and their rating. If they wrote a review, its opening words sit underneath, and clicking them opens the review in a window
@@ -166,11 +172,13 @@ Match `design/demo.html` for layout and motion.
 - Match percent, a short reason, five films in common, Follow button
 
 ### Profile
+- At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens the same three fields in a window. Until a username is chosen, the profile and the home page each show one quiet line that leads to the welcome step
 - Counts, shelf, taste card, "Your log" grouped by month, "Play my taste," "Copy compare link"
 - "Want to watch": the saved films as posters, ordered by date saved, runtime or year, each with a way to remove it. Films not out yet sit apart under "Looking forward to" with their release dates, and move up on the day. "Pick one for tonight" asks how much time there is and suggests one film. Kept in the browser until the database exists (#4)
 - "Double bills": instead of a fixed row of favourites, a person programmes up to six double bills, the way a repertory cinema does. Each is two films set side by side as one object, their titles and years, and one line in the person's words on why they belong together (required, at most 140 characters, drawn as text). It is how they say what they love and what they recommend in one move. "Programme a double bill" picks the first film, then the second, then asks for the line. "Pair this film" on a film page starts one with that film in place, and the film page then says "You paired this with" and names the other film. A bill can be edited, turned around, removed, and reordered with "Move earlier" and "Move later" or by dragging. A film cannot be paired with itself, and the same two films are kept once whichever plays first. Kept in the browser until the database exists (#4), on the same kind of store as lists, so nobody else sees them yet
 - "Lists": the person's own named lists, each a row with a small stack of its first posters, its name and how many films it holds. A list opens at its own address (`/lists/<id>`): its name, description and count, then its films as rows in the order the person chose, each with an optional short note. Films are reordered with "Move up" and "Move down" or by dragging, a list can be ranked (numbered) or not, and a quiet line says how many of its films are in the log ("7 of 12 watched")
 - Lists are kept in the browser until the database exists (#4), on the same kind of store as "Want to watch". So a list is private to the browser it was made in, and there is no sharing yet
+- "Brought over": the films kept from an import, as posters with the person's own rating and the year, newest watch date first. They can be ordered by watch date or rating and narrowed to one release decade, and a long history shows a page at a time with "Show more". A film with no poster is a block with its title on it. The section is not there when nothing was brought over. Read through the import store, so it is on this device until the database exists (#4)
 - "Your data": one quiet button, "Download everything", that builds a zip in the browser. Inside: `logs.csv` in the columns Letterboxd's importer reads, `reviews/` with one plain text file per log that has writing, `want-to-watch.csv`, `lists.csv`, `halation.json` with everything (including how watched, cut, did not finish, only you, and spoilers), and a `README.txt`. Private logs are included, because the download is the owner's own. Logs come through `lib/export/source.ts`, which the Log API (#21) will fill
 
 ### Taste story
@@ -375,7 +383,7 @@ Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contra
 | Jobs | Start with a jobs table and a scheduled worker |
 | Tests | Vitest for logic, Playwright for main flows |
 | Hosting | Vercel for the app, Supabase for data |
-| Errors and analytics | Sentry and PostHog |
+| Errors and user actions | PostHog for both |
 | Matching experiment | Python notebook in `research/` |
 
 Use current stable versions and pin them. **Verify** free-tier limits and commercial-use terms before launch.

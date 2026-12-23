@@ -7,8 +7,10 @@ import { DownloadData } from "@/components/download-data";
 import { ListsSection } from "@/components/lists-section";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { ImportLine } from "@/components/import-line";
+import { ImportedFilms } from "@/components/imported-films";
 import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
+import { ProfileHeader } from "@/components/profile-header";
 import { Stars } from "@/components/star-rating";
 import { WantToWatchSection } from "@/components/want-to-watch-section";
 import { PlayMyTaste } from "@/components/taste-story";
@@ -25,7 +27,7 @@ export const metadata: Metadata = { title: "Profile" };
 export default function ProfilePage() {
   return (
     <main className="mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16">
-      <h1 className="text-4xl leading-tight font-bold tracking-tight">Your profile</h1>
+      <ProfileHeader />
       <Suspense fallback={<ProfileLoading />}>
         <ProfileBody />
       </Suspense>
@@ -79,6 +81,7 @@ async function ProfileBody() {
       <DoubleBillsSection />
       <WantToWatchSection />
       <ListsSection />
+      <ImportedFilms />
 
       <section className="mt-10 max-w-[760px]">
         <h2 className="text-xl leading-tight font-semibold">Your log</h2>
