@@ -11,14 +11,16 @@ import { ImportLine } from "@/components/import-line";
 import { ImportedFilms } from "@/components/imported-films";
 import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
+import { ProfileCounts } from "@/components/profile-counts";
 import { ProfileHeader } from "@/components/profile-header";
 import { Stars } from "@/components/star-rating";
 import { WantToWatchSection } from "@/components/want-to-watch-section";
 import { PlayMyTaste } from "@/components/taste-story";
+import { PROFILE_NEWEST_LOGS } from "@/lib/config";
 import { getMyLogsToExport } from "@/lib/export/source";
-import { formatCount, formatDay, formatMonth } from "@/lib/format";
+import { formatDay, formatMonth } from "@/lib/format";
 import { logStatus, watchDetailsLine } from "@/lib/logs/log";
-import type { LogEntry } from "@/lib/profile/months";
+import { newestEntries, type LogEntry } from "@/lib/profile/months";
 import { getMyProfile } from "@/lib/profile/source";
 import { getMyTasteStory } from "@/lib/taste/source";
 
@@ -70,14 +72,32 @@ export default function ProfilePage() {
 
 async function ProfileBody() {
   const profile = await getMyProfile();
+  const newest = newestEntries(profile.months, PROFILE_NEWEST_LOGS);
 
   return (
     <>
-      <p className="mt-2.5 text-soft tabular-nums">
-        {plural(profile.filmCount, "film")} logged, {formatCount(profile.followingCount)}&nbsp;following
-      </p>
+      <ProfileCounts filmCount={profile.filmCount} followingCount={profile.followingCount} />
       <ImportLine />
       <PlayMyTaste story={await getMyTasteStory()} />
+
+      {/* What they watched lately comes before the long lists. The whole log is further down. */}
+      {newest.length > 0 && (
+        <section aria-labelledby="newest-logs" className="mt-10 max-w-[760px]">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+            <h2 id="newest-logs" className="text-xl leading-tight font-semibold">
+              Watched lately
+            </h2>
+            <a href="#your-log" className="tap-room text-sm text-soft underline decoration-line underline-offset-4 hover:text-ink">
+              See your whole log
+            </a>
+          </div>
+          <ul className="mt-2">
+            {newest.map((entry) => (
+              <LogRow key={entry.log.id} {...entry} heading="h3" />
+            ))}
+          </ul>
+        </section>
+      )}
 
       <FavouritesSection />
       <DoubleBillsSection />
@@ -85,8 +105,10 @@ async function ProfileBody() {
       <ListsSection />
       <ImportedFilms />
 
-      <section className="mt-10 max-w-[760px]">
-        <h2 className="text-xl leading-tight font-semibold">Your log</h2>
+      <section id="your-log" aria-labelledby="your-log-heading" className="mt-10 max-w-[760px] scroll-mt-20">
+        <h2 id="your-log-heading" className="text-xl leading-tight font-semibold">
+          Your log
+        </h2>
 
         {profile.months.length === 0 ? (
           <>
@@ -103,7 +125,7 @@ async function ProfileBody() {
               <h3 className="mt-7 border-b border-line pb-2 text-sm text-soft">{formatMonth(month)}</h3>
               <ul>
                 {entries.map((entry) => (
-                  <LogRow key={entry.log.id} {...entry} />
+                  <LogRow key={entry.log.id} {...entry} heading="h4" />
                 ))}
               </ul>
             </section>
@@ -118,16 +140,12 @@ async function DownloadMyData() {
   return <DownloadData logs={await getMyLogsToExport()} />;
 }
 
-/** "1 film" or "412 films". */
-function plural(count: number, word: string): string {
-  return `${formatCount(count)}\u00a0${word}${count === 1 ? "" : "s"}`;
-}
-
 /**
  * One logged film, set like a line in a cinema programme: a small poster, the
  * title, its credit and how it was watched, then the rating, what was written, and the day.
+ * `heading` is the title's level, one below the heading the row sits under.
  */
-function LogRow({ log, film }: LogEntry) {
+function LogRow({ log, film, heading: Heading }: LogEntry & { heading: "h3" | "h4" }) {
   const details = watchDetailsLine(log);
 
   return (
@@ -140,11 +158,11 @@ function LogRow({ log, film }: LogEntry) {
         <Poster title={film.title} src={film.poster} color={film.accent} sizes="44px" decorative />
       </div>
       <div>
-        <h4 className="leading-snug font-semibold">
+        <Heading className="leading-snug font-semibold">
           <Link href={`/films/${film.id}` as Route} className="tap-room hover:underline">
             {film.title}
           </Link>
-        </h4>
+        </Heading>
         <p className="text-sm text-soft">
           {film.director}, {film.year}
         </p>

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/button";
 import { BillPair } from "@/components/double-bill-pair";
 import { EditBillWindow, ProgrammeWindow } from "@/components/double-bill-window";
-import { DOUBLE_BILLS_MAX } from "@/lib/config";
+import { DOUBLE_BILLS_MAX, DOUBLE_BILLS_SHOWN } from "@/lib/config";
 import { hasEveryBill, nearestPlace, type DoubleBill, type Point } from "@/lib/double-bills/model";
 import { useDoubleBills } from "@/lib/double-bills/use-double-bills";
 import { formatCount } from "@/lib/format";
@@ -61,6 +61,9 @@ export function DoubleBillsSection() {
   const { bills, ready, move, moveBy } = useDoubleBills();
   const count = bills.length;
   const full = hasEveryBill(bills);
+  // The profile shows the first few until the person asks for the rest.
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? bills : bills.slice(0, DOUBLE_BILLS_SHOWN);
 
   const [programming, setProgramming] = useState(false);
   // Counts how many times each window has been opened. Each opening starts fresh.
@@ -101,6 +104,8 @@ export function DoubleBillsSection() {
   function step(bill: DoubleBill, from: number, places: -1 | 1) {
     const to = from + places;
     moveBy(bill.id, places);
+    // Moved past the last one shown, it would be out of sight, so the rest open up with it.
+    if (to >= DOUBLE_BILLS_SHOWN) setShowAll(true);
     announceMove(bill, to);
     // At either end the button just pressed turns off, so focus goes to the other one.
     const control = to === 0 ? "later" : to === count - 1 ? "earlier" : places === -1 ? "earlier" : "later";
@@ -213,7 +218,7 @@ export function DoubleBillsSection() {
       {ready && count === 0 && (
         <>
           <p className="mt-2 max-w-[52ch] text-soft">
-            A double bill is two films you would show together, with one line on why they belong side by side.
+            A double bill is two films you would show together, with a line on why. It can be as plain as “same director”.
           </p>
           <Button variant="quiet" data-programme onClick={openProgramme} className="mt-4">
             Programme a double bill
@@ -223,9 +228,10 @@ export function DoubleBillsSection() {
 
       {ready && count > 0 && (
         <ul
+          id="double-bills-list"
           className={`mt-4 grid gap-x-10 gap-y-8 min-[640px]:grid-cols-2 min-[980px]:grid-cols-3 ${dragging ? "select-none" : ""}`}
         >
-          {bills.map((bill, at) => {
+          {shown.map((bill, at) => {
             const carried = drag?.billId === bill.id;
             const landsHere = drag !== null && drag.to === at && drag.to !== drag.from;
             return (
@@ -316,6 +322,18 @@ export function DoubleBillsSection() {
         </ul>
       )}
 
+      {ready && count > DOUBLE_BILLS_SHOWN && (
+        <Button
+          variant="quiet"
+          aria-expanded={showAll}
+          aria-controls="double-bills-list"
+          onClick={() => setShowAll(!showAll)}
+          className="mt-6"
+        >
+          {showAll ? `Show the first ${formatCount(DOUBLE_BILLS_SHOWN)}` : `Show all ${formatCount(count)}`}
+        </Button>
+      )}
+
       {ready && full && (
         <p className="mt-4 max-w-[52ch] text-sm text-soft">
           That is every double bill a profile holds. Remove one to programme another.
@@ -334,7 +352,8 @@ export function DoubleBillsSection() {
           onClose={() => setProgramming(false)}
           onAdded={(billId, first, second) => {
             setSaid(`${first.title} and ${second.title} added to your double bills.`);
-            // The new bill is last, which can be far from the button, so focus goes to it.
+            // The new bill is last, which can be far from the button, so focus goes to it. It may be past the ones shown.
+            if (count >= DOUBLE_BILLS_SHOWN) setShowAll(true);
             focusNext.current = { billId, control: "edit" };
           }}
         />

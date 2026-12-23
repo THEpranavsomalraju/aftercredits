@@ -4,7 +4,8 @@ import { Suspense, useOptimistic, useState, useTransition } from "react";
 import { useHideScores } from "@/components/hide-scores";
 import { setHideScores } from "@/lib/preferences/actions";
 
-const switchClass =
+/** How an on-off switch looks. "Show my counts" in the profile form uses it too. */
+export const switchClass =
   "relative h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-line transition-colors duration-150 ease-out " +
   "before:absolute before:top-0.5 before:left-0.5 before:size-5 before:rounded-full before:bg-soft " +
   "before:transition-[translate,background-color] before:duration-150 before:ease-out " +

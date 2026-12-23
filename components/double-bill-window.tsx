@@ -357,7 +357,7 @@ function LineStep({ first, second, line, onLine, onSwap, action, onKeep, onClose
             event.currentTarget.form?.requestSubmit();
           }}
           maxLength={DOUBLE_BILL_LINE_MAX_CHARS}
-          placeholder="One line, in your own words."
+          placeholder="Something plain is fine, such as “same director”."
           aria-describedby={countId}
           required
           className="mt-1.5 min-h-24! resize-none! font-read text-[17px]!"

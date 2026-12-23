@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { useInBrowser } from "@/lib/saved/use-saved";
 import { profileStore, saveProfileDetails, type ProfileStore } from "./store";
 
-/** The person's own username, name and about line, kept in step across every component and every tab. */
+/** The person's own profile details, kept in step across every component and every tab. */
 export function useProfileDetails(store: ProfileStore = profileStore) {
   const details = useSyncExternalStore(store.subscribe, store.read, () => null);
   const ready = useInBrowser();

@@ -287,10 +287,12 @@ export const FAVOURITES_MAX = 12;
 
 /**
  * Double bills: two films a person programmes together, with one line on why.
- * A profile holds only a few, so they stay a selection and not a collection.
+ * A profile holds a limited number, so they stay a selection and not a collection.
  */
 /** The most double bills one profile holds. */
-export const DOUBLE_BILLS_MAX = 6;
+export const DOUBLE_BILLS_MAX = 12;
+/** How many of them the profile shows before "Show all". */
+export const DOUBLE_BILLS_SHOWN = 6;
 /** The longest line on why two films belong together. One sentence, not a review. */
 export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
 
@@ -378,6 +380,12 @@ export const USERNAME_MIN_CHARS = 3;
 export const USERNAME_MAX_CHARS = 20;
 export const DISPLAY_NAME_MAX_CHARS = 40;
 export const PROFILE_ABOUT_MAX_CHARS = 120;
+/** Optional, and in the person's own words. */
+export const PRONOUNS_MAX_CHARS = 30;
+/** The longest link a profile holds, counted with its https://. */
+export const PROFILE_LINK_MAX_CHARS = 200;
+/** How many of the newest logs show near the top of the profile. */
+export const PROFILE_NEWEST_LOGS = 3;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";

@@ -3,7 +3,7 @@ import { parseProfileDetails, profileDetailsSchema, type ProfileDetails } from "
 import { isUsernameTaken, USERNAME_REASONS } from "./username";
 
 /**
- * Where a person's username, name and about line are kept: this browser, on the same kind of
+ * Where a person's profile details are kept: this browser, on the same kind of
  * store as "Want to watch" and Lists. So for now a profile is only on the device it was made on.
  * When the profiles table exists (#58), point this at the API. No screen changes.
  * Null means no profile has been set up.

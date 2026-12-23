@@ -24,3 +24,8 @@ export function groupByMonth(logs: Log[], films: Film[]): LogMonth[] {
   }
   return months;
 }
+
+/** The newest few logs of a list that groupByMonth made, newest first. */
+export function newestEntries(months: LogMonth[], count: number): LogEntry[] {
+  return months.flatMap((month) => month.entries).slice(0, count);
+}
