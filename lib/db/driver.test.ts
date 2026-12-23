@@ -29,8 +29,9 @@ import { idForNobody, saveReport } from "@/lib/reports/saved";
 import { newReportSchema } from "@/lib/reports/wire";
 import { countPublicReviews, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
 import { cursorSchema } from "@/lib/reviews/wire";
-import { addSavedFilm, listSavedFilms, removeSavedFilm } from "@/lib/saved/database";
+import { addSavedFilm, listSavedFilms, removeSavedFilm, saveSavedBatch } from "@/lib/saved/database";
 import { savedFilmSchema } from "@/lib/saved/model";
+import { savedBatchSchema } from "@/lib/saved/wire";
 import { readEveryone, readSiteMean } from "@/lib/scores/saved";
 import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { getDatabase, isAlreadyTaken } from "./index";
@@ -644,6 +645,29 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       );
       expect(outcomes.filter((outcome) => outcome === "full")).toHaveLength(4);
       expect(await savedCount(tess)).toBe(SAVED_FILMS_MAX);
+    });
+
+    it("never goes over the limit when many batches arrive together, and saves a film two of them name once", async () => {
+      const tess = await person();
+      await openProfile(tess);
+      await getDatabase().$client`
+        insert into films (tmdb_id, title) select 820000 + n, 'Batch filler ' || n from generate_series(1, ${SAVED_FILMS_MAX + 20}) n`;
+      await getDatabase().$client`
+        insert into saved_films (user_id, film_id) select ${tess}, id from films where tmdb_id between 820001 and ${820000 + SAVED_FILMS_MAX - 5}`;
+
+      // Four batches of four films each. The first film is the same in all of them, and five places are left.
+      const shared = 820000 + SAVED_FILMS_MAX;
+      const answers = await Promise.all(
+        Array.from({ length: 4 }, (_, batch) =>
+          saveSavedBatch(tess, savedBatchSchema.parse({ add: [shared, ...[1, 2, 3].map((n) => shared + batch * 3 + n)].map((tmdbId) => ({ tmdbId })) })),
+        ),
+      );
+      expect(await savedCount(tess)).toBe(SAVED_FILMS_MAX);
+      // Every batch was answered for the shared film with its row, and it is one row.
+      for (const answer of answers) expect(answer.saved.map((film) => film.tmdbId)).toContain(shared);
+      // Sixteen films were named, thirteen of them different, and five fitted.
+      expect(answers.flatMap((answer) => answer.notSaved).every((film) => film.reason === "full")).toBe(true);
+      expect(answers.flatMap((answer) => answer.notSaved)).toHaveLength(13 - 5);
     });
 
     it("lets a save and a removal of one film arrive together and end as one or the other", async () => {

@@ -7,6 +7,7 @@ import { filmRowsFor } from "@/lib/logs/films";
 import { ensureProfileRow, holdPerson } from "@/lib/profile/saved";
 import { tmdbImageUrl } from "@/lib/tmdb/client";
 import { idWithoutPage, type SavedFilm } from "./model";
+import type { NotSavedReason, SavedBatch, SavedBatchAnswer } from "./wire";
 
 // "Want to watch" in the database. One row of saved_films is one film a person saved to watch later.
 //
@@ -142,4 +143,73 @@ export async function removeSavedFilm(userId: string, tmdbId: number): Promise<n
     )
     .returning({ filmId: savedFilms.filmId });
   return removed ? tmdbId : null;
+}
+
+/**
+ * Saves a batch for one person in one transaction: first the films it takes off, then the films it adds, so a
+ * batch that takes films off makes room for the ones it adds.
+ *
+ * One film that cannot be saved does not stop the rest. It is named in `notSaved` with the reason, and everything
+ * else is saved. A film to add that was saved already comes back in `saved` as the row that was there, untouched.
+ * `saved` is read back from the database, so it is what was saved and not what was sent.
+ */
+export async function saveSavedBatch(userId: string, batch: SavedBatch): Promise<SavedBatchAnswer> {
+  // Before the transaction, because the films we do not have are fetched from TMDB, and nobody is held while that waits.
+  const filmRows = await filmRowsFor(batch.add.map((film) => film.tmdbId));
+
+  return getDatabase().transaction(async (transaction) => {
+    // The row is made only when a film may really be added, so a batch of nothing but refusals leaves nothing behind.
+    if (batch.add.some((film) => filmRows.rows.has(film.tmdbId))) await ensureProfileRow(userId, transaction);
+    await holdPerson(transaction, userId);
+    const mine = eq(savedFilms.userId, userId);
+    const notSaved: { tmdbId: number; reason: NotSavedReason }[] = [];
+
+    // The films to take off, where they are on this person's list. A film we have no row for was never saved.
+    const toRemove =
+      batch.remove.length === 0
+        ? []
+        : await transaction
+            .select({ filmId: films.id, tmdbId: films.tmdbId })
+            .from(savedFilms)
+            .innerJoin(films, eq(films.id, savedFilms.filmId))
+            .where(and(mine, inArray(films.tmdbId, batch.remove)));
+    if (toRemove.length > 0) {
+      await transaction.delete(savedFilms).where(and(mine, inArray(savedFilms.filmId, toRemove.map((film) => film.filmId))));
+    }
+    const removed = batch.remove.filter((tmdbId) => toRemove.some((film) => film.tmdbId === tmdbId));
+    for (const tmdbId of batch.remove) {
+      if (!removed.includes(tmdbId)) notSaved.push({ tmdbId, reason: "not-found" });
+    }
+
+    // Counted after the removals, so what a batch takes off makes room for what it adds.
+    const held = await transaction.select({ filmId: savedFilms.filmId }).from(savedFilms).where(mine);
+    const there = new Set(held.map((film) => film.filmId));
+    let room = SAVED_FILMS_MAX - there.size;
+
+    const now = new Date();
+    const toAdd: { filmId: string; savedAt: string | undefined }[] = [];
+    const answered: string[] = [];
+    for (const film of batch.add) {
+      const filmId = filmRows.rows.get(film.tmdbId);
+      if (filmId === undefined) {
+        notSaved.push({ tmdbId: film.tmdbId, reason: filmRows.unavailable.has(film.tmdbId) ? "film-unavailable" : "film-not-found" });
+      } else if (there.has(filmId)) {
+        answered.push(filmId);
+      } else if (room <= 0) {
+        notSaved.push({ tmdbId: film.tmdbId, reason: "full" });
+      } else {
+        room--;
+        // Two TMDB ids never share a row, and a batch names a film once, so no film is added twice here.
+        there.add(filmId);
+        answered.push(filmId);
+        toAdd.push({ filmId, savedAt: film.savedAt === undefined ? undefined : notInTheFuture(film.savedAt, now) });
+      }
+    }
+    if (toAdd.length > 0) {
+      await transaction.insert(savedFilms).values(toAdd.map((film) => ({ userId, filmId: film.filmId, savedAt: film.savedAt })));
+    }
+
+    const saved = answered.length === 0 ? [] : await readSaved(transaction, userId, inArray(savedFilms.filmId, answered));
+    return { saved, removed, notSaved };
+  });
 }
