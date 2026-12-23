@@ -63,6 +63,9 @@ export const IMPORT_FIX_RESULTS = 6;
 /** The most imported films kept in the browser. It keeps the browser's storage small. */
 export const IMPORT_KEPT_FILMS_MAX = 10_000;
 
+/** How many imported films the profile shows before "Show more", and how many each press adds. */
+export const IMPORTED_FILMS_PAGE_SIZE = 24;
+
 /**
  * Ratings from other places come on other scales. A file's scale is the smallest of these that holds its largest
  * rating, and every rating is turned into stars out of RATING_MAX. See lib/import/sources/rating.ts.
