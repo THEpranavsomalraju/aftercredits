@@ -12,6 +12,7 @@ import { LIST_NOTE_MAX_CHARS } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import { dropPosition, type FilmList, type ListEntry } from "@/lib/lists/model";
 import { useLists } from "@/lib/lists/use-lists";
+import { pageScale } from "@/lib/page-scale";
 
 /** While a row is dragged this close to the top or bottom of the window, in pixels, the page scrolls. */
 const SCROLL_EDGE_PX = 96;
@@ -21,7 +22,7 @@ const SCROLL_STEP_PX = 10;
 /** The controls on a row that focus can be sent to. */
 type RowControl = "up" | "down" | "note" | "remove";
 
-/** A row being dragged. Positions count from 0. `dy` is how far the row has been carried, in pixels. */
+/** A row being dragged. Positions count from 0. `dy` is how far the row has been carried, in screen pixels. */
 type Drag = { filmId: string; from: number; to: number; dy: number };
 
 /** Where a drag began. Heights are measured from the top of the page, so they still hold after scrolling. */
@@ -221,7 +222,8 @@ export function ListFilms({ list, loggedFilmIds }: ListFilmsProps) {
                 className={`relative flex items-start gap-x-3 border-b border-line py-3 sm:gap-x-4 ${
                   carried ? "z-10 rounded-button bg-raised" : ""
                 }`}
-                style={carried ? { transform: `translateY(${drag.dy}px)` } : undefined}
+                // The row is drawn in the page's own pixels, which a big screen enlarges.
+                style={carried ? { transform: `translateY(${drag.dy / pageScale()}px)` } : undefined}
               >
                 {lineAbove === film.filmId && <DropLine edge="top" />}
                 {lineBelow === film.filmId && <DropLine edge="bottom" />}

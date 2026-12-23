@@ -120,6 +120,8 @@ The demo shows the Discussion tab. Build the tab layout in version one, but hide
 
 Match `design/demo.html` for layout and motion.
 
+**Big screens.** The design is drawn for a laptop. On a screen wider than 1600px the page is laid out as if the screen were 1600px wide and then enlarged as a whole to fill it, up to 1.75 times. Both numbers are in `app/globals.css` under "Big screens", with what to mind when sizing things with `vw` or reading pointer positions in script.
+
 ### Join
 - Fields: invite code, sign-in, Letterboxd export (`.zip`)
 - Heading: "Bring your films with you"

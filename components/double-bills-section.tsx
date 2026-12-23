@@ -11,6 +11,7 @@ import { DOUBLE_BILLS_MAX } from "@/lib/config";
 import { hasEveryBill, nearestPlace, type DoubleBill, type Point } from "@/lib/double-bills/model";
 import { useDoubleBills } from "@/lib/double-bills/use-double-bills";
 import { formatCount } from "@/lib/format";
+import { pageScale } from "@/lib/page-scale";
 import type { FilmToSave } from "@/lib/saved/model";
 
 /** While a bill is dragged this close to the top or bottom of the window, in pixels, the page scrolls. */
@@ -236,7 +237,8 @@ export function DoubleBillsSection() {
                   // The place a carried bill would take is marked with a line around it.
                   landsHere ? "outline-2 outline-offset-8 outline-ink" : ""
                 }`}
-                style={carried ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
+                // The bill is drawn in the page's own pixels, which a big screen enlarges.
+                style={carried ? { transform: `translate(${drag.dx / pageScale()}px, ${drag.dy / pageScale()}px)` } : undefined}
               >
                 {/* On a phone the names sit beside the pair. From a tablet up they sit under it. */}
                 <div className="grid grid-cols-[136px_minmax(0,1fr)] items-start gap-x-4 sm:block">

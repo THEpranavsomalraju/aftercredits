@@ -31,7 +31,7 @@ type ScoreBreakdownButtonProps = {
 // The panel is a window in the middle of a wide screen, and a sheet rising from the bottom edge of a phone.
 // It sits inside the score in the page, so it sets its own type and does not take the score's large size.
 const panelClass =
-  "m-auto max-h-[calc(100dvh-32px)] w-[min(600px,calc(100vw-24px))] overflow-auto rounded-dialog border border-line " +
+  "m-auto max-h-[calc(100%-32px)] w-[min(600px,calc(100%-24px))] overflow-auto rounded-dialog border border-line " +
   "bg-bg p-[22px] text-left text-base leading-[1.55] font-normal tracking-normal text-ink backdrop:bg-backdrop " +
   "max-[479px]:mb-0 max-[479px]:w-full max-[479px]:max-w-full max-[479px]:rounded-b-none " +
   "max-[479px]:border-x-0 max-[479px]:border-b-0 max-[479px]:px-4";

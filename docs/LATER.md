@@ -62,6 +62,9 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Open a film's page from its poster under "Brought over" on the profile, once imported films are looked up in our own films. For now the poster is a plain picture (#140)
 - Show the watch date on each film under "Brought over". For now it only decides the order (#140)
 - Show the films an import could not find under "Brought over" too, by title and year. For now they are only behind the "still to find" link (#140)
+- On a big screen the browser's own zoom does nothing until it passes the enlarging the page already has (160% on a 2560px screen). After that it works as before. CSS cannot tell the two apart (#147)
+- Ask for sharper poster pictures on a big screen. The `sizes` hints are in laptop pixels, so an enlarged poster can be drawn from a slightly small picture (#147)
+- Decide whether a screen wider than 2800px should keep enlarging. For now it stops at 1.75 times and the sides grow (#147)
 - Taste story and taste card with far more in them and choices for the person: which slides to include, which figures to lead with, and a look they pick. Wait until the fundamentals are in
 - Show a list's description on its row on the profile, and let "Create and add" on a film page take one. For now the description is typed in "New list" on the profile or "Edit list" on the list page
 - Ratings over time, and by country or age, in the Everyone score panel. They need many real people (#148)
