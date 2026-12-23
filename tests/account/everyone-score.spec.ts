@@ -47,7 +47,7 @@ test("a film with enough ratings shows its own score, the count, and the ratings
   // A private rating counts, as one number.
   await addRating(film, 5, { onlyMe: true });
 
-  await signIn(page, "fern@example.com", "/films/tmdb-880101");
+  await signIn(page, "score-one@example.com", "/films/tmdb-880101");
   await expect(page.getByRole("heading", { name: "Enough Ratings" })).toBeVisible();
   // TMDB's 3.5 as five ratings, and 4.5, 4.5 and 5: 31.5 over 8 is 3.94.
   const score = page.getByRole("button", { name: "Everyone score 3.9. See how the ratings spread" });
@@ -65,7 +65,7 @@ test("a film with too few ratings still shows TMDB’s average, named as TMDB’
   await addRating(film, 0.5);
   await addRating(film, 0.5);
 
-  await signIn(page, "gil@example.com", "/films/tmdb-880102");
+  await signIn(page, "score-two@example.com", "/films/tmdb-880102");
   await expect(page.getByRole("heading", { name: "Too Few Ratings" })).toBeVisible();
   await expect(page.getByText("TMDB’s average, until enough people rate it here")).toBeVisible();
   await expect(page.getByText("3.5", { exact: true })).toBeVisible();
@@ -76,7 +76,7 @@ test("the log window shows the film’s score beside a new rating, and says the 
   const film = await addFilm(880103, "Logged Here");
   for (const rating of [4.5, 4.5, 5]) await addRating(film, rating);
 
-  await signIn(page, "hana@example.com", "/films/tmdb-880103");
+  await signIn(page, "score-three@example.com", "/films/tmdb-880103");
   await page.getByRole("button", { name: "Log this film" }).click();
   await page.getByRole("radio", { name: "4 stars" }).check({ force: true });
   await page.getByRole("button", { name: "Save", exact: true }).click();
