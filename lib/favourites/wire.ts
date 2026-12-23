@@ -38,3 +38,7 @@ export const savedFavouritesAnswerSchema = z.object({
   notSaved: z.array(z.object({ tmdbId: tmdbIdSchema, reason: favouriteNotSavedReasonSchema })),
 });
 export type SavedFavouritesAnswer = z.infer<typeof savedFavouritesAnswerSchema>;
+
+/** What GET /people/:username/favourites answers: that person's favourites, in their order. */
+export const publicFavouritesAnswerSchema = z.object({ favourites: z.array(favouriteSchema) });
+export type PublicFavouritesAnswer = z.infer<typeof publicFavouritesAnswerSchema>;

@@ -295,10 +295,12 @@ describe("nobody else can read or change a person's list", () => {
   it("makes and changes lists as the person who is signed in, whoever the body names, or refuses the body", async () => {
     await oneListEach();
     const before = await everyRowOf(MARA);
-    for (const named of [{ userId: MARA }, { user_id: MARA }, { person: MARA }, { onlyMe: false }, { only_me: false }]) {
+    for (const named of [{ userId: MARA }, { user_id: MARA }, { person: MARA }, { only_me: false }]) {
       expect((await as(TESS, () => make({ id: NOBODYS, name: "New", ...named }))).status).toBe(400);
       expect((await as(TESS, () => change(HERS, { name: "Renamed", ...named }))).status).toBe(400);
     }
+    // A new list is always only its owner's to read. Letting others read it is a change made afterwards.
+    expect((await as(TESS, () => make({ id: NOBODYS, name: "New", onlyMe: false }))).status).toBe(400);
     expect(await listCount(TESS)).toBe(1);
     expect(await everyRowOf(MARA)).toBe(before);
   });

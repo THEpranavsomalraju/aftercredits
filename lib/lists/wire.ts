@@ -5,8 +5,10 @@ import {
   LIST_NAME_MAX_CHARS,
   LIST_NOTE_MAX_CHARS,
   LOGGED_AT_EARLIEST,
+  USERNAME_MAX_CHARS,
 } from "@/lib/config";
 import { tmdbIdSchema } from "@/lib/logs/wire";
+import { usernameSchema } from "@/lib/profile/username";
 import { listEntrySchema, tidyName, tidyText } from "./model";
 
 // What travels between the browser and the routes under /api/v1/me/lists: the bodies a request may carry, and
@@ -66,12 +68,16 @@ export const newListSchema = z.strictObject({
 });
 export type NewAccountList = z.infer<typeof newListSchema>;
 
-/** What PATCH /me/lists/:id carries: any of these, and at least one. */
+/**
+ * What PATCH /me/lists/:id carries: any of these, and at least one. `onlyMe: false` lets other people read the
+ * list, its films and their notes, and `onlyMe: true` takes that back at once.
+ */
 export const changeListSchema = z
   .strictObject({
     name: nameSchema.optional(),
     description: descriptionSchema.optional(),
     ranked: z.boolean().optional(),
+    onlyMe: z.boolean().optional(),
   })
   .refine((change) => Object.values(change).some((value) => value !== undefined));
 export type ListChange = z.infer<typeof changeListSchema>;
@@ -125,3 +131,25 @@ export const listFilmsAnswerSchema = z.object({
   notSaved: z.array(z.object({ tmdbId: tmdbIdSchema, reason: listFilmNotSavedReasonSchema })),
 });
 export type ListFilmsAnswer = z.infer<typeof listFilmsAnswerSchema>;
+
+/**
+ * A list as a reader who may not be its owner is given it: the list, its films and their notes, and who made it,
+ * by username. Never an account id. `yours` is true when the reader made it.
+ */
+export const publicListSchema = accountListSchema.omit({ onlyMe: true }).extend({
+  /** Who made the list. Null only for the reader's own list, when they have not chosen a username yet. */
+  by: z.object({ username: z.string().min(1).max(USERNAME_MAX_CHARS), displayName: z.string() }).nullable(),
+  yours: z.boolean(),
+});
+export type PublicList = z.infer<typeof publicListSchema>;
+
+/** The person in the address of GET /people/:username/lists. Text that could never be a username is answered as a username nobody has. */
+export const personAddressSchema = z.object({ username: usernameSchema });
+
+/** What GET /lists/:id answers. */
+export const publicListAnswerSchema = z.object({ list: publicListSchema });
+export type PublicListAnswer = z.infer<typeof publicListAnswerSchema>;
+
+/** What GET /people/:username/lists answers: one page of the lists that person shows, and the id to ask for the page after, or null. */
+export const publicListsAnswerSchema = z.object({ lists: z.array(publicListSchema), next: z.uuid().nullable() });
+export type PublicListsAnswer = z.infer<typeof publicListsAnswerSchema>;

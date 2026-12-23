@@ -1,8 +1,9 @@
 import "server-only";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql, type SQL } from "drizzle-orm";
 import { getDatabase, type DatabaseOrTransaction } from "@/lib/db";
-import { favourites, films } from "@/lib/db/schema";
+import { favourites, films, profiles } from "@/lib/db/schema";
 import { filmRowsFor } from "@/lib/logs/films";
+import { personCanBeReadBy } from "@/lib/people/readable";
 import { ensureProfileRow, holdPerson } from "@/lib/profile/saved";
 import { FILM_COLUMNS, toFilmToSave } from "@/lib/saved/film-row";
 import type { Favourite } from "./model";
@@ -15,13 +16,14 @@ import type { SavedFavouritesAnswer } from "./wire";
 //
 // They throw when the database cannot be reached. The caller decides what the person is told.
 
-/** One person's favourites, in the order they chose. */
-async function readFavourites(database: DatabaseOrTransaction, userId: string): Promise<Favourite[]> {
+/** One person's favourites, in the order they chose. `which` narrows them further. The profiles row in the query is theirs. */
+async function readFavourites(database: DatabaseOrTransaction, userId: string, which?: SQL): Promise<Favourite[]> {
   const rows = await database
     .select(FILM_COLUMNS)
     .from(favourites)
     .innerJoin(films, eq(films.id, favourites.filmId))
-    .where(eq(favourites.userId, userId))
+    .innerJoin(profiles, eq(profiles.id, favourites.userId))
+    .where(and(eq(favourites.userId, userId), which))
     .orderBy(favourites.position);
   return rows.map(toFilmToSave);
 }
@@ -69,4 +71,22 @@ export async function setFavourites(userId: string, tmdbIds: number[]): Promise<
 
     return { favourites: await readFavourites(transaction, userId), notSaved };
   });
+}
+
+/**
+ * The favourites a person shows on their profile, for a reader. The person is named by username. Favourites are
+ * part of the profile, so any signed-in person the profile may be shown to reads them (personCanBeReadBy).
+ * Null when the reader may not be shown that person at all: nobody has the username, or a block joins the two.
+ * No account id is in the answer.
+ */
+export async function favouritesOf(username: string, readerId: string): Promise<Favourite[] | null> {
+  const database = getDatabase();
+  const readable = personCanBeReadBy(readerId);
+  const [person] = await database
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(and(eq(sql`lower(${profiles.username})`, username.toLowerCase()), readable));
+  if (!person) return null;
+  // The rule is asked again with the favourites, so a block made between the two reads gives none of them.
+  return readFavourites(database, person.id, readable);
 }

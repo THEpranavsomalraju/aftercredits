@@ -2,9 +2,10 @@ import "server-only";
 import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { FOLLOWS_MAX } from "@/lib/config";
 import { getDatabase, type DatabaseOrTransaction } from "@/lib/db";
-import { blocks, follows, profiles } from "@/lib/db/schema";
+import { follows, profiles } from "@/lib/db/schema";
 import { displayNameFrom } from "@/lib/profile/random-username";
 import { ensureProfileRow, holdPerson } from "@/lib/profile/saved";
+import { personCanBeReadBy } from "./readable";
 
 // Who a person follows, in the database. One row of follows is one person following another.
 //
@@ -26,22 +27,10 @@ export type Followed = {
 };
 
 /**
- * THE ONE PLACE THAT DECIDES WHO CAN BE FOLLOWED, AND WHO SHOWS AMONG THE PEOPLE SOMEONE FOLLOWS: a person who has
- * chosen a username, where no block joins the two in either direction. `readerId` is the person who follows, and
- * the profiles row in the query is the other person's.
- *
- * A block answers exactly like a person who does not exist, so nobody can learn from this that they were blocked.
+ * Who can be followed, and who shows among the people someone follows: a person this reader may be shown
+ * (personCanBeReadBy in lib/people/readable.ts). `readerId` is the person who follows.
  */
-function canBeFollowedBy(readerId: string): SQL {
-  return sql`(
-    ${profiles.username} is not null
-    and not exists (
-      select 1 from ${blocks}
-      where (${blocks.blockerId} = ${readerId} and ${blocks.blockedId} = ${profiles.id})
-        or (${blocks.blockerId} = ${profiles.id} and ${blocks.blockedId} = ${readerId})
-    )
-  )`;
-}
+const canBeFollowedBy = personCanBeReadBy;
 
 const FOLLOWED_COLUMNS = {
   username: profiles.username,
