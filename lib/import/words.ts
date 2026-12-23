@@ -156,12 +156,13 @@ export function refusedInWords(refused: Refused): string[] {
 
 /**
  * Said with an import's result where the log is kept in the account, because the rest of what an import adds is
- * not: Want to watch, lists and the films set aside are kept in this browser (lib/saved/store.ts,
- * lib/lists/store.ts, lib/import/store.ts). "" when the import added none of them.
+ * not: lists and the films set aside are kept in this browser (lib/lists/store.ts, lib/import/store.ts), and so
+ * is Want to watch unless `wantInAccount` says the account keeps it (lib/saved/store.ts). "" when the import
+ * added none of them.
  */
-export function keptInBrowser(summary: KeepSummary): string {
+export function keptInBrowser(summary: KeepSummary, wantInAccount = false): string {
   const parts = [
-    ...(summary.want.added > 0 ? ["Want to watch"] : []),
+    ...(summary.want.added > 0 && !wantInAccount ? ["Want to watch"] : []),
     ...(summary.lists.added > 0 ? ["your lists"] : []),
     ...(summary.aside.added > 0 ? ["the films set aside"] : []),
   ];
@@ -170,6 +171,9 @@ export function keptInBrowser(summary: KeepSummary): string {
   const alone = parts.length === 1 && parts[0] === "Want to watch";
   return `${said.charAt(0).toUpperCase()}${said.slice(1)} ${alone ? "is" : "are"} kept in this browser.`;
 }
+
+/** The account did not take every film an import had for Want to watch. Importing the file again adds only the ones that are missing. */
+export const WANT_NOT_SAVED = "Some films for Want to watch didn’t save. Import the file again.";
 
 /** The account did not take the whole undo. What is left of the import is on screen again, and Undo is still there. */
 export const UNDO_NOT_FINISHED = "The undo didn’t finish. Some of what that import added is still in your account. Try again.";
