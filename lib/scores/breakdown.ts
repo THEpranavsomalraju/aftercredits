@@ -29,6 +29,8 @@ export type ScoreBreakdown = {
   yours?: number;
   /** The people the viewer follows who rated it. */
   following: FollowedRating[];
+  /** Whose average the score starts from before any rating moves it (lib/scores/measures.ts). Left out for demo numbers. */
+  startsFrom?: "tmdb" | "site";
 };
 
 /**

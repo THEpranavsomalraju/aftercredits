@@ -31,6 +31,28 @@ const LETTERBOXD_FILE_IN_ACCOUNT: Commitment = {
   meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included.`,
 };
 
+const STAYS_PRIVATE = "A private log stays private.";
+// True only while the site makes that score. The sentence comes back with it.
+const PRIVATE_IN_YOUR_TASTE = TASTE_SCORE_SHOWN ? " It counts toward your own Your taste score and nobody else’s." : "";
+
+/** The promise about a private log, where the browser keeps the log: nothing in it reaches a score. */
+const PRIVATE_LOG: Commitment = {
+  statement: STAYS_PRIVATE,
+  meaning: `Mark a log “Only you can see this” and its rating and review are never shown to anyone else, and never count toward the Everyone score.${PRIVATE_IN_YOUR_TASTE}`,
+};
+
+/** The same promise where the account keeps the log: the rating is one of the film's counted ratings (countedRatings in lib/logs/saved.ts). */
+const PRIVATE_LOG_IN_ACCOUNT: Commitment = {
+  statement: STAYS_PRIVATE,
+  meaning: `Mark a log “Only you can see this” and its rating and review are never shown to anyone else. The rating still counts toward the film’s Everyone score, as one number with no name on it.${PRIVATE_IN_YOUR_TASTE}`,
+};
+
+/** In place of a promise where the account keeps the log. */
+const IN_ACCOUNT = new Map([
+  [LETTERBOXD_FILE, LETTERBOXD_FILE_IN_ACCOUNT],
+  [PRIVATE_LOG, PRIVATE_LOG_IN_ACCOUNT],
+]);
+
 const PROMISES: Commitment[] = [
   { statement: "No third-party ads, ever." },
   {
@@ -42,12 +64,11 @@ const PROMISES: Commitment[] = [
     statement: "Logging, scores and discussion stay free.",
     meaning: "Discussion isn’t open yet. If anything here ever costs money, it’ll be extras on top of these.",
   },
+  PRIVATE_LOG,
   {
-    statement: "A private log stays private.",
+    statement: "Ratings that don’t look like good faith count for less.",
     meaning:
-      "Mark a log “Only you can see this” and its rating and review are never shown to anyone else, and never count toward the Everyone score." +
-      // True only while the site makes that score. The sentence comes back with it.
-      (TASTE_SCORE_SHOWN ? " It counts toward your own Your taste score and nobody else’s." : ""),
+      "In the Everyone score only. Your rating always shows on your own pages as you gave it. How it’s worked out isn’t published.",
   },
   LETTERBOXD_FILE,
   {
@@ -109,7 +130,7 @@ const DELETE_ACCOUNT: Commitment = {
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
   const promises = inAccount
-    ? [...PROMISES.map((promise) => (promise === LETTERBOXD_FILE ? LETTERBOXD_FILE_IN_ACCOUNT : promise)), LOG_IN_ACCOUNT, LOG_LEFT_IN_BROWSER]
+    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LOG_LEFT_IN_BROWSER]
     : PROMISES;
   const notBuiltYet = inAccount ? [...NOT_IN_ACCOUNT_YET, DELETE_ACCOUNT] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 

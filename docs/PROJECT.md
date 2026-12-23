@@ -14,7 +14,7 @@ What has changed since it was written:
 
 - **The beta is about reviews first.** The first release is logging, rating, and reviews that give reasons. Taste matching and the Your taste score roll out after the beta has users. See `docs/SPRINTS.md`.
 - **The Letterboxd import stays in the beta**, because imported ratings are the data that matching needs later.
-- **The numbers in section 5 are not final.** The Everyone score needs 3 reviewed ratings during the beta (the brief says 10). Matching thresholds get set from real beta data.
+- **The numbers in section 5 are not final.** The Everyone score needs `EVERYONE_MIN_RATINGS` ratings, which is 10, as the brief says. Matching thresholds get set from real beta data.
 - **The taste story starts with four slides** built from a person's own films. The hottest take and closest match slides come with matching.
 - **Tickets, owners, and dates** live in GitHub issues and `docs/SPRINTS.md`, and the old lists were removed from this file.
 
@@ -43,7 +43,7 @@ A place to log, rate, and review films, for people who care about film and are t
 ### What makes it different
 
 1. **Two scores.** "Everyone" and "Your taste" sit side by side on every film.
-2. **Reviews of any length.** There is no minimum: three words are a review. No like counts, and a film's reviews come first from people the reader follows, then from taste closest to theirs. Ratings without a published review do not count toward the Everyone score.
+2. **Reviews of any length.** There is no minimum: three words are a review. No like counts, and a film's reviews come first from people the reader follows, then from taste closest to theirs. A rating counts toward the Everyone score with or without a review.
 3. **Taste matching.** Users import their Letterboxd history, and the site finds people who rate like them.
 
 ---
@@ -78,7 +78,7 @@ Approved or verified raters, weekly matches, small group chats, swiping through 
 | Final name | Decided: Halation |
 | Must new users send 1 or 2 invites to get in? | No. Show the taste card first, then offer 2 invites that can be skipped |
 | Are imported Letterboxd reviews published? | The person chooses once, before anything is kept: "Publish my reviews" or "Keep my reviews private". Private is the default. The choice covers every review, whatever its length. Afterwards any one can be published or made private, and "Your log" can publish every private one at once |
-| Do imported ratings feed the Your taste score? | Yes. They feed matching and Your taste, never the Everyone score |
+| Do imported ratings feed the Your taste score? | Yes. They feed matching and Your taste. In the Everyone score a rating made on the site beats an imported one of the same film (#192) |
 
 ---
 
@@ -178,18 +178,18 @@ Match `design/demo.html` for layout and motion.
 - Synopsis, genre, runtime, both scores with counts, and the score line
 - Rating chart for each score
 - The Everyone score is a button. It opens a panel (a window on a wide screen, a sheet from the bottom of a phone) titled "How people rated [film]". The panel has a chart set as a table, one row for each half star from 5 down to 0.5, each with a gray bar, the number of ratings and their share. Every count is exact, never shortened. The person's own rating has a mark in the accent color at the end of its bar and the words "You: 4" under the chart, and people they follow are small circles with their initials, named under the chart. When any of them rated the film, the same line gives their average and how many they are ("People you follow: 4.3 average from 3 people"), in gray like every figure made from other people's ratings. Below it are figures, each with a plain line on what it means: the number of ratings, the middle rating (set smaller than the rest), how split people are, the share who gave 4.5 or more, the share who gave 1 or less, how many did not finish, and how many watched it more than once. The last two are worded as facts about viewing, not as signs of quality
-- Under the number of ratings, the panel says how the score is made, as section 5 has it: "The Everyone score is a plain average of these: one rating per person, only ratings with a published review, and nothing weighted."
+- Under the number of ratings, the panel says how the score is made: "One rating per person. The score starts at TMDB’s average, and each rating moves it." Where TMDB has too few votes it says "the average of every rating here" in place of TMDB's. It does not say that some ratings count for less. The promises page says that, once
 - "How split" is one word, taken from the shape of the chart by `ratingShape` in `lib/scores/breakdown.ts`. Its numbers are in `lib/config.ts`, and its line says what was found in plain words
   - "Divided" means two camps: two peaks at least `EVERYONE_CAMPS_MIN_HALF_STARS_APART` half stars apart, the lowest bar between them at most `EVERYONE_CAMPS_MAX_DIP` of the smaller peak, and at least `EVERYONE_CAMP_MIN_SHARE` of all ratings on each side of that bar. The bars are evened out lightly first, so the pull of whole stars makes no false peaks. "Two camps: one around 4.5, one around 2, with fewer ratings between them."
   - "Agreed" means at least `EVERYONE_AGREED_MIN_SHARE` of ratings are within `EVERYONE_AGREED_WITHIN_HALF_STARS` half stars of the rating most people gave. "Most people landed close together: 76% of ratings are within half a star of 4."
   - "Mixed" is everything else, a flat spread included
   - A film with fewer than `EVERYONE_SHAPE_MIN_RATINGS` ratings gets no word, and the figure is left out
-- A film under `EVERYONE_MIN_RATINGS` has no chart. Its "Not enough reviews yet" opens the same panel, which says so. With "Hide scores" on, the panel can only be opened after the person asks to see the score
-- The panel's numbers come through `getScoreBreakdown` in `lib/scores/source.ts`. Until the Everyone score is stored (#23) they are made-up demo numbers, and on the live site there are none and the score is not a button
+- A film under `EVERYONE_MIN_RATINGS` has no chart. From the database, nothing about its ratings is sent to the browser, so with so few a private rating cannot be read off a chart, and its "Not enough ratings yet" is plain text. With the demo's numbers that line opens the same panel, which says how many ratings the film has and how many it needs. With "Hide scores" on, the panel can only be opened after the person asks to see the score
+- The panel's numbers come through `getScoreBreakdown` in `lib/scores/source.ts`. Where there is a database they are the film's real ratings, the ones in its score with each person once (`lib/scores/saved.ts`). Without one they are made-up demo numbers on laptops and preview links, and a score with no chart is not a button
 - Under the buttons, the person's own rating of the film and their logs of it (newest first, at most `FILM_OWN_LOGS_SHOWN`), each with its date, a "Rewatch" mark and a link to what they wrote. These come from the person's log (`lib/logs/store.ts`), so a film that came from a file shows them just as one logged here does, and "Log this film" on it adds a rewatch. When a film has several rated logs, the newest one made here is the rating shown, and otherwise the newest from a file. The "You" mark in the Everyone score panel follows the same rule
 - "Your taste", beside the Everyone score, is the site's guess of the rating this person will give, to one decimal like the Everyone score and in the film's color, with one line on what it is made from ("The Everyone score is 4.2. Across 6 films you rate higher than most people, which adds 0.3."). It is layers 1 and 2 of section 5, from `siteGuess` in `lib/calls/guess.ts`: the film's usual rating (the Everyone score, or TMDB's public average in stars where the film has none and at least `TMDB_AVERAGE_MIN_VOTES` people voted) plus how tough a grader the person is, read from their newest `GUESS_RATINGS_READ` rated films. That is worked out once and kept in the browser until their rated films change, so a film page asks the server nothing. Under `GUESS_MIN_RATINGS` rated films that have a usual rating it says how many more are needed, and a film with no usual rating has no guess. "Hide scores" covers it like any score
 - Under the guess, once `RECORD_MIN_GUESSES` guesses have been answered by a rating, one gray line says how far off they have been ("Off by 0.4 stars on average over your last 60 films."). Under that count there is no line. "Call it" is a small text control that opens the star control for the rating the person expects to give. One call per film. Making it freezes the site's guess beside it for good, and the call can be changed or taken back until the film has a rating. Once the film is rated, the page shows the guess that was kept and one line ("You gave 3." or "You said 3.5 and gave 4.5. Halation was closer."). A rated film with no guess on record shows no "Your taste" at all
-- A film in the person's log that we have no page for opens at `/films/tmdb-<id>`. It comes from our database, which saves it the first time (see TMDB in section 6). It has no Everyone score yet (#23). Where there is no database it comes straight from TMDB, without Wikidata facts (`lib/films/tmdb-film.ts`)
+- A film in the person's log that we have no page for opens at `/films/tmdb-<id>`. It comes from our database, which saves it the first time (see TMDB in section 6). Its Everyone score is worked out from its ratings in our database (section 5). Where there is no database it comes straight from TMDB, without Wikidata facts (`lib/films/tmdb-film.ts`)
 - Reviews come in the order made for the reader (`orderForReader` in `lib/films/detail.ts`): people they follow, then writers whose taste is closest to theirs, then everyone else, each newest first. "Newest" switches to plain newest first, and it is the only other order. With no reader, or nobody followed and no match, the order is newest first and the switch is not shown. Nothing is ever ordered by votes, appreciations or how many people follow the writer. The user's own published review sits on top
 - No review shows a count of any kind. The only number beside a review is its writer's rating
 - Beside each review, one small gray line: the day it was watched and how it was seen, where the log says (in a cinema or at home, the format, the cut, the version note, where, and "Rewatch"). It never says who with (`seenLine` in `lib/logs/log.ts`). The home page, the review screen and the review window show the same line
@@ -205,7 +205,7 @@ Match `design/demo.html` for layout and motion.
    Two choices sit there too. "Did not finish" makes the rating optional and keeps the log out of both scores. "Only you can see this" keeps the whole log private: the film, the date, the rating and the review.
 3. Reveal: the user's rating next to both scores, with the dot sliding into place
    When the site had a guess for the film, the reveal adds one line: "Halation guessed 4.3. You gave 4." When the person had also called it, the line says what they gave, what the site said, what they said, and which was closer. A log with no rating leaves a call open
-4. The log goes to the person's log through `add` in `lib/logs/store.ts`. Where logs are kept in the account, it is checked in the browser with the server's own rules, shown at once behind the window, and sent to `POST /api/v1/me/logs`. With no answer it is sent again with the same id, up to `LOG_SAVE_TRIES` times, so it is never saved twice. The window says "Saved to your log" only once the server has answered. When the server refuses or does not answer, the log is taken back out, the window stays on the form with everything as the person left it, and it says why. The unfinished log is cleared only after a save, so a reload loses nothing. On a copy with no database the server checks the log with Zod and hands it back (`checkLog`), and the browser keeps it. Either way it reaches no score yet, and the window says so
+4. The log goes to the person's log through `add` in `lib/logs/store.ts`. Where logs are kept in the account, it is checked in the browser with the server's own rules, shown at once behind the window, and sent to `POST /api/v1/me/logs`. With no answer it is sent again with the same id, up to `LOG_SAVE_TRIES` times, so it is never saved twice. The window says "Saved to your log" only once the server has answered. When the server refuses or does not answer, the log is taken back out, the window stays on the form with everything as the person left it, and it says why. The unfinished log is cleared only after a save, so a reload loses nothing. On a copy with no database the server checks the log with Zod and hands it back (`checkLog`), and the browser keeps it. A rating saved to the account counts toward the film's Everyone score, and the window then shows the number the film's page shows (`everyoneAfterSaving`) and says the rating counts. A log the browser keeps reaches no score, and on the live site the window says so
 
 ### People
 - Two sections and nothing else. Nobody is ranked by votes, appreciations, followers or how much they wrote, and no such number is shown (`peopleSections` in `lib/people/reviewers.ts`)
@@ -253,10 +253,30 @@ Loading, empty, error, and signed out. An empty screen says what to do next.
 Keep every number below in one config file. They are starting guesses to tune with real data.
 
 ### Everyone score
-- Average of ratings that have a published review
-- One rating per person per film. An edit replaces the old one
-- A rating that came from a file is excluded until its review is published, like any other
-- Show a score only when at least 10 ratings count. Below that, show "Not enough reviews yet"
+
+Worked out from the `logs` table every time, and kept for a minute (`EVERYONE_SCORE_CACHE`). Nothing is stored, so nothing can drift from the logs. The sums are plain functions in `lib/scores/measures.ts`, and `lib/scores/saved.ts` reads the ratings.
+
+Which ratings count:
+- One rating per person per film: their most recent finished, rated viewing, and a rating made on the site beats one that came from a file (`countedRatings` in `lib/logs/saved.ts`)
+- With or without a review, and of any length
+- Public and private logs alike. A private rating is one number in the score, with no name on it. Nothing else about a private log reaches anyone
+- Not a film they did not finish
+
+What stands in the Everyone place:
+- Under `EVERYONE_MIN_RATINGS` ratings here, TMDB's average, with a line saying it is TMDB's. Under that and under `TMDB_AVERAGE_MIN_VOTES` votes on TMDB, "Not enough ratings yet"
+- From `EVERYONE_MIN_RATINGS` ratings, the score below, "from N ratings". TMDB's number is never presented as ours, and the place is never blank for a film TMDB knows well
+
+The score, and the measures against joke and bad-faith ratings (#192). They judge patterns and never one rating. None reads a review, none deletes a rating, and nobody is told: a person's rating shows on their own pages as they gave it. In order:
+
+1. **Not before it has screened.** No rating counts until the film's first day has come: the earliest of its release date and its premieres. A film with no day counts none. The ratings are kept and count from that day.
+2. **Burst hold.** When a film gets at least `BURST_MIN_RATINGS` ratings in `BURST_WINDOW_HOURS` hours, that is more than `BURST_TIMES_USUAL` times what it usually gets (read from the `BURST_USUAL_READ_FROM_DAYS` days before), and at least `BURST_NEW_AT_ONE_EXTREME_SHARE` of them are from new accounts at the same end of the scale, all of that window's ratings wait outside the score. Each joins when it is a window old.
+3. **Rater weight.** A rating counts as the person's rated films over `RATER_FULL_WEIGHT_FILMS`, never under `RATER_MIN_WEIGHT` and never over 1. An account with `RATER_SPREAD_MIN_FILMS` rated films and `RATER_ONE_EXTREME_SHARE` of them at one end of the scale counts for `RATER_ONE_EXTREME_WEIGHT`. It looks at spread, not at harshness: a tough rater who uses the scale has full weight. Both mend with ordinary use.
+4. **Trim.** With `EVERYONE_TRIM_MIN_RATINGS` ratings or more, `EVERYONE_TRIM_SHARE` of the weight at each end of the scale is left out.
+5. **Pull toward the middle.** The score is the weighted average with TMDB's average counted in as `EVERYONE_START_RATINGS` ratings. Where TMDB has under `TMDB_AVERAGE_MIN_VOTES` votes, the site's own average stands in (`EVERYONE_FALLBACK_MEAN` until the site has `EVERYONE_SITE_MEAN_MIN_RATINGS` ratings).
+
+The number of ratings and the chart count each person once, whatever their weight, so the score is not the plain average of the chart.
+
+Not built: the signal from the review check (#44), a person letting a held burst through early (the sums take the moment, and nothing supplies it), and anything that tells one person's many accounts apart.
 
 ### Taste similarity between two people
 
@@ -391,11 +411,10 @@ Each film page takes its color from the poster. When a film is added:
 | `blocks` | blocker_id, blocked_id, created_at. Unique together |
 | `reports` | id, reporter_id, target_type (`review`, `person`), target_id, reason, status (`open`, `closed`), created_at |
 | `taste_matches` | user_id, match_id, similarity, shared_count, computed_at |
-| `film_scores` | film_id, everyone_avg, everyone_count, histogram |
 | `user_film_scores` | user_id, film_id, taste_avg, taste_count |
 | `imports` | id, user_id, status (`waiting`, `running`, `done`, `failed`), total, matched, unmatched, error, created_at |
 
-`taste_matches`, `film_scores` and `user_film_scores` do not exist yet. The tickets that need them add them.
+`taste_matches` and `user_film_scores` do not exist yet. The Everyone score has no table: it is worked out from `logs` (section 5). The tickets that need them add them.
 
 A log is one row: a viewing with its rating, its review and its privacy. A review has no id of its own; it is its log's. A review is public when the log is not `only_me`, the review is not `review_private`, it has not been removed, and it has words. There is no table of ratings: which of a person's ratings of a film counts is worked out from their logs when it is read (#21, #192).
 
@@ -512,7 +531,7 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 
 - Check permissions on the server for every request, and turn on row-level security in Supabase
 - Private reviews are visible only to their author, including through the API
-- A log marked "Only you can see this" is visible only to its author, including through the API, and never counts toward the Everyone score. It still counts toward its author's own Your taste score, but its rating and review are never shown to anyone else
+- A log marked "Only you can see this" is visible only to its author, including through the API. Its rating counts toward the film's Everyone score as one number with no name on it, and toward its author's own Your taste score. Its rating and review are never shown to anyone else
 - Limit the rate of sign-in, invite, import, review, and report requests
 - Render reviews as text, never as HTML
 - Never expose which private users make up a taste score. Show counts only

@@ -7,6 +7,7 @@ import { reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
 import type { Reader } from "@/lib/people/reader";
 import { getReader } from "@/lib/people/source";
+import { withSavedScore } from "@/lib/scores/saved";
 import { getTmdbFilm, tmdbIdOf } from "./tmdb-film";
 import type { Film, Person, Review } from "./types";
 
@@ -24,19 +25,23 @@ async function allFilms(): Promise<Film[]> {
  *
  * An id of "tmdb-" and a TMDB id names a film that is not in the development catalogue: the films a
  * person brought from another place are known that way. When the catalogue has that very film it is the
- * one given back, so a film has one page. Otherwise it is a real film with no score, never a made-up one,
- * on the live site too.
+ * one given back, so a film has one page. Otherwise it is a real film, never a made-up one, on the live site too.
  *
  * Such a film comes from our database, which saves it the first time somebody opens or logs it. This throws
  * when the film could not be looked up. Where there is no database it comes straight from TMDB.
+ *
+ * Where there is a database, the film's Everyone score and its number of ratings are worked out from the ratings
+ * people gave it here (withSavedScore). Everywhere else they are 0, from no ratings.
  */
 export async function getFilm(id: string): Promise<Film | null> {
   const films = await allFilms();
   const tmdbId = tmdbIdOf(id);
   const ours = films.find((film) => film.id === id || (tmdbId !== null && film.tmdbId === tmdbId));
-  if (ours || tmdbId === null) return ours ?? null;
+  if (ours) return withSavedScore(ours);
+  if (tmdbId === null) return null;
   if (!databaseConfigured()) return getTmdbFilm(id);
-  return (await openFilm(tmdbId))?.film ?? null;
+  const saved = (await openFilm(tmdbId))?.film;
+  return saved ? withSavedScore(saved) : null;
 }
 
 export type FilmPage = {

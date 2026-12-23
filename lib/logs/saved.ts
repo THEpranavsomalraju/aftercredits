@@ -566,12 +566,19 @@ export function isReviewPublic(log: Pick<typeof logs.$inferSelect, "onlyMe" | "r
  * log with no watch date comes after every log that has one.
  *
  * "Only me" is deliberately not looked at: a private rating counts, as one number among everyone's. This takes a
- * film's row and no person, because it is every person's rating. It answers no route in this step: the Everyone
- * score (#23, #192) is built on it, and nothing is stored, so nothing can drift.
+ * film's row and no person, because it is every person's rating. The Everyone score is built on it
+ * (lib/scores/saved.ts), and nothing is stored, so nothing can drift.
+ *
+ * `receivedAt` is when our server received that viewing, in milliseconds. No file and no browser can set it.
  */
-export async function countedRatings(filmRowId: string): Promise<{ userId: string; rating: number }[]> {
+export async function countedRatings(filmRowId: string): Promise<{ userId: string; rating: number; receivedAt: number }[]> {
   const rows = await getDatabase()
-    .selectDistinctOn([logs.userId], { userId: logs.userId, rating: logs.rating })
+    .selectDistinctOn([logs.userId], {
+      userId: logs.userId,
+      rating: logs.rating,
+      // Asked for as a number, so nothing has to read Postgres's own way of writing a moment.
+      receivedAt: sql`(extract(epoch from ${logs.receivedAt}) * 1000)::float8`.mapWith(Number),
+    })
     .from(logs)
     .where(and(eq(logs.filmId, filmRowId), isNotNull(logs.rating), not(logs.didNotFinish)))
     .orderBy(
@@ -581,7 +588,7 @@ export async function countedRatings(filmRowId: string): Promise<{ userId: strin
       desc(logs.createdAt),
       desc(logs.id),
     );
-  return rows.map((row) => ({ userId: row.userId, rating: Number(row.rating) }));
+  return rows.map((row) => ({ userId: row.userId, rating: Number(row.rating), receivedAt: row.receivedAt }));
 }
 
 type RatedLog = Pick<typeof logs.$inferSelect, "id" | "rating" | "didNotFinish" | "importId" | "watchedOn" | "createdAt">;

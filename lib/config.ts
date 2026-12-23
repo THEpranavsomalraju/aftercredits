@@ -13,10 +13,82 @@ export const RATING_MAX = 5;
 export const RATING_STEP = 0.5;
 
 /**
- * How many reviewed ratings a film needs before the Everyone score shows.
- * Low for the beta because there are few users. The long-term plan is 10.
+ * How many ratings made here a film needs before the Everyone score and the chart of its ratings show. With fewer
+ * it shows TMDB's average, named as TMDB's. Ten for two reasons:
+ * - The owner decided it (#192, 23 Dec): TMDB's number stands until about ten people here have rated the film.
+ * - A private rating counts as one number with no name on it. In a chart of three ratings, two of them public, the
+ *   third is plainly the private one. Among ten it cannot be picked out.
  */
-export const EVERYONE_MIN_RATINGS = 3;
+export const EVERYONE_MIN_RATINGS = 10;
+
+/**
+ * The measures that keep joke and bad-faith ratings from moving the Everyone score (#192). Each is one step in
+ * lib/scores/measures.ts. None reads a review, and none deletes or hides a rating: a rating counts for less, or waits.
+ * Every number is a starting guess, set gently. Set them again from real ratings.
+ */
+
+/**
+ * The pull toward the middle. A score starts at TMDB's average, as if this many people here had given it, and every
+ * rating made here moves it. So three ratings cannot swing a film from one end of the scale to the other, and at
+ * fifty ratings the start is a tenth of the score. The same number as TASTE_SCORE_DOUBT, for the same reason.
+ */
+export const EVERYONE_START_RATINGS = 5;
+
+/**
+ * Where a score starts when TMDB has too few votes to trust (under TMDB_AVERAGE_MIN_VOTES): the average of every
+ * rating on the site, once the site has this many. Before that it is the fallback, a little above the middle of the
+ * scale, because people rate the films they chose to watch.
+ */
+export const EVERYONE_SITE_MEAN_MIN_RATINGS = 500;
+export const EVERYONE_FALLBACK_MEAN = 3.25;
+
+/**
+ * The trim. This share of the ratings at each end of the scale, from 0 to 1, is left out of the average, so a few
+ * ratings at one extreme move it less. The share is of the weight, after each rater's weight. Films with fewer
+ * ratings than the minimum are not trimmed: five percent of ten ratings is half a rating, which says nothing.
+ */
+export const EVERYONE_TRIM_SHARE = 0.05;
+export const EVERYONE_TRIM_MIN_RATINGS = 20;
+
+/**
+ * Rater weight. A rating from an account with few rated films counts for less: a share of a full rating equal to
+ * its rated films over this many. Ten films is an evening's import or a few weeks of use, so a real person gets
+ * there without trying, and a pile of new accounts made to move one film does not.
+ */
+export const RATER_FULL_WEIGHT_FILMS = 10;
+/** No rating ever counts for less than this share of a full one. Never zero: one rating cannot be called fake. */
+export const RATER_MIN_WEIGHT = 0.25;
+
+/**
+ * An account whose ratings are nearly all at one end of the scale tells films apart very little, so its ratings
+ * count for this share of a full one. "Nearly all" is this share of its rated films, from 0 to 1, at this rating or
+ * lower, or at this rating or higher. It is only asked of an account with enough rated films to have a spread, and
+ * it looks at where the ratings sit together, never at how harsh they are: a person who rates low and uses the
+ * scale keeps full weight. It ends as soon as their ratings spread out.
+ */
+export const RATER_SPREAD_MIN_FILMS = 10;
+export const RATER_ONE_EXTREME_SHARE = 0.9;
+export const RATER_LOW_EXTREME_MAX = 1;
+export const RATER_HIGH_EXTREME_MIN = 5;
+export const RATER_ONE_EXTREME_WEIGHT = 0.5;
+
+/**
+ * The burst hold. A film's newest ratings wait outside its score when three things are true of the last window:
+ * at least the minimum number of ratings arrived, that is more than this many times what the film usually gets in
+ * a window (read from the weeks before it), and at least this share of them, from 0 to 1, are from accounts under
+ * RATER_FULL_WEIGHT_FILMS at the same end of the scale. They join the score when the window has passed.
+ */
+export const BURST_WINDOW_HOURS = 24;
+export const BURST_USUAL_READ_FROM_DAYS = 28;
+export const BURST_MIN_RATINGS = 10;
+export const BURST_TIMES_USUAL = 5;
+export const BURST_NEW_AT_ONE_EXTREME_SHARE = 0.5;
+
+/**
+ * How long a film's worked-out score is kept before it is worked out again, in seconds. Short, because a rating
+ * should show soon, and because the screening date and the burst hold depend on the time of day.
+ */
+export const EVERYONE_SCORE_CACHE = { revalidate: 60, expire: 600 };
 
 /**
  * The closer look at an Everyone score (the panel a film page opens) says in one word how people's ratings sit:

@@ -139,7 +139,11 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - People page: a way to find a person by name. There is none today, so someone with no match who is unfollowed leaves the page
 - Save follows (#31), so following someone on the People page survives a reload and changes the order of reviews
 - How the site works out which reviews of a film are the good ones to show first, now that length is no test. Pranav is deciding, and it is likely a model that reads the review. Not part of #191
-- Which ratings count toward the Everyone score. Today it is still only ratings with a published review, of any length. Pranav is deciding. Not part of #191
+- Whether a rating needs a review to count toward the Everyone score. Today it does not (#192). Pranav is deciding
+- Where the browser keeps the log (a copy of the site with no database), the log window still says a rating counts "once it has a published review" (`countsTowardEveryone` in `lib/logs/log.ts`). That is the old rule, and nothing kept in a browser reaches a score. Where the account keeps the log the window is right (#192)
+- A way for a person to let a held burst of ratings through early. `everyoneScoreOf` takes the moment (`burstReleasedAt`), and nothing stores or supplies one (#192)
+- Ratings given before a film's first day count from that day, at their rater's weight. A pile-on by many new accounts is delayed and weakened, not stopped. Telling one person's many accounts apart is not built (#192)
+- Sort the development Films page by the Everyone score from the database. Only the film page and the home carousel read it (#192)
 - **Before the beta:** a scheduled job that refreshes or removes saved films before they are 6 months old. TMDB's terms do not allow keeping its data longer. A film is refreshed when somebody opens it after 30 days, so one nobody opens gets too old (#9)
 - A limit on how many new films one person can add in an hour, together with the other rate limits. Any signed-in person can open `/films/tmdb-1`, `tmdb-2` and so on. Each new film is a question to TMDB and Wikidata, a poster download and a set of rows, several people who open the same new film at once each ask, and an id TMDB does not have is asked for again on every view, because nothing is saved for it (#9)
 - Show the TMDB logo and notice on every screen with film posters, or on one "About" page that every screen links to. For now they are on the film and crew pages only (#9)

@@ -3,7 +3,7 @@ import { formatCount } from "@/lib/format";
 import { logsFromKept } from "@/lib/import/legacy";
 import { supabaseConfigured } from "@/lib/supabase/env";
 import { accountKeeper, type AccountKeeper } from "./account";
-import { checkLog, type CheckLogResult } from "./actions";
+import { checkLog, everyoneAfterSaving, type CheckLogResult } from "./actions";
 import { changesBetween, nothingChanged } from "./changes";
 import { addLog, isLogFull, NO_LOGS, parseLogs, toCheckedLog, type LogFilm, type MyLog } from "./mine";
 import { signedInReader, type Reader } from "./reader";
@@ -360,8 +360,17 @@ const KEPT: WriteOutcome = { kept: true, notSaved: 0, tryAgain: false };
 /** A write that was never sent, because the logs it was made on turned out not to be saved, or not to be this person's. */
 const DROPPED: WriteOutcome = { kept: false, notSaved: 0, tryAgain: false };
 
-/** What the log window shows where logs are kept in the account: no score is claimed before scores are built (#192). */
-const NOT_SCORED: ShownAfterSaving = { everyoneScore: null, everyoneFromTmdb: false, ratingCount: 0, counted: false, scored: false };
+/**
+ * What the log window shows beside a log saved to the account. A finished, rated film counts toward the Everyone
+ * score, with or without a review and private or not (countedRatings in lib/logs/saved.ts). Scores stay hidden until
+ * the person rates, so the film's number is asked for only with a rating. When it cannot be had, none is shown.
+ */
+async function shownInAccount(log: { tmdbId: number; rating?: number; didNotFinish: boolean }): Promise<ShownAfterSaving> {
+  const none = { everyoneScore: null, everyoneFromTmdb: false, ratingCount: 0 };
+  if (log.rating === undefined) return { ...none, counted: false, scored: true };
+  const everyone = await everyoneAfterSaving(log.tmdbId).catch(() => none);
+  return { ...everyone, counted: !log.didNotFinish, scored: true };
+}
 
 /** A log the rules refused without a line of their own. The window only sends what its own controls allow, so this is rare. */
 const NOT_SAVED = "That log wasn’t saved. Check it and try again.";
@@ -649,7 +658,8 @@ export function createMyLogs(
     }
     if (added.ok) tabs.announce();
     sent();
-    return added.ok ? { ok: true, log: added.log, shown: NOT_SCORED } : { ok: false, reason: added.reason };
+    if (!added.ok) return { ok: false, reason: added.reason };
+    return { ok: true, log: added.log, shown: await shownInAccount(checked.data) };
   }
 
   /** The next person to sign in on this page starts from nothing. */
