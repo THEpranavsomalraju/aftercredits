@@ -33,9 +33,26 @@ To look a key up yourself: Supabase dashboard, pick the project, then Project Se
 | Command | What it does |
 |---|---|
 | `npm run dev` | Start the app |
-| `npm run check` | Run every check that GitHub runs: types, lint, tests, build |
+| `npm run check` | Run the checks GitHub runs on the app: types, lint, tests, build |
 | `npm run test:watch` | Re-run tests as you edit |
 | `npm run test:e2e` | Open a real browser and click through the app. The first time, run `npx playwright install chromium` |
+| `npm run db:migrate` | Bring the database up to date. See [Change the database](#change-the-database) |
+| `npm run db:test` | Test the database rules on a temporary Postgres |
+
+## Change the database
+
+You only need this when your ticket adds or changes a table. The tables are written in SQL, in numbered files in `db/migrations/`. A small [Go](https://go.dev/dl/) program runs the ones a database does not have yet. Go is needed for these two commands and nothing else.
+
+To add a migration:
+
+1. Make a new file in `db/migrations/` with the next number and a short name, such as `00002_add_forums.sql`. Never edit or renumber a file that is already on `main`: databases that ran it will not run it again.
+2. Write the change under `-- +goose Up`, and how to undo it under `-- +goose Down`. Look at `00001_first_tables.sql` for the shape. A new table needs its `enable row level security` line, or anyone with the public key could read it.
+3. Run `npm run db:test`. It starts its own Postgres, runs every migration, and removes it all again. It does not need Docker or a Supabase login. The first run downloads Postgres and takes a little longer.
+4. Once the tests pass, put `DATABASE_URL` in your `.env.local` (`.env.example` says where to find it) and run `npm run db:migrate`. It names the database it is about to change, then the migrations it ran.
+
+**All four of us share `halation-dev`.** Step 4 changes it for everyone, and there is no undo command. Always do step 3 first, and tell the group chat before you do step 4.
+
+A few numbers from `lib/config.ts`, such as the review minimum, are also written in the SQL, because the database enforces them itself. Changing one in `lib/config.ts` needs a migration too. `npm run db:test` fails when the two differ.
 
 ## Start here
 
@@ -49,6 +66,6 @@ The full product brief is in [docs/PROJECT.md](docs/PROJECT.md).
 
 ## Built with
 
-Next.js, React, TypeScript, Tailwind CSS, and Vitest. Supabase (database and sign-in) and Drizzle arrive in sprint 0.
+Next.js, React, TypeScript, Tailwind CSS, and Vitest. Supabase holds the database and sign-in. The database tables are SQL migrations, run by a small Go program.
 
 Film data will come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.

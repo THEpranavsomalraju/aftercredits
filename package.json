@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "db:migrate": "cd db && go run .",
+    "db:test": "cd db && go test -count=1 ./...",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "dependencies": {
