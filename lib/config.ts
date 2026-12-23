@@ -376,6 +376,17 @@ export const USERNAME_MAX_CHARS = 20;
 export const DISPLAY_NAME_MAX_CHARS = 40;
 export const PROFILE_ABOUT_MAX_CHARS = 120;
 
+/**
+ * The server's connections to the database. On Vercel many copies of the server run at once and share one
+ * database, so each copy opens only a few, and closes one that has been idle for this many seconds.
+ */
+export const DATABASE_MAX_CONNECTIONS = 3;
+export const DATABASE_IDLE_SECONDS = 20;
+
+/** How many seconds to wait for a connection, and for an answer, before telling the person it failed. */
+export const DATABASE_CONNECT_SECONDS = 5;
+export const DATABASE_QUERY_SECONDS = 8;
+
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";
 
