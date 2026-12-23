@@ -1,5 +1,5 @@
 import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DATABASE_RECONNECT_SECONDS,
   EVERYONE_FALLBACK_MEAN,
@@ -120,13 +120,37 @@ describe.skipIf(!address)("the driver the live site uses", () => {
     });
     const openMany = () => Promise.all(Array.from({ length: 20 }, () => openFilm(101)));
 
+    // How long each test here may take, in milliseconds. One round of openMany is about 20 transactions, one after
+    // another, because each waits for the film's row. Measured: a round takes 20 to 60 ms on a laptop, and about
+    // 130 ms when every commit waits for the disk, which the test database no longer does (db/testdb). So twenty
+    // rounds are about 1 second and at worst 2.6. The limits leave room for a runner ten times slower than that.
+    const ONE_ROUND_MS = 15_000;
+    const TWENTY_ROUNDS_MS = 30_000;
+
+    // Vitest does not stop a test that runs out of time: it goes on to the next one while the first is still
+    // opening and deleting films. So each test hands its work over here, stops at its next step once it is out of
+    // time, and the next test waits for it to have stopped before it starts from a table of its own making.
+    let stillRunning: Promise<unknown> = Promise.resolve();
+    function run(work: () => Promise<void>): Promise<void> {
+      const running = work();
+      stillRunning = running.catch(() => {});
+      return running;
+    }
+
     beforeAll(() => {
       vi.stubEnv("TMDB_READ_TOKEN", "test-token");
       vi.stubGlobal("fetch", tmdb);
     });
     afterAll(() => void vi.unstubAllGlobals());
 
-    it("saves a new film once, with the cast of one answer", async () => {
+    beforeEach(async () => {
+      await stillRunning;
+      await getDatabase().$client`delete from films`;
+      page.later.length = 0;
+      page.accent = () => null;
+    });
+
+    it("saves a new film once, with the cast of one answer", { timeout: ONE_ROUND_MS }, () => run(async () => {
       const opened = await openMany();
       expect(new Set(opened.map((film) => film?.rowId)).size).toBe(1);
 
@@ -136,27 +160,32 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       expect(cast).toHaveLength(1 + (Number(film.title.split(" ")[1]) % 3));
       for (const { name } of cast) expect(name).toMatch(new RegExp(`of answer ${film.title.split(" ")[1]}$`));
       expect(await getDatabase().select().from(filmGenres)).toHaveLength(1);
-    });
+    }));
 
-    it("keeps the color that only one of them got from the poster", async () => {
+    it("keeps the color that only one of them got from the poster", { timeout: TWENTY_ROUNDS_MS }, ({ signal }) => run(async () => {
       // Which one gets it differs per round, because the harm needs two saves to overlap in one order.
       for (let lucky = 1; lucky <= 20; lucky++) {
+        // Out of time: the test has already failed, and the next one is waiting for this to stop.
+        signal.throwIfAborted();
         await getDatabase().$client`delete from films`;
         let asked = 0;
         page.accent = () => (++asked === lucky ? "#abcdef" : null);
         await openMany();
         expect((await getDatabase().select().from(films))[0].accentHex).toBe("#abcdef");
       }
-    });
+    }));
 
-    it("refreshes an old copy once", async () => {
+    it("refreshes an old copy once", { timeout: ONE_ROUND_MS }, () => run(async () => {
+      // The copy is this test's own, so it is here whatever happened to the tests before.
+      await openMany();
+      page.later.length = 0;
       await getDatabase().$client`update films set updated_at = now() - make_interval(days => ${FILM_REFRESH_AFTER_DAYS + 1})`;
       tmdb.mockClear();
       await openMany();
       expect(page.later).toHaveLength(20);
       await Promise.all(page.later.splice(0).map((work) => work()));
       expect(tmdb).toHaveBeenCalledTimes(1);
-    });
+    }));
   });
 
   // After the films above on purpose: those tests empty the films table, which a film with logs does not allow.
