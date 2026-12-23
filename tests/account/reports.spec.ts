@@ -1,6 +1,10 @@
 import { expect, test, type APIResponse, type Page } from "@playwright/test";
 import postgres from "postgres";
 
+// Sign-ins are limited by network address (RATE_LIMITS in lib/config.ts). Each file of these tests signs in from a
+// made-up address of its own, so one file cannot use up another's sign-ins.
+test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.18" } });
+
 // Reporting, and what an admin does about a report, on the site as it runs: the real sign-in gate (proxy.ts) in
 // front of the real routes. See playwright.account.config.ts, which starts this copy with one admin, Odile.
 // There are no screens for any of this yet, so each person's own browser asks the routes. Everyone is made up.

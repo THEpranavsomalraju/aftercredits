@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Button } from "@/components/button";
 import { DoubleBillsSection } from "@/components/double-bills-section";
 import { FavouritesSection } from "@/components/favourites-section";
+import { DeleteAccount } from "@/components/delete-account";
 import { DownloadData } from "@/components/download-data";
 import { ListsSection } from "@/components/lists-section";
 import { LogsLeftHere } from "@/components/logs-left-here";
@@ -57,6 +58,7 @@ export default function ProfilePage() {
         >
           <DownloadMyData />
         </Suspense>
+        <DeleteAccount />
       </section>
 
       <form action="/auth/sign-out" method="post" className="mt-14">

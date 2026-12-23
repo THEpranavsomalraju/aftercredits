@@ -8,12 +8,15 @@ import { countAgain } from "@/lib/limits";
 
 // Every API route and every server action, found on disk and called by a visitor who is not signed in. A new one
 // is covered from the day it is added: when it does not ask who is there first, a test here fails and names it.
-// What each route does for a signed-in person is tested next to that route.
+//
+// THIS PROVES TWO THINGS ONLY: a signed-out visitor is refused, and at an admin route so is anyone who is not an
+// admin. It does not show that one signed-in person is kept from another's things. Each new route still needs its
+// own test with two people, next to the route.
 
 /** The routes a signed-out visitor may use, each with the reason. Think hard before you add one. */
 const OPEN_ROUTES: Record<string, string> = {
   "app/auth/callback/route.ts GET": "It finishes the sign-in, so nobody is signed in yet.",
-  "app/auth/sign-out/route.ts POST": "It only ends the session of the browser that asks.",
+  "app/auth/sign-out/route.ts POST": "It only signs out the person whose sign-in the request carries.",
 };
 
 /** The server actions a signed-out visitor may use, each with the reason. */
