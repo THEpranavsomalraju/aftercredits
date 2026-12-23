@@ -24,9 +24,9 @@ export type Film = {
   backdrop?: string;
   /** The color taken from the poster. Film pages use it as their accent. */
   accent: string;
-  /** The average of everyone's reviewed ratings. */
+  /** The Everyone score, worked out from the ratings people gave the film here (lib/scores/measures.ts). */
   everyoneScore: number;
-  /** How many reviewed ratings that average is built from. */
+  /** How many ratings that score is built from: one for each person. 0 where nobody has rated the film here. */
   ratingCount: number;
   /**
    * TMDB's public average for the film. Where the film has too few ratings here it stands as the Everyone score on
@@ -149,6 +149,18 @@ export type Review = {
   where?: string;
   /** True when this watch was not their first. */
   rewatch?: boolean;
+};
+
+/**
+ * A review as the film page and the review page draw it: one of the demo's, or one read from the database.
+ * A review from the database has no rating when its writer did not finish the film and chose not to rate it,
+ * and no watch day when the file it came in did not say.
+ */
+export type ShownReview = Omit<Review, "rating" | "watchedOn"> & {
+  rating?: number;
+  watchedOn?: string;
+  /** True when the writer stopped watching before the end. */
+  didNotFinish?: boolean;
 };
 
 /** One entry in a person's log: a film they watched, their rating, and what they wrote, if anything. */

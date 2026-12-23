@@ -14,15 +14,18 @@ import { useWritersNotForMe } from "@/lib/responses/use-responses";
 export type PagerReview = {
   id: string;
   author: string;
-  rating: number;
+  /** Missing when the writer did not finish the film and left it unrated. */
+  rating?: number;
   /** The opening words, already safe to show: one that gives away the plot has the short line instead. */
   opening: string;
 };
 
 type ReviewPagerProps = {
   film: { id: string; title: string };
-  /** Every review of the film, newest first. */
+  /** The film's reviews, newest first. From the database, the first page of them. */
   reviews: PagerReview[];
+  /** How many reviews the film has, this one included. */
+  count: number;
   /** The review on screen. */
   current: string;
   /** Who the reader follows and whose taste is close to theirs. Null when that is not known. */
@@ -35,7 +38,7 @@ const addressOf = (review: PagerReview) => `/reviews/${review.id}` as Route;
  * The reviews either side of this one, in the order the film page gives this reader (see
  * orderForReader), and a way back to all of them. The left and right arrow keys go to them too.
  */
-export function ReviewPager({ film, reviews, current, reader }: ReviewPagerProps) {
+export function ReviewPager({ film, reviews, count, current, reader }: ReviewPagerProps) {
   const router = useRouter();
   const notForMe = useWritersNotForMe();
   const { previous, next } = useMemo(
@@ -70,7 +73,7 @@ export function ReviewPager({ film, reviews, current, reader }: ReviewPagerProps
       )}
       <p>
         <Link href={`/films/${film.id}` as Route} className={wordsLinkClass}>
-          {reviews.length > 1 ? `All reviews of ${film.title}` : `Go to ${film.title}`}
+          {count > 1 ? `All reviews of ${film.title}` : `Go to ${film.title}`}
         </Link>
       </p>
     </section>
@@ -89,15 +92,15 @@ function PagerLink({ review, direction }: { review: PagerReview; direction: "pre
       <span className="flex items-center gap-2 text-sm text-soft">
         {direction === "previous" && <ArrowLeftIcon aria-hidden="true" className="size-3.5" />}
         {words}
-        {/* Read out between the parts of the link's name, which is everything on it. */}
-        <span className="sr-only">:</span>
         {direction === "next" && <ArrowRightIcon aria-hidden="true" className="size-3.5" />}
       </span>
       <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-semibold">
         <span className="underline-offset-4 wrap-anywhere group-hover:underline">{review.author}</span>
-        <span className="text-sm">
-          <Stars rating={review.rating} />
-        </span>
+        {review.rating !== undefined && (
+          <span className="text-sm">
+            <Stars rating={review.rating} />
+          </span>
+        )}
       </span>
       {/* Review text is always rendered as text, never as HTML. */}
       <span className="mt-1 line-clamp-2 font-read leading-[1.45] text-soft [overflow-wrap:anywhere]">{review.opening}</span>

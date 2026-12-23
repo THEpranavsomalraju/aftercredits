@@ -42,7 +42,7 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
   // for it, and says so when it is not there either.
   if (!page) return <MyReview id={id} around={await getLogSurroundings()} thanks={(await getThanksForMine())[id]} />;
 
-  const { review, film, author, filmReviews, reader, moreFromWriter } = page;
+  const { review, film, author, filmReviewCount, filmReviews, reader, moreFromWriter } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
   const standIn = logsOfFilm(await getStandInLogs(), filmRef);
 
@@ -66,9 +66,12 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
 
         {/* Their rating, and the reader's beside it when the reader has one. */}
         <p className="mt-[22px] flex flex-wrap items-center gap-x-[18px] gap-y-1.5">
-          <span className="flex text-2xl">
-            <Stars rating={review.rating} />
-          </span>
+          {/* A writer who did not finish the film may have left it unrated. */}
+          {review.rating !== undefined && (
+            <span className="flex text-2xl">
+              <Stars rating={review.rating} />
+            </span>
+          )}
           <YouGaveIt film={filmRef} standIn={standIn} />
         </p>
         <ReviewSeen review={review} className="mt-1.5" />
@@ -85,6 +88,7 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
         <ReviewPager
           film={{ id: film.id, title: film.title }}
           current={review.id}
+          count={filmReviewCount}
           reader={reader}
           // Only the opening words go to the browser, and never those of a review that gives away the plot.
           reviews={filmReviews.map((one) => ({ id: one.id, author: one.author, rating: one.rating, opening: openingLine(one) }))}

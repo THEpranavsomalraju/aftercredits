@@ -58,6 +58,15 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Start the name field with the name from the person's Google account (#144)
 - Let a person choose the color of their mark (#144)
 - Keep a changed username's old address pointing at the person for a while (#144)
+- Read a person's logs by screen, not all at once. For now every page load reads the whole log from the account, `LOGS_API_PAGE_SIZE` at a time, which a long history will make slow (#199)
+- Say "couldn’t load" with "Try again" on every screen that draws logs. For now "Your log" and the review screen say it, and the film page, the counts and "Recently watched" draw nothing (#199)
+- Tell the import screen when the log could not be read. For now its main button only stays off (#199)
+- Send a database failure on saving a log again by itself, as a lost connection already is. For now the window shows the line and the person presses Save again (#199)
+- Say so when publishing one review from its own screen, or making it private, was not saved to the account. For now the review goes back to what it was without a line. "Publish them all" on "Your log" does say so (#199)
+- Show how far an import to the account has got, a way to send again only what was not saved, and an import that carries on after a reload. For now the import screen says "Saving to your account.", then how many logs were not saved (#200)
+- Say which logs of an import the account did not take, and why. For now only how many is said (#200)
+- Ask the sign-in who is there before every screen that hands logs over, not only the download. For now a tab finds out that another person signed in when it is looked at again, or when it next saves (#199)
+- Keep the log's id with the unfinished log, so a save whose answer was lost, followed by a reload, cannot save the log a second time (#199)
 - Hours watched and the top rated decade in the history figures and on the picture. They need runtimes, so they wait on finding the films (#141)
 - Check "Share" on a real phone. It is only shown where the browser can share a file, and no test browser here can (#141)
 - Show the films an import could not find on the profile itself, by title and year. For now they are only behind the "still to find" link (#140)
@@ -137,7 +146,11 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - People page: a way to find a person by name. There is none today, so someone with no match who is unfollowed leaves the page
 - Save follows (#31), so following someone on the People page survives a reload and changes the order of reviews
 - How the site works out which reviews of a film are the good ones to show first, now that length is no test. Pranav is deciding, and it is likely a model that reads the review. Not part of #191
-- Which ratings count toward the Everyone score. Today it is still only ratings with a published review, of any length. Pranav is deciding. Not part of #191
+- Whether a rating needs a review to count toward the Everyone score. Today it does not (#192). Pranav is deciding
+- Where the browser keeps the log (a copy of the site with no database), the log window still says a rating counts "once it has a published review" (`countsTowardEveryone` in `lib/logs/log.ts`). That is the old rule, and nothing kept in a browser reaches a score. Where the account keeps the log the window is right (#192)
+- A way for a person to let a held burst of ratings through early. `everyoneScoreOf` takes the moment (`burstReleasedAt`), and nothing stores or supplies one (#192)
+- Ratings given before a film's first day count from that day, at their rater's weight. A pile-on by many new accounts is delayed and weakened, not stopped. Telling one person's many accounts apart is not built (#192)
+- Sort the development Films page by the Everyone score from the database. Only the film page and the home carousel read it (#192)
 - **Before the beta:** a scheduled job that refreshes or removes saved films before they are 6 months old. TMDB's terms do not allow keeping its data longer. A film is refreshed when somebody opens it after 30 days, so one nobody opens gets too old (#9)
 - A limit on how many new films one person can add in an hour, together with the other rate limits. Any signed-in person can open `/films/tmdb-1`, `tmdb-2` and so on. Each new film is a question to TMDB and Wikidata, a poster download and a set of rows, several people who open the same new film at once each ask, and an id TMDB does not have is asked for again on every view, because nothing is saved for it (#9)
 - Show the TMDB logo and notice on every screen with film posters, or on one "About" page that every screen links to. For now they are on the film and crew pages only (#9)

@@ -5,7 +5,9 @@ import { formatCount, formatScore } from "@/lib/format";
 /**
  * What stands in the Everyone place on a film page. A film with too few ratings here starts from TMDB's average:
  * it stands as the Everyone score, and the line under it says whose number it is. At the minimum number of ratings
- * the place switches to the average of the ratings made here. The two are never blended (#192 decides that).
+ * the place switches to the score worked out from the ratings made here, with how many they are. That score starts
+ * at TMDB's average and each rating moves it (lib/scores/measures.ts), so the switch is a small step and not a jump.
+ * Under the minimum the number shown is TMDB's alone, as the line says.
  */
 export type EveryonePlace =
   /** The film has enough ratings here. `ratings` is how many the score is built from. */

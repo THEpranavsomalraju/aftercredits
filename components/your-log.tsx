@@ -30,11 +30,11 @@ function logCount(count: number): string {
  * first and grouped by month. A long history is shown a page at a time, and can be put in
  * order by rating or narrowed to one release decade.
  *
- * The logs live in the browser (lib/logs/store.ts), so the server draws gray boxes and the
- * rows arrive once the logs have been read.
+ * The logs are read in the browser (lib/logs/store.ts), so the server draws gray boxes and the
+ * rows arrive once the logs have been read. When they could not be read it says so, and never shows an empty log.
  */
 export function YourLog({ around }: { around: LogSurroundings }) {
-  const { logs, own, ready, catalogue, change } = useLogsAround(around);
+  const { logs, own, ready, failed, retry, catalogue, change } = useLogsAround(around);
   const [order, setOrder] = useState<LogOrder>("watched");
   const [chosenDecade, setChosenDecade] = useState<number | null>(null);
   const [pages, setPages] = useState(1);
@@ -67,7 +67,14 @@ export function YourLog({ around }: { around: LogSurroundings }) {
         )}
       </div>
 
-      {!ready ? (
+      {failed ? (
+        <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-soft">Your log didn’t load.</p>
+          <Button variant="quiet" onClick={retry}>
+            Try again
+          </Button>
+        </div>
+      ) : !ready ? (
         <div aria-busy="true" aria-label="Loading your log">
           {[0, 1, 2, 3].map((row) => (
             <div key={row} className="mt-2.5 h-[60px] rounded-button bg-raised" />
@@ -166,13 +173,19 @@ export function YourLog({ around }: { around: LogSurroundings }) {
   );
 }
 
+/** Publishing every private review was not kept. The reviews are private again by the time this shows. */
+const NOT_PUBLISHED = "That didn’t save. Try again.";
+
 /**
  * One line, there only while the person has reviews kept
- * private: how many, and one way to publish them all. It asks once before it does.
+ * private: how many, and one way to publish them all. It asks once before it does, and says they are published
+ * only once that is kept.
  */
-function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: () => void }) {
+function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: () => Promise<boolean> }) {
   const [asking, setAsking] = useState(false);
+  // How many were published, said only once they are kept. An account answers a moment after the press.
   const [published, setPublished] = useState(0);
+  const [failed, setFailed] = useState(false);
   const waiting = useMemo(() => logs.filter(canBePublished).length, [logs]);
   const reviews = (count: number) => `${formatCount(count)} ${count === 1 ? "review" : "reviews"}`;
 
@@ -186,6 +199,7 @@ function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: 
 
   return (
     <p className="mt-3 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
+      {failed && !asking && <span role="alert">{NOT_PUBLISHED}</span>}
       {asking ? (
         <>
           <span role="status">
@@ -196,9 +210,11 @@ function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: 
             type="button"
             className={`${quietLink} min-h-11 sm:min-h-9`}
             onClick={() => {
-              setPublished(waiting);
+              const count = waiting;
               setAsking(false);
-              onPublish();
+              setFailed(false);
+              setPublished(0);
+              void onPublish().then((kept) => (kept ? setPublished(count) : setFailed(true)));
             }}
           >
             Publish

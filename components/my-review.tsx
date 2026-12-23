@@ -19,7 +19,7 @@ import { openingLine } from "@/lib/reviews";
 
 /**
  * What the person wrote on one of their own logs, on the review screen. It is drawn in the
- * browser because that is where their logs live (lib/logs/store.ts). Under the words it says
+ * browser because that is where their logs are read (lib/logs/store.ts). Under the words it says
  * who thanked them and who can read the words, and lets the person publish the review or make it
  * private again. There is nothing to say back to your own review.
  *
@@ -27,12 +27,23 @@ import { openingLine } from "@/lib/reviews";
  * and it is shown as the characters it is, never run.
  */
 export function MyReview({ id, around, thanks }: { id: string; around: LogSurroundings; thanks?: string[] }) {
-  const { logs, own, ready, catalogue, change } = useLogsAround(around);
+  const { logs, own, ready, failed, retry, keptIn, catalogue, change } = useLogsAround(around);
+
+  if (failed) {
+    return (
+      <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+        <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">This review didn’t load</h1>
+        <Button onClick={retry} className="mt-2">
+          Try again
+        </Button>
+      </main>
+    );
+  }
 
   if (!ready) return <ReviewLoading />;
 
   const log = logs.find((one) => one.id === id);
-  if (!log || log.text.trim() === "") return <ReviewMissing />;
+  if (!log || log.text.trim() === "") return <ReviewMissing inAccount={keptIn === "account"} />;
 
   const film = shownFilm(log.film, catalogue);
   const details = watchDetailsLine(log);
@@ -115,12 +126,17 @@ function WhoCanRead({ log, onChange }: { log: MyLog; onChange?: (publish: boolea
   );
 }
 
-/** The same words as the page for a review we do not have (app/(app)/reviews/[id]/not-found.tsx). */
-function ReviewMissing() {
+/**
+ * The same words as the page for a review we do not have (app/(app)/reviews/[id]/not-found.tsx). Where this
+ * browser keeps the log, it adds that a person's own reviews are only in the browser they wrote them in.
+ */
+function ReviewMissing({ inAccount }: { inAccount: boolean }) {
   return (
     <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
       <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">That review isn&rsquo;t here</h1>
-      <p className="max-w-[46ch] text-soft">The link may be old, or the review was removed. Your own reviews only open in the browser you wrote them in.</p>
+      <p className="max-w-[46ch] text-soft">
+        The link may be old, or the review was removed.{!inAccount && " Your own reviews only open in the browser you wrote them in."}
+      </p>
       <Link href="/" className={`${buttonClass("white")} mt-2`}>
         Go home
       </Link>

@@ -5,7 +5,7 @@ import { Avatar } from "@/components/avatar";
 import { ReviewSeen } from "@/components/review-seen";
 import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
-import type { Review } from "@/lib/films/types";
+import type { ShownReview } from "@/lib/films/types";
 import type { MyLog } from "@/lib/logs/mine";
 
 const articleClass = "grid grid-cols-[36px_minmax(0,1fr)] gap-x-3.5 border-b border-line py-[22px]";
@@ -14,7 +14,7 @@ const readLinkClass =
   "flex min-h-11 items-center text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink hover:decoration-ink";
 
 /** One full review on a film page: who wrote it, their rating, when and how they saw it, and every word. */
-export function FilmReview({ review, authorColor }: { review: Review; authorColor?: string }) {
+export function FilmReview({ review, authorColor }: { review: ShownReview; authorColor?: string }) {
   const read = (
     <Link href={`/reviews/${review.id}` as Route} className={`${readLinkClass} text-sm`}>
       Read review
@@ -27,7 +27,7 @@ export function FilmReview({ review, authorColor }: { review: Review; authorColo
       <div>
         <p className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
           <b>{review.author}</b>
-          <Stars rating={review.rating} />
+          {review.rating !== undefined && <Stars rating={review.rating} />}
         </p>
         <ReviewSeen review={review} />
         {/* A covered review keeps what a reader can say back hidden with its words. */}

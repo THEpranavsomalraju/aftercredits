@@ -12,10 +12,12 @@ import { useMyProfile } from "@/lib/profile/use-profile";
  * A person who turned "Show my counts" off in "Edit profile" gets no line at all.
  */
 export function ProfileCounts({ around, following }: { around: LogSurroundings; following: number }) {
-  const { logs, ready } = useLogsAround(around);
+  const { logs, ready, failed } = useLogsAround(around);
   const { status, details } = useMyProfile();
 
-  // The logs live in the browser, so until they are read there is a gray box where the line will be.
+  // A count is never made from logs that could not be read. "Your log" further down says so.
+  if (failed) return null;
+  // The logs are read in the browser, so until then there is a gray box where the line will be.
   if (!ready || status === "loading") return <div aria-hidden="true" className="mt-3 h-5 w-56 max-w-[70%] rounded-button bg-raised" />;
   // When the choice could not be read, the counts stay hidden, in case that is what the person chose.
   if (status === "failed" || details?.showCounts === false) return null;

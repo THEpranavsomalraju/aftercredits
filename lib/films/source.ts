@@ -8,8 +8,10 @@ import { moreFromWriter, reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
 import type { Reader } from "@/lib/people/reader";
 import { getReader } from "@/lib/people/source";
+import { getSavedFilmReviews, getSavedReview, reviewsAreSaved, type ReviewedFilm } from "@/lib/reviews/source";
+import { withSavedScore } from "@/lib/scores/saved";
 import { getTmdbFilm, tmdbIdOf } from "./tmdb-film";
-import type { Film, Person, Review } from "./types";
+import type { Film, Person, ShownReview } from "./types";
 
 /**
  * The development films: real ones from TMDB when there is a token, the demo's made-up ones when there is
@@ -25,24 +27,30 @@ async function allFilms(): Promise<Film[]> {
  *
  * An id of "tmdb-" and a TMDB id names a film that is not in the development catalogue: the films a
  * person brought from another place are known that way. When the catalogue has that very film it is the
- * one given back, so a film has one page. Otherwise it is a real film with no score, never a made-up one,
- * on the live site too.
+ * one given back, so a film has one page. Otherwise it is a real film, never a made-up one, on the live site too.
  *
  * Such a film comes from our database, which saves it the first time somebody opens or logs it. This throws
  * when the film could not be looked up. Where there is no database it comes straight from TMDB.
+ *
+ * Where there is a database, the film's Everyone score and its number of ratings are worked out from the ratings
+ * people gave it here (withSavedScore). Everywhere else they are 0, from no ratings.
  */
 export async function getFilm(id: string): Promise<Film | null> {
   const films = await allFilms();
   const tmdbId = tmdbIdOf(id);
   const ours = films.find((film) => film.id === id || (tmdbId !== null && film.tmdbId === tmdbId));
-  if (ours || tmdbId === null) return ours ?? null;
+  if (ours) return withSavedScore(ours);
+  if (tmdbId === null) return null;
   if (!databaseConfigured()) return getTmdbFilm(id);
-  return (await openFilm(tmdbId))?.film ?? null;
+  const saved = (await openFilm(tmdbId))?.film;
+  return saved ? withSavedScore(saved) : null;
 }
 
 export type FilmPage = {
   film: Film;
-  reviews: Review[];
+  reviews: ShownReview[];
+  /** What to ask for the reviews after those with, where they come from the database and there are more. */
+  moreReviews?: string | null;
   /** The people who wrote those reviews. */
   people: Person[];
   /** Who the reader follows and whose taste is close to theirs, for the order of the reviews. Null when not known. */
@@ -54,26 +62,46 @@ export async function getFilmPage(id: string): Promise<FilmPage | null> {
   const film = await getFilm(id);
   if (!film) return null;
 
+  // With a database, a real film shows the reviews people saved and never a made-up one (lib/reviews/source.ts).
+  // They come newest first. Follows and matches are not in the database yet (#31, #51), so no reader orders them.
+  if (reviewsAreSaved(film)) {
+    const saved = await getSavedFilmReviews(film);
+    return { film, reviews: saved.reviews, moreReviews: saved.next, people: [], reader: null };
+  }
+
   const reviews = reviewsOf(demoReviews, film.id);
   const people = demoPeople.filter((person) => reviews.some((review) => review.author === person.name));
   return { film, reviews, people, reader: await getReader() };
 }
 
 export type ReviewPage = {
-  review: Review;
+  review: ShownReview;
   film: Film;
   /** The person who wrote it, when we know them. */
   author: Person | null;
-  /** Every review of the film, this one included, newest first. */
-  filmReviews: Review[];
+  /** How many reviews the film has, this one included. */
+  filmReviewCount: number;
+  /** The film's reviews, this one included, newest first. From the database, the first page of them. */
+  filmReviews: ShownReview[];
   /** Who the reader follows and whose taste is close to theirs, for the order of those reviews. Null when not known. */
   reader: Reader | null;
   /** A few more reviews by the same writer, each with its film, newest first. */
-  moreFromWriter: { review: Review; film: Film }[];
+  moreFromWriter: { review: ShownReview; film: ReviewedFilm }[];
 };
 
 /** One review with its film, or null when there is no review with that id. */
 export async function getReviewPage(id: string): Promise<ReviewPage | null> {
+  // A review in the database goes by its log's id, which no made-up review has.
+  if (databaseConfigured()) {
+    const saved = await getSavedReview(id);
+    const film = saved && (await getFilm(`tmdb-${saved.tmdbId}`));
+    // Follows and matches are not in the database yet (#31, #51), so no reader orders the film's reviews.
+    if (saved && film) {
+      const { review, filmReviewCount, filmReviews, moreFromWriter } = saved;
+      return { review, film, author: null, filmReviewCount, filmReviews, reader: null, moreFromWriter };
+    }
+  }
+
   const films = await allFilms();
   const review = demoReviews.find((one) => one.id === id);
   const film = review && films.find((one) => one.id === review.filmId);
@@ -83,6 +111,7 @@ export async function getReviewPage(id: string): Promise<ReviewPage | null> {
     review,
     film,
     author: demoPeople.find((person) => person.name === review.author) ?? null,
+    filmReviewCount: reviewsOf(demoReviews, film.id).length,
     filmReviews: reviewsOf(demoReviews, film.id),
     reader: await getReader(),
     moreFromWriter: moreFromWriter(demoReviews, review, MORE_FROM_WRITER_COUNT).flatMap((other) => {
