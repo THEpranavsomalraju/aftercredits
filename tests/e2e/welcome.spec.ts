@@ -41,3 +41,16 @@ test("an address on another website is refused", async ({ page }) => {
   await keepProfile(page);
   await expect(page).toHaveURL("/");
 });
+
+test("a random username is put in the field, and is on the profile after", async ({ page }) => {
+  await openWelcome(page);
+  await page.getByRole("button", { name: "Pick a random one" }).click();
+  const username = await page.getByLabel("Username").inputValue();
+  expect(username).toMatch(/^[a-z]+_[a-z]+$/);
+
+  await page.getByLabel("Name", { exact: true }).fill("Tess");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/profile");
+  await expect(page.getByText(`@${username}`)).toBeVisible();
+});

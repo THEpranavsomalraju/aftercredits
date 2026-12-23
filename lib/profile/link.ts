@@ -62,7 +62,7 @@ export function linkProblem(typed: string): string | null {
   return checked.ok ? null : checked.reason;
 }
 
-/** A profile's link as it is kept: "" for none, or a full https address. The server will reuse this (#58). */
+/** A profile's link as it is kept: "" for none, or a full https address. The server checks with it too. */
 export const profileLinkSchema = z.string().transform((typed, context) => {
   const checked = checkLink(typed);
   if (checked.ok) return checked.link;

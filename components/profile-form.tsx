@@ -12,7 +12,8 @@ import {
 } from "@/lib/config";
 import type { ProfileDetails, TypedProfileDetails } from "@/lib/profile/details";
 import { linkProblem, shownLink } from "@/lib/profile/link";
-import type { SaveResult } from "@/lib/profile/store";
+import { randomUsername } from "@/lib/profile/random-username";
+import type { SaveResult } from "@/lib/profile/use-profile";
 import { usernameProblem } from "@/lib/profile/username";
 
 type ProfileFormProps = {
@@ -22,13 +23,15 @@ type ProfileFormProps = {
   action: string;
   /**
    * Also asks for the three optional extras: a link, pronouns, and whether the counts show.
-   * "Edit profile" does. The welcome step asks for as little as it can, so it does not.
+   * "Edit profile" does. The welcome step asks for as little as it can, and offers a random username instead.
    */
   extras?: boolean;
-  /** Keeps what was typed, or says why it was refused. See saveProfileDetails. */
+  /** Saves what was typed, or says why it was refused. See lib/profile/use-profile.ts. */
   onSubmit: (typed: TypedProfileDetails) => Promise<SaveResult>;
-  /** Called once the details are kept. */
-  onSaved: (details: ProfileDetails) => void;
+  /** Called once the details are saved. The form stays busy until it is done. */
+  onSaved: (details: ProfileDetails) => void | Promise<void>;
+  /** True while something beside the form is running, such as a skip, so the two never run at once. */
+  busy?: boolean;
   /** A second, quieter choice beside the main button: "Cancel", or a way to skip. */
   children?: ReactNode;
 };
@@ -36,20 +39,25 @@ type ProfileFormProps = {
 /**
  * A username, a name and an optional line about the person. The welcome step and
  * "Edit profile" are both this form, and "Edit profile" adds the optional extras. The username is checked as it is typed, against
- * the same rules the server will use (lib/profile/username.ts).
+ * the same rules the server uses (lib/profile/username.ts).
  */
-export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, children }: ProfileFormProps) {
+export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, busy = false, children }: ProfileFormProps) {
   const [username, setUsername] = useState(start?.username ?? "");
   const [displayName, setDisplayName] = useState(start?.displayName ?? "");
   const [about, setAbout] = useState(start?.about ?? "");
-  // The link is typed and shown without "https://", which is added again when it is kept.
+  // The link is typed and shown without "https://", which is added again when it is saved.
   const [link, setLink] = useState(shownLink(start?.link ?? ""));
   // The link is only checked once the person has left the field, so half an address is never called a mistake.
   const [linkLeft, setLinkLeft] = useState(false);
   const [pronouns, setPronouns] = useState(start?.pronouns ?? "");
   const [showCounts, setShowCounts] = useState(start?.showCounts ?? true);
-  // A reason that only comes back when saving, such as a username someone else has.
-  const [refused, setRefused] = useState("");
+  // The two reasons that only come back when saving: someone else has the username, or nothing could be saved.
+  const [taken, setTaken] = useState("");
+  const [failed, setFailed] = useState("");
+  // The last random username, read out to a person who cannot see the field change.
+  const [rolled, setRolled] = useState("");
+  // Once a username was taken, the random ones after it get a number, which makes another clash unlikely.
+  const [withNumber, setWithNumber] = useState(false);
   const [saving, setSaving] = useState(false);
   const usernameId = useId();
   const usernameHelpId = useId();
@@ -62,20 +70,36 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
   const countsHelpId = useId();
 
   // Nothing typed is not a mistake yet, so it gets the plain rules and no reason.
-  const reason = username === "" ? null : (usernameProblem(username) ?? (refused || null));
+  const reason = username === "" ? null : (usernameProblem(username) ?? (taken || null));
   const linkReason = linkLeft ? linkProblem(link) : null;
   const complete = username !== "" && reason === null && displayName.trim() !== "" && linkReason === null;
+  // What is typed while a save runs would be lost, so the fields hold still.
+  const locked = saving || busy;
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!complete || saving) return;
+    if (!complete || locked) return;
     // Pressing Enter in the link field saves without leaving it, so the link is checked here too.
     if (linkProblem(link)) return setLinkLeft(true);
     setSaving(true);
+    setFailed("");
     const result = await onSubmit(extras ? { username, displayName, about, link, pronouns, showCounts } : { username, displayName, about });
+    if (result.ok) {
+      await onSaved(result.details);
+    } else if (result.taken) {
+      setTaken(result.reason);
+      setWithNumber(true);
+    } else {
+      setFailed(result.reason);
+    }
     setSaving(false);
-    if (result.ok) onSaved(result.details);
-    else setRefused(result.reason);
+  }
+
+  function rollUsername() {
+    const next = randomUsername({ withNumber });
+    setUsername(next);
+    setRolled(next);
+    setTaken("");
   }
 
   return (
@@ -94,8 +118,10 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
             onChange={(event) => {
               // Capitals and spaces are tidied as they are typed, the way the rules would tidy them.
               setUsername(event.target.value.toLowerCase().replace(/\s/g, ""));
-              setRefused("");
+              setTaken("");
+              setRolled("");
             }}
+            readOnly={locked}
             maxLength={USERNAME_MAX_CHARS}
             autoComplete="off"
             autoCapitalize="none"
@@ -112,6 +138,16 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
           {reason ??
             `Lowercase letters, numbers and underscores, ${USERNAME_MIN_CHARS} to ${USERNAME_MAX_CHARS} characters.`}
         </p>
+        {!extras && (
+          <div>
+            <Button variant="quiet" onClick={rollUsername} disabled={locked}>
+              {rolled ? "Pick another" : "Pick a random one"}
+            </Button>
+            <span role="status" className="sr-only">
+              {rolled && `Your username is now ${rolled}`}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-1.5">
@@ -122,6 +158,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
           id={nameId}
           value={displayName}
           onChange={(event) => setDisplayName(event.target.value)}
+          readOnly={locked}
           maxLength={DISPLAY_NAME_MAX_CHARS}
           autoComplete="name"
           required
@@ -136,6 +173,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
           id={aboutId}
           value={about}
           onChange={(event) => setAbout(event.target.value)}
+          readOnly={locked}
           maxLength={PROFILE_ABOUT_MAX_CHARS}
           autoComplete="off"
           aria-describedby={aboutHelpId}
@@ -155,6 +193,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
               id={pronounsId}
               value={pronouns}
               onChange={(event) => setPronouns(event.target.value)}
+              readOnly={locked}
               maxLength={PROFILE_PRONOUNS_MAX_CHARS}
               autoComplete="off"
               autoCapitalize="none"
@@ -172,6 +211,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
               value={link}
               onChange={(event) => setLink(event.target.value)}
               onBlur={() => setLinkLeft(true)}
+              readOnly={locked}
               // No maxLength: the browser would quietly cut a long pasted link, and the cut one would be kept.
               autoComplete="url"
               autoCapitalize="none"
@@ -190,7 +230,7 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
             {/* The whole row is the label, so there is plenty to press. */}
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
               <span className="text-sm font-semibold">Show my counts</span>
-              <Switch checked={showCounts} onChange={(event) => setShowCounts(event.target.checked)} aria-describedby={countsHelpId} />
+              <Switch checked={showCounts} onChange={(event) => setShowCounts(event.target.checked)} disabled={locked} aria-describedby={countsHelpId} />
             </label>
             <p id={countsHelpId} className="text-sm text-soft">
               Films logged and people you follow.
@@ -199,8 +239,14 @@ export function ProfileForm({ start, action, extras = false, onSubmit, onSaved, 
         </>
       )}
 
+      {failed && (
+        <p role="alert" className="text-sm">
+          {failed}
+        </p>
+      )}
+
       <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <Button type="submit" disabled={!complete || saving} aria-busy={saving}>
+        <Button type="submit" disabled={!complete || locked} aria-busy={saving}>
           {action}
         </Button>
         {children}

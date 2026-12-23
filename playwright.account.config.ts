@@ -1,0 +1,33 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// Browser tests of the site as it is live: people sign in, and their profiles are in a database.
+// Run them with `npm run test:account`, which starts a temporary Postgres first. They need no keys and touch no
+// Supabase project: tests/account/fake-auth.mts stands in for Supabase's sign-in. It needs Go.
+const AUTH_PORT = "3101";
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (!databaseUrl) throw new Error("Run these with: npm run test:account");
+
+export default defineConfig({
+  testDir: "tests/account",
+  forbidOnly: Boolean(process.env.CI),
+  reporter: process.env.CI ? "github" : "list",
+  use: { baseURL: "http://localhost:3100" },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: [
+    {
+      command: "node tests/account/fake-auth.mts",
+      url: `http://127.0.0.1:${AUTH_PORT}`,
+      env: { AUTH_PORT, TEST_DATABASE_URL: databaseUrl },
+    },
+    {
+      command: "npm run build && npm run start -- --port 3100",
+      url: "http://localhost:3100/join",
+      timeout: 180_000,
+      env: {
+        NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${AUTH_PORT}`,
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "made-up",
+        DATABASE_URL: databaseUrl,
+      },
+    },
+  ],
+});

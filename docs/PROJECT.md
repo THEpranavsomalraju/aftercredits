@@ -148,9 +148,14 @@ Match `design/demo.html` for layout and motion.
 
 ### Welcome
 - A screen at `/welcome`, with no header, where a new person chooses a username, a name, and an optional one-line "about". One main button, "Continue", and a quiet "Do this later"
-- The username is checked as it is typed, against one schema the server will reuse (`lib/profile/username.ts`): lowercase letters, numbers and underscores, lengths from `lib/config.ts`, and a short list of reserved names. A refused one gets a plain reason under the field
 - It is one screen. Keeping the profile and "Do this later" lead to the same place, decided by `afterWelcomePath` in `lib/auth/paths.ts`: the page the person was sent to sign in from when there was one (a film, say), and Home otherwise. One exception: a person holding a file from `/try` goes to the import screen, where the file is waiting. Importing is otherwise reached from the profile's "Import your films" line
-- Every sign-in ends here (`afterSignInPath` in `lib/auth/paths.ts`), and a person who already has a profile passes straight through. The profile is kept in the browser until the database exists (#58), on the same kind of store as "Want to watch", so it is only on the device it was made on. "Is this username taken" is one function, `isUsernameTaken`, that answers "free" until then
+- Everyone ends up with a username. A person types one, or presses "Pick a random one", which puts a random username in the field, and again for another. A person who presses "Do this later" is given a random username by the server, with a name made from it ("Grainy Projector"). They can change both with "Edit profile"
+- A random username is an adjective and a word from film-making or the cinema, such as `grainy_projector`. When that one is taken it gets a number, `grainy_projector_42`. The words are in `lib/profile/random-username.ts`, and a test checks every combination against the username rules
+- The username is checked as it is typed, against the same schema the server uses (`lib/profile/username.ts`): lowercase letters, numbers and underscores, lengths from `lib/config.ts`, and a short list of reserved names. A refused one gets a plain reason under the field. Whether someone else has it is decided by the database's unique index when the form is sent, so two people can never get the same one
+- A first sign-in ends here (`afterSignInPath` in `lib/auth/after-sign-in.ts`) and makes the person's row in `profiles`. A person who leaves without finishing is sent back here the next time they open any signed-in page, and then on to the page they were going to (`components/welcome-gate.tsx`). A returning person with a username never sees this screen
+- Profiles are saved in the database, so they follow the person to every device. A profile the browser kept from before there was a database is left alone: it does not say whose it is, so it is never shown or offered
+- When the database does not answer, the screens say so and nothing is shown as saved. The person can still use the rest of the site, and is not sent here until the database has answered
+- A copy of the site with no `DATABASE_URL` keeps the profile in the browser instead, on the same kind of store as "Want to watch". There every sign-in passes through this screen, "Do this later" gives no username, and nobody is sent back
 
 ### Home
 1. Poster carousel, "Loved by people you follow." Films rated 4 or higher by people the user follows, ranked by number of those people, then by which was loved most lately. The page color follows the centered film. With no follows, show "Loved this week."
@@ -209,8 +214,8 @@ Match `design/demo.html` for layout and motion.
 - Until follows are saved (#31) and matches are stored (#51), both come through `getReader` in `lib/people/source.ts`: the demo's made-up follows and matches on laptops and preview links, and nobody on the live site. A follow made on the page is gone on reload
 
 ### Profile
-- At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens the same three fields in a window. Until a username is chosen, the profile and the home page each show one quiet line that leads to the welcome step
-- "Edit profile" also has three things the welcome step does not ask for, each optional. Pronouns: free text in the person's own words, at most `PROFILE_PRONOUNS_MAX_CHARS`, shown beside the @username. A link, meant for the person's writing: https only, no name or password in it, a named host and not a number address, checked by one schema the server will reuse (`lib/profile/link.ts`), and a refused one gets a plain reason under the field. It is shown as its bare address ("mara.example/writing"), as text, and opens in a new tab with `rel="noopener nofollow"`. And a switch, "Show my counts", on by default: off, the profile shows neither how many films are logged nor how many people are followed, and "Your log" gives no count of films or logs, in its heading or above "Show more"
+- At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens those fields in a window. On a copy of the site with no database, the profile and the home page each show one quiet line that leads to the welcome step until a username is chosen
+- "Edit profile" also has three things the welcome step does not ask for, each optional. Pronouns: free text in the person's own words, at most `PROFILE_PRONOUNS_MAX_CHARS`, shown beside the @username. A link, meant for the person's writing: https only, no name or password in it, a named host and not a number address, checked by one schema that the server uses too (`lib/profile/link.ts`), and a refused one gets a plain reason under the field. It is shown as its bare address ("mara.example/writing"), as text, and opens in a new tab with `rel="noopener nofollow"`. And a switch, "Show my counts", on by default: off, the profile shows neither how many films are logged nor how many people are followed, and "Your log" gives no count of films or logs, in its heading or above "Show more"
 - The order below the top is: counts, "Play my taste", "Recently watched", "Favourites", "Double bills", "Want to watch", "Lists", "Your log". What the person watched lately and what they love come before the long lists, so the top reads in one glance
 - "Recently watched": the newest `PROFILE_RECENT_LOGS` logs as one compact row (a short list on a phone), each a small poster, the title, the rating and the day. A log with no watch date is left out. It reads the same logs as "Your log" and links down to it
 - "Favourites": a plain row of posters the person picks, any number from one up to `FAVOURITES_MAX`, in the order they choose. No line, reason or rank is asked for, and it is never a fixed number of slots. "Add a film" opens the same film search double bills use, where each poster is a switch, so several can be added in one go. A film page has "Add to favourites" and "In your favourites" as a line of text under its buttons. "Arrange" puts a way to remove, "Move earlier" and "Move later" buttons and a drag handle on each poster, and "Done" takes them away again. Kept in the browser until the database exists (#4), on the same kind of store as double bills (`lib/favourites/store.ts`)
@@ -368,7 +373,7 @@ Each film page takes its color from the poster. When a film is added:
 
 | Table | Key columns |
 |---|---|
-| `profiles` | id (the Supabase user), username (unique, ignoring capitals, empty until chosen), display_name, about, avatar_url, created_at |
+| `profiles` | id (the Supabase user), username (unique, lowercase, empty until chosen), display_name, about, pronouns, link, show_counts, avatar_url, created_at |
 | `invites` | code (unique), created_by, used_by, used_at, expires_at, created_at |
 | `films` | id, tmdb_id (unique, empty for made-up films), title, original_title, year, release_date, runtime, synopsis, language, countries, poster_path, backdrop_path, accent_hex, facts (aspect ratio, colour, premiere, awards, registry year), updated_at |
 | `people_credits` | film_id, role, position, name, tmdb_person_id (empty for cast). Unique on film, role and position |
@@ -463,7 +468,7 @@ Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contra
 | Database | Postgres on Supabase |
 | Auth | Supabase Auth: Google and email link |
 | Schema | SQL migrations in `db/migrations/`, run by a small Go program |
-| Queries | Drizzle ORM. Its TypeScript types are pulled from the database (`drizzle-kit pull`) when the first query needs them |
+| Queries | Drizzle ORM. `lib/db/schema.ts` describes the tables to it, and a test compares that file with the migrations. It never makes migrations |
 | Validation | Zod on every input |
 | Jobs | Start with a jobs table and a scheduled worker |
 | Tests | Vitest for logic, Playwright for main flows |
@@ -490,6 +495,8 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `GET /people/matches` | People you follow, and people with your taste |
 | `PUT` and `DELETE /people/:id/follow` | Follow |
 | `PUT` and `DELETE /people/:id/block` | Block |
+| `GET /me/profile`, `PUT /me/profile` | Your own username, name and about line |
+| `POST /me/profile/skip` | Get a random username, for a person who skips the welcome step |
 | `GET /me/taste` | Taste card and story data |
 | `POST /reports` | Report content |
 | `GET /me/export`, `DELETE /me` | Data export, account deletion |

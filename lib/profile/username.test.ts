@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { APP_NAME, USERNAME_MAX_CHARS, USERNAME_MIN_CHARS } from "@/lib/config";
-import { isUsernameTaken, RESERVED_USERNAMES, USERNAME_REASONS, usernameProblem, usernameSchema } from "./username";
+import { RESERVED_USERNAMES, USERNAME_REASONS, usernameProblem, usernameSchema } from "./username";
 
 describe("the username rules", () => {
   it("takes lowercase letters, numbers and underscores", () => {
@@ -71,11 +71,5 @@ describe("reserved usernames", () => {
       expect(name.length, name).toBeGreaterThanOrEqual(USERNAME_MIN_CHARS);
       expect(name.length, name).toBeLessThanOrEqual(USERNAME_MAX_CHARS);
     }
-  });
-});
-
-describe("whether a username is taken", () => {
-  it("always answers free until profiles are saved (#58)", async () => {
-    expect(await isUsernameTaken("mara")).toBe(false);
   });
 });

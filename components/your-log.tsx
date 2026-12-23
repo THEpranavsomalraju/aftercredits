@@ -15,7 +15,7 @@ import { byMonth, LOG_ORDERS, logDecades, shownLogs, type LogOrder } from "@/lib
 import type { LogSurroundings } from "@/lib/logs/source";
 import { useLogsAround } from "@/lib/logs/use-logs-around";
 import { creditLine, shownFilm, type Catalogue } from "@/lib/logs/view";
-import { useProfileDetails } from "@/lib/profile/use-profile";
+import { useMyProfile } from "@/lib/profile/use-profile";
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
@@ -40,8 +40,8 @@ export function YourLog({ around }: { around: LogSurroundings }) {
   const [pages, setPages] = useState(1);
   // "Show my counts" in "Edit profile". Off, the log never says how many films or logs there are.
   // Nothing is counted until the choice has been read, so a hidden count never shows for a moment first.
-  const profile = useProfileDetails();
-  const showCounts = profile.ready && profile.details?.showCounts !== false;
+  const profile = useMyProfile();
+  const showCounts = profile.status === "ready" && profile.details?.showCounts !== false;
 
   const decades = useMemo(() => logDecades(logs), [logs]);
   const rewatches = useMemo(() => rewatchIds(logs), [logs]);

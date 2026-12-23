@@ -163,15 +163,46 @@ func TestOnlyOnePerPersonPerFilm(t *testing.T) {
 	}
 }
 
-func TestUsernamesIgnoreCapitals(t *testing.T) {
+func TestUsernamesAreUnique(t *testing.T) {
 	conn := migratedDatabase(t)
 	// Two people who have not chosen a username yet do not clash.
 	mara, theo := addPerson(t, conn), addPerson(t, conn)
 
 	const choose = `update profiles set username = $2 where id = $1`
 	testdb.MustExec(t, conn, choose, mara, "mara_k")
-	if by := refusedBy(t, conn, choose, theo, "Mara_K"); by != "profiles_username_key" {
+	if by := refusedBy(t, conn, choose, theo, "mara_k"); by != "profiles_username_key" {
 		t.Errorf("a taken username should be refused by profiles_username_key, got %q", by)
+	}
+}
+
+// The database's own copy of the rules in lib/profile/username.ts.
+func TestUsernamesFollowTheRules(t *testing.T) {
+	conn := migratedDatabase(t)
+	person := addPerson(t, conn)
+	least, leastErr := strconv.Atoi(configNumber(t, "USERNAME_MIN_CHARS"))
+	most, mostErr := strconv.Atoi(configNumber(t, "USERNAME_MAX_CHARS"))
+	if err := errors.Join(leastErr, mostErr); err != nil {
+		t.Fatal(err)
+	}
+
+	const refused = "profiles_username_allowed"
+	outcomes := map[string]string{
+		strings.Repeat("a", least):   "",
+		strings.Repeat("_", most):    "",
+		"mara_k_7":                   "",
+		"":                           refused,
+		strings.Repeat("a", least-1): refused,
+		strings.Repeat("a", most+1):  refused,
+		"Mara":                       refused,
+		"mara k":                     refused,
+		"mara-k":                     refused,
+		"mara\n":                     refused,
+		"márá":                       refused,
+	}
+	for username, want := range outcomes {
+		if by := refusedBy(t, conn, `update profiles set username = $2 where id = $1`, person, username); by != want {
+			t.Errorf("%q should be refused by %q, got %q. %s", username, want, by, numbersDiffer)
+		}
 	}
 }
 

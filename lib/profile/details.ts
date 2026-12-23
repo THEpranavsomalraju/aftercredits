@@ -6,12 +6,12 @@ import { usernameSchema } from "./username";
 // Who a person is on the site: a username, the name shown beside what they write, and one
 // optional line about them. Three more things are theirs to add or leave out: a link to their
 // writing, their pronouns, and whether their counts show.
-// Plain functions only. Where it is kept is lib/profile/store.ts.
+// Plain functions only. The browser keeps it through lib/profile/store.ts, and the server through lib/profile/saved.ts.
 
 /** Text as it is kept on one line: line breaks and runs of spaces become one space, none at either end. */
 const oneLine = z.string().transform((text) => text.replace(/\s+/g, " ").trim());
 
-/** What the welcome step and "Edit profile" send. The server will reuse this when profiles are saved (#58). */
+/** What the welcome step and "Edit profile" send. The server checks with it too. */
 export const profileDetailsSchema = z.object({
   username: usernameSchema,
   displayName: oneLine.pipe(
@@ -43,6 +43,28 @@ export type ProfileDetails = z.infer<typeof profileDetailsSchema>;
 
 /** A kept profile. A kept link that fails the check is dropped on its own, and the rest of the profile stays. */
 const keptProfileSchema = profileDetailsSchema.extend({ link: profileLinkSchema.default("").catch("") });
+
+/** What the routes under /api/v1/me/profile answer with. "browser" is a copy of the site with no database. */
+export const profileAnswerSchema = z.discriminatedUnion("keptIn", [
+  z.object({
+    keptIn: z.literal("account"),
+    // Null until the person has a username. Only the shape is checked, so a saved profile stays readable if a rule
+    // changes later. The link is the exception, because people can press it: a bad one is dropped on its own.
+    profile: z
+      .object({
+        username: z.string(),
+        displayName: z.string(),
+        about: z.string(),
+        link: profileLinkSchema.catch(""),
+        pronouns: z.string(),
+        showCounts: z.boolean(),
+      })
+      .nullable(),
+  }),
+  z.object({ keptIn: z.literal("browser") }),
+]);
+
+export type ProfileAnswer = z.infer<typeof profileAnswerSchema>;
 
 /**
  * Reads kept text back as a profile. Never throws: damaged text, or a profile that
