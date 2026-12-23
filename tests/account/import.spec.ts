@@ -246,8 +246,8 @@ test("an undo does not start, and says so, while the account cannot be read afte
   await join(page, "wilma@example.com", "/import");
   await chooseFile(page, file);
 
-  // The second of the three requests gets no answer at all, and after it the account cannot be read again: what the
-  // account holds is then not known to this page.
+  // The second of the three requests gets no answer at all, so the third is not sent, and after it the account
+  // cannot be read again: what the account holds is then not known to this page.
   const LOGS_READ = /\/api\/v1\/me\/logs(\?.*)?$/;
   let requests = 0;
   await page.route(BATCH_ROUTE, (route) => (++requests === 2 ? route.abort() : route.fallback()));
@@ -255,8 +255,8 @@ test("an undo does not start, and says so, while the account cannot be read afte
     route.request().method() === "GET" ? route.fulfill({ status: 503, json: { error: "The site didn’t answer. Nothing was changed. Try again." } }) : route.fallback(),
   );
   await page.getByRole("button", { name: "Keep these films" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "70 of 120 logs are in your account." })).toBeVisible();
-  expect(await importedLogsOf("wilma")).toBe(70);
+  await expect(page.getByRole("alert").filter({ hasText: "50 of 120 logs are in your account." })).toBeVisible();
+  expect(await importedLogsOf("wilma")).toBe(50);
 
   // Undo, while the read still fails: nothing is removed, nothing is called undone, and the button stays.
   const sent = batchesSent(page);
@@ -264,9 +264,9 @@ test("an undo does not start, and says so, while the account cannot be read afte
   await expect(page.getByRole("alert").filter({ hasText: "Your log didn’t load, so nothing was undone. Try again." })).toBeVisible();
   await expect(page.getByText("That import is undone.")).toHaveCount(0);
   expect(sent).toHaveLength(0);
-  expect(await importedLogsOf("wilma")).toBe(70);
+  expect(await importedLogsOf("wilma")).toBe(50);
 
-  // Once the account can be read, the same button takes the seventy back.
+  // Once the account can be read, the same button takes the fifty back.
   await page.unroute(LOGS_READ);
   await page.unroute(BATCH_ROUTE);
   await page.getByRole("button", { name: "Undo this import" }).click();
