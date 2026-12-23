@@ -1,5 +1,6 @@
 import { check } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithReviews } from "@/lib/reviews/answers";
 import { publicReviewsOf } from "@/lib/reviews/saved";
 import { reviewsRequestSchema, type ReviewsAnswer } from "@/lib/reviews/wire";
@@ -15,6 +16,10 @@ export async function GET(request: Request, { params }: Context) {
   // 1. Who is asking? Signed out gets a 401. Reviews are for signed-in people only, for the beta.
   const reader = await requireUser();
   if (reader instanceof Response) return reader;
+
+  // Are they over the limit for reading reviews? A 429 that says when to try again.
+  const over = await refuseOverLimit("reviews-read", reader.id);
+  if (over) return over;
 
   // 2. Is what they sent valid? This covers the address and the cursor.
   const asked = check(reviewsRequestSchema, {

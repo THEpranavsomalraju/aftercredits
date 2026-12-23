@@ -1,7 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SIGNED_IN_AS_HEADER } from "@/lib/api/signed-in-as";
-import { LIST_DESCRIPTION_MAX_CHARS, LIST_FILMS_MAX, LIST_NAME_MAX_CHARS, LIST_NOTE_MAX_CHARS, LISTS_API_PAGE_SIZE, LISTS_MAX } from "@/lib/config";
+import { LIST_DESCRIPTION_MAX_CHARS, LIST_FILMS_MAX, LIST_NAME_MAX_CHARS, LIST_NOTE_MAX_CHARS, LISTS_API_PAGE_SIZE, LISTS_MAX, RATE_LIMITS } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { countAgain } from "@/lib/limits";
+import { fillLimit } from "@/lib/limits/test-limits";
 import { listAnswerSchema, listFilmsAnswerSchema, listsAnswerSchema, type AccountList } from "@/lib/lists/wire";
 import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { PUT as putFilms } from "./[id]/films/route";
@@ -151,6 +153,9 @@ beforeEach(async () => {
   // Deleting a profile takes the person's lists with it.
   await sql("delete from profiles");
   await sql("delete from films where tmdb_id not in ($1, $2, $3)", [STALKER, SOLARIS, MIRROR]);
+  // Every test starts with nothing counted toward a rate limit, and with the counts being kept.
+  await sql("delete from rate_limits");
+  countAgain();
 
   tmdb = testTmdb();
   tmdb.answer = (tmdbId) => {
@@ -543,5 +548,96 @@ describe("PUT /me/lists/:id/films", () => {
       expect(await response.json()).toEqual(CHECK);
     }
     expect(await everyRowOf(TESS)).toBe(before);
+  });
+});
+
+describe("rate limits", () => {
+  const TOO_MANY = /^That’s too many in a short time\. Try again in \d+ (second|minute|hour)s?\.$/;
+
+  /** A 429 in the shape of every other refusal, that says when to try again in words and in the header. */
+  async function expectTooMany(response: Response, stretchSeconds: number): Promise<void> {
+    expect(response.status).toBe(429);
+    const wait = Number(response.headers.get("Retry-After"));
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(stretchSeconds);
+    expect(await response.json()).toEqual({ error: expect.stringMatching(TOO_MANY) });
+  }
+
+  it("stops every write of a list at the limit, writes nothing, and leaves another person alone", async () => {
+    await oneListEach();
+    const before = [await everyRowOf(TESS), await everyRowOf(MARA)];
+    await fillLimit(database, "lists-write", TESS);
+
+    for (const response of await Promise.all(as(TESS, () => everyWrite()))) {
+      await expectTooMany(response, RATE_LIMITS["lists-write"].seconds);
+    }
+    expect([await everyRowOf(TESS), await everyRowOf(MARA)]).toEqual(before);
+
+    expect((await as(MARA, () => change(MARAS, { ranked: true }))).status).toBe(200);
+    // Reading has a limit of its own.
+    expect((await as(TESS, () => read())).status).toBe(200);
+  });
+
+  it("answers the same 429 about her own list, Mara's list and an id nobody has", async () => {
+    await oneListEach();
+    await fillLimit(database, "lists-write", TESS);
+    const answers = [];
+    for (const list of [HERS, MARAS, NOBODYS, "not-a-list"]) {
+      for (const response of await Promise.all(as(TESS, () => everyRouteWithAnId(list)))) {
+        const { status, body } = await whole(response);
+        answers.push({ status, body });
+      }
+    }
+    expect(answers[0].status).toBe(429);
+    for (const answer of answers) expect(answer).toEqual(answers[0]);
+  });
+
+  it("asks before the body is read: a request over the limit is a 429 whatever it carries", async () => {
+    await fillLimit(database, "lists-write", TESS);
+    await expectTooMany(await make("not json", MARA), RATE_LIMITS["lists-write"].seconds);
+    await expectTooMany(await change(HERS, "not json", null), RATE_LIMITS["lists-write"].seconds);
+  });
+
+  it("lets the last write under the limit through, and stops the next", async () => {
+    await fillLimit(database, "lists-write", TESS, 1);
+    expect((await make({ id: HERS, name: "One" })).status).toBe(201);
+    await expectTooMany(await make({ id: NOBODYS, name: "Two" }), RATE_LIMITS["lists-write"].seconds);
+    expect(await listCount(TESS)).toBe(1);
+  });
+
+  it("counts the films a list would fetch from TMDB, and asks for none of them when that is over", async () => {
+    await oneListEach();
+    const before = await everyRowOf(TESS);
+    await fillLimit(database, "films-fetch", TESS, 2);
+
+    // Three films we do not have, with room for two.
+    await expectTooMany(await as(TESS, () => setFilms(HERS, [9001, 9002, 9003, STALKER].map((tmdbId) => ({ tmdbId })))), RATE_LIMITS["films-fetch"].seconds);
+    expect(tmdb.asked).toEqual([]);
+    expect(await everyRowOf(TESS)).toBe(before);
+
+    // Films we already have cost nothing.
+    expect((await setFilms(HERS, [{ tmdbId: SOLARIS }, { tmdbId: MIRROR }])).status).toBe(200);
+    expect(tmdb.asked).toEqual([]);
+  });
+
+  it("stops reading at its limit", async () => {
+    await fillLimit(database, "me-read", TESS);
+    await expectTooMany(await read(), RATE_LIMITS["me-read"].seconds);
+    expect((await as(MARA, () => read())).status).toBe(200);
+  });
+
+  it("limits nothing on a copy of the site with no database", async () => {
+    for (const name of ["lists-write", "films-fetch", "me-read"] as const) await fillLimit(database, name, TESS);
+    test.configured = false;
+    const [reading, ...writes] = await Promise.all(everyRoute());
+    expect(await reading.json()).toEqual({ keptIn: "browser" });
+    for (const response of writes) expect(response.status).toBe(503);
+  });
+
+  it("never stops a person making every list an account holds and filling each", async () => {
+    for (let n = 1; n <= LISTS_MAX; n++) {
+      expect((await make({ id: id(200 + n), name: `List ${n}` })).status).toBe(201);
+      expect((await setFilms(id(200 + n), [{ tmdbId: STALKER }])).status).toBe(200);
+    }
   });
 });

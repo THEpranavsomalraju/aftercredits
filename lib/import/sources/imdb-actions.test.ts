@@ -7,7 +7,11 @@ import { findPath, toFoundFilm } from "./imdb-tmdb";
 vi.mock("next/cache", () => ({ cacheLife: () => {} }));
 
 const signedIn = vi.hoisted(() => ({ value: true }));
-vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => signedIn.value }));
+vi.mock("@/lib/auth/session", () => ({ whoIsAsking: async () => ({ signedIn: signedIn.value, id: null }) }));
+
+// The rate limit itself is tested in lib/limits. Here it lets everything through, unless a test has it say "wait".
+const overLimit = vi.hoisted(() => vi.fn(async (name: string, person: string | null, options?: object): Promise<number | null> => (void [name, person, options], null)));
+vi.mock("@/lib/limits", () => ({ overLimit }));
 
 // Made-up films and made-up ids, in the shapes TMDB answers with.
 const fetchMock = vi.fn(async (address: string) => {
@@ -29,6 +33,7 @@ const fetchMock = vi.fn(async (address: string) => {
 beforeEach(() => {
   signedIn.value = true;
   fetchMock.mockClear();
+  overLimit.mockClear();
   vi.stubEnv("TMDB_READ_TOKEN", "test-token");
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -108,5 +113,23 @@ describe("matchImdbFilms", () => {
       { imdbId: "tt9000500", title: "Broken", year: 2019 },
     ]);
     expect(result).toMatchObject({ ok: false, reason: "failed" });
+  });
+});
+
+describe("the rate limit on matching", () => {
+  const films = [
+    { imdbId: "tt9000001", title: "Orbit", year: 2019 },
+    { imdbId: "tt9000002", title: "Low Tide", year: 2001 },
+  ];
+
+  it("counts the films of a group toward the same limit as a match by title", async () => {
+    await matchImdbFilms(films);
+    expect(overLimit).toHaveBeenCalledExactlyOnceWith("import-match", null, { cost: 2 });
+  });
+
+  it("says when to go on, without asking TMDB", async () => {
+    overLimit.mockResolvedValueOnce(3600);
+    expect(await matchImdbFilms(films)).toEqual({ ok: false, reason: "failed", message: "That’s too many in a short time. Try again in 1 hour." });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

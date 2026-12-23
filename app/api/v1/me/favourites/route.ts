@@ -3,6 +3,8 @@ import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured } from "@/lib/db";
 import { answerWithFavourites } from "@/lib/favourites/answers";
 import { listFavourites, setFavourites } from "@/lib/favourites/database";
+import { refuseOverLimit } from "@/lib/limits";
+import { filmsToFetch } from "@/lib/logs/films";
 import { favouritesToKeepSchema, type FavouritesAnswer, type SavedFavouritesAnswer } from "@/lib/favourites/wire";
 
 /**
@@ -14,6 +16,9 @@ export async function GET() {
   if (user instanceof Response) return user;
 
   if (!databaseConfigured()) return Response.json({ keptIn: "browser" } satisfies FavouritesAnswer);
+
+  const over = await refuseOverLimit("me-read", user.id);
+  if (over) return over;
 
   return answerWithFavourites(async () => {
     const answer: FavouritesAnswer = { keptIn: "account", person: user.id, favourites: await listFavourites(user.id) };
@@ -30,6 +35,9 @@ export async function PUT(request: Request) {
   const user = await requireUser();
   if (user instanceof Response) return user;
 
+  const over = await refuseOverLimit("favourites-write", user.id);
+  if (over) return over;
+
   // 2. Is this browser still showing the favourites of the person who is signed in?
   const changedAccount = refuseChangedAccount(request, user.id);
   if (changedAccount) return changedAccount;
@@ -39,5 +47,11 @@ export async function PUT(request: Request) {
   if (body instanceof Response) return body;
 
   // 4. Do the work, as user.id.
-  return answerWithFavourites(async () => Response.json((await setFavourites(user.id, body.films)) satisfies SavedFavouritesAnswer));
+  return answerWithFavourites(async () => {
+    // A film we do not have is fetched from TMDB, and that has a limit of its own, counted in films.
+    const overFilms = await refuseOverLimit("films-fetch", user.id, { cost: await filmsToFetch(body.films) });
+    if (overFilms) return overFilms;
+
+    return Response.json((await setFavourites(user.id, body.films)) satisfies SavedFavouritesAnswer);
+  });
 }

@@ -6,8 +6,10 @@ import { POST as reportIt } from "@/app/api/v1/reports/route";
 import { GET as oneReview } from "@/app/api/v1/reviews/[id]/route";
 import { adminIds, isAdminPath } from "@/lib/admin/ids";
 import { adminReportsAnswerSchema } from "@/lib/admin/wire";
-import { ADMIN_REPORTS_PAGE_SIZE } from "@/lib/config";
+import { ADMIN_REPORTS_PAGE_SIZE, RATE_LIMITS } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { countAgain } from "@/lib/limits";
+import { fillLimit } from "@/lib/limits/test-limits";
 import { readEveryone } from "@/lib/scores/saved";
 import { POST as close } from "./reports/[id]/close/route";
 import { GET as reports } from "./reports/route";
@@ -107,6 +109,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   Object.assign(test, { database, configured: true, signedInAs: ADA });
   vi.stubEnv("ADMIN_USER_IDS", ADA);
+  countAgain();
+  await sql("delete from rate_limits");
   await sql("delete from reports");
   await sql("delete from profiles");
   await sql("insert into profiles (id, username, display_name) values ($1, 'tess', 'Tess Okafor'), ($2, 'mara', 'Mara Lind'), ($3, 'ada', null)", [TESS, MARA, ADA]);
@@ -550,7 +554,8 @@ describe("every admin route", () => {
       expect(JSON.parse(body)).toEqual({ error: "The site didn’t answer. Nothing was changed. Try again." });
       expect(body).not.toContain("ECONNREFUSED");
     }
-    expect(serverLog).toHaveBeenCalledTimes(3);
+    // Once for each route, and twice for the first count that could not be kept (that counting stopped, and the failure).
+    expect(serverLog).toHaveBeenCalledTimes(5);
   });
 
   it("says so on a copy of the site with no database", async () => {
@@ -562,3 +567,62 @@ describe("every admin route", () => {
     }
   });
 });
+
+describe("the limit on admin requests", () => {
+  const { seconds } = RATE_LIMITS.admin;
+  const counts = () => sql<{ name: string; count: number }>("select name, count from rate_limits order by name");
+
+  it("is one count for an admin across every admin route, and at it nothing changes", async () => {
+    const review = await addLog(TESS, 1);
+    const report = await addReport({ target_id: review });
+    const routes = Object.values(everyRoute(review, report));
+    await fillLimit(database, "admin", ADA, routes.length);
+    // The first of each goes through, and together they use the count up.
+    for (const ask of routes) expect((await ask()).status).toBe(200);
+
+    const second = await addReport({ target_id: await addLog(TESS, 2) });
+    const before = await everythingAnAdminCanChange();
+    const serverLog = vi.spyOn(console, "info").mockImplementation(() => {});
+    for (const ask of Object.values(everyRoute(id(2), second))) await expectTooMany(await ask(), seconds);
+    expect(await everythingAnAdminCanChange()).toEqual(before);
+    expect(serverLog).not.toHaveBeenCalled();
+  });
+
+  it("is each admin's own", async () => {
+    vi.stubEnv("ADMIN_USER_IDS", `${ADA},${MARA}`);
+    await fillLimit(database, "admin", ADA);
+    await expectTooMany(await readReports(), seconds);
+    test.signedInAs = MARA;
+    expect((await readReports()).status).toBe(200);
+  });
+
+  it("is never asked about a person who is not an admin: the same 404, and nothing counted, even when their count would be full", async () => {
+    const review = await addLog(TESS, 1);
+    const report = await addReport({ target_id: review });
+    await fillLimit(database, "admin", MARA);
+    const before = await counts();
+    for (const who of [MARA, TESS, null]) {
+      test.signedInAs = who;
+      for (const [route, ask] of Object.entries(everyRoute(review, report))) {
+        await expect(ask(), route).rejects.toMatchObject(NO_SUCH_ROUTE);
+      }
+    }
+    expect(await counts()).toEqual(before);
+  });
+
+  it("limits nothing on a copy of the site with no database", async () => {
+    await fillLimit(database, "admin", ADA);
+    test.configured = false;
+    expect((await readReports()).status).toBe(503);
+  });
+});
+
+/** A 429 that says when to try again, no later than the end of the stretch. */
+async function expectTooMany(response: Response, stretchSeconds: number): Promise<void> {
+  expect(response.status).toBe(429);
+  const wait = Number(response.headers.get("Retry-After"));
+  expect(wait).toBeGreaterThan(0);
+  expect(wait).toBeLessThanOrEqual(stretchSeconds);
+  expect(await response.json()).toEqual({ error: expect.stringMatching(/^That’s too many in a short time\. Try again in \d+ minutes?\.$/) });
+}
+

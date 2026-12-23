@@ -43,6 +43,16 @@ export async function requireUser(): Promise<SignedInUser | Response> {
  * signed in there. That never applies on the live site.
  */
 export async function isSignedIn(): Promise<boolean> {
-  if (!supabaseConfigured) return !isLiveSite();
-  return (await currentUser()) !== null;
+  return (await whoIsAsking()).signedIn;
+}
+
+/**
+ * The same question as isSignedIn(), for an action that also counts the request toward a rate limit
+ * (lib/limits). `id` is the person to count it against. It is null when nobody is signed in, and on a laptop with
+ * no Supabase keys, where everyone counts as signed in and nobody has an id.
+ */
+export async function whoIsAsking(): Promise<{ signedIn: boolean; id: string | null }> {
+  if (!supabaseConfigured) return { signedIn: !isLiveSite(), id: null };
+  const user = await currentUser();
+  return { signedIn: user !== null, id: user?.id ?? null };
 }

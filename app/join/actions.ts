@@ -2,9 +2,11 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { tooManyLine } from "@/lib/api/answers";
 import { credentialsSchema } from "@/lib/auth/credentials";
 import { afterSignInPath } from "@/lib/auth/after-sign-in";
 import { safeNextPath } from "@/lib/auth/paths";
+import { overLimit } from "@/lib/limits";
 import { supabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,6 +23,10 @@ export async function submitEmailForm(_previous: EmailFormState, formData: FormD
     password: formData.get("password"),
   });
   if (!parsed.success) return { message: parsed.error.issues[0].message };
+
+  // Counted against the network address, because nobody is signed in yet. Supabase has limits of its own as well.
+  const wait = await overLimit("sign-in", null);
+  if (wait !== null) return { message: tooManyLine(wait) };
 
   const { mode, email, password } = parsed.data;
   const next = safeNextPath(formData.get("next")?.toString());
