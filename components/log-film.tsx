@@ -27,6 +27,7 @@ import { keepRecordSoon } from "@/lib/calls/keep";
 import { findEntry, isSettled, resultLine, type Entry, type Settled } from "@/lib/calls/model";
 import { recordStore } from "@/lib/calls/store";
 import { saveLog, type SaveLogResult } from "@/lib/logs/actions";
+import { TMDB_SHORT_SOURCE } from "@/lib/scores/everyone";
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
 import { chosenDetailsLine, marksSpoilers, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
 import { starFillPercent } from "@/lib/ratings";
@@ -496,6 +497,9 @@ function Reveal({
   answered: (Entry & Settled) | null;
   onClose: () => void;
 }) {
+  // "" for a kept guess with no call while the Your taste score is hidden: there is nothing to say of it.
+  const result = answered ? resultLine(answered) : "";
+
   return (
     <div ref={focusStep} className={`mt-2 ${stepGrid}`}>
       <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} decorative />
@@ -515,7 +519,10 @@ function Reveal({
                 <CountUp to={saved.everyoneScore} />
               </dd>
             )}
-            <dt className="mt-1 text-sm text-soft">Everyone</dt>
+            <dt className="mt-1 text-sm text-soft">
+              Everyone
+              {saved.everyoneFromTmdb && <>, {TMDB_SHORT_SOURCE}</>}
+            </dt>
           </div>
         </dl>
 
@@ -533,8 +540,8 @@ function Reveal({
           />
         </div>
 
-        {answered && <p className="mt-5 max-w-[44ch] text-pretty">{resultLine(answered)}</p>}
-        <p className={`${answered ? "mt-2" : "mt-5"} text-sm text-soft empty:hidden`}>{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
+        {result && <p className="mt-5 max-w-[44ch] text-pretty">{result}</p>}
+        <p className={`${result ? "mt-2" : "mt-5"} text-sm text-soft empty:hidden`}>{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
         <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-4`}>
           Read reviews
         </Link>

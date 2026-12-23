@@ -11,9 +11,12 @@ export type EveryonePlace =
   /** The film has enough ratings here. `ratings` is how many the score is built from. */
   | { kind: "everyone"; score: string; ratings: string }
   /** Too few ratings here, and enough votes on TMDB. `score` is TMDB's average in stars, and `source` says so. */
-  | { kind: "tmdb"; score: string; source: string }
+  | { kind: "tmdb"; score: string; source: string; shortSource: string }
   /** Too few of both. */
   | { kind: "none"; words: string };
+
+/** Whose number it is, for a single line of small text where the score is one of several things said about a film. */
+export const TMDB_SHORT_SOURCE = "TMDB’s average";
 
 /**
  * Which of the three a film gets. It asks usualRatingOf, the same as the Your taste score beside it,
@@ -30,5 +33,6 @@ export function everyonePlace(film: Pick<Film, "everyoneScore" | "ratingCount" |
     // Rounded the way the guess rounds it, so "TMDB’s average is 4.3 stars" under Your taste says the same.
     score: formatScore(toOneDecimal(usual.value)),
     source: "TMDB’s average, until enough people rate it here",
+    shortSource: TMDB_SHORT_SOURCE,
   };
 }

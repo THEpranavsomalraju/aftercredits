@@ -7,7 +7,7 @@ import { guessLine, leftOutLine, noGuessLine, type SiteGuess, type UsualRating }
 import { accuracyLine, accuracyOf, findEntry, isCall, isRecordFull, isSettled, keptLine, type Entry, type FrozenGuess } from "@/lib/calls/model";
 import { useRecord } from "@/lib/calls/use-record";
 import { useSiteGuess } from "@/lib/calls/use-site-guess";
-import { APP_NAME, RECORD_MAX } from "@/lib/config";
+import { APP_NAME, RECORD_MAX, TASTE_SCORE_SHOWN } from "@/lib/config";
 import { formatCount, formatFullDate, formatScore } from "@/lib/format";
 import type { PickedFilm } from "@/lib/logs/log";
 import { logsOfFilm, yourRating, type LogFilm, type MyLog } from "@/lib/logs/mine";
@@ -25,7 +25,9 @@ const quietButton =
 
 // As tall as the entry is with a guess, its line and "Call it" under it, so the credits below
 // do not move when it arrives. The number's height follows the screen, as numberClass does.
-const roomClass = "min-h-[calc(clamp(38px,6vw,58px)+6.75rem)] min-w-0";
+const roomWithGuess = "min-h-[calc(clamp(38px,6vw,58px)+6.75rem)] min-w-0";
+// Without the guess the entry is its label and "Call it".
+const roomWithoutGuess = "min-h-[3.625rem] min-w-0";
 
 /** The little of the film an entry keeps, so the record can draw its row. The same as a log keeps. */
 function toRecordFilm(film: PickedFilm): LogFilm {
@@ -51,6 +53,8 @@ type YourTasteProps = {
   usual: UsualRating | null;
   /** The stand-in logs (see getStandInLogs). */
   standIn: MyLog[];
+  /** False leaves the site's guess out, and the entry is the person's call alone. The one switch unless a test says. */
+  withGuess?: boolean;
 };
 
 /**
@@ -63,17 +67,25 @@ type YourTasteProps = {
  *
  * The logs and the record live in the browser, so this arrives a moment after the page. Its
  * room is kept until then. Only a film already rated with nothing on record gives the room back.
+ *
+ * While the Your taste score is hidden (TASTE_SCORE_SHOWN) the entry is named "Your call" and holds
+ * only that: the rating the person expects to give, and once they rate the film, the two side by side.
+ * No guess is worked out, shown or frozen, and one kept earlier stays unseen.
  */
-export function YourTaste({ film, usual, standIn }: YourTasteProps) {
+export function YourTaste({ film, usual, standIn, withGuess = TASTE_SCORE_SHOWN }: YourTasteProps) {
   const { logs, ready: logsReady } = useMyLogs(standIn);
   const { entries, ready: recordReady, call, takeBack } = useRecord();
   const filmRef = useMemo(() => ({ filmId: film.id, tmdbId: film.tmdbId }), [film.id, film.tmdbId]);
   const ready = logsReady && recordReady;
   const rated = useMemo(() => yourRating(logsOfFilm(logs, filmRef)) !== null, [logs, filmRef]);
-  const entry = findEntry(entries, filmRef);
+  const found = findEntry(entries, filmRef);
+  // Without the guess, an entry that is only a kept guess has nothing to show, the same as no entry.
+  const entry = withGuess || (found && isCall(found)) ? found : undefined;
+  const roomClass = withGuess ? roomWithGuess : roomWithoutGuess;
   // A rated film gets no guess. A film with a call shows its frozen one, and the guess as it
   // stands now is still kept ready, so taking the call back shows it at once.
-  const { guess, tryAgain } = useSiteGuess(usual, ready && !rated ? logs : null);
+  // With no logs to read, nothing is worked out and the server is not asked.
+  const { guess, tryAgain } = useSiteGuess(usual, withGuess && ready && !rated ? logs : null);
   // "Call it" was pressed, so the stars are out though no call is made yet.
   const [calling, setCalling] = useState(false);
   const stars = useRef<HTMLDivElement>(null);
@@ -85,7 +97,8 @@ export function YourTaste({ film, usual, standIn }: YourTasteProps) {
 
   const call_ = entry && isCall(entry) ? entry : null;
   const open = call_ !== null && !isSettled(call_);
-  const canCall = !rated && !entry && guess !== undefined && guess !== null;
+  // With the guess shown, a call waits for it, so the guess is frozen beside the call.
+  const canCall = !rated && !entry && (!withGuess || (guess !== undefined && guess !== null));
 
   function takeItBack() {
     takeBack(filmRef);
@@ -96,18 +109,19 @@ export function YourTaste({ film, usual, standIn }: YourTasteProps) {
 
   return (
     <div className={rated ? "min-w-0" : roomClass}>
-      <dt className="text-sm text-soft">Your taste</dt>
+      <dt className="text-sm text-soft">{withGuess ? "Your taste" : "Your call"}</dt>
       <dd className="mt-1.5">
-        {entry ? (
-          <Kept entry={entry} filmTitle={film.title} />
-        ) : (
-          guess !== undefined && <Guess guess={guess} accuracy={accuracy} filmTitle={film.title} onTryAgain={tryAgain} />
-        )}
+        {withGuess &&
+          (entry ? (
+            <Kept entry={entry} filmTitle={film.title} />
+          ) : (
+            guess !== undefined && <Guess guess={guess} accuracy={accuracy} filmTitle={film.title} onTryAgain={tryAgain} />
+          ))}
 
-        {entry && isSettled(entry) && <p className={lineShape}>{keptLine(entry)}</p>}
+        {entry && isSettled(entry) && <p className={`${lineShape} ${withGuess ? "" : "mt-0"}`}>{keptLine(entry, withGuess)}</p>}
 
         {canCall && !calling && (
-          <p className="mt-2">
+          <p className={withGuess ? "mt-2" : ""}>
             {isRecordFull(entries) ? (
               <span className="text-sm text-soft">Your record is full at {formatCount(RECORD_MAX)} calls.</span>
             ) : (
@@ -129,15 +143,15 @@ export function YourTaste({ film, usual, standIn }: YourTasteProps) {
 
         {/* The stars stay in one place from before a call to after it, so the keyboard keeps its place. */}
         {((canCall && calling) || open) && (
-          <div ref={stars} className="mt-3">
-            {/* Room for the ring the stars get from the keyboard. */}
-            <p className="mb-1.5 text-sm text-soft">Your call</p>
+          <div ref={stars} className={withGuess ? "mt-3" : "mt-2"}>
+            {/* Under the guess the stars say whose they are. Without it the entry's own name already does. */}
+            {withGuess && <p className="mb-1.5 text-sm text-soft">Your call</p>}
             <StarRatingInput
               name="call"
               size="small"
               label={`Your call on ${film.title}: the rating you expect to give`}
               value={call_?.mine ?? null}
-              onChange={(mine) => call(toRecordFilm(film), mine, frozen(guess))}
+              onChange={(mine) => call(toRecordFilm(film), mine, withGuess ? frozen(guess) : null)}
             />
           </div>
         )}

@@ -1,5 +1,6 @@
 import { MORE_LIKE_THIS_COUNT } from "@/lib/config";
 import { matchOf, type Reader } from "@/lib/people/reader";
+import { shownScoreOf } from "./query";
 import type { Film, Review } from "./types";
 
 /**
@@ -11,7 +12,7 @@ export function moreLikeThis(all: Film[], film: Film): Film[] {
     .filter((other) => other.id !== film.id)
     .sort((a, b) => {
       const sameGenre = Number(b.genre === film.genre) - Number(a.genre === film.genre);
-      return sameGenre || b.everyoneScore - a.everyoneScore;
+      return sameGenre || shownScoreOf(b) - shownScoreOf(a);
     })
     .slice(0, MORE_LIKE_THIS_COUNT);
 }
