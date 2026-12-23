@@ -322,6 +322,7 @@ export function ImportScreen() {
               </div>
 
               <ImportStatsView
+                whole={loaded.whole}
                 stats={loaded.stats}
                 asTheyWere={isDownload}
                 wanted={loaded.whole.wanted.length + (extras?.wantToWatch.length ?? 0)}

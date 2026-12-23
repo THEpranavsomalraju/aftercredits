@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/button";
 import { DoubleBillsSection } from "@/components/double-bills-section";
+import { FavouritesSection } from "@/components/favourites-section";
 import { DownloadData } from "@/components/download-data";
 import { ListsSection } from "@/components/lists-section";
 import { OnTheRecord } from "@/components/on-the-record";
@@ -10,6 +11,7 @@ import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { ImportLine } from "@/components/import-line";
 import { ProfileCounts } from "@/components/profile-counts";
 import { ProfileHeader } from "@/components/profile-header";
+import { RecentLogs } from "@/components/recent-logs";
 import { WantToWatchSection } from "@/components/want-to-watch-section";
 import { PlayMyOwnTaste } from "@/components/taste-story";
 import { YourLog } from "@/components/your-log";
@@ -73,6 +75,9 @@ async function ProfileBody() {
       <PlayMyOwnTaste around={around} />
       <OnTheRecord around={around} />
 
+      {/* Who the person is, at a glance: what they watched lately, then what they love. The long lists come after. */}
+      <RecentLogs around={around} />
+      <FavouritesSection />
       <DoubleBillsSection />
       <WantToWatchSection />
       <ListsSection />

@@ -16,6 +16,9 @@ const searchSchema = z.object({
       // "1982-06-25", or "" when TMDB has no date.
       release_date: z.string().nullish(),
       poster_path: z.string().nullish(),
+      // The public rating out of ten, and how many votes it is the average of. 0 and 0 for a film nobody rated.
+      vote_average: z.number().nullish(),
+      vote_count: z.number().nullish(),
     }),
   ),
 });
@@ -31,6 +34,9 @@ export function toCandidates(answer: unknown): TmdbCandidate[] {
       originalTitle: film.original_title ?? "",
       year,
       ...(posterPath && { poster: tmdbImageUrl(posterPath, TMDB_POSTER_SIZE) }),
+      // Left out together unless TMDB sent both, so an average never stands without its vote count.
+      ...(typeof film.vote_average === "number" &&
+        typeof film.vote_count === "number" && { voteAverage: film.vote_average, voteCount: film.vote_count }),
     };
   });
 }

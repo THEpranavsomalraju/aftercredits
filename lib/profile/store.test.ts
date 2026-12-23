@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LINK_REASONS } from "./link";
 import { createProfileStore, PROFILE_KEY, saveProfileDetails } from "./store";
 import * as username from "./username";
 
-const mara = { username: "mara", displayName: "Mara Okafor", about: "Slow films, long takes." };
+const typed = { username: "mara", displayName: "Mara Okafor", about: "Slow films, long takes." };
+// What is kept: the three extras are filled in when nothing was said about them.
+const mara = { ...typed, link: "", pronouns: "", showCounts: true };
 
 /** Stands in for the browser's storage, holding what was kept before the page opened. */
 function browser(kept: Record<string, string> = {}) {
@@ -57,8 +60,28 @@ describe("keeping a profile", () => {
     browser();
     const store = createProfileStore();
     const result = await saveProfileDetails({ username: " Mara ", displayName: " Mara  Okafor ", about: "" }, store);
-    expect(result).toEqual({ ok: true, details: { username: "mara", displayName: "Mara Okafor", about: "" } });
-    expect(store.read()).toEqual({ username: "mara", displayName: "Mara Okafor", about: "" });
+    expect(result).toEqual({ ok: true, details: { ...mara, about: "" } });
+    expect(store.read()).toEqual({ ...mara, about: "" });
+  });
+
+  it("reads a profile kept before the extras existed, with no link, no pronouns and the counts showing", () => {
+    browser({ [PROFILE_KEY]: JSON.stringify(typed) });
+    expect(createProfileStore().read()).toEqual(mara);
+  });
+
+  it("keeps a link, pronouns and the choice to hide the counts", async () => {
+    browser();
+    const store = createProfileStore();
+    const result = await saveProfileDetails({ ...typed, link: " mara.example/writing ", pronouns: " she / her ", showCounts: false }, store);
+    expect(result.ok).toBe(true);
+    expect(store.read()).toEqual({ ...typed, link: "https://mara.example/writing", pronouns: "she / her", showCounts: false });
+  });
+
+  it("keeps nothing, and gives the reason, when the link is refused", async () => {
+    browser();
+    const store = createProfileStore();
+    expect(await saveProfileDetails({ ...typed, link: "http://mara.example" }, store)).toEqual({ ok: false, reason: LINK_REASONS.notHttps });
+    expect(store.read()).toBeNull();
   });
 
   it("keeps nothing, and gives the reason, when a rule is broken", async () => {

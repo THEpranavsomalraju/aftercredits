@@ -22,6 +22,10 @@ export type TmdbCandidate = {
   year: number | null;
   /** The full address of the poster image, when there is one. */
   poster?: string;
+  /** TMDB's public rating, out of ten as TMDB sends it. Always with `voteCount`. */
+  voteAverage?: number;
+  /** How many votes `voteAverage` is the average of. */
+  voteCount?: number;
 };
 
 /** The TMDB film an export's film was matched to. This is what the browser gets back. */
@@ -93,18 +97,27 @@ export type MatchOutcome =
   /** TMDB could not be asked, so we do not know. */
   | { status: "failed" };
 
+/** The same as MatchOutcome, with everything the search said about the film. */
+export type CandidateOutcome = { status: "matched"; candidate: TmdbCandidate } | Exclude<MatchOutcome, { status: "matched" }>;
+
 /**
  * Finds one film. It searches with the year first, which puts the right film at the top
  * even for a common title. When that finds nothing, it searches by title alone, because a
  * year that is off by one can hide the film from the first search.
  */
-export async function findMatch(film: FilmToMatch, search: FilmSearch): Promise<MatchOutcome> {
+export async function findCandidate(film: FilmToMatch, search: FilmSearch): Promise<CandidateOutcome> {
   const searches = film.year === null ? [null] : [film.year, null];
   for (const year of searches) {
     const candidates = await search(film.title, year);
     if (candidates === null) return { status: "failed" };
     const match = pickMatch(film, candidates);
-    if (match) return { status: "matched", film: toMatchedFilm(match) };
+    if (match) return { status: "matched", candidate: match };
   }
   return { status: "unmatched" };
+}
+
+/** Finds one film the same way, and gives back only what the browser keeps of it. */
+export async function findMatch(film: FilmToMatch, search: FilmSearch): Promise<MatchOutcome> {
+  const outcome = await findCandidate(film, search);
+  return outcome.status === "matched" ? { status: "matched", film: toMatchedFilm(outcome.candidate) } : outcome;
 }

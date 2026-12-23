@@ -16,6 +16,17 @@ export function Textarea({ className = "", ...props }: ComponentProps<"textarea"
   return <textarea className={`${fieldClass} min-h-48 resize-y ${className}`} {...props} />;
 }
 
+const switchClass =
+  "relative h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-line transition-colors duration-150 ease-out " +
+  "before:absolute before:top-0.5 before:left-0.5 before:size-5 before:rounded-full before:bg-soft " +
+  "before:transition-[translate,background-color] before:duration-150 before:ease-out " +
+  "checked:bg-ink checked:before:translate-x-5 checked:before:bg-bg disabled:cursor-default disabled:opacity-40";
+
+/** An on and off switch. Put it in a <label> with its words, so the whole row can be pressed. */
+export function Switch({ className = "", ...props }: Omit<ComponentProps<"input">, "type" | "role">) {
+  return <input type="checkbox" role="switch" className={`${switchClass} ${className}`} {...props} />;
+}
+
 /**
  * The className goes on the wrapper, so it can size the select in a row of fields.
  * A choice too long for a narrow select ends in "…" instead of being cut mid-letter.

@@ -91,6 +91,43 @@ export const IMPORT_TITLE_MAX_CHARS = 300;
 export const IMPORT_FIX_RESULTS = 6;
 
 /**
+ * The short read of a person's taste on the film history page, shown before they sign in.
+ * Its posters and public averages come from TMDB, so every number here also limits what a
+ * person without an account can make the server look up.
+ */
+
+/** How many posters the row of a person's highest rated films holds. Eight is one row on a laptop. A phone shows six. */
+export const TASTE_READ_POSTERS = 8;
+
+/**
+ * How many of a person's highest rated films are looked up. More than the row holds, so a film
+ * TMDB has no poster for can give its place to the next one down. The film they rated furthest
+ * above the public average is found among the same films.
+ */
+export const TASTE_READ_HIGHEST_LOOKED_UP = 14;
+
+/** How many of a person's lowest rated films are looked up, to find the one they rated furthest below the public average. */
+export const TASTE_READ_LOWEST_LOOKED_UP = 10;
+
+/** The most films one lookup takes: both ends. The server refuses a longer request. */
+export const TASTE_READ_LOOKUP_MAX = TASTE_READ_HIGHEST_LOOKED_UP + TASTE_READ_LOWEST_LOOKED_UP;
+
+/** Below this many rated films there is too little to say how a person rates, so the read is only their posters. */
+export const TASTE_READ_MIN_RATED = 5;
+
+/** A film's public average counts only with at least this many votes on TMDB. With fewer, a handful of people move it. */
+export const TASTE_READ_MIN_VOTES = 200;
+
+/** A person splits from the public average only when they are at least this many stars from it: one whole star. */
+export const TASTE_READ_MIN_GAP = 1;
+
+/** How long the page waits for the lookup before showing the read without posters, in milliseconds. */
+export const TASTE_READ_WAIT_MS = 8_000;
+
+/** TMDB's votes are out of this. Ours are out of RATING_MAX. */
+export const TMDB_VOTE_MAX = 10;
+
+/**
  * The most logs one person's log holds in the browser, whatever made them: the log window or a file.
  * Checked with 10,000 (see the pull request for #151). The database (#4) lifts it.
  */
@@ -305,11 +342,19 @@ export const LIST_NOTE_MAX_CHARS = 280;
 export const LIST_STACK_POSTERS = 4;
 
 /**
+ * Favourites: the films a person puts at the top of their profile, in their own order.
+ * Any number from one up to this many. No reason is asked for.
+ */
+export const FAVOURITES_MAX = 12;
+
+/**
  * Double bills: two films a person programmes together, with one line on why.
  * A profile holds only a few, so they stay a selection and not a collection.
  */
 /** The most double bills one profile holds. */
-export const DOUBLE_BILLS_MAX = 6;
+export const DOUBLE_BILLS_MAX = 12;
+/** How many double bills the profile shows before "Show all". */
+export const DOUBLE_BILLS_SHOWN = 6;
 /** The longest line on why two films belong together. One sentence, not a review. */
 export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
 
@@ -471,6 +516,12 @@ export const USERNAME_MIN_CHARS = 3;
 export const USERNAME_MAX_CHARS = 20;
 export const DISPLAY_NAME_MAX_CHARS = 40;
 export const PROFILE_ABOUT_MAX_CHARS = 120;
+/** The two optional extras on a profile: a link to the person's writing, and their pronouns. */
+export const PROFILE_LINK_MAX_CHARS = 200;
+export const PROFILE_PRONOUNS_MAX_CHARS = 30;
+
+/** How many of a person's newest logs sit near the top of their profile, above the long lists. */
+export const PROFILE_RECENT_LOGS = 4;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";

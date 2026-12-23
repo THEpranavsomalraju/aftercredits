@@ -2,18 +2,13 @@
 
 import { z } from "zod";
 import { isSignedIn } from "@/lib/auth/session";
-import { IMPORT_FIX_RESULTS, IMPORT_MATCH_CHUNK_SIZE, IMPORT_TITLE_MAX_CHARS, SEARCH_MAX_CHARS } from "@/lib/config";
+import { IMPORT_FIX_RESULTS, IMPORT_MATCH_CHUNK_SIZE, SEARCH_MAX_CHARS } from "@/lib/config";
 import { tmdbToken } from "@/lib/tmdb/client";
+import { filmToMatchSchema } from "./film-schema";
 import { findMatch, toMatchedFilm, type MatchedFilm } from "./match";
 import { searchTmdb } from "./tmdb";
 
-const filmSchema = z.object({
-  title: z.string().trim().min(1).max(IMPORT_TITLE_MAX_CHARS),
-  // A four-digit year, the same rule the export parser uses.
-  year: z.number().int().min(1000).max(9999).nullable(),
-});
-
-const chunkSchema = z.array(filmSchema).min(1).max(IMPORT_MATCH_CHUNK_SIZE);
+const chunkSchema = z.array(filmToMatchSchema).min(1).max(IMPORT_MATCH_CHUNK_SIZE);
 
 const searchSchema = z.string().trim().min(1).max(SEARCH_MAX_CHARS);
 
