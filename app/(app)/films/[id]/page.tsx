@@ -3,8 +3,8 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddToListButton } from "@/components/add-to-list";
-import { Backdrop } from "@/components/backdrop";
 import { CrewNames } from "@/components/crew-names";
+import { StillAcross, stillAcrossHeight } from "@/components/film-still";
 import { FilmReviews } from "@/components/film-reviews";
 import { getSaidAboutMine } from "@/lib/appreciations/source";
 import { FilmSections } from "@/components/film-sections";
@@ -26,6 +26,7 @@ import { getFilmAwards } from "@/lib/awards/film";
 import { recognition, wikidataSentence, type Recognition } from "@/lib/films/recognition";
 import { getMoreLikeThis } from "@/lib/films/more-like-this";
 import { getFilm, getFilmPage } from "@/lib/films/source";
+import { getFilmStill } from "@/lib/films/still";
 import type { Film } from "@/lib/films/types";
 import { toPickedFilm } from "@/lib/logs/log";
 import { logsOfFilm } from "@/lib/logs/mine";
@@ -53,6 +54,12 @@ const heroClass =
   "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
   "gap-[clamp(18px,4vw,44px)] px-4 pt-[clamp(28px,7vw,88px)]";
 
+// Under a still: the poster starts a little above the still's lower edge, and the words start below it.
+// On a narrow screen the words are taller than the poster, so both start at the top and no gap opens above the poster.
+const heroUnderStillClass =
+  "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
+  "gap-[clamp(18px,4vw,44px)] px-4 pt-[calc(var(--still-height)-var(--still-overlap))] max-sm:items-start";
+
 async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) {
   const { id } = await params;
   const page = await getFilmPage(id);
@@ -60,14 +67,16 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
 
   const { film, reviews, moreReviews, people, reader } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
+  // Null for a film with no still worth showing. Its page then has a plain top: the poster and the words.
+  const still = await getFilmStill(film);
 
   return (
     <main className="pb-16">
       <PageTint color={film.accent} />
 
-      <div className="relative isolate">
-        {film.backdrop && <Backdrop src={film.backdrop} />}
-        <div className={heroClass}>
+      <div className={`relative isolate ${still ? stillAcrossHeight : ""}`}>
+        {still && <StillAcross still={still} />}
+        <div className={still ? heroUnderStillClass : heroClass}>
           <Poster
             title={film.title}
             year={film.year}
@@ -77,12 +86,12 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
             transitionName={`poster-${film.id}`}
             decorative
           />
-          <div>
+          {/* Under a still the words never start above its lower edge, however many lines they are. */}
+          <div className={still ? "pt-(--still-overlap)" : undefined}>
             <h1 className="text-[clamp(30px,5.4vw,56px)] leading-[1.05] font-bold tracking-tight text-balance">
               {film.title}
             </h1>
-            {/* On narrow screens this line sits over the bright part of the still, where gray text is too faint. */}
-            <p className="mt-2.5 text-soft max-md:text-ink">
+            <p className="mt-2.5 text-soft">
               {film.year}, directed by{" "}
               {/* A demo film has only the director's name, with no person to open. */}
               {film.directors && film.directors.length > 0 ? (
