@@ -18,6 +18,6 @@ describe("saveLog", () => {
 
   it("says so when there is no such film", async () => {
     getFilm.mockResolvedValue(null);
-    expect(await saveLog(log)).toEqual({ ok: false, message: expect.stringContaining("could not find") });
+    expect(await saveLog(log)).toEqual({ ok: false, message: expect.stringContaining("wasn’t found") });
   });
 });
