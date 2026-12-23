@@ -148,6 +148,7 @@ describe("opening a film for the first time", () => {
       tmdbId: 101,
       wikidataId: "Q101",
       wikipediaTitle: "A Quiet Orbit (2019 film)",
+      tmdbRating: { average: 7.9, votes: 14203 },
       title: "A Quiet Orbit",
       year: 2019,
       director: "Ines Valdarno and Bo Cutter",
