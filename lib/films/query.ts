@@ -7,6 +7,7 @@ import {
   RUNTIME_SHORT_UNDER_MINUTES,
   SEARCH_MAX_CHARS,
 } from "@/lib/config";
+import { usualRatingOf } from "@/lib/calls/guess";
 import { filmMatcher } from "./match";
 import { formatRuntime } from "@/lib/format";
 import type { Film } from "./types";
@@ -88,14 +89,23 @@ export function queryFilms(all: Film[], query: FilmQuery, pageSize: number = FIL
   const bySort = (a: Film, b: Film) => {
     if (query.sort === "newest") return b.year - a.year;
     if (query.sort === "title") return a.title.localeCompare(b.title);
-    if (query.sort === "everyone") return b.everyoneScore - a.everyoneScore;
-    // "Popular" is the films with the most ratings.
-    return b.ratingCount - a.ratingCount;
+    // The score each film shows as its Everyone score, which is TMDB's average until enough people rate it here.
+    if (query.sort === "everyone") return shownScoreOf(b) - shownScoreOf(a);
+    // "Popular" is the films with the most ratings here, and among films level on that, the most votes on TMDB.
+    return b.ratingCount - a.ratingCount || (b.tmdbRating?.votes ?? 0) - (a.tmdbRating?.votes ?? 0);
   };
   const sorted = matching.sort((a, b) => a.tier - b.tier || bySort(a.film, b.film)).map((match) => match.film);
 
   // "Show more" raises the page number, and each page adds to what is already shown.
   return { films: sorted.slice(0, query.page * pageSize), total: sorted.length };
+}
+
+/**
+ * The number a film shows under Everyone, for putting films in order: its Everyone score, or TMDB's average
+ * where it has too few ratings here. 0 for a film with neither, which keeps such films in the order they came in.
+ */
+export function shownScoreOf(film: Pick<Film, "everyoneScore" | "ratingCount" | "tmdbRating">): number {
+  return usualRatingOf(film)?.value ?? 0;
 }
 
 /** Every genre in a list of films, in alphabetical order, each once. */

@@ -14,6 +14,7 @@ import { newestFirst, setPublished, type MyLog } from "@/lib/logs/mine";
 import type { LogSurroundings } from "@/lib/logs/source";
 import { useLogsAround } from "@/lib/logs/use-logs-around";
 import { shownFilm } from "@/lib/logs/view";
+import { showsThanksReceived } from "@/lib/responses/model";
 import { openingLine } from "@/lib/reviews";
 
 /**
@@ -66,7 +67,7 @@ export function MyReview({ id, around, thanks }: { id: string; around: LogSurrou
         <p className={reviewWordsClass}>{log.text}</p>
 
         {/* Who thanked them. Only the writer is on this screen. */}
-        <ThanksReceived names={thanks} place="page" className="mt-[30px]" />
+        <ThanksReceived names={showsThanksReceived(own) ? thanks : undefined} place="page" className="mt-[30px]" />
 
         <WhoCanRead log={log} onChange={own ? (publish) => change((all) => setPublished(all, log.id, publish)) : undefined} />
 

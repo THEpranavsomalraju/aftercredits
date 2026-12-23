@@ -12,11 +12,21 @@ import type { Film } from "./types";
  * when TMDB cannot be reached, they are the made-up demo films.
  *
  * Every page reads films through this one function, so a film id means the
- * same film everywhere. The database (#4) replaces it.
+ * same film everywhere, and no page gets the demo's made-up scores. The database (#4) replaces it.
  */
 export async function getDevFilms(): Promise<Film[]> {
-  if (tmdbToken() === "") return demoFilms;
-  return (await cachedStarterFilms()) ?? demoFilms;
+  const films = tmdbToken() === "" ? demoFilms : ((await cachedStarterFilms()) ?? demoFilms);
+  return films.map(withoutMadeUpScore);
+}
+
+/**
+ * A development film as a visitor may see it: without the demo's made-up Everyone score and made-up number of
+ * ratings. Nobody has rated these films here, so each one says so, like any other film: a real film starts from
+ * TMDB's average, named as TMDB's, and a made-up film has no score (see everyonePlace in lib/scores/everyone.ts).
+ * The made-up numbers stay in lib/demo/films.ts as seed data.
+ */
+export function withoutMadeUpScore(film: Film): Film {
+  return { ...film, everyoneScore: 0, ratingCount: 0 };
 }
 
 /**

@@ -10,9 +10,14 @@ export function logNotFound(): Response {
   return refuse(404, "That log wasn’t found.");
 }
 
-/** The film is not one we have. */
+/** TMDB has no such film. */
 export function filmNotFound(): Response {
   return refuse(404, "That film wasn’t found. Pick it again.");
+}
+
+/** We do not have the film yet, and TMDB did not give it in time. Nothing was saved, and the same log can be sent again. */
+export function filmUnavailable(): Response {
+  return refuse(503, "That film didn’t load. Try again.");
 }
 
 /** The person's log holds as many logs as it may. The same line the log window shows where the browser keeps the log. */

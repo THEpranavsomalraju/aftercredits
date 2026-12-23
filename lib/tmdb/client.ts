@@ -211,9 +211,13 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
   };
 }
 
-/** Fetches one film, with its credits, its ids on other sites and its release dates, by its TMDB id. Throws when TMDB does not answer with a film. */
-export async function fetchTmdbFilm(tmdbId: number, token: string): Promise<TmdbFilm> {
-  return toTmdbFilm(await tmdbGet(`/movie/${tmdbId}?append_to_response=credits,external_ids,release_dates`, token, `film ${tmdbId}`));
+/**
+ * Fetches one film, with its credits, its ids on other sites and its release dates, by its TMDB id. Throws when TMDB
+ * does not answer with a film. `giveUpAt` is a moment, as Date.now() counts it, after which it stops trying.
+ */
+export async function fetchTmdbFilm(tmdbId: number, token: string, giveUpAt?: number): Promise<TmdbFilm> {
+  const path = `/movie/${tmdbId}?append_to_response=credits,external_ids,release_dates`;
+  return toTmdbFilm(await tmdbGet(path, token, `film ${tmdbId}`, giveUpAt));
 }
 
 /** What went wrong when TMDB did not give an answer we can use. */
@@ -255,13 +259,17 @@ export async function fetchTmdbRating(tmdbId: number, token: string): Promise<Tm
  *
  * A failure that may pass is tried again, at most TMDB_MAX_ATTEMPTS times and never past TMDB_TIMEOUT_MS in all.
  * After that, or when TMDB says no, it throws a TmdbError.
+ *
+ * `until` is for a caller with less time than that: a moment, as Date.now() counts it, that no try goes past.
  */
-export async function tmdbGet(path: string, token: string, what: string): Promise<unknown> {
-  const giveUpAt = Date.now() + TMDB_TIMEOUT_MS;
+export async function tmdbGet(path: string, token: string, what: string, until = Infinity): Promise<unknown> {
+  const giveUpAt = Math.min(Date.now() + TMDB_TIMEOUT_MS, until);
 
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await askTmdb(path, token, what, Math.min(TMDB_ATTEMPT_TIMEOUT_MS, giveUpAt - Date.now()));
+      const timeLeft = giveUpAt - Date.now();
+      if (timeLeft <= 0) throw new TmdbError(`No time was left to ask TMDB for ${what}`, null);
+      return await askTmdb(path, token, what, Math.min(TMDB_ATTEMPT_TIMEOUT_MS, timeLeft));
     } catch (error) {
       if (!(error instanceof TmdbError) || !mayPass(error) || attempt >= TMDB_MAX_ATTEMPTS) throw error;
 

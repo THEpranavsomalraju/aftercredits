@@ -2,7 +2,7 @@
 
 import { CheckIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { firstName, joinNames, thanksNames, type ResponseKind } from "@/lib/responses/model";
+import { firstName, joinNames, responseNote, thanksNames, type ResponseKind } from "@/lib/responses/model";
 import { useResponse } from "@/lib/responses/use-responses";
 
 // A choice set as words, the way the site sets its quiet controls.
@@ -60,14 +60,7 @@ export function ReviewResponses({ review, place = "row", children, className = "
     say(kind);
   }
 
-  const note =
-    said === "less"
-      ? `You’ll see fewer reviews from ${name}.`
-      : said === "thanks"
-        ? `Only ${name} sees your name.`
-        : onPage
-          ? `If you thank ${name}, only ${name} sees your name. Nobody sees “Not for me”.`
-          : "";
+  const note = responseNote({ said, name, place });
 
   return (
     <div className={`${known ? "" : "invisible"} ${className}`}>

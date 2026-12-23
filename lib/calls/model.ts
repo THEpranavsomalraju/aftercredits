@@ -1,5 +1,14 @@
 import { z } from "zod";
-import { APP_NAME, RATING_MAX, RATING_MIN, RECORD_LAST_FILMS, RECORD_MAX, RECORD_MIN_GUESSES, RECORD_SURPRISE_MIN_STARS } from "@/lib/config";
+import {
+  APP_NAME,
+  RATING_MAX,
+  RATING_MIN,
+  RECORD_LAST_FILMS,
+  RECORD_MAX,
+  RECORD_MIN_GUESSES,
+  RECORD_SURPRISE_MIN_STARS,
+  TASTE_SCORE_SHOWN,
+} from "@/lib/config";
 import { formatRating, formatScore } from "@/lib/format";
 import { filmKeyOf, logFilmSchema, newestFirst, yourRating, type FilmRef, type LogFilm, type MyLog } from "@/lib/logs/mine";
 import { isValidRating } from "@/lib/reviews";
@@ -13,6 +22,10 @@ import { isValidRating } from "@/lib/reviews";
 //
 // Everything here is a plain function of what it is given. Nothing reads the clock or the
 // browser: `now` is always passed in.
+//
+// While the Your taste score is hidden (TASTE_SCORE_SHOWN) the lines below leave the site's side
+// out: a call is set beside the rating the person gave, and nothing is said of a guess. Each takes
+// `withSite` so both ways can be tested.
 
 const ratingSchema = z.number().refine(isValidRating);
 
@@ -311,6 +324,23 @@ export function closerCountLine(calls: Pick<Calls, "site" | "you" | "ties">): st
   return `Closer: ${APP_NAME} ${calls.site}, you ${calls.you}, ${calls.ties} ${calls.ties === 1 ? "tie" : "ties"}`;
 }
 
+/** What a call is, on a film's own page, where "Your call" or "Call it" stands beside it. */
+export const CALL_IS = "The rating you expect to give, before you watch.";
+
+/** What happens to a call once it is made, in the same place. */
+export const CALL_IS_CHECKED = "Checked against your rating when you log the film.";
+
+/**
+ * How the record opens: what a call is, said once more because a person may come here before any film page,
+ * and what is kept. With the site's side shown it says that its guesses are kept here too.
+ */
+export function recordOpening(withSite: boolean = TASTE_SCORE_SHOWN): string {
+  const callIs = "A call is the rating you expect to give a film, before you watch.";
+  return withSite
+    ? `${APP_NAME}’s guesses of your ratings are kept here, beside what you gave. ${callIs}`
+    : `${callIs} Yours are kept here, beside what you gave.`;
+}
+
 /** Who was closer, as a sentence. */
 export function closerLine(closer: Closer): string {
   return closer === "tie" ? "A tie." : closer === "site" ? `${APP_NAME} was closer.` : "You were closer.";
@@ -319,9 +349,11 @@ export function closerLine(closer: Closer): string {
 /**
  * The line under a kept guess on the film's own page. The guess is the number above it, so the line does not say it again.
  * With no call: "You gave 4." With a call: "You said 4.5 and gave 4. Halation was closer."
+ * Without the site's side it is "You said 4.5 and gave 4.", and "" for an entry with no call.
  */
-export function keptLine(entry: Entry & Settled): string {
+export function keptLine(entry: Entry & Settled, withSite: boolean = TASTE_SCORE_SHOWN): string {
   const gave = formatRating(entry.settled.gave);
+  if (!withSite) return entry.mine === undefined ? "" : `You said ${formatRating(entry.mine)} and gave ${gave}.`;
   const closer = closerOf(entry);
   if (entry.mine === undefined) return `You gave ${gave}.`;
   if (closer === null) return `You said ${formatRating(entry.mine)} and gave ${gave}. ${APP_NAME} had no guess.`;
@@ -332,8 +364,10 @@ export function keptLine(entry: Entry & Settled): string {
  * One line for a settled entry, in the fewest words that are whole.
  * With no call: "Halation guessed 4.3. You gave 4."
  * With a call: "You gave 4. Halation said 3.6, you said 4.5. Halation was closer."
+ * Without the site's side it is "You said 4.5 and gave 4.", and "" for an entry with no call.
  */
-export function resultLine(entry: Entry & Settled): string {
+export function resultLine(entry: Entry & Settled, withSite: boolean = TASTE_SCORE_SHOWN): string {
+  if (!withSite) return keptLine(entry, false);
   const gave = formatRating(entry.settled.gave);
   if (entry.mine === undefined) return entry.site ? `${APP_NAME} guessed ${formatScore(entry.site.value)}. You gave ${gave}.` : "";
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import type { Film } from "@/lib/films/types";
 import { saveLog } from "./actions";
 
@@ -24,5 +25,18 @@ describe("saveLog", () => {
   it("says who directed the film, for a log of a film picked from a search", async () => {
     getFilm.mockResolvedValue({ id: "tmdb-101", title: "Halogen", director: "Ines Varga", ratingCount: 0, everyoneScore: 0 } as Film);
     expect(await saveLog(log)).toMatchObject({ ok: true, director: "Ines Varga" });
+  });
+
+  it("answers with the number the film's page shows under Everyone, and says when it is TMDB's", async () => {
+    const film = { id: "tmdb-101", title: "Halogen", director: "", ratingCount: 0, everyoneScore: 0 } as Film;
+
+    getFilm.mockResolvedValue({ ...film, tmdbRating: { average: 8.69, votes: 900 } });
+    expect(await saveLog(log)).toMatchObject({ everyoneScore: 4.3, everyoneFromTmdb: true, ratingCount: 0 });
+
+    getFilm.mockResolvedValue(film);
+    expect(await saveLog(log)).toMatchObject({ everyoneScore: null, everyoneFromTmdb: false });
+
+    getFilm.mockResolvedValue({ ...film, ratingCount: EVERYONE_MIN_RATINGS, everyoneScore: 3.8, tmdbRating: { average: 8.69, votes: 900 } });
+    expect(await saveLog(log)).toMatchObject({ everyoneScore: 3.8, everyoneFromTmdb: false });
   });
 });

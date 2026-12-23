@@ -9,8 +9,9 @@ import { posterAccent } from "./poster-color";
 /**
  * A demo film with the real film's details laid over it.
  *
- * The id, score, and rating count stay the demo's, so reviews, logs, and
- * addresses keep working. Where TMDB has nothing (no director, no runtime),
+ * The id stays the demo's, so reviews, logs, and addresses keep working. The
+ * demo's made-up score and rating count are still on the film here, and
+ * getDevFilms (lib/films/dev.ts) takes them off before any page gets it. Where TMDB has nothing (no director, no runtime),
  * the demo's value stays too. A null accent keeps the demo's color. The
  * details (crew, cast, country) are only ever the real film's. The picture
  * facts, awards and registry year are Wikidata's, and a film it has nothing

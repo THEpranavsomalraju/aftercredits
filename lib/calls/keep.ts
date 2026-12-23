@@ -1,4 +1,4 @@
-import { GUESS_MIN_RATINGS, RECORD_WAIT_MS } from "@/lib/config";
+import { GUESS_MIN_RATINGS, RECORD_WAIT_MS, TASTE_SCORE_SHOWN } from "@/lib/config";
 import { filmKeyOf, type FilmRef, type MyLog } from "@/lib/logs/mine";
 import { findUsualRatings } from "./actions";
 import { gradingFor, gradingStore, ratedSignature, type GradingStore } from "./grading-store";
@@ -45,12 +45,22 @@ const browserStores: KeepStores = { record: recordStore, grading: gradingStore, 
  *
  * A film that already has an entry is left alone, so running this twice changes nothing.
  * If the server cannot be asked, the guess is not kept. Nothing is made up later.
+ *
+ * With `withGuesses` false only step 1 happens: while the Your taste score is hidden the site makes no guess,
+ * so it keeps none and asks the server nothing.
  */
-export async function bringRecordUpToDate(before: MyLog[], after: MyLog[], now: string, stores: KeepStores = browserStores): Promise<void> {
+export async function bringRecordUpToDate(
+  before: MyLog[],
+  after: MyLog[],
+  now: string,
+  stores: KeepStores = browserStores,
+  withGuesses: boolean = TASTE_SCORE_SHOWN,
+): Promise<void> {
   const { record, grading: gradings, ask } = stores;
   const entries = record.read();
   const settled = settleFromLogs(entries, after, now);
   if (settled !== entries) record.write(settled);
+  if (!withGuesses) return;
 
   const fresh = newlyRatedHere(before, after).filter(({ film }) => !findEntry(settled, film));
   if (fresh.length === 0) return;

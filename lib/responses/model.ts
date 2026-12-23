@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RESPONSES_KEPT_MAX, THANKS_NAMES_SHOWN } from "@/lib/config";
+import { RESPONSES_KEPT_MAX, THANKS_NAMES_SHOWN, THANKS_REACH_WRITER } from "@/lib/config";
 
 // What a reader said back to other people's reviews. There are two things, and a review has one or neither:
 //
@@ -124,4 +124,40 @@ export function thanksNames(names: string[], showAll: boolean): { named: string[
 /** The name a button uses for a writer: the first word of what they go by. */
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name;
+}
+
+type NoteFor = {
+  /** What the reader said back, or null for nothing yet. */
+  said: ResponseKind | null;
+  /** The writer, as the button names them. */
+  name: string;
+  /** The review's own screen says who sees a thank before anything is pressed. A row in a list says it once pressed. */
+  place: "page" | "row";
+  /** Whether a thank reaches the writer. Only tests give this. */
+  reachesWriter?: boolean;
+};
+
+/**
+ * The small line under the two responses. It is a promise about who sees what, so it has two
+ * wordings: what is true while a thank is only kept in the reader's browser, and what is true
+ * once thanks reach the writer (THANKS_REACH_WRITER in lib/config.ts). "" when there is nothing to say.
+ */
+export function responseNote({ said, name, place, reachesWriter = THANKS_REACH_WRITER }: NoteFor): string {
+  if (said === "less") return `You’ll see fewer reviews from ${name}.`;
+  if (reachesWriter) {
+    if (said === "thanks") return `Only ${name} sees your name.`;
+    return place === "page" ? `If you thank ${name}, only ${name} sees your name. Nobody sees “Not for me”.` : "";
+  }
+  if (said === "thanks") return `Kept in this browser for now. Once thanks are sent, ${name} sees your name.`;
+  return place === "page"
+    ? `A thank stays in this browser for now. Once thanks are sent, ${name} sees your name. “Not for me” is never sent.`
+    : "";
+}
+
+/**
+ * Whether a review of the person's own says who thanked them. Until thanks reach writers, only the
+ * made-up stand-in log does (`ownLogs` false), with its made-up names: nobody can have thanked a real person yet.
+ */
+export function showsThanksReceived(ownLogs: boolean, reachesWriter: boolean = THANKS_REACH_WRITER): boolean {
+  return reachesWriter || !ownLogs;
 }

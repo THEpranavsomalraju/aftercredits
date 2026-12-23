@@ -305,6 +305,14 @@ export const MATCH_MIN_SHARED_FILMS = 10;
 /** The lowest match percent that counts as a match. Zero and below are hidden everywhere. */
 export const MATCH_MIN_PERCENT = 1;
 
+/**
+ * True once a thank reaches the writer of the review (#202). Today it does not: a thank is kept in the
+ * reader's own browser. While this is false the line beside Thank says so, and a person's own review
+ * does not say who thanked them, because nobody's thank can have arrived. Turn it on in the change
+ * that sends thanks to the server, and not before: the lines it brings back are promises.
+ */
+export const THANKS_REACH_WRITER: boolean = false;
+
 /** The most reviews one browser keeps a reader's responses (a thank, or "Not for me") for. The oldest go first. */
 export const RESPONSES_KEPT_MAX = 2_000;
 
@@ -320,8 +328,8 @@ export const REVIEW_OPENING_CHARS = 220;
 /** Discussion threads are version two. Everything about them stays hidden while this is false. */
 export const DISCUSSION_ENABLED = false;
 
-/** How many films the "More like this" row on a film page holds. */
-export const MORE_LIKE_THIS_COUNT = 3;
+/** How many films the "More like this" row on a film page holds at most. */
+export const MORE_LIKE_THIS_COUNT = 6;
 
 /** The most names a film page lists for one crew role (cinematography, editing, music, writing). */
 export const FILM_CREW_PER_ROLE = 3;
@@ -394,6 +402,8 @@ export const FILMS_NOW_CACHE = { revalidate: HOUR, expire: DAY };
 export const FILMS_BROWSE_CACHE = { revalidate: 6 * HOUR, expire: 7 * DAY };
 /** One search for a title or for a director's name, and one director's films. */
 export const FILMS_SEARCH_CACHE = { revalidate: DAY, expire: 7 * DAY };
+/** The films TMDB recommends beside one film, and the films it calls similar. */
+export const MORE_LIKE_THIS_CACHE = { revalidate: DAY, expire: 7 * DAY };
 /** The genres, countries and languages the filters offer. */
 export const FILM_CHOICES_CACHE = { revalidate: 7 * DAY, expire: 30 * DAY };
 
@@ -425,6 +435,20 @@ export const FILM_REFRESH_RETRY_AFTER_MINUTES = 30;
 
 /** How long the first person to open a film waits for those two, in milliseconds. The film is saved without them after that. */
 export const FILM_EXTRAS_TIMEOUT_MS = 3_000;
+
+/**
+ * Saving the films a person's logs name that we do not have yet (lib/films/quick.ts). One request asks TMDB for at
+ * most this many films at the same moment, the same number an import matches at a time.
+ */
+export const FILMS_FOR_LOGS_AT_ONCE = IMPORT_MATCH_CHUNK_SIZE;
+
+/**
+ * How long one request may spend asking TMDB for those films, in milliseconds. A film not fetched by then is
+ * answered "film-unavailable", the rest of the request is saved, and the browser sends that log again.
+ * A function on Vercel can be stopped after as little as ten seconds, and the database still needs its share of that.
+ * A full batch (LOG_BATCH_MAX new films) takes about two seconds when TMDB answers as it usually does.
+ */
+export const FILMS_FOR_LOGS_BUDGET_MS = 6_000;
 
 /** The page color an accent has to be readable on. Keep it the same as --bg in app/globals.css. */
 export const ACCENT_PAGE_COLOR = "#191919";
@@ -542,6 +566,17 @@ export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
  * A starting guess. On MovieLens, 3 to 5 all came within 0.4% of the best value. Pick it on real imports (#47).
  */
 export const TASTE_SCORE_DOUBT = 5;
+
+/**
+ * THE ONE SWITCH for the Your taste score. While it is false no page shows the score or says it exists, the site
+ * makes and keeps no guess of a person's rating, and a call is compared with the person's own rating only.
+ * Guesses kept before it was turned off stay in the browser, unseen.
+ *
+ * It is off because the score is meant to be what people who rate like you gave a film, and today nothing in it comes
+ * from other people: it is the film's usual rating moved by how tough a rater the person is (#213). Turn it on when
+ * the matching layer is built. Nothing else needs to change.
+ */
+export const TASTE_SCORE_SHOWN: boolean = false;
 
 /**
  * On the record: the site states its guess of the rating a person will give a film, and keeps each guess beside

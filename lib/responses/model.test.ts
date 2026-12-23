@@ -6,6 +6,8 @@ import {
   joinNames,
   NO_RESPONSES,
   parseResponses,
+  responseNote,
+  showsThanksReceived,
   respond,
   responseTo,
   thanksNames,
@@ -160,5 +162,56 @@ describe("firstName", () => {
     expect(firstName("Ines Marchetti")).toBe("Ines");
     expect(firstName("marlowe")).toBe("marlowe");
     expect(firstName("  Ines  Marchetti ")).toBe("Ines");
+  });
+});
+
+describe("responseNote", () => {
+  const name = "marlowe";
+
+  describe("while a thank is only kept in the reader's browser", () => {
+    const off = { name, reachesWriter: false };
+
+    it("says where a thank is kept, and never that the writer sees it now", () => {
+      const before = responseNote({ ...off, said: null, place: "page" });
+      const after = responseNote({ ...off, said: "thanks", place: "page" });
+      expect(before).toBe("A thank stays in this browser for now. Once thanks are sent, marlowe sees your name. “Not for me” is never sent.");
+      expect(after).toBe("Kept in this browser for now. Once thanks are sent, marlowe sees your name.");
+      for (const line of [before, after]) expect(line).not.toMatch(/only marlowe sees/i);
+    });
+
+    it("says nothing in a list until something is pressed", () => {
+      expect(responseNote({ ...off, said: null, place: "row" })).toBe("");
+      expect(responseNote({ ...off, said: "thanks", place: "row" })).toContain("this browser");
+    });
+  });
+
+  describe("once thanks reach the writer", () => {
+    const on = { name, reachesWriter: true };
+
+    it("says the writer sees the reader's name and nobody else does", () => {
+      expect(responseNote({ ...on, said: null, place: "page" })).toBe("If you thank marlowe, only marlowe sees your name. Nobody sees “Not for me”.");
+      expect(responseNote({ ...on, said: "thanks", place: "page" })).toBe("Only marlowe sees your name.");
+      expect(responseNote({ ...on, said: null, place: "row" })).toBe("");
+    });
+  });
+
+  it("says the same about “Not for me” either way, because that is true today", () => {
+    for (const reachesWriter of [false, true]) {
+      for (const place of ["page", "row"] as const) {
+        expect(responseNote({ name, said: "less", place, reachesWriter })).toBe("You’ll see fewer reviews from marlowe.");
+      }
+    }
+  });
+});
+
+describe("showsThanksReceived", () => {
+  it("is only for the made-up stand-in log while no thank can have arrived", () => {
+    expect(showsThanksReceived(false, false)).toBe(true);
+    expect(showsThanksReceived(true, false)).toBe(false);
+  });
+
+  it("is for everyone's own reviews once thanks reach the writer", () => {
+    expect(showsThanksReceived(true, true)).toBe(true);
+    expect(showsThanksReceived(false, true)).toBe(true);
   });
 });

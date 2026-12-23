@@ -1,20 +1,5 @@
-import { MORE_LIKE_THIS_COUNT } from "@/lib/config";
 import { matchOf, type Reader } from "@/lib/people/reader";
-import type { Film, Review } from "./types";
-
-/**
- * Films to suggest next to one film: the same genre first, then the highest
- * rated. Taste will join this ranking once matching exists.
- */
-export function moreLikeThis(all: Film[], film: Film): Film[] {
-  return all
-    .filter((other) => other.id !== film.id)
-    .sort((a, b) => {
-      const sameGenre = Number(b.genre === film.genre) - Number(a.genre === film.genre);
-      return sameGenre || b.everyoneScore - a.everyoneScore;
-    })
-    .slice(0, MORE_LIKE_THIS_COUNT);
-}
+import type { Review } from "./types";
 
 /** Reviews with the most recently watched first. Of two from the same day, the one added later leads. */
 export function newestFirst(oldestFirst: Review[]): Review[] {

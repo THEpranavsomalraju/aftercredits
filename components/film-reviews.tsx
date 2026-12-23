@@ -7,6 +7,7 @@ import type { Person, Review } from "@/lib/films/types";
 import { logsOfFilm, rewatchIds, type FilmRef, type MyLog } from "@/lib/logs/mine";
 import { useMyLogs } from "@/lib/logs/use-my-logs";
 import type { Reader } from "@/lib/people/reader";
+import { showsThanksReceived } from "@/lib/responses/model";
 import { useWritersNotForMe } from "@/lib/responses/use-responses";
 import { canPublish } from "@/lib/reviews";
 
@@ -34,7 +35,7 @@ const isPublished = (log: MyLog) => !log.onlyMe && !log.unpublished && canPublis
 export function FilmReviews({ film, reviews, people, reader, standIn, thanks }: FilmReviewsProps) {
   const [newestFirst, setNewestFirst] = useState(false);
 
-  const { logs } = useMyLogs(standIn);
+  const { logs, own: ownLogs } = useMyLogs(standIn);
   const mine = useMemo(() => logsOfFilm(logs, film), [logs, film]);
   const own = mine.find(isPublished);
 
@@ -55,7 +56,7 @@ export function FilmReviews({ film, reviews, people, reader, standIn, thanks }: 
           <Choice label="Newest" pressed={newestFirst} onPress={() => setNewestFirst(!newestFirst)} />
         </div>
       )}
-      {own && <OwnFilmReview log={own} rewatch={rewatchIds(mine).has(own.id)} thanks={thanks[own.id]} />}
+      {own && <OwnFilmReview log={own} rewatch={rewatchIds(mine).has(own.id)} thanks={showsThanksReceived(ownLogs) ? thanks[own.id] : undefined} />}
       {ordered.map((review) => (
         <FilmReview key={review.id} review={review} authorColor={colorOf(review.author)} />
       ))}

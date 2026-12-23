@@ -8,7 +8,7 @@ import {
 } from "@/lib/config";
 
 // TMDB's lists of films: a search, a filtered list, what is in cinemas, what is widely watched this week,
-// and the films one person directed. This file builds the addresses and reads the answers. It asks nothing
+// the films one person directed, and the films that go with one film. This file builds the addresses and reads the answers. It asks nothing
 // itself, so it can be tested without the network. lib/films/search.ts does the asking.
 //
 // Every address leaves adult films out where TMDB lets us say so, and every answer is checked for them again.
@@ -76,6 +76,16 @@ export function personSearchPath(name: string): string {
 /** Every film a person worked on. */
 export function personFilmsPath(personId: number): string {
   return `/person/${personId}/movie_credits`;
+}
+
+/** The films TMDB recommends to people who liked one film, from what its users watch and rate. */
+export function recommendedPath(tmdbId: number): string {
+  return `/movie/${tmdbId}/recommendations`;
+}
+
+/** The films TMDB calls similar to one film, from their genres and keywords. A looser list than the recommended one. */
+export function similarPath(tmdbId: number): string {
+  return `/movie/${tmdbId}/similar`;
 }
 
 /** Films in cinemas now, in every country at once. */
