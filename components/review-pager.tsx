@@ -16,7 +16,7 @@ export type PagerReview = {
   author: string;
   /** Missing when the writer did not finish the film and left it unrated. */
   rating?: number;
-  /** The opening words, already safe to show: one that gives away the plot has the short line instead. */
+  /** The opening words, already safe to show: one that is marked as a spoiler has the short line instead. */
   opening: string;
 };
 

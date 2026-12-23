@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { REVIEW_MAX_CHARS } from "@/lib/config";
-import { FILM_CUTS, HOW_WATCHED, LOG_VERSION_NOTE_MAX_CHARS, LOG_WATCHED_WITH_MAX_CHARS, LOG_WHERE_MAX_CHARS } from "@/lib/config";
+import { FILM_CUTS, HOW_WATCHED, LOG_DETAILS_LINE_MAX_CHARS, LOG_VERSION_NOTE_MAX_CHARS, LOG_WATCHED_WITH_MAX_CHARS, LOG_WHERE_MAX_CHARS } from "@/lib/config";
 import {
-  chosenDetailsLine,
   countsTowardEveryone,
   countsTowardTaste,
   detailsForOthers,
   logSchema,
   logStatus,
   marksSpoilers,
-  reviewHint,
+  savedDetailsLine,
   savedLine,
   seenLine,
   watchDetailsLine,
@@ -238,6 +237,12 @@ describe("detailsForOthers", () => {
     expect("watchedWith" in shown).toBe(false);
   });
 
+  it("leaves out the details line, which can say who they saw it with", () => {
+    const shown = detailsForOthers({ ...log, detailsLine: "on 70mm at Prism Cinema with Maya" });
+    expect("detailsLine" in shown).toBe(false);
+    expect(JSON.stringify(shown)).not.toContain("Maya");
+  });
+
   it("leaves it out of a public log as well as a private one", () => {
     expect("watchedWith" in detailsForOthers({ ...log, onlyMe: false })).toBe(false);
     expect("watchedWith" in detailsForOthers({ ...log, onlyMe: true })).toBe(false);
@@ -288,43 +293,6 @@ describe("watchDetailsLine", () => {
   });
 });
 
-describe("reviewHint", () => {
-  it("says the review is optional when the box is empty", () => {
-    expect(reviewHint("   ")).toMatch(/^Optional/);
-  });
-
-  it("says nothing once something is written, however short", () => {
-    expect(reviewHint("a")).toBe("");
-    expect(reviewHint("Loved the ending.")).toBe("");
-    expect(reviewHint(full)).toBe("");
-  });
-});
-
-describe("reviewHint, did not finish and private", () => {
-  it("never promises a score for a film that was not finished", () => {
-    expect(reviewHint("", unfinished)).toBe("Optional");
-    expect(reviewHint("Short.", unfinished)).toBe("");
-    for (const text of ["", "Short.", full]) {
-      expect(reviewHint(text, unfinished)).not.toMatch(/score/);
-    }
-  });
-
-  it("never says a private log will be published", () => {
-    for (const choices of [hidden, both]) {
-      // The tick that makes the log private says who can see it, so the hint has nothing to add.
-      for (const text of ["", "Short.", full]) {
-        expect(reviewHint(text, choices)).toBe("");
-      }
-    }
-  });
-
-  it("says what it always said when neither is chosen", () => {
-    for (const text of ["", "Short.", full]) {
-      expect(reviewHint(text, plain)).toBe(reviewHint(text));
-    }
-  });
-});
-
 describe("savedLine", () => {
   it("says whether a finished, public rating counts", () => {
     expect(savedLine(plain, true)).toBe("Your rating counts toward the Everyone score.");
@@ -343,32 +311,71 @@ describe("savedLine", () => {
   });
 });
 
-describe("chosenDetailsLine", () => {
-  it("adds the two choices after the watch details", () => {
-    expect(chosenDetailsLine({ howWatched: "70mm", cut: "directors", ...both })).toBe(
-      "On 70mm, director\u2019s cut; Did not finish; Only you can see this",
-    );
-    expect(chosenDetailsLine({ howWatched: null, cut: null, ...unfinished })).toBe("Did not finish");
-    expect(chosenDetailsLine({ ...hidden })).toBe("Only you can see this");
-  });
-
-  it("puts the written details with the watch details, before the choices", () => {
-    expect(chosenDetailsLine({ howWatched: "cinema", where: "Prism Cinema", watchedWith: "Maya", ...hidden })).toBe(
-      "In a cinema; Prism Cinema; With Maya; Only you can see this",
-    );
-    expect(chosenDetailsLine({ versionNote: "Live score" })).toBe("Live score");
-  });
-
-  it("says last that the review gives away the plot", () => {
-    expect(chosenDetailsLine({ spoilers: true })).toBe("Gives away the plot");
-    expect(chosenDetailsLine({ howWatched: "cinema", ...hidden, spoilers: true })).toBe(
-      "In a cinema; Only you can see this; Gives away the plot",
+describe("savedDetailsLine", () => {
+  it("lists a saved log's details for its author, with who they were with", () => {
+    expect(savedDetailsLine({ howWatched: "35mm", cut: "directors", where: "the Prism", watchedWith: "Maya", rewatch: true })).toBe(
+      "On 35mm, director\u2019s cut; the Prism; With Maya; Rewatch",
     );
   });
 
-  it("is the watch details alone, or empty, when neither is chosen", () => {
-    expect(chosenDetailsLine({ howWatched: "cinema", ...plain })).toBe("In a cinema");
-    expect(chosenDetailsLine({})).toBe("");
+  it("adds the two choices last, and is empty for a log with neither details nor choices", () => {
+    expect(savedDetailsLine({ howWatched: "cinema", ...both })).toBe("In a cinema; Did not finish; Only you can see this");
+    expect(savedDetailsLine({ ...hidden })).toBe("Only you can see this");
+    expect(savedDetailsLine({ ...plain })).toBe("");
+  });
+});
+
+describe("logSchema, the details line", () => {
+  const log = (more: Record<string, unknown>) => logSchema.safeParse({ filmId: "orbit", rating: 4, text: "", ...more });
+
+  it("keeps the line as written and sorts it into the details", () => {
+    expect(log({ detailsLine: "  Netflix at home with my dad, again  " }).data).toMatchObject({
+      detailsLine: "Netflix at home with my dad, again",
+      howWatched: "home",
+      versionNote: "Netflix",
+      watchedWith: "my dad",
+      rewatch: true,
+    });
+  });
+
+  it("sorts the line on the server: details sent beside a line are not used", () => {
+    const parsed = log({ detailsLine: "at home", howWatched: "70mm", cut: "extended", versionNote: "Sent", where: "Sent", watchedWith: "Sent" }).data;
+    expect(parsed).toMatchObject({ detailsLine: "at home", howWatched: "home", rewatch: false });
+    expect(parsed).not.toHaveProperty("detailsFix");
+    for (const column of ["cut", "versionNote", "where", "watchedWith"] as const) expect(parsed?.[column]).toBeUndefined();
+  });
+
+  it("leaves the details as sent on a log with no line, and never marks it a rewatch", () => {
+    expect(log({ howWatched: "cinema", where: "Prism Cinema", detailsLine: "   " }).data).toMatchObject({ howWatched: "cinema", where: "Prism Cinema" });
+    expect(log({ howWatched: "cinema" }).data?.rewatch).toBeUndefined();
+    expect(log({ detailsLine: "   " }).data).not.toHaveProperty("detailsLine", expect.anything());
+  });
+
+  it("applies what the person corrected by hand", () => {
+    const fixed = log({ detailsLine: "Sam’s place, extended", detailsFix: { cut: null, moved: [{ text: "Sam’s place", to: "where" }] } });
+    expect(fixed.data).toMatchObject({ where: "Sam’s place", versionNote: "extended" });
+    expect(fixed.data?.cut).toBeUndefined();
+  });
+
+  it("refuses corrections that do not fit the line, that come with no line, or that carry anything else", () => {
+    const refused = [
+      log({ detailsLine: "at home", detailsFix: { moved: [{ text: "the Prism", to: "where" }] } }),
+      log({ detailsLine: "at home", detailsFix: { cut: "extended" } }),
+      log({ detailsFix: { rewatch: false } }),
+    ];
+    for (const result of refused) expect(result.error?.issues[0].message).toBe("The details didn\u2019t save. Check them and try again.");
+    expect(log({ detailsLine: "at home", detailsFix: { howWatched: "vhs" } }).success).toBe(false);
+    expect(log({ detailsLine: "at home", detailsFix: { rewatch: true } }).success).toBe(false);
+    expect(log({ detailsLine: "at home", detailsFix: { where: "Anywhere" } }).success).toBe(false);
+    expect(log({ detailsLine: "with Maya", detailsFix: { moved: [{ text: "Maya", to: "rating" }] } }).success).toBe(false);
+  });
+
+  it("holds the line to its limit, on one line", () => {
+    expect(log({ detailsLine: "a".repeat(LOG_DETAILS_LINE_MAX_CHARS) }).success).toBe(true);
+    expect(log({ detailsLine: "a".repeat(LOG_DETAILS_LINE_MAX_CHARS + 1) }).error?.issues[0].message).toBe(
+      `The details can be at most ${LOG_DETAILS_LINE_MAX_CHARS} characters.`,
+    );
+    expect(log({ detailsLine: "at home\n with Maya\u0000" }).data).toMatchObject({ detailsLine: "at home with Maya", watchedWith: "Maya" });
   });
 });
 

@@ -251,6 +251,42 @@ describe("a new log whose id the account already holds", () => {
     expect(logChangeSchema.safeParse(sentBody(1)).success).toBe(true);
   });
 
+  it("sends the details line again, with what was corrected by hand, when the line or anything sorted from it differs", async () => {
+    const edited = newLogSchema.parse({
+      id: id(1),
+      tmdbId: 27205,
+      watchedOn: "2026-03-01",
+      rating: 4,
+      text: "",
+      detailsLine: "Sam’s place, again",
+      detailsFix: { moved: [{ text: "Sam’s place", to: "where" }] },
+    });
+    // The first try was saved before the person moved the place and wrote "again".
+    const stored = log(1, { detailsLine: "Sam’s place", versionNote: "Sam’s place" });
+    const afterChange = log(1, { detailsLine: "Sam’s place, again", where: "Sam’s place", rewatch: true });
+    server.mockResolvedValueOnce(Response.json({ log: stored }, { status: 200 })).mockResolvedValueOnce(Response.json({ log: afterChange }));
+
+    expect(await keeper.add(TESS, edited)).toEqual({ ok: true, log: afterChange });
+    expect(sentBody(1)).toMatchObject({ detailsLine: "Sam’s place, again", detailsFix: { moved: [{ text: "Sam’s place", to: "where" }] } });
+    // The server sorts that body into exactly what the form holds now.
+    expect(logChangeSchema.parse(sentBody(1))).toMatchObject({ where: "Sam’s place", versionNote: null, rewatch: true });
+  });
+
+  it("changes nothing when the saved row already holds the same line, and takes a saved line away when the form has none now", async () => {
+    const same = newLogSchema.parse({ id: id(1), tmdbId: 27205, watchedOn: "2026-03-01", rating: 4, text: "", detailsLine: "at home, again" });
+    server.mockResolvedValueOnce(Response.json({ log: log(1, { detailsLine: "at home, again", howWatched: "home", rewatch: true }) }, { status: 200 }));
+    expect((await keeper.add(TESS, same)).ok).toBe(true);
+    expect(server).toHaveBeenCalledTimes(1);
+
+    server.mockReset();
+    server
+      .mockResolvedValueOnce(Response.json({ log: log(1, { detailsLine: "at home, again", howWatched: "home", rewatch: true }) }, { status: 200 }))
+      .mockResolvedValueOnce(Response.json({ log: log(1) }));
+    await keeper.add(TESS, newLog);
+    expect(sentBody(1)).toEqual({ howWatched: null, rewatch: false, detailsLine: null });
+    expect(logChangeSchema.safeParse(sentBody(1)).success).toBe(true);
+  });
+
   it("is not called saved when the change is refused or gets no answer", async () => {
     const edited = newLogSchema.parse({ id: id(1), tmdbId: 27205, watchedOn: "2026-03-01", rating: 2, text: "" });
     server.mockResolvedValueOnce(Response.json({ log: log(1) }, { status: 200 })).mockRejectedValue(new TypeError("Failed to fetch"));

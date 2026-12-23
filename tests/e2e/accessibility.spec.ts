@@ -46,7 +46,7 @@ test("the log window has no serious accessibility findings", async ({ page }) =>
   test.skip((await logAFilm.count()) === 0, "The log window needs a signed-in page.");
 
   // The button works once the page's scripts have loaded, so press until the window is there.
-  const firstFilm = page.getByRole("dialog").getByRole("button").nth(1);
+  const firstFilm = page.getByRole("dialog").getByRole("option").first();
   await expect(async () => {
     if (!(await firstFilm.isVisible())) await logAFilm.click();
     await expect(firstFilm).toBeVisible({ timeout: 2000 });
@@ -54,9 +54,17 @@ test("the log window has no serious accessibility findings", async ({ page }) =>
   expect(await seriousFindings(page)).toEqual([]);
 
   await firstFilm.click();
-  await page.getByRole("button", { name: "Add details" }).click();
-  // A chosen chip is drawn in the film's color, the look most likely to lose contrast.
-  await page.getByRole("button", { name: "At home" }).click();
+  // While the details line is being written, its suggestions are quiet gray words on the film's color.
+  const line = page.getByRole("textbox", { name: "Where and how you watched it" });
+  await line.click();
+  await expect(page.getByRole("group", { name: "Suggestions" }).getByRole("button").first()).toBeVisible();
+  expect(await seriousFindings(page)).toEqual([]);
+
+  // Left alone, the line shows what was understood, and a part's menu opens over the window.
+  await line.fill("at home with Maya");
+  await page.getByRole("textbox", { name: "Your review" }).fill("Fine.");
+  await page.getByRole("button", { name: "at home. Change" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
   expect(await seriousFindings(page)).toEqual([]);
 });
 

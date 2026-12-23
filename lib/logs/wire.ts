@@ -10,7 +10,22 @@ import {
   TMDB_ID_MAX,
   WATCHED_ON_MAX_DAYS_AHEAD,
 } from "@/lib/config";
-import { cutSchema, howWatchedSchema, logFields, logText, marksSpoilers, SHORT_DETAILS, shortText, withLogRules } from "./log";
+import { sortDetails } from "./details";
+import {
+  cutSchema,
+  DETAILS_NOT_SAVED,
+  detailsFields,
+  detailsFixSchema,
+  detailsLineText,
+  fixFitsLine,
+  howWatchedSchema,
+  logFields,
+  logText,
+  marksSpoilers,
+  SHORT_DETAILS,
+  shortText,
+  withLogRules,
+} from "./log";
 import { myLogSchema, tidyTags } from "./mine";
 
 // What travels between the browser and the routes under /api/v1/me/logs: the bodies a request may carry, and the
@@ -72,8 +87,11 @@ const newLogFields = {
   unpublished: z.boolean().default(false),
 };
 
-/** The body of POST /me/logs: one log from the log window. */
-export const newLogSchema = withLogRules(z.object({ ...newLogFields, watchedOn: watchedOnSchema }));
+/**
+ * The body of POST /me/logs: one log from the log window. It may carry the details line, and then how, cut,
+ * version note, where, who with and rewatch are sorted from the line here (withLogRules in lib/logs/log.ts).
+ */
+export const newLogSchema = withLogRules(z.object({ ...newLogFields, ...detailsFields, watchedOn: watchedOnSchema }));
 
 export type NewLog = z.infer<typeof newLogSchema>;
 
@@ -81,6 +99,7 @@ export type NewLog = z.infer<typeof newLogSchema>;
  * One log to add in a batch. These come from a file or from a browser that kept them, so they differ from a log
  * made in the log window: the words may be as long as a stored log allows, a file may give no rating and no
  * watch date, and the log may carry a rewatch mark, tags, its import and the moment it was first made.
+ * It never carries a details line: a file has none, and one that is sent is dropped.
  */
 export const batchAddSchema = z
   .object({
@@ -137,23 +156,51 @@ const changeFields = {
   onlyMe: z.boolean().optional(),
   spoilers: z.boolean().optional(),
   unpublished: z.boolean().optional(),
+  rewatch: z.boolean().optional(),
 };
 
-/** The body of PATCH /me/logs/:id. Strict, so a key that is not one of these is refused and not quietly dropped. */
-export const logChangeSchema = z.strictObject(changeFields);
+/**
+ * The body of PATCH /me/logs/:id. Strict, so a key that is not one of these is refused and not quietly dropped.
+ *
+ * `detailsLine` is the details line. Words replace it, and how, cut, version note, where, who with and rewatch
+ * are then sorted from them here, whatever else was sent for those. `detailsFix` is what the person corrected
+ * by hand, and it must fit the line it comes with. Null takes the line away and leaves the rest as it is.
+ */
+export const logChangeSchema = z
+  .strictObject({
+    ...changeFields,
+    detailsLine: detailsLineText()
+      .nullable()
+      .transform((value) => value || null)
+      .optional(),
+    detailsFix: detailsFixSchema.optional(),
+  })
+  .refine((change) => fixFitsLine(change.detailsLine, change.detailsFix), { path: ["detailsFix"], message: DETAILS_NOT_SAVED })
+  .transform(({ detailsFix, ...change }) => {
+    if (typeof change.detailsLine !== "string") return change;
+    const sorted = sortDetails(change.detailsLine, detailsFix);
+    return {
+      ...change,
+      howWatched: sorted.howWatched,
+      cut: sorted.cut,
+      versionNote: sorted.versionNote || null,
+      where: sorted.where || null,
+      watchedWith: sorted.watchedWith || null,
+      rewatch: sorted.rewatch,
+    };
+  });
 
 export type LogChange = z.infer<typeof logChangeSchema>;
 
 /**
  * One change in a batch: the log's id and what changes. A file can fill in a log an earlier file left without a
  * date, and undoing an import puts such a log back, so here the words may be as long as a stored log allows, and
- * the rewatch mark and the tags may change too.
+ * the tags may change too. It never carries a details line.
  */
 export const batchChangeSchema = z.strictObject({
   id: idSchema,
   ...changeFields,
   text: storedTextSchema.optional(),
-  rewatch: z.boolean().optional(),
   tags: tagsSchema.optional(),
 });
 

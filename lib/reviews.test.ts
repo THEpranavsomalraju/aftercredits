@@ -31,7 +31,11 @@ describe("openingWords", () => {
     expect(openingWords({ text: "The pink light fades.", spoilers: false })).toBe("The pink light fades.");
   });
 
-  it("is the short line, and none of the review, when it gives away the plot", () => {
+  it("says a covered review contains spoilers, in the words the owner chose", () => {
+    expect(SPOILER_NOTICE).toBe("This review contains spoilers.");
+  });
+
+  it("is the short line, and none of the review, when it is marked as a spoiler", () => {
     expect(openingWords({ text: "She was the guest all along.", spoilers: true })).toBe(SPOILER_NOTICE);
   });
 });
@@ -41,7 +45,7 @@ describe("openingLine", () => {
     expect(openingLine({ text: "The gloves are the whole film.\n\nWhat I’d forgotten is the glass." })).toBe("The gloves are the whole film.");
   });
 
-  it("never carries the words of a review that gives away the plot", () => {
+  it("never carries the words of a review marked as a spoiler", () => {
     expect(openingLine({ text: "She dies at the end.", spoilers: true })).toBe(SPOILER_NOTICE);
   });
 

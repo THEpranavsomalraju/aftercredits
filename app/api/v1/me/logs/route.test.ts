@@ -4,6 +4,7 @@ import {
   LOG_BATCH_MAX,
   LOGS_API_PAGE_MAX_CHARS,
   LOGS_API_PAGE_SIZE,
+  LOG_DETAILS_LINE_MAX_CHARS,
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
   LOG_STORED_TEXT_MAX_CHARS,
@@ -622,6 +623,76 @@ describe("PATCH /me/logs/:id", () => {
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ error: "Check what you sent." });
     }
+  });
+});
+
+describe("the details line", () => {
+  const line = "Netflix at home with my dad, again";
+  const NOT_SAVED = { error: "The details didn’t save. Check them and try again." };
+
+  it("is kept as written by POST, sorted on the server, and answered from the saved row", async () => {
+    // What the browser says it understood is not used: the server reads the line itself.
+    const response = await add(log(1, { detailsLine: `  ${line}  `, howWatched: "70mm", where: "Sent by the browser", watchedWith: "Nobody" }));
+    expect(response.status).toBe(201);
+    const answer = await response.json();
+    expect(answer.log).toMatchObject({ detailsLine: line, howWatched: "home", versionNote: "Netflix", watchedWith: "my dad", rewatch: true });
+    expect(answer.log).not.toHaveProperty("where");
+    expect(await (await list()).json()).toMatchObject({ logs: [answer.log] });
+    expect(await sql("select details_line, how_watched, version_note, place, watched_with, rewatch from logs")).toEqual([
+      { details_line: line, how_watched: "home", version_note: "Netflix", place: null, watched_with: "my dad", rewatch: true },
+    ]);
+  });
+
+  it("takes what the person corrected by hand, and refuses a correction that does not fit the line", async () => {
+    const fixed = await add(log(1, { detailsLine: "Sam’s place, extended", detailsFix: { cut: null, moved: [{ text: "Sam’s place", to: "where" }] } }));
+    expect((await fixed.json()).log).toMatchObject({ where: "Sam’s place", versionNote: "extended" });
+
+    for (const detailsFix of [{ moved: [{ text: "the Prism", to: "where" }] }, { cut: "extended" }, { rewatch: false }]) {
+      const refused = await add(log(2, { detailsLine: "at home", detailsFix }));
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toEqual(NOT_SAVED);
+    }
+    expect((await add(log(2, { detailsFix: { rewatch: false } }))).status).toBe(400);
+    expect((await add(log(2, { detailsLine: "at home", detailsFix: { where: "Anywhere" } }))).status).toBe(400);
+    expect(await logCount()).toBe(1);
+  });
+
+  it("refuses a line longer than a line may be, and saves nothing", async () => {
+    const response = await add(log(1, { detailsLine: "a".repeat(LOG_DETAILS_LINE_MAX_CHARS + 1) }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: `The details can be at most ${LOG_DETAILS_LINE_MAX_CHARS} characters.` });
+    expect(await logCount()).toBe(0);
+  });
+
+  it("is replaced by PATCH with what it sorts into, and left alone by a change to something else", async () => {
+    await add(log(1, { detailsLine: line }));
+    const kept = await (await change(id(1), { rating: 2 })).json();
+    expect(kept.log).toMatchObject({ detailsLine: line, watchedWith: "my dad", rating: 2 });
+
+    const changed = await (await change(id(1), { detailsLine: "on 35mm at the Prism", where: "Sent by the browser" })).json();
+    expect(changed.log).toMatchObject({ detailsLine: "on 35mm at the Prism", howWatched: "35mm", where: "the Prism" });
+    for (const gone of ["versionNote", "watchedWith", "rewatch"]) expect(changed.log).not.toHaveProperty(gone);
+
+    const refused = await change(id(1), { detailsLine: "on 35mm", detailsFix: { moved: [{ text: "the Prism", to: "versionNote" }] } });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual(NOT_SAVED);
+    expect((await change(id(1), { detailsFix: { howWatched: null } })).status).toBe(400);
+    expect(await sql("select details_line from logs")).toEqual([{ details_line: "on 35mm at the Prism" }]);
+  });
+
+  it("is never taken from a batch: one sent with a log to add is dropped, and one sent with a change is refused", async () => {
+    const added = await sendBatch({ add: [fileLog(1, { detailsLine: "at home" })] });
+    expect((await added.json()).saved[0]).not.toHaveProperty("detailsLine");
+    expect((await sendBatch({ change: [{ id: id(1), detailsLine: "at home" }] })).status).toBe(400);
+    expect(await sql("select details_line, how_watched from logs")).toEqual([{ details_line: null, how_watched: null }]);
+  });
+
+  it("is only ever the asker's own: another person's log is not found, and stays byte for byte", async () => {
+    await as(MARA, () => add(log(1, { detailsLine: "with Tess at home" })));
+    const before = await everyRowOf(MARA);
+    expect((await as(TESS, () => change(id(1), { detailsLine: "at the Prism" }))).status).toBe(404);
+    expect(await everyRowOf(MARA)).toEqual(before);
+    expect(JSON.stringify(await (await as(TESS, list)).json())).not.toContain("with Tess");
   });
 });
 

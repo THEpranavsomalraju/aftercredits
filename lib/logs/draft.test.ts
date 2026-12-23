@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LOG_WHERE_MAX_CHARS } from "@/lib/config";
+import { LOG_DETAILS_LINE_MAX_CHARS, LOG_WHERE_MAX_CHARS } from "@/lib/config";
 import { readDraft, writeDraft, type LogDraft } from "./draft";
 
 const film = { id: "orbit", title: "Orbit", year: 2021, director: "A. Person", accent: "#888888" };
@@ -23,11 +23,8 @@ describe("readDraft", () => {
       film,
       rating: 4,
       text: "Good.",
-      howWatched: null,
-      cut: null,
-      versionNote: "",
-      where: "",
-      watchedWith: "",
+      detailsLine: "",
+      detailsFix: {},
       didNotFinish: false,
       onlyMe: false,
       spoilers: false,
@@ -39,11 +36,8 @@ describe("readDraft", () => {
       film,
       rating: null,
       text: "",
-      howWatched: "home",
-      cut: null,
-      versionNote: "Live score",
-      where: "Prism Cinema",
-      watchedWith: "Maya",
+      detailsLine: "Netflix at home with Maya, again",
+      detailsFix: { rewatch: false, moved: [{ text: "Netflix", to: "where" }] },
       didNotFinish: true,
       onlyMe: true,
       spoilers: true,
@@ -51,6 +45,20 @@ describe("readDraft", () => {
     storeHolding(null);
     writeDraft(draft);
     expect(readDraft()).toEqual(draft);
+  });
+
+  it("turns the details of a draft saved before the details line into the line a person would have written", () => {
+    storeHolding({ film, rating: 4, text: "", howWatched: "35mm", cut: "directors", versionNote: "Live score", where: "the Prism", watchedWith: "Maya" });
+    expect(readDraft()).toMatchObject({ detailsLine: "on 35mm, director’s cut, Live score, at the Prism, with Maya", detailsFix: {} });
+    expect(readDraft()).not.toHaveProperty("howWatched");
+    expect(readDraft()).not.toHaveProperty("watchedWith");
+  });
+
+  it("keeps only the corrections that fit the line, and drops a draft whose line is too long", () => {
+    storeHolding({ film, rating: 4, text: "", detailsLine: "at home", detailsFix: { cut: null, moved: [{ text: "Maya", to: "where" }] } });
+    expect(readDraft()?.detailsFix).toEqual({});
+    storeHolding({ film, rating: 4, text: "", detailsLine: "a".repeat(LOG_DETAILS_LINE_MAX_CHARS + 1) });
+    expect(readDraft()).toBeNull();
   });
 
   it("loads a draft saved before the spoiler mark existed", () => {

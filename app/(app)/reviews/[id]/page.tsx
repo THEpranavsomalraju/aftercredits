@@ -90,7 +90,7 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
           current={review.id}
           count={filmReviewCount}
           reader={reader}
-          // Only the opening words go to the browser, and never those of a review that gives away the plot.
+          // Only the opening words go to the browser, and never those of a review that is marked as a spoiler.
           reviews={filmReviews.map((one) => ({ id: one.id, author: one.author, rating: one.rating, opening: openingLine(one) }))}
         />
 

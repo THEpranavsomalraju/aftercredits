@@ -190,7 +190,7 @@ export function reviewFiles(logs: ExportLog[]): Record<string, string> {
       watchDetailsLine(log),
       log.didNotFinish ? "Did not finish" : "",
       log.onlyMe ? "Only you can see this" : "",
-      log.spoilers ? "Gives away the plot" : "",
+      log.spoilers ? "Contains spoilers" : "",
       log.tags.length > 0 ? `Tags: ${log.tags.join(", ")}` : "",
     ];
     files[path] = `${about.filter(Boolean).join("\n")}\n\n${log.text}\n`;
@@ -288,8 +288,8 @@ lists.csv
 
 ${EXPORT_JSON_NAME}
   Everything above in one file, plus what the CSV files can't hold: how you
-  watched a film, which cut, did not finish, only you can see this, gives
-  away the plot, and whether a review is private.
+  watched a film, which cut, did not finish, only you can see this, marked
+  as a spoiler, and whether a review is private.
 
 Things to know
 

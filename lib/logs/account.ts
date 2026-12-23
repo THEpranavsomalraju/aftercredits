@@ -419,6 +419,10 @@ const CHOICES = ["didNotFinish", "onlyMe", "spoilers", "unpublished", "rewatch"]
 
 type Change = { text?: string; tags?: string[] } & { [Key in (typeof CAN_BE_EMPTY)[number]]?: string | number | null } & {
   [Key in (typeof CHOICES)[number]]?: boolean;
+} & {
+  /** Only PATCH /me/logs/:id takes these two. See logChangeSchema in lib/logs/wire.ts. */
+  detailsLine?: string | null;
+  detailsFix?: NewLog["detailsFix"];
 };
 
 /**
@@ -450,9 +454,16 @@ function differenceFromSaved(saved: MyLog, sent: NewLog): Change | null | "anoth
     // A part left empty is the same as a part that is not there.
     if ((saved[part] || null) !== (sent[part] || null)) change[part] = sent[part] || null;
   }
-  for (const choice of ["didNotFinish", "onlyMe", "spoilers", "unpublished"] as const) {
-    if (Boolean(saved[choice]) !== sent[choice]) change[choice] = sent[choice];
+  for (const choice of ["didNotFinish", "onlyMe", "spoilers", "unpublished", "rewatch"] as const) {
+    if (Boolean(saved[choice]) !== Boolean(sent[choice])) change[choice] = Boolean(sent[choice]);
   }
   if (saved.text !== sent.text) change.text = sent.text;
+  // The details line goes whenever it, or anything sorted from it, differs, with what the person corrected by
+  // hand, because the server sorts the line again. With no line now, the one that was saved is taken away.
+  const lineDiffers = (saved.detailsLine ?? null) !== (sent.detailsLine ?? null);
+  if (sent.detailsLine !== undefined && (lineDiffers || Object.keys(change).length > 0)) {
+    change.detailsLine = sent.detailsLine;
+    if (sent.detailsFix) change.detailsFix = sent.detailsFix;
+  } else if (lineDiffers) change.detailsLine = null;
   return Object.keys(change).length === 0 ? null : change;
 }

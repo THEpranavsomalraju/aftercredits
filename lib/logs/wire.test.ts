@@ -55,6 +55,18 @@ describe("a new log from the log window", () => {
     });
   });
 
+  it("carries the details line, sorted here into the details, with what was corrected by hand", () => {
+    const parsed = newLogSchema.parse({ ...log, detailsLine: " on 35mm at the Prism with Maya, again ", detailsFix: { howWatched: "70mm" }, where: "Sent" });
+    expect(parsed).toMatchObject({
+      detailsLine: "on 35mm at the Prism with Maya, again",
+      howWatched: "70mm",
+      where: "the Prism",
+      watchedWith: "Maya",
+      rewatch: true,
+    });
+    expect(newLogSchema.safeParse({ ...log, detailsLine: "at home", detailsFix: { cut: null } }).success).toBe(false);
+  });
+
   it("keeps to the same rules as the log window's own check", () => {
     // One set of fields behind both, so a rule cannot hold in one and not in the other.
     for (const change of [{ rating: 4.25 }, { rating: undefined }, { text: "a".repeat(REVIEW_MAX_CHARS + 1) }, { where: "x".repeat(81) }]) {
@@ -148,6 +160,37 @@ describe("a change", () => {
   it("holds only what was sent, so everything else is left as it is", () => {
     expect(logChangeSchema.parse({ onlyMe: true })).toEqual({ onlyMe: true });
     expect(logChangeSchema.parse({})).toEqual({});
+  });
+
+  it("sorts a details line into everything a line says, whatever else was sent for those", () => {
+    expect(logChangeSchema.parse({ detailsLine: " Netflix at home ", where: "Sent", rating: 3 })).toEqual({
+      rating: 3,
+      detailsLine: "Netflix at home",
+      howWatched: "home",
+      cut: null,
+      versionNote: "Netflix",
+      where: null,
+      watchedWith: null,
+      rewatch: false,
+    });
+    expect(logChangeSchema.parse({ detailsLine: "home", detailsFix: { howWatched: null } })).toMatchObject({ howWatched: null, versionNote: "home" });
+  });
+
+  it("takes the details line away with null or nothing but spaces, and leaves the details as they are", () => {
+    expect(logChangeSchema.parse({ detailsLine: null })).toEqual({ detailsLine: null });
+    expect(logChangeSchema.parse({ detailsLine: "  " })).toEqual({ detailsLine: null });
+  });
+
+  it("refuses corrections with no line, or that do not fit their line", () => {
+    expect(logChangeSchema.safeParse({ detailsFix: { rewatch: false } }).success).toBe(false);
+    expect(logChangeSchema.safeParse({ detailsLine: null, detailsFix: { rewatch: false } }).success).toBe(false);
+    expect(logChangeSchema.safeParse({ detailsLine: "at home", detailsFix: { rewatch: false } }).success).toBe(false);
+    expect(logChangeSchema.safeParse({ detailsLine: "at home, again", detailsFix: { rewatch: false } }).success).toBe(true);
+  });
+
+  it("carries no details line in a batch: dropped from a log to add, and refused in a change", () => {
+    expect(batchAddSchema.parse({ id: ID, tmdbId: 27205, text: "", detailsLine: "at home", detailsFix: {} })).not.toHaveProperty("detailsLine");
+    expect(batchChangeSchema.safeParse({ id: ID, detailsLine: "at home" }).success).toBe(false);
   });
 
   it("takes a field away with null, and a written detail with nothing but spaces too", () => {

@@ -485,6 +485,13 @@ export const LOG_WHERE_MAX_CHARS = 80;
 export const LOG_WATCHED_WITH_MAX_CHARS = 80;
 export const LOG_VERSION_NOTE_MAX_CHARS = 80;
 
+/**
+ * The longest the details line of a log can be, in characters after trimming. It is the one line where a person
+ * writes where and how they watched a film, in their own words, and it is kept exactly as written.
+ * The check on logs.details_line in db/migrations/00007_details_line.sql is a copy of this number.
+ */
+export const LOG_DETAILS_LINE_MAX_CHARS = 200;
+
 /** TMDB image sizes. The names are TMDB's own: "w500" is 500 pixels wide. */
 export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";
