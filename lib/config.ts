@@ -246,6 +246,15 @@ export const LIST_NOTE_MAX_CHARS = 280;
 export const LIST_STACK_POSTERS = 4;
 
 /**
+ * Double bills: two films a person programmes together, with one line on why.
+ * A profile holds only a few, so they stay a selection and not a collection.
+ */
+/** The most double bills one profile holds. */
+export const DOUBLE_BILLS_MAX = 6;
+/** The longest line on why two films belong together. One sentence, not a review. */
+export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
+
+/**
  * "Pick one for tonight" asks how much time there is. The short choice reuses RUNTIME_SHORT_UNDER_MINUTES.
  * The middle choice takes films up to this many minutes. Keep it a whole number of hours, because the label says hours.
  */

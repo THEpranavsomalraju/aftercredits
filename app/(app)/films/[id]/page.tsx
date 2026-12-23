@@ -11,6 +11,7 @@ import { CoveredScore } from "@/components/hide-scores";
 import { Lean } from "@/components/lean";
 import { LogFilmButton } from "@/components/log-film";
 import { PageTint } from "@/components/page-tint";
+import { PairedWithLine, PairThisFilmButton } from "@/components/pair-this-film";
 import { Poster } from "@/components/poster";
 import { WantToWatchButton } from "@/components/want-to-watch-button";
 import { Runtime } from "@/components/runtime";
@@ -84,7 +85,9 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               </LogFilmButton>
               <WantToWatchButton film={filmToSave(film)} />
               <AddToListButton film={filmToSave(film)} />
+              <PairThisFilmButton film={filmToSave(film)} />
             </div>
+            <PairedWithLine film={filmToSave(film)} />
           </div>
         </div>
       </div>

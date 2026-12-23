@@ -50,3 +50,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - A card of the history figures that a visitor can share (#137)
 - Show the held file again when a visitor comes back to the public history screen from the join page. For now the screen starts empty, and the held file is still taken up after sign-in (#137)
 - Throw a held file away on a timer, not only when a screen next looks at it. For now one that is never used stays in the browser until the public screen or the import screen is opened again (#137)
+- Show a person's double bills to other people, and count how often two films are paired by everyone, once the database exists (#4) (#145)
+- Put double bills into "Download everything". For now the download holds logs, Want to watch and lists (#145)
+- Change one film of a double bill without removing the bill. For now the line and the order can change, and a different film means a new bill (#145)
+- One film picker shared by the log window and the double bill window. For now each has its own copy of the same search (#145)
