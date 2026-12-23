@@ -244,6 +244,12 @@ export const REVIEWS_PAGE_SIZE = 20;
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;
 
+/**
+ * How many times the browser sends a log of a batch whose film did not load in time ("film-unavailable"): once
+ * with its batch, and once more after every batch has been sent. Then it stops, and the person is offered "Try again".
+ */
+export const LOG_BATCH_FILM_TRIES = 2;
+
 /** The largest TMDB film id a log may name: nine digits. TMDB's own ids are far below it. */
 export const TMDB_ID_MAX = 999_999_999;
 
