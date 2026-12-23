@@ -50,12 +50,12 @@ export default function FilmPage({ params }: PageProps<"/films/[id]">) {
   );
 }
 
+// On a narrow screen the words are taller than the poster, so both start at the top and no gap opens above the poster.
 const heroClass =
   "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
-  "gap-[clamp(18px,4vw,44px)] px-4 pt-[clamp(28px,7vw,88px)]";
+  "gap-[clamp(18px,4vw,44px)] px-4 pt-[clamp(28px,7vw,88px)] max-sm:items-start";
 
 // Under a still: the poster starts a little above the still's lower edge, and the words start below it.
-// On a narrow screen the words are taller than the poster, so both start at the top and no gap opens above the poster.
 const heroUnderStillClass =
   "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
   "gap-[clamp(18px,4vw,44px)] px-4 pt-[calc(var(--still-height)-var(--still-overlap))] max-sm:items-start";
@@ -391,15 +391,26 @@ async function Scores({ film }: { film: Film }) {
   );
 }
 
-/** Gray boxes in the same places as the real page, so nothing jumps when it arrives. */
+/**
+ * Gray boxes in the same places as the real page, so nothing jumps when it arrives.
+ *
+ * It keeps the room a still takes, because nearly every real film has one, and the page cannot know before
+ * the film arrives. A film with no still then moves up into that room once. The other way round, every film
+ * with a still moved down.
+ */
 function FilmLoading() {
   return (
     <main aria-busy="true" aria-label="Loading the film" className="pb-16">
-      <div className={heroClass}>
-        <div className="aspect-[2/3] rounded-poster bg-raised" />
-        <div>
-          <div className="h-[clamp(32px,5.6vw,58px)] w-[min(420px,80%)] rounded-button bg-raised" />
-          <div className="mt-3 h-5 w-48 max-w-[60%] rounded-button bg-raised" />
+      <div className={`relative isolate ${stillAcrossHeight}`}>
+        <div className={heroUnderStillClass}>
+          <div className="aspect-[2/3] rounded-poster bg-raised" />
+          {/* The title, the line under it, the row of buttons and the favourite link, each as tall as the real one. */}
+          <div className="pt-(--still-overlap)">
+            <div className="h-[clamp(32px,5.67vw,59px)] w-[min(420px,80%)] rounded-button bg-raised" />
+            <div className="mt-2.5 h-6 w-48 max-w-[60%] rounded-button bg-raised" />
+            <div className="mt-5 h-11 w-[min(520px,100%)] rounded-button bg-raised max-sm:h-[212px] max-sm:w-40" />
+            <div className="mt-3 h-[33px]" />
+          </div>
         </div>
       </div>
     </main>
