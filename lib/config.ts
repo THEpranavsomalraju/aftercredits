@@ -351,6 +351,13 @@ export const TASTE_GENEROUS_MIN_AVERAGE_RATING = 4;
 /** Ratings spread this wide or wider (their standard deviation, in stars) make "strong feelings" the style. */
 export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
 
+/**
+ * How much the Your taste score doubts a film or a person with few ratings. It counts as this many extra ratings
+ * that are exactly average, so one 5-star rating does not make a film look perfect.
+ * A starting guess. On MovieLens, 3 to 5 all came within 0.4% of the best value. Pick it on real imports (#47).
+ */
+export const TASTE_SCORE_DOUBT = 5;
+
 /** How long a taste story slide stays before the next one, in milliseconds. */
 export const TASTE_SLIDE_MS = 6000;
 
