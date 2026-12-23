@@ -21,7 +21,7 @@ export function HideScoresSwitch() {
         </Suspense>
       </label>
       <p id="hide-scores-help" className="max-w-[52ch] text-sm text-soft">
-        Every Everyone score stays covered until you choose to see it. Your own ratings are never hidden.
+        Your own ratings are never hidden.
       </p>
     </>
   );
@@ -47,7 +47,7 @@ function Switch() {
       <SwitchInput checked={hide} onChange={(event) => change(event.target.checked)} aria-describedby="hide-scores-help" />
       {failed && (
         <span role="alert" className="sr-only">
-          That did not save. Try again.
+          That didn’t save. Try again.
         </span>
       )}
     </>

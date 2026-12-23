@@ -123,7 +123,7 @@ export function DoubleBillsSection() {
       {ready && count === 0 && (
         <>
           <p className="mt-2 max-w-[52ch] text-soft">
-            A double bill is two films you would show together, with one line on what links them.
+            Two films you’d show together, and a line on what links them.
           </p>
           <Button variant="quiet" data-programme onClick={openProgramme} className="mt-4">
             Programme a double bill
@@ -239,7 +239,7 @@ export function DoubleBillsSection() {
 
       {ready && full && (
         <p className="mt-2 max-w-[52ch] text-sm text-soft">
-          That is every double bill a profile holds. Remove one to programme another.
+          That’s all {formatCount(DOUBLE_BILLS_MAX)}. Delete one to programme another.
         </p>
       )}
 
@@ -274,7 +274,7 @@ export function DoubleBillsSection() {
             focusNext.current = { billId: bill.id, control: "edit" };
           }}
           onRemoved={(bill) => {
-            setSaid(`${nameOf(bill)} removed from your double bills.`);
+            setSaid(`${nameOf(bill)} deleted from your double bills.`);
             // Its own Edit button is gone, so focus goes to the button that programmes the next one.
             focusNext.current = "programme";
           }}

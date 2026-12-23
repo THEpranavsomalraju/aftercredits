@@ -113,7 +113,7 @@ function ReviewWindow({ entry, authorColor }: { entry: FilmReview; authorColor?:
         <span className="text-sm text-soft tabular-nums">{formatCount(review.helpfulCount)}&nbsp;found this helpful</span>
         <span className="flex flex-wrap gap-2">
           <Link href={`/reviews/${review.id}` as Route} className={buttonClass("quiet")}>
-            Open review
+            Read review
           </Link>
           <Link href={`/films/${film.id}` as Route} className={buttonClass("white")}>
             Go to film

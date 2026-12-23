@@ -100,7 +100,7 @@ export const DEFAULT_STYLE: StyleRule = {
 
 /** The runtime line, or the plain count when we do not know how long every film runs. */
 function averageRuntimeLine(numbers: StyleNumbers): string {
-  if (numbers.averageRuntime === null) return `That is across the ${numbers.filmCount} films you have finished.`;
+  if (numbers.averageRuntime === null) return `Across the ${numbers.filmCount} films you’ve finished.`;
   return `Your films run ${hoursAndMinutes(numbers.averageRuntime)} on average.`;
 }
 

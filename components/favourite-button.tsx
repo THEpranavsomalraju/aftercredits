@@ -34,7 +34,7 @@ export function FavouriteButton({ film }: FavouriteButtonProps) {
       {/* Until the favourites have been read, the control keeps its place but says nothing, so it never shows the wrong word. */}
       <span className={`inline-flex items-center gap-1.5 ${ready ? "" : "invisible"}`}>
         {chosen && <CheckIcon aria-hidden="true" weight="bold" className="size-4" />}
-        {full ? "Your favourites are full" : chosen ? "In your favourites" : "Add to favourites"}
+        {full ? "Favourites are full" : chosen ? "In your favourites" : "Add to favourites"}
       </span>
     </button>
   );

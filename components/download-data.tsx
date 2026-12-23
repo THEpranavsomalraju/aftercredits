@@ -54,12 +54,12 @@ export function DownloadData({ around }: { around: LogSurroundings }) {
       </Button>
       {outcome === "started" && (
         <p role="status" className="mt-3 text-sm text-soft">
-          Your download has started. Look for {fileName}.
+          Download started. Look for {fileName}.
         </p>
       )}
       {outcome === "failed" && (
         <p role="alert" className="mt-3 text-sm text-soft">
-          That did not work. Try again.
+          The download didn’t start. Try again.
         </p>
       )}
     </>

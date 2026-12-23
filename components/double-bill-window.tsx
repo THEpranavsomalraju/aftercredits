@@ -52,8 +52,7 @@ export function ProgrammeWindow({ open, onClose, startWith, onAdded }: Programme
       {full ? (
         <div ref={focusStep}>
           <p className="max-w-[46ch] text-soft">
-            Your profile holds {formatCount(DOUBLE_BILLS_MAX)} double bills, and you have programmed all of them. Remove
-            one to make room for another.
+            You’ve programmed all {formatCount(DOUBLE_BILLS_MAX)}. Delete one to make room.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             {/* On the profile itself the bills are right behind the window, so the link is only for other pages. */}
@@ -68,7 +67,7 @@ export function ProgrammeWindow({ open, onClose, startWith, onAdded }: Programme
           </div>
         </div>
       ) : !first ? (
-        <FilmPicker key="first" label="Search for the film that plays first" intro="Pick the film that plays first." onPick={setFirst} />
+        <FilmPicker key="first" label="Search for the film that plays first" intro="Plays first" onPick={setFirst} />
       ) : !second ? (
         <>
           <div className="mt-1 mb-3.5 flex items-center gap-3">
@@ -86,11 +85,11 @@ export function ProgrammeWindow({ open, onClose, startWith, onAdded }: Programme
           <FilmPicker
             key="second"
             label={`Search for the film to pair with ${first.title}`}
-            intro="Now pick the film to pair it with."
+            intro="Plays second"
             // A film cannot play with itself, and a pair is only kept once.
             whyNot={(film) => {
               const problem = pairProblem(bills, first, film);
-              if (problem === "same film") return "the film you already picked";
+              if (problem === "same film") return "already picked";
               if (problem === "already paired") return "already paired with it";
               return null;
             }}
@@ -112,7 +111,7 @@ export function ProgrammeWindow({ open, onClose, startWith, onAdded }: Programme
           onClose={onClose}
           extra={
             <button type="button" onClick={() => setSecond(null)} className={textControl}>
-              Pick another second film
+              Change second film
             </button>
           }
         />
@@ -167,7 +166,7 @@ export function EditBillWindow({ open, onClose, bill, onRemoved, onSaved }: Edit
             }}
             className={textControl}
           >
-            Remove this double bill
+            Delete double bill
           </button>
         }
       />
@@ -232,7 +231,7 @@ function LineStep({ first, second, line, onLine, onSwap, action, onKeep, onClose
             event.currentTarget.form?.requestSubmit();
           }}
           maxLength={DOUBLE_BILL_LINE_MAX_CHARS}
-          placeholder="A few plain words will do: same director, same summer."
+          placeholder="Same director, same summer."
           aria-describedby={countId}
           required
           className="mt-1.5 min-h-24! resize-none! font-read text-[17px]!"
