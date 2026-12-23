@@ -28,10 +28,10 @@ export function ReviewText({ review, className, coverClassName = "" }: ReviewTex
           type="button"
           onClick={() => setRevealed(true)}
           // The name starts with the words on the button, then says whose review it is.
-          aria-label={`Read review by ${review.author}`}
+          aria-label={`Read anyway: review by ${review.author}`}
           className="min-h-11 cursor-pointer text-ink underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink motion-reduce:transition-none"
         >
-          Read review
+          Read anyway
         </button>
       </p>
     );
