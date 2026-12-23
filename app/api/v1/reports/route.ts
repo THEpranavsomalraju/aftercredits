@@ -1,5 +1,6 @@
 import { check, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithReports, ownReport, reportsFull } from "@/lib/reports/answers";
 import { saveReport } from "@/lib/reports/saved";
 import { newReportSchema, type ReportAnswer } from "@/lib/reports/wire";
@@ -10,11 +11,14 @@ import { newReportSchema, type ReportAnswer } from "@/lib/reports/wire";
  *
  * The answer never depends on whether the review or the person can be found. One that does not exist, is
  * private, was removed, or is across a block is answered exactly like one the reporter can see, so a report
- * cannot be used to find out what exists. The person reported is never told, by this route or any other.
+ * cannot be used to find out what exists. Nor does the 429 for too many reports: it is counted before anything
+ * that was sent is read. The person reported is never told, by this route or any other.
  */
 export async function POST(request: Request) {
   const user = await requireUser();
   if (user instanceof Response) return user;
+  const over = await refuseOverLimit("reports-write", user.id);
+  if (over) return over;
 
   const report = check(newReportSchema, await sentBody(request));
   if (report instanceof Response) return report;

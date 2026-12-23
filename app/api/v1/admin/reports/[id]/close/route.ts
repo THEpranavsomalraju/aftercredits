@@ -2,6 +2,7 @@ import { recordAdminAction } from "@/lib/admin/actions";
 import { answerWithAdmin, reportNotFound, reviewNotRemoved } from "@/lib/admin/answers";
 import { closeReport } from "@/lib/admin/saved";
 import { requireAdmin } from "@/lib/admin/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { adminIdSchema, closeReportSchema, type ClosedReportAnswer } from "@/lib/admin/wire";
 import { check, sentBody } from "@/lib/api/answers";
 
@@ -13,6 +14,8 @@ type Context = { params: Promise<{ id: string }> };
  */
 export async function POST(request: Request, { params }: Context) {
   const admin = await requireAdmin();
+  const over = await refuseOverLimit("admin", admin.id);
+  if (over) return over;
 
   const report = check(adminIdSchema, await params);
   if (report instanceof Response) return report;

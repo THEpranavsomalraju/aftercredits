@@ -407,6 +407,24 @@ func TestALogKeepsWhenItArrived(t *testing.T) {
 	}
 }
 
+// The app counts with one statement that adds a row or adds to the one that is there. That needs one row for
+// each limit and each person, which the primary key keeps.
+func TestARateLimitHasOneCountForEachPerson(t *testing.T) {
+	conn := migratedDatabase(t)
+	const count = `insert into rate_limits (name, key, count, expires_at) values ($1, $2, 1, now() + interval '1 minute')`
+	testdb.MustExec(t, conn, count, "logs-write", "tess")
+	testdb.MustExec(t, conn, count, "logs-write", "mara")
+	testdb.MustExec(t, conn, count, "search", "tess")
+	if by := refusedBy(t, conn, count, "logs-write", "tess"); by != "rate_limits_pkey" {
+		t.Errorf("a second count of one limit for one person should be refused by rate_limits_pkey, got %q", by)
+	}
+
+	const again = count + ` on conflict (name, key) do update set count = rate_limits.count + excluded.count returning count`
+	if got := testdb.One[int](t, conn, again, "logs-write", "tess"); got != 2 {
+		t.Errorf("counting again should add to the row that is there, got a count of %d, want 2", got)
+	}
+}
+
 func TestUsernamesAreUnique(t *testing.T) {
 	conn := migratedDatabase(t)
 	// Two people who have not chosen a username yet do not clash.
@@ -462,6 +480,8 @@ func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
 	testdb.MustExec(t, conn, `insert into invites (code, created_by) values ('MADE-BY-PERSON', $1)`, person)
 	testdb.MustExec(t, conn, `insert into invites (code, created_by, used_by, used_at) values ('USED-BY-PERSON', $1, $2, now())`, other, person)
 	testdb.MustExec(t, conn, `insert into reports (reporter_id, target_type, target_id, reason) values ($1, 'person', $2, 'Rude')`, person, other)
+	// A count for a rate limit. It names nobody: the app stores a hash.
+	testdb.MustExec(t, conn, `insert into rate_limits (name, key, count, expires_at) values ('logs-write', 'a-made-up-hash', 1, now() + interval '1 minute')`)
 
 	// Each has a log from the log window and one from an import of their own.
 	for _, one := range []string{person, other} {
@@ -497,6 +517,7 @@ func TestDeletingAnAccount(t *testing.T) {
 		"saved_films": 1, "lists": 1, "list_films": 1, "favourites": 1,
 		"follows": 0, "blocks": 0,
 		"reports": 1, "invites": 2, "films": 1,
+		"rate_limits": 1,
 	}
 	for table, want := range rowsLeft {
 		if got := testdb.One[int](t, conn, `select count(*) from `+table); got != want {
@@ -535,7 +556,7 @@ func TestEveryTableIsLocked(t *testing.T) {
 	for _, table := range []string{
 		"profiles", "invites", "films", "people_credits", "film_genres", "logs",
 		"saved_films", "lists", "list_films", "favourites",
-		"follows", "blocks", "reports", "imports", "goose_db_version",
+		"follows", "blocks", "reports", "imports", "rate_limits", "goose_db_version",
 	} {
 		if !slices.Contains(tables, table) {
 			t.Errorf("there is no table named %s", table)
