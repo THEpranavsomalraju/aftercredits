@@ -4,16 +4,17 @@ import postgres from "postgres";
 // The order of a person's own profile, and where it says anything about importing (#271), with accounts and a
 // database. See playwright.account.config.ts. Every test uses people and films of its own, because they share
 // one database. Every person and film is made up.
-//
-// Signing in is counted against a limit that the whole run shares (RATE_LIMITS["sign-in"] in lib/config.ts), so
-// this file signs in twice: one person goes from their first visit to after an import, and a second follows them
-// on the same browser.
+
+// Sign-ins are limited by network address (RATE_LIMITS in lib/config.ts). Each file of these tests signs in from a
+// made-up address of its own, so one file cannot use up another's sign-ins.
+test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.21" } });
 
 const sql = postgres(process.env.TEST_DATABASE_URL!);
 test.afterAll(() => sql.end());
 
 const INVITATION = "(the invitation to import)";
 const SIGN_OUT = "(sign out)";
+const DELETE = "(delete account)";
 
 type MadeUpFilm = { tmdbId: number; title: string; year: number };
 
@@ -65,15 +66,21 @@ async function importFilms(page: Page, films: MadeUpFilm[]) {
 }
 
 /**
- * The profile from top to bottom: every section heading, with the invitation to import and the Sign out button
- * where they stand among them.
+ * The profile from top to bottom: every section heading, with the invitation to import, the Sign out button and
+ * the Delete account button where they stand among them. A window's own heading is not part of the page's order.
  */
 function outline(page: Page): Promise<string[]> {
   // The welcome step keeps a <main> of its own on the page, so the profile's is asked for by its place.
-  return page.locator("main").first().evaluate((main, [invitation, signOut]) => {
-    const parts = main.querySelectorAll('h2, section[aria-label="Import your films"], form[action="/auth/sign-out"]');
-    return [...parts].map((part) => (part.tagName === "H2" ? (part.textContent ?? "").trim() : part.tagName === "FORM" ? signOut : invitation));
-  }, [INVITATION, SIGN_OUT]);
+  return page.locator("main").first().evaluate((main, [invitation, signOut, deleteAccount]) => {
+    const parts = main.querySelectorAll('h2, section[aria-label="Import your films"], form[action="/auth/sign-out"], button');
+    return [...parts].flatMap((part) => {
+      if (part.closest("dialog")) return [];
+      if (part.tagName === "H2") return [(part.textContent ?? "").trim()];
+      if (part.tagName === "FORM") return [signOut];
+      if (part.tagName === "SECTION") return [invitation];
+      return (part.textContent ?? "").trim() === "Delete account" ? [deleteAccount] : [];
+    });
+  }, [INVITATION, SIGN_OUT, DELETE]);
 }
 
 const profile = (page: Page) => page.locator("main").first();
@@ -83,84 +90,86 @@ const importSection = (page: Page) => page.getByRole("region", { name: "Import",
 const waysToImport = (page: Page) => profile(page).locator('a[href="/import"]');
 const undo = (page: Page) => page.getByRole("button", { name: "Undo this import" });
 
-const NEW_PERSON = [INVITATION, "Favourites", "Lists", "Double bills", "Your log", "Scores", "Your data", SIGN_OUT];
+/** What every profile ends with: the settings, the download, then the two ways out, deleting last. */
+const FOOT = ["Scores", "Your data", SIGN_OUT, DELETE];
+const NEW_PERSON = [INVITATION, "Favourites", "Lists", "Double bills", "Your log", ...FOOT];
 
-test("a person's profile from their first visit to after an import, and the next person on the same browser", async ({ page }) => {
-  test.setTimeout(150_000);
+test("a new person's profile starts with the invitation to import, and has no heading with nothing under it", async ({ page }) => {
+  await join(page, "bruna@example.com", "/profile");
+  await expect.poll(() => outline(page)).toEqual(NEW_PERSON);
+  // Every section that stayed is somewhere a thing is started.
+  await expect(page.getByRole("region", { name: "Favourites" }).getByRole("button", { name: "Add a film" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Lists" }).getByRole("button")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Double bills" }).getByRole("button", { name: "Programme a double bill" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your log" }).getByRole("button", { name: "Log a film" })).toBeVisible();
+
+  // One way in, and it leads to the import screen.
+  await expect(waysToImport(page)).toHaveCount(1);
+  await expect(undo(page)).toHaveCount(0);
+  await invitation(page).getByRole("link", { name: "Import your films" }).click();
+  await expect(page).toHaveURL("/import");
+});
+
+test("a person with films who has never imported still gets the invitation first", async ({ page }) => {
+  const [film] = await addFilms(970_001, 1, "Logged by hand");
+  await join(page, "calla@example.com", `/films/tmdb-${film.tmdbId}`);
+  await logThisFilm(page);
+  await page.goto("/profile");
+  await expect.poll(() => outline(page)).toEqual([INVITATION, "Recently watched", ...NEW_PERSON.slice(1)]);
+  await expect(waysToImport(page)).toHaveCount(1);
+  await expect(undo(page)).toHaveCount(0);
+});
+
+test("after an import the sections are in the owner's order, importing is only at the bottom, and deleting the account is last", async ({ page, browser }) => {
+  test.setTimeout(120_000);
   const [own, wanted, called] = await addFilms(970_010, 3, "Her own film");
   const films = await addFilms(970_020, 6, "Imported film");
+  await join(page, "dmitri@example.com", `/films/tmdb-${own.tmdbId}`);
+  await logThisFilm(page);
+  // A film to watch and a call, so every section has something in it.
+  await page.goto(`/films/tmdb-${wanted.tmdbId}`);
+  await page.getByRole("button", { name: "Want to watch", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Want to watch", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const call = { film: { filmId: `tmdb-${called.tmdbId}`, tmdbId: called.tmdbId, title: called.title, year: called.year }, mine: 4, madeAt: "2026-12-01T10:00:00.000Z" };
+  await page.evaluate((record) => localStorage.setItem("record:v1", record), JSON.stringify([call]));
+  await importFilms(page, films);
 
-  await test.step("with no films, the invitation to import is first, and no heading has nothing under it", async () => {
-    await join(page, "bruna@example.com", "/profile");
-    await expect.poll(() => outline(page)).toEqual(NEW_PERSON);
-    // Every section that stayed is somewhere a thing is started.
-    await expect(page.getByRole("region", { name: "Favourites" }).getByRole("button", { name: "Add a film" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Lists" }).getByRole("button")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Double bills" }).getByRole("button", { name: "Programme a double bill" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Your log" }).getByRole("button", { name: "Log a film" })).toBeVisible();
+  const order = ["Recently watched", "Favourites", "Want to watch", "Lists", "Double bills", "On the record", "Your log", "Scores", "Your data", "Import", SIGN_OUT, DELETE];
+  await page.goto("/profile");
+  await expect.poll(() => outline(page)).toEqual(order);
+  await expect(invitation(page)).toHaveCount(0);
+  await expect(importSection(page).getByRole("button", { name: "Undo this import" })).toBeVisible();
+  await expect(importSection(page).getByRole("link", { name: "Import more" })).toBeVisible();
+  // Nowhere else on the page.
+  await expect(waysToImport(page)).toHaveCount(1);
+  await expect(undo(page)).toHaveCount(1);
 
-    // One way in, and it leads to the import screen.
-    await expect(waysToImport(page)).toHaveCount(1);
-    await expect(undo(page)).toHaveCount(0);
-    await invitation(page).getByRole("link", { name: "Import your films" }).click();
-    await expect(page).toHaveURL("/import");
-  });
+  // The account says so, not the browser: a browser that has never seen the import draws the same page.
+  const elsewhere = await (await browser.newContext({ extraHTTPHeaders: { "x-real-ip": "203.0.113.21" } })).newPage();
+  await signIn(elsewhere, "dmitri@example.com", "/profile");
+  await expect(importSection(elsewhere).getByRole("link", { name: "Import more" })).toBeVisible();
+  // The call was planted in the first browser only, so this one has no record to show.
+  await expect.poll(() => outline(elsewhere)).toEqual(order.filter((part) => part !== "On the record"));
+  await elsewhere.context().close();
+});
 
-  await test.step("with films and no import, the invitation is still first", async () => {
-    await page.goto(`/films/tmdb-${own.tmdbId}`);
-    await logThisFilm(page);
-    await page.goto("/profile");
-    await expect.poll(() => outline(page)).toEqual([INVITATION, "Recently watched", ...NEW_PERSON.slice(1)]);
-    await expect(waysToImport(page)).toHaveCount(1);
-    await expect(undo(page)).toHaveCount(0);
-  });
+test("the next person on the same browser sees nothing of the import before them, here or on People", async ({ page }) => {
+  test.setTimeout(120_000);
+  const films = await addFilms(970_040, 4, "Someone else’s film");
+  await join(page, "esme@example.com", "/import");
+  await importFilms(page, films);
+  await page.goto("/profile");
+  await expect(undo(page)).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
 
-  const order = ["Recently watched", "Favourites", "Want to watch", "Lists", "Double bills", "On the record", "Your log", "Scores", "Your data", "Import", SIGN_OUT];
+  await join(page, "fenna@example.com", "/profile");
+  await expect.poll(() => outline(page)).toEqual(NEW_PERSON);
+  await expect(undo(page)).toHaveCount(0);
+  await expect(page.getByText("Import more")).toHaveCount(0);
+  await expect(page.getByText("Someone else’s film")).toHaveCount(0);
 
-  await test.step("after an import the sections are in the owner's order, and importing is only at the very bottom", async () => {
-    // A film to watch and a call, so every section has something in it.
-    await page.goto(`/films/tmdb-${wanted.tmdbId}`);
-    await page.getByRole("button", { name: "Want to watch", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Want to watch", exact: true })).toHaveAttribute("aria-pressed", "true");
-    const call = { film: { filmId: `tmdb-${called.tmdbId}`, tmdbId: called.tmdbId, title: called.title, year: called.year }, mine: 4, madeAt: "2026-12-01T10:00:00.000Z" };
-    await page.evaluate((record) => localStorage.setItem("record:v1", record), JSON.stringify([call]));
-    await importFilms(page, films);
-
-    await page.goto("/profile");
-    await expect.poll(() => outline(page)).toEqual(order);
-    await expect(invitation(page)).toHaveCount(0);
-    await expect(importSection(page).getByRole("button", { name: "Undo this import" })).toBeVisible();
-    await expect(importSection(page).getByRole("link", { name: "Import more" })).toBeVisible();
-    // Nowhere else on the page.
-    await expect(waysToImport(page)).toHaveCount(1);
-    await expect(undo(page)).toHaveCount(1);
-  });
-
-  await test.step("the account says so, not the browser: without the browser's record of the import nothing moves", async () => {
-    const trail = await page.evaluate(() => localStorage.getItem("import-trail:v1"));
-    expect(trail).not.toBeNull();
-    await page.evaluate(() => localStorage.removeItem("import-trail:v1"));
-    await page.reload();
-    await expect(importSection(page).getByRole("link", { name: "Import more" })).toBeVisible();
-    expect(await outline(page)).toEqual(order);
-    // Put back as it was, for the person who signs in next.
-    await page.evaluate((kept) => localStorage.setItem("import-trail:v1", kept!), trail);
-  });
-
-  await test.step("the next person on this browser sees nothing of that import, here or on People", async () => {
-    // The record of calls is kept in the browser for now, whoever is signed in, so the call this test planted is
-    // taken out again: this step is about the import.
-    await page.evaluate(() => localStorage.removeItem("record:v1"));
-    await page.getByRole("button", { name: "Sign out" }).click();
-    await join(page, "calla@example.com", "/profile");
-    await expect.poll(() => outline(page)).toEqual(NEW_PERSON);
-    await expect(undo(page)).toHaveCount(0);
-    await expect(page.getByText("Import more")).toHaveCount(0);
-    await expect(page.getByText("Imported film")).toHaveCount(0);
-
-    // Where other people are shown, nothing is said about importing.
-    await page.goto("/people");
-    await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
-    await expect(page.locator("main").first().getByText(/import/i)).toHaveCount(0);
-  });
+  // Where other people are shown, nothing is said about importing.
+  await page.goto("/people");
+  await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
+  await expect(page.locator("main").first().getByText(/import/i)).toHaveCount(0);
 });

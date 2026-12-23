@@ -59,7 +59,6 @@ export default function ProfilePage() {
         >
           <DownloadMyData />
         </Suspense>
-        <DeleteAccount />
       </section>
 
       {/* Last, once the person has imported. Until then the way in is first (see ProfileBody). */}
@@ -72,6 +71,8 @@ export default function ProfilePage() {
           Sign out
         </Button>
       </form>
+      {/* The very last control, under Sign out: never above a person's films, and never beside the download. */}
+      <DeleteAccount />
       <p className="mt-4 text-sm text-soft"><Link href="/promises" className="tap-room underline decoration-line underline-offset-4 hover:text-ink">What you can count on</Link></p>
     </main>
   );
