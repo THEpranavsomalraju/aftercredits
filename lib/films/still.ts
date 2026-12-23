@@ -14,8 +14,8 @@ export type FilmStill = { src: string; width: number; height: number };
  * By TMDB id. TMDB lists both kinds the same way, so only a person can tell them apart.
  */
 const HAND_PICKED_STILLS: Record<number, string> = {
-  // The Godfather: the Don listening at his desk.
-  238: "/rSPw7tgCH9c6NqICZef4kZjFOQ5.jpg",
+  // The Godfather: the Don and his three sons at the wedding. Their faces are high in the frame, clear of the fade.
+  238: "/3WjQdqvqFkn4BBNwr63SoPrKx8Q.jpg",
 };
 
 /**
