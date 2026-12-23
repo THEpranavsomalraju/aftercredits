@@ -1,5 +1,5 @@
-import { LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES } from "@/lib/config";
-import type { LogChanges } from "./changes";
+import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES } from "@/lib/config";
+import { countChanges, type LogChanges } from "./changes";
 import type { MyLog } from "./mine";
 import {
   batchAddSchema,
@@ -39,6 +39,18 @@ export type AccountLogs =
  */
 export type Added = { ok: true; log: MyLog } | { ok: false; reason: string; someoneElse?: boolean };
 
+/** How far sending changes has got: how many of them have an answer that they are saved, of how many in all. */
+export type SaveProgress = { done: number; total: number };
+
+/**
+ * Why the account refused a log for good, so that sending it again cannot help. The first three are the server's
+ * own reasons (lib/logs/wire.ts). "other" is everything else: a log the rules refuse, or one that is not there.
+ */
+export type RefusedFor = "film-not-found" | "full" | "too-much-text" | "other";
+
+/** How many logs were refused for good, by reason. A reason nothing was refused for is left out. */
+export type Refused = Partial<Record<RefusedFor, number>>;
+
 /** What came of sending changes. */
 export type SavedChanges = {
   /** The logs as the account now holds them. */
@@ -49,6 +61,15 @@ export type SavedChanges = {
   tryAgain: boolean;
   /** True when the server said another person is signed in now. */
   someoneElse: boolean;
+  /** The changes that were not saved and may be when they are sent again. Sending these, and only these, is trying again. */
+  left: LogChanges;
+  /** The ones that sending again cannot save, counted by reason. `notSaved` is these and `left` together. */
+  refused: Refused;
+  /**
+   * Set when the server asked for a pause longer than this write waits by itself (429): how many milliseconds
+   * from now it said to wait, or null when it did not say. What was not sent is in `left`.
+   */
+  askedToWaitMs?: number | null;
 };
 
 /** The keeper for a log kept in the account. It is passed in, so the store's rules can be tested without a server. */
@@ -57,11 +78,23 @@ export type AccountKeeper = {
   load: () => Promise<AccountLogs>;
   /** Sends one new log from the log window. Never throws. */
   add: (person: string, log: NewLog) => Promise<Added>;
-  /** Sends what was added, changed and removed, in as many requests as it takes. Never throws. */
-  save: (person: string, changes: LogChanges) => Promise<SavedChanges>;
+  /**
+   * Sends what was added, changed and removed, in as many requests as it takes. Never throws.
+   * `onProgress` is told after every request how many of the changes are saved so far.
+   */
+  save: (person: string, changes: LogChanges, onProgress?: (progress: SaveProgress) => void) => Promise<SavedChanges>;
 };
 
-type Answer = { answered: false } | { answered: true; ok: boolean; status: number; body: unknown };
+type Answer = { answered: false } | { answered: true; ok: boolean; status: number; body: unknown; retryAfterMs: number | null };
+
+/** How long a Retry-After header asks to wait, in milliseconds: it holds seconds, or a date. Null when it says neither. */
+export function retryAfterMs(header: string | null, now = Date.now()): number | null {
+  if (header === null || header.trim() === "") return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? null : Math.max(0, date - now);
+}
 
 /** Sends one request. Never throws: a lost connection, or an answer that is not JSON, is no answer. */
 async function ask(method: "GET" | "POST" | "PATCH", route: string, sent: { person?: string; body?: unknown } = {}): Promise<Answer> {
@@ -74,7 +107,10 @@ async function ask(method: "GET" | "POST" | "PATCH", route: string, sent: { pers
       },
       ...(sent.body !== undefined && { body: JSON.stringify(sent.body) }),
     });
-    return { answered: true, ok: response.ok, status: response.status, body: await response.json() };
+    const retryAfter = retryAfterMs(response.headers.get("Retry-After"));
+    // A refusal to slow down or a timeout may come from in front of our routes, with a body that is not JSON.
+    const body = response.status === 429 || response.status === 408 ? await response.json().catch(() => null) : await response.json();
+    return { answered: true, ok: response.ok, status: response.status, body, retryAfterMs: retryAfter };
   } catch {
     return { answered: false };
   }
@@ -162,37 +198,120 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
       return changed.ok ? { ok: true, log: changed.log } : changed;
     },
 
-    async save(person, changes) {
-      const { batches, setAside } = toBatches(changes);
-      const outcome: SavedChanges = { saved: [], notSaved: setAside, tryAgain: false, someoneElse: false };
-      // One request at a time, so the server never has two writes to one person's log to put in order.
-      for (const [sent, batch] of batches.entries()) {
-        const size = batch.add.length + batch.change.length + batch.remove.length;
-        const answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
-        if (!answer.answered) {
-          // The site cannot be reached, so the rest is not sent either. Sending it all again may work.
-          outcome.notSaved += batches.slice(sent).reduce((sum, one) => sum + one.add.length + one.change.length + one.remove.length, 0);
-          outcome.tryAgain = true;
-          return outcome;
-        }
-        const saved = answer.ok ? batchAnswerSchema.safeParse(answer.body) : null;
-        if (!saved?.success) {
-          // This request was refused. The ones after it are still sent: one refusal must not hold back the rest.
-          outcome.notSaved += size;
-          if (answer.status >= 500 || answer.ok) outcome.tryAgain = true;
-          if (notThem(answer.status, refusal(answer.body))) {
-            outcome.someoneElse = true;
-            return outcome;
+    async save(person, changes, onProgress) {
+      const first = toBatches(changes);
+      const sizeOfBatch = (batch: Batch) => batch.add.length + batch.change.length + batch.remove.length;
+      // What is sent, and what is set aside. A log to remove that was never in the account is neither.
+      const total = first.batches.reduce((sum, batch) => sum + sizeOfBatch(batch), first.setAside);
+      const outcome: SavedChanges = { saved: [], notSaved: 0, tryAgain: false, someoneElse: false, left: noChanges(), refused: {} };
+      const refuse = (reason: RefusedFor, count: number) => {
+        if (count > 0) outcome.refused[reason] = (outcome.refused[reason] ?? 0) + count;
+      };
+      refuse("other", first.setAside);
+      const take = finder(changes);
+      const refusedSoFar = () => Object.values(outcome.refused).reduce((sum, count) => sum + count, 0);
+      let done = 0;
+      /** How many times this write has waited because the server asked it to slow down. */
+      let waits = 0;
+
+      /** `notSaved` is always what was refused for good and what is left to send again, together. */
+      const finish = (): SavedChanges => {
+        outcome.notSaved = countChanges(outcome.left) + refusedSoFar();
+        outcome.tryAgain = countChanges(outcome.left) > 0;
+        return outcome;
+      };
+
+      let batches = first.batches;
+      for (let tries = 1; batches.length > 0; tries++) {
+        /** The logs whose film did not load in time. They are sent once more when every batch has been sent. */
+        const filmsToCome = noChanges();
+        // One request at a time, so the server never has two writes to one person's log to put in order.
+        for (const [sent, batch] of batches.entries()) {
+          let answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
+          // Asked to slow down. A short wait is waited out here, and the same request is sent again.
+          while (answer.answered && answer.status === 429 && answer.retryAfterMs !== null && answer.retryAfterMs <= LOG_BATCH_WAIT_MAX_MS && waits < LOG_BATCH_WAITS_MAX) {
+            waits++;
+            await wait(answer.retryAfterMs);
+            answer = await ask("POST", `${LOGS_ROUTE}/batch`, { person, body: batch });
           }
-          continue;
+          if (answer.answered && answer.status === 429) {
+            // A longer wait, or no word on how long. The requests after this one would be told the same, so none
+            // is sent. All of it is kept to send again, and the person is told when.
+            for (const one of batches.slice(sent)) take(one, outcome.left);
+            takeAll(filmsToCome, outcome.left);
+            outcome.askedToWaitMs = answer.retryAfterMs;
+            return finish();
+          }
+          if (!answer.answered) {
+            // The site cannot be reached, so the rest is not sent either. Sending all of that again may work.
+            for (const one of batches.slice(sent)) take(one, outcome.left);
+            takeAll(filmsToCome, outcome.left);
+            return finish();
+          }
+          const saved = answer.ok ? batchAnswerSchema.safeParse(answer.body) : null;
+          if (!saved?.success) {
+            if (notThem(answer.status, refusal(answer.body))) {
+              // Nothing is left to send again: what is on screen is not this person's any more.
+              outcome.someoneElse = true;
+              outcome.left = noChanges();
+              refuse("other", total - done - refusedSoFar());
+              return finish();
+            }
+            // This request was refused. The ones after it are still sent: one refusal must not hold back the rest.
+            // A server that failed, timed out (408), or answered with something that is not an answer, may take the
+            // same request later.
+            if (answer.status >= 500 || answer.status === 408 || answer.ok) take(batch, outcome.left);
+            else refuse("other", sizeOfBatch(batch));
+            continue;
+          }
+          outcome.saved.push(...saved.data.saved);
+          const removals = new Set(batch.remove);
+          let notDone = 0;
+          for (const { id, reason } of saved.data.notSaved) {
+            // A log to remove that is not there is gone, which is what was asked for.
+            if (reason === "not-found" && removals.has(id)) continue;
+            notDone++;
+            // Only a film that could not be loaded just now may load the next time. The other reasons stay true.
+            // A log that cannot be found among what was sent cannot be sent again either, so it is counted as refused.
+            const mayLoad = reason === "film-unavailable" && take({ add: [{ id }], change: [], remove: [] }, tries < LOG_BATCH_FILM_TRIES ? filmsToCome : outcome.left) > 0;
+            if (!mayLoad) refuse(reason === "not-found" || reason === "film-unavailable" ? "other" : reason, 1);
+          }
+          done += sizeOfBatch(batch) - notDone;
+          onProgress?.({ done, total });
         }
-        outcome.saved.push(...saved.data.saved);
-        outcome.notSaved += saved.data.notSaved.length;
-        // Only a film that could not be loaded just now may load the next time. The other reasons stay true.
-        if (saved.data.notSaved.some((one) => one.reason === "film-unavailable")) outcome.tryAgain = true;
+        batches = toBatches(filmsToCome).batches;
       }
-      return outcome;
+      return finish();
     },
+  };
+}
+
+const noChanges = (): LogChanges => ({ added: [], changed: [], removed: [] });
+
+/** Moves every change in `from` to the end of `to`. */
+function takeAll(from: LogChanges, to: LogChanges): void {
+  to.added.push(...from.added);
+  to.changed.push(...from.changed);
+  to.removed.push(...from.removed);
+}
+
+/**
+ * Finds the changes one request carried, by their ids, among all the changes that were to be sent. The server
+ * names an id in lower case whatever case it was sent in, so ids are compared that way.
+ */
+function finder(all: LogChanges) {
+  const added = new Map(all.added.map((log) => [log.id.toLowerCase(), log]));
+  const changed = new Map(all.changed.map((change) => [change.to.id.toLowerCase(), change]));
+  const idOf = (log: object) => (log as { id: string }).id.toLowerCase();
+  /** Puts the changes that `batch` carried at the end of `to`, and says how many it found. */
+  return (batch: { add: object[]; change: object[]; remove: string[] }, to: LogChanges): number => {
+    const found = {
+      added: batch.add.flatMap((log) => added.get(idOf(log)) ?? []),
+      changed: batch.change.flatMap((log) => changed.get(idOf(log)) ?? []),
+      removed: batch.remove,
+    };
+    takeAll(found, to);
+    return countChanges(found);
   };
 }
 
@@ -290,7 +409,7 @@ type Change = { text?: string; tags?: string[] } & { [Key in (typeof CAN_BE_EMPT
  * What is different between a log as it was and as it is now, as a batch changes it: only the parts that differ.
  * Null when none does. See batchChangeSchema in lib/logs/wire.ts.
  */
-function toChange(from: MyLog, to: MyLog): Change | null {
+export function toChange(from: MyLog, to: MyLog): Change | null {
   const change: Change = {};
   for (const part of CAN_BE_EMPTY) {
     if (from[part] !== to[part]) change[part] = to[part] ?? null;

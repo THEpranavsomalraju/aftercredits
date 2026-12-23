@@ -327,6 +327,39 @@ describe("addLogs", () => {
   });
 });
 
+describe("addLogs, when a file has two logs of one film on one day", () => {
+  // Our own download keeps each log's id, so a double bill of one film on one day is two logs in the file.
+  const matinee = incoming(orbit, { id: "matinee", watchedOn: "2026-03-01", rating: 4 });
+  const evening = incoming(orbit, { id: "evening", watchedOn: "2026-03-01", rating: 5 });
+
+  it("adds the one that is missing when only the other was kept before, whichever comes first in the file", () => {
+    const here = [log("matinee", orbit, { watchedOn: "2026-03-01", rating: 4 })];
+    for (const file of [[matinee, evening], [evening, matinee]]) {
+      const result = addLogs(here, file, "again", NOW, ids());
+      expect(result.added.map((one) => one.id)).toEqual(["evening"]);
+      expect(result.alreadyHere).toBe(1);
+      expect(result.logs).toHaveLength(2);
+    }
+  });
+
+  it("adds nothing when both are here, under their own ids or under new ones", () => {
+    const own = [log("matinee", orbit, { watchedOn: "2026-03-01" }), log("evening", orbit, { watchedOn: "2026-03-01" })];
+    expect(addLogs(own, [matinee, evening], "again", NOW, ids())).toMatchObject({ added: [], alreadyHere: 2 });
+    // The account gave them ids of its own, so they are found by film and day: two here stand for the two in the file.
+    const renamed = [log("a", orbit, { watchedOn: "2026-03-01" }), log("b", orbit, { watchedOn: "2026-03-01" })];
+    const result = addLogs(renamed, [matinee, evening], "again", NOW, ids());
+    expect(result).toMatchObject({ added: [], alreadyHere: 2 });
+    expect(result.logs).toBe(renamed);
+  });
+
+  it("adds one when one is here under another id, and none of it twice when the file comes a third time", () => {
+    const here = [log("a", orbit, { watchedOn: "2026-03-01" })];
+    const second = addLogs(here, [matinee, evening], "again", NOW, ids());
+    expect(second.added).toHaveLength(1);
+    expect(addLogs(second.logs, [matinee, evening], "third", NOW, ids())).toMatchObject({ added: [], alreadyHere: 2 });
+  });
+});
+
 describe("undoLogs", () => {
   const own = log("own", local);
   const earlier = log("e-1", pears, { importId: "earlier" });
