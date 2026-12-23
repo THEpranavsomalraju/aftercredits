@@ -4,8 +4,8 @@ import { useId } from "react";
 
 type CheckRowProps = {
   label: string;
-  /** One short line that says what ticking it does. */
-  explanation: string;
+  /** One short line under the label, for a fact the label cannot carry. */
+  explanation?: string;
   checked: boolean;
   onChange: (next: boolean) => void;
   /** The choice cannot be changed right now. The explanation should say why. */
@@ -29,7 +29,7 @@ export function CheckRow({ label, explanation, checked, onChange, disabled = fal
         disabled={disabled}
         // Named by the label alone, so the explanation is read once, as a description.
         aria-labelledby={labelId}
-        aria-describedby={explanationId}
+        aria-describedby={explanation ? explanationId : undefined}
         onChange={(event) => onChange(event.target.checked)}
         className="mt-0.5 size-5 shrink-0 cursor-pointer accent-accent disabled:cursor-default"
       />
@@ -37,9 +37,11 @@ export function CheckRow({ label, explanation, checked, onChange, disabled = fal
         <span id={labelId} className="block">
           {label}
         </span>
-        <span id={explanationId} className="block text-soft">
-          {explanation}
-        </span>
+        {explanation && (
+          <span id={explanationId} className="block text-soft">
+            {explanation}
+          </span>
+        )}
       </span>
     </label>
   );

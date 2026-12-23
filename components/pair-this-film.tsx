@@ -46,7 +46,7 @@ export function PairedWithLine({ film }: PairThisFilmProps) {
 
   return (
     <p className="mt-3 max-w-[52ch] text-sm text-soft [overflow-wrap:anywhere]">
-      You paired this with{" "}
+      Paired with{" "}
       {others.map((other, at) => (
         <Fragment key={other.filmId}>
           {/* "A", "A and B", "A, B and C". */}

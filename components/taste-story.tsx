@@ -225,7 +225,7 @@ function WatchedSlide({ story }: { story: TasteStory }) {
       </h2>
       <p className={plain}>
         {story.hours > 0 && `About ${formatCount(story.hours)} ${story.hours === 1 ? "hour" : "hours"} in the dark. `}
-        {story.didNotFinishCount > 0 && `Plus ${formatCount(story.didNotFinishCount)} you did not finish.`}
+        {story.didNotFinishCount > 0 && `Plus ${formatCount(story.didNotFinishCount)} you didn’t finish.`}
       </p>
     </>
   );

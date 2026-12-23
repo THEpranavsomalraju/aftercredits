@@ -75,7 +75,7 @@ export function YourLog({ around }: { around: LogSurroundings }) {
         </div>
       ) : logs.length === 0 ? (
         <>
-          <p className="mt-2 max-w-[46ch] text-soft">Nothing logged yet. Log the last film you watched, and it starts here.</p>
+          <p className="mt-2 max-w-[46ch] text-soft">Nothing logged yet</p>
           <div className="mt-4">
             <LogFilmButton>Log a film</LogFilmButton>
           </div>
@@ -152,7 +152,7 @@ export function YourLog({ around }: { around: LogSurroundings }) {
             <div className="mt-8 flex flex-col items-center gap-3">
               {showCounts && (
                 <p className="text-sm text-soft tabular-nums">
-                  Showing {formatCount(shown.logs.length)} of {formatCount(shown.total)}
+                  {formatCount(shown.logs.length)} of {formatCount(shown.total)}
                 </p>
               )}
               <Button variant="quiet" onClick={() => setPages(pages + 1)}>
@@ -179,7 +179,7 @@ function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: 
   if (waiting === 0) {
     return published > 0 ? (
       <p role="status" className="mt-3 text-sm text-soft tabular-nums">
-        {reviews(published)} published. Each can be made private again from its own page.
+        {reviews(published)} published.
       </p>
     ) : null;
   }
@@ -189,8 +189,8 @@ function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: 
       {asking ? (
         <>
           <span role="status">
-            Publish {reviews(waiting)}? Each keeps the date you watched the film, and nobody is told. You can make any of them
-            private again.
+            Publish {reviews(waiting)}? Each keeps its watch date, and nobody is told. You can make any of them private
+            again.
           </span>
           <button
             type="button"
@@ -201,10 +201,10 @@ function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: 
               onPublish();
             }}
           >
-            Yes, publish {waiting === 1 ? "it" : "them"}
+            Publish
           </button>
           <button type="button" className={`${quietLink} min-h-11 sm:min-h-9`} onClick={() => setAsking(false)}>
-            Not now
+            Cancel
           </button>
         </>
       ) : (

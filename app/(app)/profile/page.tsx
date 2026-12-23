@@ -37,8 +37,12 @@ export default function ProfilePage() {
           Your data
         </h2>
         <p className="mt-2 max-w-[52ch] text-soft">
-          Everything you have put in, as one zip of files other tools can read: your log and reviews, Want to watch,
-          and your lists. Private logs and private reviews are in it too, because it is yours.
+          Your log and everything else on this page is kept in this browser, and nowhere else yet. Nobody else can
+          see it.
+        </p>
+        <p className="mt-2 max-w-[52ch] text-soft">
+          The download is one zip of your log and reviews, Want to watch and your lists, in files other tools can
+          read. Private logs and private reviews are in it.
         </p>
         {/* The button waits for the logs, so a press always gets all of them. */}
         <Suspense

@@ -26,7 +26,7 @@ export function FilmReview({ review, authorColor }: { review: Review; authorColo
             href={`/reviews/${review.id}` as Route}
             className="flex min-h-11 items-center text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink hover:decoration-ink"
           >
-            Open review
+            Read review
           </Link>
         </p>
       </div>

@@ -35,7 +35,7 @@ export function WantToWatchButton({ film }: WantToWatchProps) {
       {/* Until the list has been read, the button keeps its place but says nothing, so it never shows the wrong word. */}
       <span className={`inline-flex items-center gap-1.5 ${ready ? "" : "invisible"}`}>
         {saved && <CheckIcon aria-hidden="true" weight="bold" className="size-4" />}
-        {full ? "Your list is full" : saved ? "On your list" : "Want to watch"}
+        {full ? "Want to watch is full" : "Want to watch"}
       </span>
     </Button>
   );
@@ -54,7 +54,7 @@ export function WantToWatchCorner({ film }: WantToWatchProps) {
       aria-pressed={saved}
       marked={saved}
       disabled={isFull && !saved}
-      title={saved ? "On your list" : isFull ? "Your list is full" : "Want to watch"}
+      title={isFull && !saved ? "Want to watch is full" : "Want to watch"}
       onClick={() => (saved ? remove(film) : save(film))}
     >
       {saved ? <CheckIcon weight="bold" className="size-4" /> : <PlusIcon weight="bold" className="size-4" />}

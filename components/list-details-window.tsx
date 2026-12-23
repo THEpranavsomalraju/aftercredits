@@ -60,7 +60,7 @@ export function ListDetailsWindow({ open, onClose, title, action, start, onSave 
         </div>
         <div>
           <label htmlFor={descriptionId} className="text-sm text-soft">
-            Description, if you want one
+            Description (optional)
           </label>
           <Textarea
             id={descriptionId}
@@ -72,7 +72,6 @@ export function ListDetailsWindow({ open, onClose, title, action, start, onSave 
         </div>
         <CheckRow
           label="Ranked"
-          explanation="Number the films, with your first choice at the top."
           checked={ranked}
           onChange={setRanked}
         />
