@@ -1,6 +1,6 @@
 import "server-only";
 import { asc, eq, sql } from "drizzle-orm";
-import { after } from "next/server";
+import { after, connection } from "next/server";
 import { cache } from "react";
 import { ZodError } from "zod";
 import { isSignedIn } from "@/lib/auth/session";
@@ -37,6 +37,10 @@ export type SavedFilm = {
  * "cache" makes the page and its title, drawn in one request, share one answer.
  */
 export const openFilm = cache(async (tmdbId: number): Promise<SavedFilm | null> => {
+  // Next.js can draw a page before anybody opens it, for a link on screen. It never goes past this line then,
+  // so a film is only saved for a person who opened it.
+  await connection();
+
   const saved = await fromDatabase(() => readFilm(tmdbId));
   if (saved && !needsRefresh(saved)) return toSavedFilm(tmdbId, saved);
 

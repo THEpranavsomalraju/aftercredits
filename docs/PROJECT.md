@@ -323,7 +323,7 @@ The import screen works out what a chosen or dropped file is, and never asks (`r
 
 - Source for titles, years, directors, genres, runtimes, synopses, posters, and backdrops
 - Cache film data in our database (`lib/films/database.ts`). Do not call TMDB on every page view
-- A film is saved when somebody signed in opens it or logs it, never for only turning up in a search. Adult content is not saved
+- A film is saved when somebody signed in opens it or logs it, never for only turning up in a search or having a link to it on screen. Adult content is not saved
 - A saved film is shown from our database. One older than `FILM_REFRESH_AFTER_DAYS` is shown as it is and refreshed after the page is sent. When TMDB fails, the old copy stays. A refresh never changes the film's id
 - When TMDB or our database is down, a new film's page says it did not load. "We do not have that film" is for one TMDB does not have, or that we do not show. Where there is no database, both say the second
 - TMDB's terms (October 2023) do not allow keeping its data for longer than 6 months

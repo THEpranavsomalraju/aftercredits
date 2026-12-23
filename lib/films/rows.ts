@@ -25,21 +25,25 @@ export type FetchedFilm = {
   facts: FilmFacts | null;
 };
 
-/** What the "facts" column holds: the details only some films have. */
-type FactsColumn = Pick<FilmDetails, "aspectRatio" | "colour" | "premiere" | "awards" | "registryYear"> & {
-  /** There when Wikidata or the poster did not answer, so we ask again sooner. See FILM_INCOMPLETE_REFRESH_AFTER_DAYS. */
-  incomplete?: true;
-};
+/** What the "facts" column holds: the details only some films have, and where to look for the fuller awards. */
+type FactsColumn = Pick<Film, "wikidataId" | "wikipediaTitle"> &
+  Pick<FilmDetails, "aspectRatio" | "colour" | "premiere" | "earliestPremiere" | "awards" | "registryYear"> & {
+    /** There when Wikidata or the poster did not answer, so we ask again sooner. See FILM_INCOMPLETE_REFRESH_AFTER_DAYS. */
+    incomplete?: true;
+  };
 
 /**
  * The columns of a film's row. "kept" is the row as it is now, and a new film has an almost empty one.
  * Where Wikidata or the poster did not answer, what an earlier save found stays.
  */
 export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<FilmRow, "accentHex" | "facts">) {
-  const { language, countries, originalTitle, premiere } = film.details;
+  const { language, countries, originalTitle, premiere, earliestPremiere } = film.details;
   const incomplete = facts === null || (film.posterPath !== null && accent === null);
-  // The premiere is TMDB's, so an old one never stays.
-  const { aspectRatio, colour, awards, registryYear } = facts ?? (kept.facts as FactsColumn);
+  // The premieres and the Wikidata id are TMDB's, so old ones never stay. What Wikidata said stays only while
+  // the film has the same page there: a corrected id means the old facts were another film's.
+  const keptFacts = kept.facts as FactsColumn;
+  const samePage = keptFacts.wikidataId === film.wikidataId;
+  const { aspectRatio, colour, awards, registryYear, wikipediaTitle } = facts ?? (samePage ? keptFacts : {});
 
   return {
     title: film.title,
@@ -54,9 +58,12 @@ export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<F
     backdropPath: film.backdropPath,
     accentHex: film.posterPath === null ? null : (accent ?? kept.accentHex),
     facts: {
+      ...(film.wikidataId && { wikidataId: film.wikidataId }),
+      ...(wikipediaTitle && { wikipediaTitle }),
       ...(aspectRatio && { aspectRatio }),
       ...(colour && { colour }),
       ...(premiere && { premiere }),
+      ...(earliestPremiere && { earliestPremiere }),
       ...(awards && { awards }),
       ...(registryYear !== undefined && { registryYear }),
       ...(incomplete && { incomplete }),
@@ -98,12 +105,15 @@ export function isIncomplete(film: FilmRow): boolean {
  * The Everyone score is not stored yet (#23), so a rating count of 0 makes every page say "Not enough reviews yet".
  */
 export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Film {
-  const { aspectRatio, colour, premiere, awards, registryYear } = film.facts as FactsColumn;
+  const { wikidataId, wikipediaTitle, incomplete, ...details } = film.facts as FactsColumn;
+  void incomplete;
   const directors = crewIn(credits, "director");
 
   return {
     id: idWithoutPage(tmdbId),
     tmdbId,
+    ...(wikidataId && { wikidataId }),
+    ...(wikipediaTitle && { wikipediaTitle }),
     title: film.title,
     year: film.year ?? 0,
     director: directors.map((person) => person.name).join(" and "),
@@ -125,11 +135,8 @@ export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Fil
       countries: film.countries,
       language: film.language ?? "",
       originalTitle: film.originalTitle ?? "",
-      ...(aspectRatio && { aspectRatio }),
-      ...(colour && { colour }),
-      ...(premiere && { premiere }),
-      ...(awards && { awards }),
-      ...(registryYear !== undefined && { registryYear }),
+      // The facts column only ever holds the ones the film has.
+      ...details,
     },
   };
 }

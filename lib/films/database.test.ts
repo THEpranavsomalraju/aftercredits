@@ -3,6 +3,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { DEFAULT_ACCENT, FILM_INCOMPLETE_REFRESH_AFTER_DAYS, FILM_REFRESH_AFTER_DAYS } from "@/lib/config";
 import { filmGenres, films, peopleCredits } from "@/lib/db/schema";
 import { addAccount, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { demoFilms } from "@/lib/demo/films";
+import { toTmdbFilm } from "@/lib/tmdb/client";
+import { overlayFilm } from "@/lib/tmdb/starter";
+import { fetchFilmFacts } from "@/lib/wikidata/film";
 import { openFilm } from "./database";
 import { getFilm } from "./source";
 
@@ -13,6 +17,8 @@ const test = vi.hoisted(() => ({
   hasDatabase: true,
   signedIn: true,
   accent: "#abcdef" as string | null,
+  // Resolves for a real request. Next.js never resolves it while it only prefetches a page.
+  connection: Promise.resolve(),
   // Work the page leaves for after it is sent.
   later: [] as (() => Promise<void>)[],
 }));
@@ -26,6 +32,7 @@ vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => test.signedIn }))
 vi.mock("@/lib/tmdb/poster-color", () => ({ posterAccent: async () => test.accent }));
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
+  connection: () => test.connection,
   after: (work: () => Promise<void>) => void test.later.push(work),
 }));
 // Outside Next.js there is no cache to set a lifetime on.
@@ -63,13 +70,33 @@ const orbit = {
     ],
   },
   release_dates: {
-    results: [{ release_dates: [{ type: 1, release_date: "2018-09-02T00:00:00.000Z", note: "Venice Film Festival" }] }],
+    results: [
+      {
+        release_dates: [
+          { type: 1, release_date: "2018-09-02T00:00:00.000Z", note: "Venice Film Festival" },
+          { type: 3, release_date: "2019-03-08T00:00:00.000Z", note: "" },
+        ],
+      },
+    ],
   },
 };
 
-/** Wikidata's answer for the film: shot in 2.39:1 and in color. */
+/** Wikidata's answer for the film: 2.39:1, in color, a Golden Lion, in the registry, and with a Wikipedia article. */
 const link = (id: string) => ({ rank: "normal", mainsnak: { datavalue: { value: { id } } } });
-const wikidataAnswer = { entities: { Q101: { claims: { P2061: [link("Q24668302")], P462: [link("Q22006653")] } } } };
+const since = (year: number) => ({ P580: [{ datavalue: { value: { time: `+${year}-00-00T00:00:00Z` } } }] });
+const wikidataAnswer = {
+  entities: {
+    Q101: {
+      claims: {
+        P2061: [link("Q24668302")],
+        P462: [link("Q22006653")],
+        P166: [link("Q209459")],
+        P361: [{ ...link("Q823422"), qualifiers: since(2025) }],
+      },
+      sitelinks: { enwiki: { site: "enwiki", title: "A Quiet Orbit (2019 film)" } },
+    },
+  },
+};
 
 type Answer = () => Response | Promise<Response>;
 const json = (body: unknown): Answer => () => Response.json(body);
@@ -82,7 +109,7 @@ let wikidata: Answer;
 beforeEach(async () => {
   tmdb = vi.fn<Answer>(json(orbit));
   wikidata = json(wikidataAnswer);
-  Object.assign(test, { hasDatabase: true, signedIn: true, accent: "#abcdef", later: [] });
+  Object.assign(test, { hasDatabase: true, signedIn: true, accent: "#abcdef", connection: Promise.resolve(), later: [] });
   vi.stubEnv("TMDB_READ_TOKEN", "test-token");
   // The live site has no development films, so every film here comes from the database.
   vi.stubEnv("VERCEL_ENV", "production");
@@ -117,6 +144,8 @@ describe("opening a film for the first time", () => {
     expect(opened?.film).toEqual({
       id: "tmdb-101",
       tmdbId: 101,
+      wikidataId: "Q101",
+      wikipediaTitle: "A Quiet Orbit (2019 film)",
       title: "A Quiet Orbit",
       year: 2019,
       director: "Ines Valdarno and Bo Cutter",
@@ -143,7 +172,10 @@ describe("opening a film for the first time", () => {
         originalTitle: "Une orbite tranquille",
         aspectRatio: "2.39:1",
         colour: "Colour",
-        premiere: { festival: "Venice Film Festival", date: "2018-09-02" },
+        premiere: { place: "Venice Film Festival", date: "2018-09-02" },
+        earliestPremiere: { place: "Venice Film Festival", date: "2018-09-02" },
+        awards: { shown: [{ name: "Golden Lion", won: true }], moreWins: 0, moreNominations: 0 },
+        registryYear: 2025,
       },
     });
 
@@ -151,6 +183,18 @@ describe("opening a film for the first time", () => {
     expect(row).toMatchObject({ id: opened?.rowId, tmdbId: 101, releaseDate: "2019-03-08", accentHex: "#abcdef" });
     expect(await database.select().from(peopleCredits)).toHaveLength(5);
     expect(await database.select().from(filmGenres)).toHaveLength(2);
+  });
+
+  it("reads back the same film the development films are made from, so no detail is lost on the way", async () => {
+    // When this fails after a field was added to Film or FilmDetails, add that field to lib/films/rows.ts.
+    const facts = await fetchFilmFacts(["Q101"]);
+    const blank = { ...demoFilms[0], id: "tmdb-101", everyoneScore: 0, ratingCount: 0 };
+    const development = overlayFilm(blank, toTmdbFilm(orbit), "#abcdef", facts?.get("Q101"));
+
+    expect((await openFilm(101))?.film).toEqual(development);
+    // The second time it is read from the tables.
+    expect((await openFilm(101))?.film).toEqual(development);
+    expect(tmdb).toHaveBeenCalledTimes(1);
   });
 
   it("copes with a film TMDB knows little about", async () => {
@@ -194,6 +238,17 @@ describe("opening a film for the first time", () => {
     // Postgres cannot keep this character in text, so the credits fail after the film's row was written.
     tmdb.mockImplementation(json({ ...orbit, credits: { crew: [{ id: 10, job: "Director", name: "Ines\0" }] } }));
     await expect(openFilm(101)).rejects.toThrow("The film database did not answer.");
+    expect(await filmRows()).toEqual([]);
+  });
+
+  it("does nothing while a link to it is only prefetched", async () => {
+    test.connection = new Promise(() => {});
+    const select = vi.spyOn(database, "select");
+    void openFilm(101);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(select).not.toHaveBeenCalled();
+    expect(tmdb).not.toHaveBeenCalled();
+    select.mockRestore();
     expect(await filmRows()).toEqual([]);
   });
 
@@ -246,6 +301,7 @@ describe("opening a saved film", () => {
     expect(refreshed?.film.details).toMatchObject({ cast: [], editing: [] });
     // TMDB's own fact goes when TMDB takes it away.
     expect(refreshed?.film.details).not.toHaveProperty("premiere");
+    expect(refreshed?.film.details).not.toHaveProperty("earliestPremiere");
     // The stale credits and genres are gone from the tables too.
     expect(await database.select().from(peopleCredits)).toHaveLength(1);
     expect(await database.select().from(filmGenres)).toHaveLength(1);
@@ -302,13 +358,27 @@ describe("when Wikidata or the poster does not answer", () => {
   });
 
   it("keeps the facts and the color that an earlier save found", async () => {
-    await openFilm(101);
+    const first = await openFilm(101);
     await age(FILM_REFRESH_AFTER_DAYS + 1);
     wikidata = no(500);
     test.accent = null;
     await openFilm(101);
     await finishLater();
-    expect((await openFilm(101))?.film).toMatchObject({ accent: "#abcdef", details: { aspectRatio: "2.39:1", colour: "Colour" } });
+    // Everything Wikidata gave is still there: the picture facts, the awards, the registry year and the article's title.
+    expect((await openFilm(101))?.film).toEqual(first?.film);
+  });
+
+  it("does not keep another film's facts when TMDB has corrected the Wikidata id", async () => {
+    await openFilm(101);
+    await age(FILM_REFRESH_AFTER_DAYS + 1);
+    tmdb.mockImplementation(json({ ...orbit, external_ids: { wikidata_id: "Q102" } }));
+    wikidata = no(500);
+    await openFilm(101);
+    await finishLater();
+    const film = (await openFilm(101))?.film;
+    expect(film?.wikidataId).toBe("Q102");
+    expect(film).not.toHaveProperty("wikipediaTitle");
+    expect(film?.details).not.toHaveProperty("awards");
   });
 
   it("drops a fact that Wikidata itself has taken away", async () => {
