@@ -118,6 +118,64 @@ export const logs = pgTable(
   ],
 );
 
+// Want to watch: one row is one film a person saved to watch later. Only that person reads it.
+export const savedFilms = pgTable(
+  "saved_films",
+  {
+    userId: uuid("user_id").notNull(),
+    filmId: uuid("film_id").notNull(),
+    savedAt: moment("saved_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ name: "saved_films_pkey", columns: [table.userId, table.filmId] })],
+);
+
+// A person's own lists of films. Only theirs to read while only_me is true.
+export const lists = pgTable(
+  "lists",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid("user_id").notNull(),
+    name: text().notNull(),
+    description: text().default("").notNull(),
+    ranked: boolean().default(false).notNull(),
+    onlyMe: boolean("only_me").default(true).notNull(),
+    createdAt: moment("created_at").defaultNow().notNull(),
+    updatedAt: moment("updated_at").defaultNow().notNull(),
+  },
+  (table) => [index("lists_user_id_idx").on(table.userId)],
+);
+
+// The films in a list. position counts from 0 and gives the order.
+export const listFilms = pgTable(
+  "list_films",
+  {
+    listId: uuid("list_id").notNull(),
+    filmId: uuid("film_id").notNull(),
+    position: integer().notNull(),
+    note: text().default("").notNull(),
+    addedAt: moment("added_at").defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "list_films_pkey", columns: [table.listId, table.filmId] }),
+    unique("list_films_position_key").on(table.listId, table.position),
+  ],
+);
+
+// The films at the top of a profile. position counts from 0 and gives the order.
+export const favourites = pgTable(
+  "favourites",
+  {
+    userId: uuid("user_id").notNull(),
+    filmId: uuid("film_id").notNull(),
+    position: integer().notNull(),
+    createdAt: moment("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "favourites_pkey", columns: [table.userId, table.filmId] }),
+    unique("favourites_position_key").on(table.userId, table.position),
+  ],
+);
+
 export const follows = pgTable(
   "follows",
   {

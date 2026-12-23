@@ -592,11 +592,24 @@ export const CREW_FILMS_SHOWN = 60;
 /** The most films a crew member's screen shows as not released yet, for one role. The soonest are kept. */
 export const CREW_UPCOMING_SHOWN = 12;
 
-/** The most films a person can keep under "Want to watch". It keeps the browser's storage small. */
+/** The most films a person can keep under "Want to watch". In the account the server holds the limit, and in a browser it keeps the storage small. */
 export const SAVED_FILMS_MAX = 500;
+
+/**
+ * The most films one request may add to or take off "Want to watch". An import and the move from a browser send
+ * their films this many at a time. The same as LOG_BATCH_MAX, because it is how many films we do not have yet
+ * can be fetched from TMDB inside FILMS_FOR_LOGS_BUDGET_MS.
+ */
+export const SAVED_BATCH_MAX = 50;
 
 /** The longest film title kept with a saved film. Real titles are far shorter. */
 export const SAVED_TITLE_MAX_CHARS = 300;
+
+/**
+ * The most people one person can follow. Far above what a person reads, and it bounds the list every review order
+ * and feed is built from.
+ */
+export const FOLLOWS_MAX = 2_000;
 
 /**
  * A person's own lists. They live in the browser until the database exists (#4),
@@ -902,7 +915,18 @@ export const RATE_LIMITS = {
    */
   "logs-batch": { max: 3 * Math.ceil(LOGS_MAX / LOG_BATCH_MAX), seconds: HOUR },
   /**
-   * Films the site fetches from TMDB because a log names one we do not have (lib/films/quick.ts). Counted in films,
+   * Saving one film to Want to watch, or taking one off. Two a second, kept up for a minute: a person going down a
+   * crew member's films and saving many of them stays well under it.
+   */
+  "saved-write": { max: 120, seconds: 60 },
+  /**
+   * Want to watch in batches: an import, its undo, and moving a browser's list to the account. A full list is
+   * SAVED_FILMS_MAX / SAVED_BATCH_MAX = 10 requests, so this lets a person do each of those twice within the hour.
+   * The films a batch would fetch from TMDB are counted toward "films-fetch" as well.
+   */
+  "saved-batch": { max: 6 * Math.ceil(SAVED_FILMS_MAX / SAVED_BATCH_MAX), seconds: HOUR },
+  /**
+   * Films the site fetches from TMDB because a log, or a film saved to Want to watch, names one we do not have (lib/films/quick.ts). Counted in films,
    * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
    * so nobody importing a real history reaches it, and a film we already have costs nothing. At the limit one
    * account asks TMDB under six questions a second, averaged over the hour.

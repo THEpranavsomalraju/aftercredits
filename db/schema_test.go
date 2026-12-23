@@ -167,6 +167,183 @@ func TestNobodyFollowsThemselves(t *testing.T) {
 	testdb.MustExec(t, conn, follow, theo, mara)
 }
 
+// Want to watch holds a film once for each person, and only real people and real films.
+func TestAFilmIsSavedOnce(t *testing.T) {
+	conn := migratedDatabase(t)
+	mara, theo, film := addPerson(t, conn), addPerson(t, conn), addFilm(t, conn)
+	const nobody = "00000000-0000-4000-8000-000000000001"
+	const save = `insert into saved_films (user_id, film_id) values ($1, $2)`
+
+	testdb.MustExec(t, conn, save, mara, film)
+	testdb.MustExec(t, conn, save, theo, film)
+	if by := refusedBy(t, conn, save, mara, film); by != "saved_films_pkey" {
+		t.Errorf("saving a film a second time should be refused by saved_films_pkey, got %q", by)
+	}
+	if by := refusedBy(t, conn, save, nobody, film); by != "saved_films_user_id_fkey" {
+		t.Errorf("a film saved by nobody should be refused by saved_films_user_id_fkey, got %q", by)
+	}
+	if by := refusedBy(t, conn, save, mara, nobody); by != "saved_films_film_id_fkey" {
+		t.Errorf("saving no film should be refused by saved_films_film_id_fkey, got %q", by)
+	}
+	// A saved film cannot be deleted from under the people who saved it.
+	if by := refusedBy(t, conn, `delete from films where id = $1`, film); by != "saved_films_film_id_fkey" {
+		t.Errorf("deleting a saved film should be refused by saved_films_film_id_fkey, got %q", by)
+	}
+
+	// The moment is the server's own unless one is given, as for a film brought from a browser.
+	testdb.MustExec(t, conn, `insert into saved_films (user_id, film_id, saved_at) values ($1, $2, '2019-05-04T10:00:00Z')`, mara, addFilm(t, conn))
+	if n := testdb.One[int](t, conn, `select count(*) from saved_films where user_id = $1 and (saved_at = '2019-05-04T10:00:00Z' or saved_at > now() - interval '1 minute')`, mara); n != 2 {
+		t.Errorf("one film should keep the moment it was given and the other should have now, got %d of 2", n)
+	}
+}
+
+// The database's own copy of the list rules in lib/lists/model.ts and lib/config.ts.
+func TestListsFollowTheRules(t *testing.T) {
+	conn := migratedDatabase(t)
+	person := addPerson(t, conn)
+	number := func(name string) int {
+		n, err := strconv.Atoi(configNumber(t, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	longestName, longestDescription := number("LIST_NAME_MAX_CHARS"), number("LIST_DESCRIPTION_MAX_CHARS")
+	const create = `insert into lists (user_id, name, description) values ($1, $2, $3)`
+
+	names := map[string]string{
+		"a":                                "",
+		"Films for a long winter":          "",
+		strings.Repeat("a", longestName):   "",
+		strings.Repeat("🎬", longestName):   "",
+		strings.Repeat("a", longestName+1): "lists_name_not_too_long",
+		"":                                 "lists_name_has_words",
+		"   ":                              "lists_name_has_words",
+		javaScriptSpaces:                   "lists_name_has_words",
+	}
+	for name, want := range names {
+		if by := refusedBy(t, conn, create, person, name, ""); by != want {
+			t.Errorf("a list named %q should be refused by %q, got %q. %s", name, want, by, numbersDiffer)
+		}
+	}
+	if by := refusedBy(t, conn, create, person, "Long", strings.Repeat("a", longestDescription)); by != "" {
+		t.Errorf("a description of %d characters was refused by %s. %s", longestDescription, by, numbersDiffer)
+	}
+	if by := refusedBy(t, conn, create, person, "Too long", strings.Repeat("a", longestDescription+1)); by != "lists_description_not_too_long" {
+		t.Errorf("a description of %d characters should be refused by lists_description_not_too_long, got %q. %s", longestDescription+1, by, numbersDiffer)
+	}
+	// Changing a saved list is checked as well.
+	if by := refusedBy(t, conn, `update lists set name = ' ' where name = 'Long'`); by != "lists_name_has_words" {
+		t.Errorf("emptying a list's name should be refused by lists_name_has_words, got %q", by)
+	}
+
+	// A new list is only its owner's to see, has no description and is not a ranking, until the person says otherwise.
+	if !testdb.One[bool](t, conn, `
+		with made as (insert into lists (user_id, name) values ($1, 'Plain') returning only_me, ranked, description)
+		select only_me and not ranked and description = '' from made`, person) {
+		t.Error("a new list should start as only me, not ranked, with no description")
+	}
+	if by := refusedBy(t, conn, `insert into lists (user_id, name) values ('00000000-0000-4000-8000-000000000001', 'Nobody''s')`); by != "lists_user_id_fkey" {
+		t.Errorf("a list by nobody should be refused by lists_user_id_fkey, got %q", by)
+	}
+}
+
+// A list holds a film once, each film has a place of its own, and one statement can put them in a new order.
+func TestAListKeepsItsOrder(t *testing.T) {
+	conn := migratedDatabase(t)
+	person := addPerson(t, conn)
+	first, second, third := addFilm(t, conn), addFilm(t, conn), addFilm(t, conn)
+	list := testdb.One[string](t, conn, `insert into lists (user_id, name) values ($1, 'Order') returning id::text`, person)
+	other := testdb.One[string](t, conn, `insert into lists (user_id, name) values ($1, 'Another') returning id::text`, person)
+	const add = `insert into list_films (list_id, film_id, position, note) values ($1, $2, $3, $4)`
+
+	testdb.MustExec(t, conn, add, list, first, 0, "")
+	testdb.MustExec(t, conn, add, list, second, 1, "The one to start with.")
+	// The same film and the same place are both free in another list.
+	testdb.MustExec(t, conn, add, other, first, 0, "")
+
+	if by := refusedBy(t, conn, add, list, first, 2, ""); by != "list_films_pkey" {
+		t.Errorf("a film in a list twice should be refused by list_films_pkey, got %q", by)
+	}
+	if by := refusedBy(t, conn, add, list, third, 1, ""); by != "list_films_position_key" {
+		t.Errorf("two films in one place should be refused by list_films_position_key, got %q", by)
+	}
+	if by := refusedBy(t, conn, add, list, third, -1, ""); by != "list_films_position_not_negative" {
+		t.Errorf("a place before the first should be refused by list_films_position_not_negative, got %q", by)
+	}
+	longest, err := strconv.Atoi(configNumber(t, "LIST_NOTE_MAX_CHARS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if by := refusedBy(t, conn, add, list, third, 2, strings.Repeat("a", longest+1)); by != "list_films_note_not_too_long" {
+		t.Errorf("a note of %d characters should be refused by list_films_note_not_too_long, got %q. %s", longest+1, by, numbersDiffer)
+	}
+	testdb.MustExec(t, conn, add, list, third, 2, strings.Repeat("a", longest))
+	if by := refusedBy(t, conn, add, list, "00000000-0000-4000-8000-000000000001", 3, ""); by != "list_films_film_id_fkey" {
+		t.Errorf("no film in a list should be refused by list_films_film_id_fkey, got %q", by)
+	}
+
+	// The last film goes first and the others move down, in one statement, though every place is taken on the way.
+	testdb.MustExec(t, conn, `update list_films set position = (position + 1) % 3 where list_id = $1`, list)
+	order := testdb.List[string](t, conn, `select film_id::text from list_films where list_id = $1 order by position`, list)
+	if !slices.Equal(order, []string{third, first, second}) {
+		t.Errorf("the films should be in their new order, got %v", order)
+	}
+	// A statement that would leave two films in one place is still refused.
+	if by := refusedBy(t, conn, `update list_films set position = 0 where list_id = $1`, list); by != "list_films_position_key" {
+		t.Errorf("moving every film to the first place should be refused by list_films_position_key, got %q", by)
+	}
+
+	// Deleting a list deletes its films, and leaves the other list's.
+	testdb.MustExec(t, conn, `delete from lists where id = $1`, list)
+	if n := testdb.One[int](t, conn, `select count(*) from list_films`); n != 1 {
+		t.Errorf("only the other list's film should be left, got %d rows", n)
+	}
+}
+
+// The profile's row of favourites has FAVOURITES_MAX places, and the database holds that limit by itself.
+func TestFavouritesFitTheRow(t *testing.T) {
+	conn := migratedDatabase(t)
+	mara, theo := addPerson(t, conn), addPerson(t, conn)
+	most, err := strconv.Atoi(configNumber(t, "FAVOURITES_MAX"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const add = `insert into favourites (user_id, film_id, position) values ($1, $2, $3)`
+
+	films := make([]string, most)
+	for place := range most {
+		films[place] = addFilm(t, conn)
+		if by := refusedBy(t, conn, add, mara, films[place], place); by != "" {
+			t.Errorf("favourite number %d of %d was refused by %s. %s", place+1, most, by, numbersDiffer)
+		}
+	}
+	extra := addFilm(t, conn)
+	if by := refusedBy(t, conn, add, mara, extra, most); by != "favourites_position_in_row" {
+		t.Errorf("favourite number %d should be refused by favourites_position_in_row, got %q. %s", most+1, by, numbersDiffer)
+	}
+	if by := refusedBy(t, conn, add, mara, extra, -1); by != "favourites_position_in_row" {
+		t.Errorf("a place before the first should be refused by favourites_position_in_row, got %q", by)
+	}
+	// With every place taken there is nowhere left to put one more.
+	if by := refusedBy(t, conn, add, mara, extra, 0); by != "favourites_position_key" {
+		t.Errorf("a second film in the first place should be refused by favourites_position_key, got %q", by)
+	}
+	// Another person has a row of their own, and the same film may be in both.
+	testdb.MustExec(t, conn, add, theo, films[0], 0)
+	if by := refusedBy(t, conn, add, theo, films[0], 1); by != "favourites_pkey" {
+		t.Errorf("a film that is a favourite twice should be refused by favourites_pkey, got %q", by)
+	}
+
+	// The whole row turns round in one statement.
+	testdb.MustExec(t, conn, `update favourites set position = $2 - 1 - position where user_id = $1`, mara, most)
+	order := testdb.List[string](t, conn, `select film_id::text from favourites where user_id = $1 order by position`, mara)
+	slices.Reverse(films)
+	if !slices.Equal(order, films) {
+		t.Errorf("the favourites should be in the opposite order, got %v, want %v", order, films)
+	}
+}
+
 // A film watched twice is two logs, each with its own rating and review.
 func TestAFilmCanBeLoggedTwice(t *testing.T) {
 	conn := migratedDatabase(t)
@@ -313,6 +490,14 @@ func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
 			with added as (insert into imports (user_id) values ($1) returning id)
 			insert into logs (user_id, film_id, import_id) select $1, $2, id from added`, one, film)
 	}
+	// Each has the film under Want to watch, as a favourite, and in a list of their own.
+	for _, one := range []string{person, other} {
+		testdb.MustExec(t, conn, `insert into saved_films (user_id, film_id) values ($1, $2)`, one, film)
+		testdb.MustExec(t, conn, `insert into favourites (user_id, film_id, position) values ($1, $2, 0)`, one, film)
+		testdb.MustExec(t, conn, `
+			with made as (insert into lists (user_id, name) values ($1, 'Made up') returning id)
+			insert into list_films (list_id, film_id, position) select id, $2, 0 from made`, one, film)
+	}
 	// Each follows the other, and blocks them.
 	for _, table := range []string{"follows (follower_id, followee_id)", "blocks (blocker_id, blocked_id)"} {
 		testdb.MustExec(t, conn, `insert into `+table+` values ($1, $2), ($2, $1)`, person, other)
@@ -329,6 +514,7 @@ func TestDeletingAnAccount(t *testing.T) {
 	// What is left belongs to the other person, or to nobody.
 	rowsLeft := map[string]int{
 		"profiles": 1, "logs": 2, "imports": 1,
+		"saved_films": 1, "lists": 1, "list_films": 1, "favourites": 1,
 		"follows": 0, "blocks": 0,
 		"reports": 1, "invites": 2, "films": 1,
 		"rate_limits": 1,
@@ -339,10 +525,14 @@ func TestDeletingAnAccount(t *testing.T) {
 		}
 	}
 	// The deleted person's logs point at their imports, and both go in the one statement.
-	for _, table := range []string{"logs", "imports"} {
+	for _, table := range []string{"logs", "imports", "saved_films", "lists", "favourites"} {
 		if left := testdb.List[string](t, conn, `select distinct user_id::text from `+table); !slices.Equal(left, []string{other}) {
 			t.Errorf("%s should hold only the other person's rows, got rows of %v", table, left)
 		}
+	}
+	// A list's films go with the list.
+	if !testdb.One[bool](t, conn, `select bool_and(user_id = $1) from list_films join lists on lists.id = list_id`, other) {
+		t.Error("list_films should hold only the films of the other person's list")
 	}
 	if !testdb.One[bool](t, conn, `select reporter_id is null from reports`) {
 		t.Error("the report should no longer say who made it")
@@ -365,6 +555,7 @@ func TestEveryTableIsLocked(t *testing.T) {
 	tables := testdb.List[string](t, conn, publicTables)
 	for _, table := range []string{
 		"profiles", "invites", "films", "people_credits", "film_genres", "logs",
+		"saved_films", "lists", "list_films", "favourites",
 		"follows", "blocks", "reports", "imports", "rate_limits", "goose_db_version",
 	} {
 		if !slices.Contains(tables, table) {

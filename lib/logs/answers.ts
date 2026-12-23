@@ -1,7 +1,6 @@
-import { answerWith, CHECK_WHAT_YOU_SENT, refuse } from "@/lib/api/answers";
+import { answerWith, refuse } from "@/lib/api/answers";
 import { LOGS_MAX, LOGS_TOTAL_CHARS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
-import { SIGNED_IN_AS_HEADER, SIGNED_IN_AS_SOMEONE_ELSE } from "./wire";
 
 // What the routes under /api/v1/me/logs say when they refuse, in one place so the five of them say it the same way.
 
@@ -41,17 +40,8 @@ export function idTaken(): Response {
   return refuse(409, "That log wasn’t saved. Reload the page and log it again.");
 }
 
-/**
- * The guard against a changed account, for every route that writes. Null when the write may go on.
- * See SIGNED_IN_AS_HEADER. `userId` is the id requireUser() gave, and it alone decides whose log is written.
- */
-export function refuseChangedAccount(request: Request, userId: string): Response | null {
-  const sentAs = request.headers.get(SIGNED_IN_AS_HEADER);
-  // Our own pages always send it. A request without it was made by hand.
-  if (sentAs === null) return refuse(400, CHECK_WHAT_YOU_SENT);
-  if (sentAs !== userId) return refuse(409, SIGNED_IN_AS_SOMEONE_ELSE);
-  return null;
-}
+// The guard against a changed account is the same for everything a person keeps, so it lives in lib/api.
+export { refuseChangedAccount } from "@/lib/api/answers";
 
 /** Runs a write to a person's logs and gives its answer. See answerWith in lib/api/answers.ts. */
 export function answerWithLogs(work: () => Promise<Response>): Promise<Response> {
