@@ -1,6 +1,7 @@
 import { demoLogs } from "@/lib/demo/logs";
 import { demoFollowing, demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
+import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import { databaseConfigured } from "@/lib/db";
 import { isLiveSite } from "@/lib/env";
 import type { Film } from "@/lib/films/types";
@@ -14,7 +15,7 @@ import { savedEveryone } from "./saved";
  *
  * This is the one place those numbers come from. Where there is a database they are the film's real ratings: the
  * ones in its score, each person once (lib/scores/saved.ts). The viewer's own rating is marked by the browser, from
- * their own log, and nobody is followed yet, so both are left out here. Null for a film nobody has rated.
+ * their own log, and nobody is followed yet, so both are left out here. Null for a film under EVERYONE_MIN_RATINGS.
  *
  * Without a database they are DEMO DATA, on laptops and preview links only: the demo's own reviews and the viewer's
  * demo log are real entries, and the rest of each chart is made up from the film's score and its number of
@@ -23,7 +24,9 @@ import { savedEveryone } from "./saved";
 export async function getScoreBreakdown(film: Film): Promise<ScoreBreakdown | null> {
   if (databaseConfigured() && film.tmdbId !== undefined) {
     const saved = await savedEveryone(film.tmdbId);
-    if (!saved || saved.ratings === 0) return null;
+    // Under the minimum nothing about the ratings leaves the server, not even to say how many there are:
+    // with so few, the chart would give away a private rating (see EVERYONE_MIN_RATINGS).
+    if (!saved || saved.ratings < EVERYONE_MIN_RATINGS) return null;
     const { spread, didNotFinish, watchedAgain, startsFrom } = saved;
     return { ratings: spread, didNotFinish, watchedAgain, following: [], startsFrom };
   }

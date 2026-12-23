@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BURST_WINDOW_HOURS,
+  EVERYONE_MIN_RATINGS,
   EVERYONE_FALLBACK_MEAN,
   EVERYONE_START_RATINGS,
   RATER_FULL_WEIGHT_FILMS,
@@ -268,12 +269,13 @@ describe("savedEveryone, withSavedScore and getScoreBreakdown", () => {
   it("give a saved film its score, its number of ratings and its chart", async () => {
     vi.stubEnv("DATABASE_URL", "postgres://test");
     const { row, tmdbId } = await film();
-    for (const rating of [4, 4.5, 5]) await log(await seasoned(), row, { rating });
+    // Exactly the minimum, all fours, and under the number that would be trimmed.
+    for (let index = 0; index < EVERYONE_MIN_RATINGS; index++) await log(await seasoned(), row, { rating: 4 });
     await log(await seasoned(), row, { didNotFinish: true });
 
     const scored = await withSavedScore(shown(tmdbId));
-    expect(scored.ratingCount).toBe(3);
-    expect(scored.everyoneScore).toBeCloseTo(expected([[4, 1], [4.5, 1], [5, 1]]));
+    expect(scored.ratingCount).toBe(EVERYONE_MIN_RATINGS);
+    expect(scored.everyoneScore).toBeCloseTo(expected([[4, EVERYONE_MIN_RATINGS]]));
 
     const breakdown = (await getScoreBreakdown(scored))!;
     expect(totalRatings(breakdown.ratings)).toBe(scored.ratingCount);
@@ -286,8 +288,18 @@ describe("savedEveryone, withSavedScore and getScoreBreakdown", () => {
     vi.stubEnv("DATABASE_URL", "postgres://test");
     vi.stubEnv("VERCEL_ENV", "production");
     const { row, tmdbId } = await film();
-    await log(await seasoned(), row, { rating: 2 });
-    expect(totalRatings((await getScoreBreakdown(shown(tmdbId)))!.ratings)).toBe(1);
+    for (let index = 0; index < EVERYONE_MIN_RATINGS; index++) await log(await seasoned(), row, { rating: 2 });
+    expect(totalRatings((await getScoreBreakdown(shown(tmdbId)))!.ratings)).toBe(EVERYONE_MIN_RATINGS);
+  });
+
+  it("send nothing about a film’s ratings one under the minimum, where a chart would give away a private rating", async () => {
+    vi.stubEnv("DATABASE_URL", "postgres://test");
+    const { row, tmdbId } = await film();
+    for (let index = 0; index < EVERYONE_MIN_RATINGS - 1; index++) await log(await seasoned(), row, { rating: 4, ...(index === 0 && { onlyMe: true as const }) });
+
+    // The count is on the film, so the page knows to show TMDB's average. The ratings themselves stay on the server.
+    expect((await withSavedScore(shown(tmdbId))).ratingCount).toBe(EVERYONE_MIN_RATINGS - 1);
+    expect(await getScoreBreakdown(shown(tmdbId))).toBeNull();
   });
 
   it("leave alone a film we have not saved, a film with no TMDB id, and a film nobody has rated", async () => {

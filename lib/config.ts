@@ -13,10 +13,13 @@ export const RATING_MAX = 5;
 export const RATING_STEP = 0.5;
 
 /**
- * How many ratings made here a film needs before the Everyone score shows. With fewer it shows TMDB's average.
- * Low for the beta because there are few users. The long-term plan is 10.
+ * How many ratings made here a film needs before the Everyone score and the chart of its ratings show. With fewer
+ * it shows TMDB's average, named as TMDB's. Ten for two reasons:
+ * - The owner decided it (#192, 23 Dec): TMDB's number stands until about ten people here have rated the film.
+ * - A private rating counts as one number with no name on it. In a chart of three ratings, two of them public, the
+ *   third is plainly the private one. Among ten it cannot be picked out.
  */
-export const EVERYONE_MIN_RATINGS = 3;
+export const EVERYONE_MIN_RATINGS = 10;
 
 /**
  * The measures that keep joke and bad-faith ratings from moving the Everyone score (#192). Each is one step in
