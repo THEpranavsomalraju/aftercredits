@@ -340,7 +340,7 @@ describe("firstRelease", () => {
 describe("fetchWikipediaFilm", () => {
   /** A stand-in for Wikipedia that knows these pages by their address. */
   function wikipedia(pages: Record<string, string>) {
-    const fetchMock = vi.fn(async (url: string, _init: RequestInit) =>
+    const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async (url) =>
       url in pages ? new Response(pages[url]) : new Response("Not found", { status: 404 }),
     );
     vi.stubGlobal("fetch", fetchMock);

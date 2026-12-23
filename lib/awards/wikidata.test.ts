@@ -183,7 +183,7 @@ describe("awardsFromAnswer", () => {
 
 describe("fetchWikidataAwards", () => {
   it("makes one request to the query service, saying who we are", async () => {
-    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json(ladyBird));
+    const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => Response.json(ladyBird));
     vi.stubGlobal("fetch", fetchMock);
 
     const awards = await fetchWikidataAwards("Q27480769");

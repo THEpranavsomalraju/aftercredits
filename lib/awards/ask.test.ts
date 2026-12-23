@@ -30,7 +30,7 @@ describe("quietMs", () => {
 
 describe("askWikimedia", () => {
   it("gives the text of the answer, and sends our headers", async () => {
-    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("hello"));
+    const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response("hello"));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(askWikimedia("https://example.org/a", options)).resolves.toBe("hello");
