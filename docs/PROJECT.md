@@ -195,7 +195,7 @@ Match `design/demo.html` for layout and motion.
 - Beside each review, one small gray line: the day it was watched and how it was seen, where the log says (in a cinema or at home, the format, the cut, the version note, where, and "Rewatch"). It never says who with (`seenLine` in `lib/logs/log.ts`). The home page, the review screen and the review window show the same line
 - Under someone else's review, two quiet text choices the reader turns on and off: "Changed how I saw it" and "Noticed something I missed" (`APPRECIATIONS` in `lib/config.ts`). The reader sees only their own choices. The writer, and only the writer, sees what readers said, on their own review on the film page and on its own screen: "2 people said this changed how they saw it". Nobody can say either about their own review. The review screen and the review window have the same two choices
 - A reader's choices sit behind one store (`lib/appreciations/store.ts`), kept in the browser and checked with Zod in and out, so until the database holds them they reach nobody. What a writer sees comes through `getSaidAboutMine` in `lib/appreciations/source.ts`: made-up demo numbers on laptops and preview links, and nothing on the live site
-- "More like this"
+- "More like this": up to `MORE_LIKE_THIS_COUNT` posters of the films TMDB recommends beside this one, or the films it calls similar when it recommends none (`getMoreLikeThis` in `lib/films/more-like-this.ts`). Films with no poster are left out, and so is the film itself. Each opens its film page, saved or not. When TMDB has none or cannot be asked, and for a made-up demo film, there is no row and no heading. Taste does not order it yet
 
 ### Log a film
 1. Search and pick a film

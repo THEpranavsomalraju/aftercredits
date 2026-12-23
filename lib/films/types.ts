@@ -29,8 +29,9 @@ export type Film = {
   /** How many reviewed ratings that average is built from. */
   ratingCount: number;
   /**
-   * TMDB's public average for the film. It is never shown as a score of ours. The site's guess of a person's
-   * rating starts from it where the film has no Everyone score (lib/calls/guess.ts). Only real films from TMDB have this.
+   * TMDB's public average for the film. Where the film has too few ratings here it stands as the Everyone score on
+   * the film page, named there as TMDB's (lib/scores/everyone.ts), and the site's guess of a person's rating starts
+   * from it (lib/calls/guess.ts). Only real films from TMDB have this.
    */
   tmdbRating?: TmdbRating;
   /** Who made the film and where it is from. Only real films from TMDB have this. */

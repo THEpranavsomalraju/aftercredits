@@ -151,3 +151,4 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Stop asking TMDB for the rest of a batch's films once it has failed for several in a row. For now each film is tried until `FILMS_FOR_LOGS_BUDGET_MS` runs out (#198)
 - Set the batch route's own time limit on Vercel (`maxDuration`) from a number in `lib/config.ts`. Next.js wants that number written in the route file itself, so for now `FILMS_FOR_LOGS_BUDGET_MS` is kept well under the shortest limit Vercel gives (#198)
 - Complete the films an import saved in a hurry without waiting for somebody to open each one, a few at a time after the import is done. Until then a log's line has the default colour (#198)
+- Taste joins the "More like this" ranking: put the films this person is likely to rate highest first. For now the row is in TMDB's order, the same for everyone (#209)
