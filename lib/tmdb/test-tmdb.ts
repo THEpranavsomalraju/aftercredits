@@ -12,7 +12,7 @@ export function madeUpTmdbFilm(tmdbId: number, more: Record<string, unknown> = {
     genres: [{ name: "Drama" }],
     poster_path: `/poster-${tmdbId}.jpg`,
     backdrop_path: null,
-    credits: { crew: [{ id: 7, job: "Director", name: "Ana Reyes" }], cast: [{ name: "Jun Sato", order: 0 }] },
+    credits: { crew: [{ id: 7, job: "Director", name: "Ana Reyes" }], cast: [{ id: 8, name: "Jun Sato", order: 0 }] },
     external_ids: { wikidata_id: `Q${tmdbId}` },
     ...more,
   };

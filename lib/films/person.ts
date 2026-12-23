@@ -1,10 +1,12 @@
 import { cacheLife } from "next/cache";
-import { TMDB_POSTER_SIZE } from "@/lib/config";
+import { PERSON_BIO_SHOWN_CHARS, TMDB_POSTER_SIZE } from "@/lib/config";
+import { idWithoutPage } from "@/lib/saved/model";
 import { isLiveSite } from "@/lib/env";
 import { tmdbImageUrl, tmdbToken } from "@/lib/tmdb/client";
 import { fetchTmdbPerson, type TmdbPerson } from "@/lib/tmdb/person";
-import { CREW_ROLES, pickCrewRole, type CrewRole } from "./crew";
+import { PERSON_JOBS, pickCrewRole, type PersonJob } from "./crew";
 import { getDevFilms } from "./dev";
+import { cutBiography, personFacts, type CutBiography } from "./person-facts";
 import type { Film } from "./types";
 
 /** One poster on the crew screen. */
@@ -13,28 +15,36 @@ export type CrewFilm = {
   title: string;
   year: number;
   poster?: string;
-  /** The film's id in our own catalogue. Missing for a film we do not have, which is shown without a link. */
-  filmId?: string;
+  /** The id its page opens with: its id in our own catalogue, or "tmdb-" and its TMDB id for any other film. */
+  filmId: string;
 };
 
-/** One film on the crew screen that is not out yet. We have no page for these. */
+/** One film on the crew screen that is not out yet. */
 export type CrewUpcomingFilm = {
   tmdbId: number;
   title: string;
   /** The day it comes out, as year-month-day. Missing when TMDB has no date yet. */
   releaseDate?: string;
   poster?: string;
+  /** The id its page opens with. Missing for a film with no date yet, which a film page cannot show. */
+  filmId?: string;
 };
 
 /** Everything the crew screen shows. */
 export type CrewPage = {
   personId: number;
   name: string;
-  /** The role being shown. */
-  role: CrewRole;
-  /** Every role this person has films in, for the links between roles. */
-  roles: CrewRole[];
-  /** Newest first. */
+  /** The path of their photo on TMDB: "/abc.jpg". Missing when TMDB has none. */
+  photoPath?: string;
+  /** The line under their name: when and where they were born, and their films in the job being shown. */
+  facts: string;
+  /** TMDB's biography, cut for showing its start first. Missing when TMDB has none. */
+  biography?: CutBiography;
+  /** The job being shown. */
+  role: PersonJob;
+  /** Every job this person has films in, for the links between jobs. */
+  roles: PersonJob[];
+  /** Newest first. The films they acted in are the best known first. */
   films: CrewFilm[];
   /** How many films they have in this role, which can be more than the films shown. */
   total: number;
@@ -43,13 +53,13 @@ export type CrewPage = {
 };
 
 /**
- * A person's films in one role, or null when we cannot show that person:
- * no TMDB token, TMDB failed, or they have no films in any role we know.
+ * A person's films in one job, or null when we cannot show that person:
+ * no TMDB token, TMDB failed, or they have no films in any job we know.
  *
  * Like the film pages, this is for laptops and preview links only. The live
  * site has no films yet, so nothing there links to a person.
  */
-export async function getCrewPage(personId: number, asked: CrewRole | undefined): Promise<CrewPage | null> {
+export async function getCrewPage(personId: number, asked: PersonJob | undefined): Promise<CrewPage | null> {
   if (isLiveSite() || tmdbToken() === "") return null;
 
   const person = await cachedPerson(personId);
@@ -58,32 +68,44 @@ export async function getCrewPage(personId: number, asked: CrewRole | undefined)
   return toCrewPage(person, asked, await getDevFilms());
 }
 
-/** Lays a person's films over our catalogue, so the films we have can link to their pages. */
-export function toCrewPage(person: TmdbPerson, asked: CrewRole | undefined, catalogue: Film[]): CrewPage | null {
-  const filmCounts = {} as Record<CrewRole, number>;
-  for (const one of CREW_ROLES) filmCounts[one] = person.roles[one].total;
+/**
+ * A person's films in one job, each with the id its page opens with, and the lines about the person.
+ * A film in our catalogue goes by its id there, so it has one page. Any other goes by "tmdb-" and its TMDB id,
+ * which getFilm in lib/films/source.ts opens.
+ */
+export function toCrewPage(person: TmdbPerson, asked: PersonJob | undefined, catalogue: Film[]): CrewPage | null {
+  const filmCounts = {} as Record<PersonJob, number>;
+  for (const one of PERSON_JOBS) filmCounts[one] = person.roles[one].total;
 
   const role = pickCrewRole(asked, filmCounts);
   if (!role) return null;
 
+  const filmIdOf = (tmdbId: number) => catalogue.find((ours) => ours.tmdbId === tmdbId)?.id ?? idWithoutPage(tmdbId);
+  const { films, total, years, upcoming } = person.roles[role];
+
   return {
     personId: person.tmdbId,
     name: person.name,
+    ...(person.photoPath && { photoPath: person.photoPath }),
+    facts: personFacts({ born: person.born, died: person.died, birthplace: person.birthplace, role, total, years, shown: films.length }),
+    ...(person.biography !== "" && { biography: cutBiography(person.biography, PERSON_BIO_SHOWN_CHARS) }),
     role,
-    roles: CREW_ROLES.filter((one) => filmCounts[one] > 0),
-    films: person.roles[role].films.map((film) => ({
+    roles: PERSON_JOBS.filter((one) => filmCounts[one] > 0),
+    films: films.map((film) => ({
       tmdbId: film.tmdbId,
       title: film.title,
       year: film.year,
       poster: film.posterPath ? tmdbImageUrl(film.posterPath, TMDB_POSTER_SIZE) : undefined,
-      filmId: catalogue.find((ours) => ours.tmdbId === film.tmdbId)?.id,
+      filmId: filmIdOf(film.tmdbId),
     })),
-    total: person.roles[role].total,
-    upcoming: person.roles[role].upcoming.map((film) => ({
+    total,
+    upcoming: upcoming.map((film) => ({
       tmdbId: film.tmdbId,
       title: film.title,
       releaseDate: film.releaseDate ?? undefined,
       poster: film.posterPath ? tmdbImageUrl(film.posterPath, TMDB_POSTER_SIZE) : undefined,
+      // A film page needs a release date, so only a film that has one can be opened.
+      ...(film.releaseDate && { filmId: filmIdOf(film.tmdbId) }),
     })),
   };
 }

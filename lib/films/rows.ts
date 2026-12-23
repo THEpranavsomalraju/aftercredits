@@ -1,10 +1,11 @@
+import { z } from "zod";
 import { DEFAULT_ACCENT, TMDB_BACKDROP_SIZE, TMDB_POSTER_SIZE } from "@/lib/config";
 import type { filmGenres, films, peopleCredits } from "@/lib/db/schema";
 import { idWithoutPage } from "@/lib/saved/model";
 import { tmdbImageUrl, type TmdbFilm } from "@/lib/tmdb/client";
 import type { FilmFacts } from "@/lib/wikidata/film";
 import { CREW_ROLES, type CrewMember, type CrewRole } from "./crew";
-import type { Film, FilmDetails } from "./types";
+import type { CastMember, Film, FilmDetails } from "./types";
 
 // Turns a film from TMDB into the rows of our tables, and those rows back into the film the pages show.
 // Everything here is a plain function of what it is given. lib/films/database.ts does the reading and writing.
@@ -37,7 +38,22 @@ type FactsColumn = Pick<Film, "wikidataId" | "wikipediaTitle" | "tmdbRating"> &
      * asked. Such a film is fetched again the first time somebody opens it, however new its copy is.
      */
     extrasNotAsked?: true;
+    /**
+     * The cast as people: each with their TMDB id, who they play and the path of their photo. A film saved before
+     * cast were people has none, and its cast is then the names in the credits table. See castOf.
+     */
+    cast?: CastMember[];
   };
+
+// What a saved cast has to look like to be shown. Anything else is read as a film with no saved cast.
+const savedCastSchema = z.array(
+  z.object({
+    id: z.number().int().positive(),
+    name: z.string().min(1),
+    character: z.string(),
+    photoPath: z.string().startsWith("/").optional(),
+  }),
+);
 
 /**
  * The columns of a film's row. "kept" is the row as it is now, and a new film has an almost empty one.
@@ -74,6 +90,7 @@ export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<F
       ...(earliestPremiere && { earliestPremiere }),
       ...(awards && { awards }),
       ...(registryYear !== undefined && { registryYear }),
+      ...(film.details.cast.length > 0 && { cast: film.details.cast }),
       ...(incomplete && { incomplete }),
     } satisfies FactsColumn,
   };
@@ -101,7 +118,8 @@ export function toCreditRows({ directors, details }: TmdbFilm): CreditRow[] {
     ...CREW_ROLES.flatMap((role) =>
       crew[role].map(({ id, name }, position) => ({ role, position, name, tmdbPersonId: id })),
     ),
-    ...details.cast.map((name, position) => ({ role: "cast", position, name, tmdbPersonId: null })),
+    // The cast's ids, characters and photos are kept in the film's facts. See toFilmColumns.
+    ...details.cast.map(({ name }, position) => ({ role: "cast", position, name, tmdbPersonId: null })),
   ];
 }
 
@@ -118,6 +136,17 @@ export function isIncomplete(film: FilmRow): boolean {
 /** True when a film was saved in a hurry for a log, and nobody has opened it since. See toQuickFilmColumns. */
 export function extrasNotAsked(film: FilmRow): boolean {
   return (film.facts as FactsColumn).extrasNotAsked === true;
+}
+
+/**
+ * True when a film was saved while we kept only the names of its cast: it has names in the credits table, and no people
+ * in its facts. Such a film is fetched again the next time somebody opens it, so its cast get their photos and pages.
+ * "hasCastNames" says whether the credits table has any cast for it. A film with no cast at all has nothing to gain.
+ */
+export function castOnlyNames(film: FilmRow, hasCastNames: boolean): boolean {
+  if (!hasCastNames) return false;
+  const people = savedCastSchema.safeParse((film.facts as FactsColumn).cast);
+  return !people.success || people.data.length === 0;
 }
 
 /** When we last set out to refresh a saved film, in milliseconds. Null when the last thing that happened to it was a save. */
@@ -146,7 +175,8 @@ export function scoreFactsOf(film: Pick<FilmRow, "releaseDate" | "facts">): Pick
  * Here it is 0 from no ratings, which a page shows as TMDB's average or as "Not enough ratings yet".
  */
 export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Film {
-  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, refreshTriedAt, extrasNotAsked, ...details } = film.facts as FactsColumn;
+  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, refreshTriedAt, extrasNotAsked, cast, ...details } =
+    film.facts as FactsColumn;
   void incomplete;
   void refreshTriedAt;
   void extrasNotAsked;
@@ -175,7 +205,7 @@ export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Fil
       editing: crewIn(credits, "editing"),
       music: crewIn(credits, "music"),
       writing: crewIn(credits, "writing"),
-      cast: credits.filter((credit) => credit.role === "cast").map((credit) => credit.name),
+      cast: castOf(cast, credits),
       countries: film.countries,
       language: film.language ?? "",
       originalTitle: film.originalTitle ?? "",
@@ -183,6 +213,17 @@ export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Fil
       ...details,
     },
   };
+}
+
+/**
+ * A saved film's cast, in either of the two shapes a film can be saved in.
+ * A film saved since cast became people has them in its facts. An older one has only the names in the credits table:
+ * each is then a person with no page, no character and no photo, until the refresh its next opening sets off.
+ */
+export function castOf(saved: unknown, credits: CreditRow[]): CastMember[] {
+  const people = savedCastSchema.safeParse(saved);
+  if (people.success && people.data.length > 0) return people.data;
+  return credits.filter((credit) => credit.role === "cast").map((credit) => ({ name: credit.name, character: "" }));
 }
 
 /** The people credited in one role. Only cast has no TMDB id, so every crew member here has one. */
