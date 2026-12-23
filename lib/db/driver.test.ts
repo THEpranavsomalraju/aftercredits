@@ -1,6 +1,13 @@
 import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { DATABASE_RECONNECT_SECONDS, FILM_REFRESH_AFTER_DAYS, LOG_BATCH_MAX, LOGS_MAX } from "@/lib/config";
+import {
+  DATABASE_RECONNECT_SECONDS,
+  FILM_REFRESH_AFTER_DAYS,
+  LOG_BATCH_MAX,
+  LOG_STORED_TEXT_MAX_CHARS,
+  LOGS_MAX,
+  LOGS_TOTAL_CHARS_MAX,
+} from "@/lib/config";
 import { openFilm } from "@/lib/films/database";
 import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
@@ -225,6 +232,61 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       const outcomes = await Promise.all([addLog(tess, windowLog(600)), addLog(mara, windowLog(600))]);
       expect(outcomes.filter((outcome) => outcome === "taken")).toHaveLength(1);
       expect((await logCount(tess)) + (await logCount(mara))).toBe(1);
+    });
+
+    it("never goes over the most characters one account may hold when many reviews arrive together", async () => {
+      const tess = await person();
+      await openProfile(tess);
+      const whole = LOGS_TOTAL_CHARS_MAX / LOG_STORED_TEXT_MAX_CHARS;
+      // Room for ten characters, and six reviews of six.
+      await getDatabase().$client`
+        insert into logs (user_id, film_id, review)
+        select ${tess}, ${film}, repeat('a', case when n = 1 then ${LOG_STORED_TEXT_MAX_CHARS - 10}::int else ${LOG_STORED_TEXT_MAX_CHARS}::int end)
+        from generate_series(1, ${whole}::int) as n`;
+      const sixChars = (n: number) => newLogSchema.parse({ id: id(n), tmdbId: 1398, watchedOn: "2026-12-20", rating: 4, text: "Six ch" });
+      const outcomes = await Promise.all(Array.from({ length: 6 }, (_, i) => addLog(tess, sixChars(800 + i))));
+      expect(outcomes.filter((outcome) => outcome === "too-much-text")).toHaveLength(5);
+      expect(outcomes.filter((outcome) => typeof outcome === "object" && outcome.made)).toHaveLength(1);
+      const [{ chars }] = await getDatabase().$client`select sum(char_length(review))::int as chars from logs where user_id = ${tess}`;
+      expect(chars).toBe(LOGS_TOTAL_CHARS_MAX - 4);
+    });
+
+    it("reads a moment from long ago back as itself", async () => {
+      const tess = await person();
+      const moments = ["1888-01-01T00:00:00.000Z", "1901-06-15T12:30:45.123Z", "2019-04-03T08:00:00.000Z"];
+      const add = moments.map((loggedAt, i) => ({ id: id(900 + i), tmdbId: 1398, text: "", loggedAt }));
+      const { saved } = await saveBatch(tess, logBatchSchema.parse({ add }));
+      expect(saved.map((log) => log.loggedAt)).toEqual(moments);
+    });
+
+    it("holds a person while their log is written without making another table's check on them wait", { timeout: 20_000 }, async () => {
+      const [tess, mara] = [await person(), await person()];
+      await openProfile(tess);
+      await openProfile(mara);
+      const sql = getDatabase().$client;
+      // Stops the write in the middle: it has taken its hold on Tess, and then cannot read the logs table.
+      const stopper = await sql.reserve();
+      await stopper`begin`;
+      await stopper`lock table logs in access exclusive mode`;
+      try {
+        const writing = addLog(tess, windowLog(950));
+        let waiting = 0;
+        while (waiting === 0) [{ waiting }] = await sql`select count(*)::int as waiting from pg_stat_activity where wait_event_type = 'Lock'`;
+
+        // Mara follows Tess. The follows table points at Tess's profile row, so the database checks that row now.
+        // With a plain "for update" hold this would wait for the write, and here it must not.
+        const followed = await Promise.race([
+          sql`insert into follows (follower_id, followee_id) values (${mara}, ${tess}) returning followee_id`,
+          new Promise<never>((_, refuse) => setTimeout(() => refuse(new Error("The follow waited for the log to be written.")), 3000)),
+        ]);
+        expect(followed).toEqual([{ followee_id: tess }]);
+
+        await stopper`commit`;
+        expect(await writing).toMatchObject({ made: true });
+      } finally {
+        await stopper`rollback`.catch(() => {});
+        stopper.release();
+      }
     });
 
     it("never goes over the limit when many logs arrive together", async () => {

@@ -143,6 +143,28 @@ export const LOGS_API_PAGE_MAX_CHARS = 1_000_000;
 export const LOG_BATCH_MAX = 50;
 export const LOG_BATCH_MAX_CHARS = 1_000_000;
 
+/**
+ * The most characters of review text one person's logs hold in all. Without it, LOGS_MAX logs of
+ * LOG_STORED_TEXT_MAX_CHARS each would be two billion characters for one account.
+ * Ten million is a very heavy real writer several times over: 5,000 reviews of 2,000 characters each, about 350 words,
+ * or twenty long novels. It is checked on the server in the same transaction as the write.
+ */
+export const LOGS_TOTAL_CHARS_MAX = 10_000_000;
+
+/**
+ * The most different imports the logs of one batch may name. An import is one file, and the browser sends a file's
+ * logs together, so one is usual. A few more let a browser move logs it kept from several imports in one request.
+ * Each new one makes a row, so this also limits how many rows one request can make beyond its logs.
+ */
+export const LOG_BATCH_IMPORTS_MAX = 5;
+
+/**
+ * The earliest moment a log may say it was made. No log was made before there were films, and the first film
+ * that survives is from 1888. It keeps out years the database cannot hold (year 0) and years that do not read
+ * back as themselves.
+ */
+export const LOGGED_AT_EARLIEST = "1888-01-01T00:00:00.000Z";
+
 /** How many of other people's reviews of a film are read at a time. */
 export const REVIEWS_PAGE_SIZE = 20;
 

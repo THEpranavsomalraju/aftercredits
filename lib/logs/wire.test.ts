@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_STORED_TEXT_MAX_CHARS, LOG_TAGS_MAX, REVIEW_MAX_CHARS, TMDB_ID_MAX } from "@/lib/config";
+import { LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_MAX_CHARS, LOG_STORED_TEXT_MAX_CHARS, LOG_TAGS_MAX, REVIEW_MAX_CHARS, TMDB_ID_MAX } from "@/lib/config";
 import { logSchema } from "./log";
 import { batchAddSchema, batchChangeSchema, isRealDay, latestWatchDay, logBatchSchema, logChangeSchema, newLogSchema } from "./wire";
 
@@ -112,6 +112,10 @@ describe("a log to add in a batch", () => {
     expect(batchAddSchema.safeParse({ ...log, text: `${long}a` }).success).toBe(false);
   });
 
+  it("takes a moment from the first films on", () => {
+    expect(batchAddSchema.parse({ ...log, loggedAt: "1888-01-01T00:00:00.000Z" }).loggedAt).toBe("1888-01-01T00:00:00.000Z");
+  });
+
   it("carries what only a file has: the rewatch mark, tidied tags, its import and the moment it was made", () => {
     const extras = { rewatch: true, tags: [" 35mm ", "35MM", "", "festival"], importId: OTHER_ID.toUpperCase(), loggedAt: "2019-04-02T20:15:00.000Z" };
     expect(batchAddSchema.parse({ ...log, ...extras })).toMatchObject({
@@ -131,6 +135,9 @@ describe("a log to add in a batch", () => {
     ["an import id that is not a uuid", { importId: "import-1" }],
     ["a moment that is not a full date and time", { loggedAt: "2019-04-02" }],
     ["a watch date after tomorrow", { watchedOn: "2027-01-01" }],
+    ["a moment in the year 0, which the database cannot hold", { loggedAt: "0000-01-01T00:00:00.000Z" }],
+    ["a moment in the year 1, which does not read back as itself", { loggedAt: "0001-01-01T00:00:00.000Z" }],
+    ["a moment before there were films", { loggedAt: "1887-12-31T23:59:59.999Z" }],
     ["a rating that is not a half step", { rating: 3.3 }],
   ])("refuses %s", (_, change) => {
     expect(batchAddSchema.safeParse({ ...log, ...change }).success).toBe(false);
@@ -224,6 +231,12 @@ describe("a batch", () => {
     expect(logBatchSchema.safeParse({ add: [...adds(1), ...adds(1)] }).success).toBe(false);
     expect(logBatchSchema.safeParse({ add: adds(1), remove: [id(0)] }).success).toBe(false);
     expect(logBatchSchema.safeParse({ change: [{ id: id(0), onlyMe: true }], remove: [id(0).toUpperCase()] }).success).toBe(false);
+  });
+
+  it("lets its logs name a few imports, and no more", () => {
+    const from = (imports: number) => ({ add: adds(imports + 2).map((one, i) => ({ ...one, importId: id(800 + Math.min(i, imports - 1)) })) });
+    expect(logBatchSchema.safeParse(from(LOG_BATCH_IMPORTS_MAX)).success).toBe(true);
+    expect(logBatchSchema.safeParse(from(LOG_BATCH_IMPORTS_MAX + 1)).success).toBe(false);
   });
 
   it("refuses the whole batch when one log in it breaks a rule", () => {

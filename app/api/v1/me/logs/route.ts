@@ -1,7 +1,7 @@
 import { check, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured } from "@/lib/db";
-import { answerWithLogs, filmNotFound, idTaken, logFull, refuseChangedAccount } from "@/lib/logs/answers";
+import { answerWithLogs, filmNotFound, idTaken, logFull, refuseChangedAccount, tooMuchText } from "@/lib/logs/answers";
 import { addLog, listLogs } from "@/lib/logs/saved";
 import { logsPageSchema, newLogSchema, type LogAnswer, type LogsAnswer } from "@/lib/logs/wire";
 
@@ -42,6 +42,7 @@ export async function POST(request: Request) {
     const added = await addLog(user.id, log);
     if (added === "film-not-found") return filmNotFound();
     if (added === "full") return logFull();
+    if (added === "too-much-text") return tooMuchText();
     if (added === "taken") return idTaken();
     return Response.json({ log: added.log } satisfies LogAnswer, { status: added.made ? 201 : 200 });
   });

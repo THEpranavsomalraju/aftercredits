@@ -1,7 +1,9 @@
 import { z } from "zod";
 import {
+  LOG_BATCH_IMPORTS_MAX,
   LOG_BATCH_MAX,
   LOG_BATCH_MAX_CHARS,
+  LOGGED_AT_EARLIEST,
   LOG_STORED_TEXT_MAX_CHARS,
   LOG_TAG_MAX_CHARS,
   LOG_TAGS_MAX,
@@ -92,8 +94,14 @@ export const batchAddSchema = z
     rewatch: z.boolean().default(false),
     tags: tagsSchema.default([]),
     importId: idSchema.optional(),
-    /** When the log was first made. The server never keeps a moment later than its own clock. */
-    loggedAt: z.iso.datetime().optional(),
+    /**
+     * When the log was first made. Not before LOGGED_AT_EARLIEST. The server never keeps a moment later than its
+     * own clock: a later one is kept as that clock, because a browser's clock that runs fast is not an error.
+     */
+    loggedAt: z.iso
+      .datetime()
+      .refine((moment) => Date.parse(moment) >= Date.parse(LOGGED_AT_EARLIEST))
+      .optional(),
   })
   // With nothing written there is nothing to cover.
   .transform((log) => ({ ...log, spoilers: marksSpoilers(log) }));
@@ -149,7 +157,8 @@ export type BatchChange = z.infer<typeof batchChangeSchema>;
 
 /**
  * The body of POST /me/logs/batch: logs to add, to change and to remove, in one request that is saved together.
- * It is held to LOG_BATCH_MAX logs and LOG_BATCH_MAX_CHARS of words in all, and no log may be named twice.
+ * It is held to LOG_BATCH_MAX logs and LOG_BATCH_MAX_CHARS of words in all, no log may be named twice, and its
+ * logs may name at most LOG_BATCH_IMPORTS_MAX imports.
  */
 export const logBatchSchema = z
   .object({
@@ -165,7 +174,8 @@ export const logBatchSchema = z
   .refine(({ add, change, remove }) => {
     const ids = [...add.map((log) => log.id), ...change.map((log) => log.id), ...remove];
     return new Set(ids).size === ids.length;
-  });
+  })
+  .refine(({ add }) => new Set(add.flatMap((log) => (log.importId === undefined ? [] : [log.importId]))).size <= LOG_BATCH_IMPORTS_MAX);
 
 export type LogBatch = z.infer<typeof logBatchSchema>;
 
@@ -202,9 +212,10 @@ export type RemovedAnswer = z.infer<typeof removedAnswerSchema>;
  * - "not-found": there is no such log, or it is someone else's, or it names someone else's log or import. These are never told apart.
  * - "film-not-found": the film is not one we have.
  * - "film-unavailable": the film could not be loaded just now. Nothing gives this reason until films are saved from TMDB (#198).
- * - "full": the person's log holds as many logs as it may.
+ * - "full": the person's log holds as many logs as it may (LOGS_MAX).
+ * - "too-much-text": the person's reviews hold as many characters as they may in all (LOGS_TOTAL_CHARS_MAX).
  */
-export const notSavedReasonSchema = z.enum(["not-found", "film-not-found", "film-unavailable", "full"]);
+export const notSavedReasonSchema = z.enum(["not-found", "film-not-found", "film-unavailable", "full", "too-much-text"]);
 
 export type NotSavedReason = z.infer<typeof notSavedReasonSchema>;
 

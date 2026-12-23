@@ -1,5 +1,14 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { LOG_BATCH_MAX, LOGS_API_PAGE_MAX_CHARS, LOGS_API_PAGE_SIZE, LOGS_MAX, LOG_STORED_TEXT_MAX_CHARS, REVIEW_MAX_CHARS } from "@/lib/config";
+import {
+  LOG_BATCH_IMPORTS_MAX,
+  LOG_BATCH_MAX,
+  LOGS_API_PAGE_MAX_CHARS,
+  LOGS_API_PAGE_SIZE,
+  LOGS_MAX,
+  LOGS_TOTAL_CHARS_MAX,
+  LOG_STORED_TEXT_MAX_CHARS,
+  REVIEW_MAX_CHARS,
+} from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { myLogSchema } from "@/lib/logs/mine";
 import { batchAnswerSchema, logsAnswerSchema, SIGNED_IN_AS_HEADER } from "@/lib/logs/wire";
@@ -102,6 +111,20 @@ async function everyRowOf(person: string): Promise<string[]> {
   const rows = await sql<{ row: string }>("select to_jsonb(logs)::text as row from logs where user_id = $1 order by id", [person]);
   return rows.map(({ row }) => row);
 }
+
+/** Fills a person's reviews until only `left` characters of room remain, with logs of the longest review there is. */
+async function fillReviews(person: string, left: number): Promise<void> {
+  const [{ id: film }] = await sql<{ id: string }>("select id from films where tmdb_id = 593");
+  await sql("insert into profiles (id) values ($1) on conflict do nothing", [person]);
+  await sql("insert into logs (user_id, film_id, review) select $1, $2, repeat('a', $3) from generate_series(1, $4)", [
+    person,
+    film,
+    LOG_STORED_TEXT_MAX_CHARS,
+    LOGS_TOTAL_CHARS_MAX / LOG_STORED_TEXT_MAX_CHARS - 1,
+  ]);
+  await sql("insert into logs (user_id, film_id, review) values ($1, $2, repeat('a', $3))", [person, film, LOG_STORED_TEXT_MAX_CHARS - left]);
+}
+const TOO_MUCH_TEXT = { error: "Your reviews are at the most one account can hold, 10,000,000 characters. This one wasn’t saved." };
 
 beforeAll(async () => {
   database = await testDatabase();
@@ -388,6 +411,30 @@ describe("POST /me/logs", () => {
     expect(await changed.json()).toMatchObject({ log: { text: "Changed.", watchedWith: "Maya" } });
   });
 
+  it("refuses the review that takes a person past the most one account may hold, also when two arrive together", async () => {
+    await fillReviews(TESS, 10);
+    const answers = await Promise.all([add(log(1, { text: "Six ch" })), add(log(2, { text: "Six, 2" }))]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);
+    expect(await answers.find((answer) => answer.status === 409)!.json()).toEqual(TOO_MUCH_TEXT);
+
+    // A review may not grow past it either. It may shrink, and everything else about the log may change.
+    const saved = (await answers.find((answer) => answer.status === 201)!.json()).log.id;
+    const grown = await change(saved, { text: "Eleven char" });
+    expect(grown.status).toBe(409);
+    expect(await grown.json()).toEqual(TOO_MUCH_TEXT);
+    expect((await change(saved, { text: "Ten chars.", onlyMe: true })).status).toBe(200);
+    expect((await as(MARA, () => add(log(3, { text: "Mara has all her room." })))).status).toBe(201);
+  });
+
+  it("answers a film we do not have the same way whether the id is free, her own or someone else's", async () => {
+    await as(MARA, () => add(log(1)));
+    await as(TESS, () => add(log(2)));
+    const answers = await Promise.all([1, 2, 3].map((n) => as(TESS, () => add(log(n, { tmdbId: NO_SUCH_FILM })))));
+    const bodies = await Promise.all(answers.map((answer) => answer.text()));
+    expect(answers.map((answer) => answer.status)).toEqual([404, 404, 404]);
+    expect(new Set(bodies).size).toBe(1);
+  });
+
   it("refuses a film we do not have", async () => {
     const response = await add(log(1, { tmdbId: NO_SUCH_FILM }));
     expect(response.status).toBe(404);
@@ -464,6 +511,21 @@ describe("PATCH /me/logs/:id", () => {
       expect([await everyRowOf(TESS), await everyRowOf(MARA)]).toEqual(before);
     },
   );
+
+  it("refuses to take the watch date off a log made in the log window, and lets a file's log lose its date", async () => {
+    await add(log(1));
+    await sendBatch({ add: [fileLog(2, { importId: id(900), watchedOn: "2019-04-02" })] });
+    const before = await everyRowOf(TESS);
+
+    const refused = await change(id(1), { watchedOn: null });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: "Pick a date." });
+    expect(await everyRowOf(TESS)).toEqual(before);
+
+    const fromFile = await change(id(2), { watchedOn: null });
+    expect(fromFile.status).toBe(200);
+    expect(await fromFile.json()).not.toHaveProperty("log.watchedOn");
+  });
 
   it("refuses to take the rating off a film they finished", async () => {
     await add(log(1));
@@ -572,6 +634,47 @@ describe("POST /me/logs/batch", () => {
     expect(JSON.stringify(answer)).not.toContain("\\u0000");
   });
 
+  it("saves every log of a batch when one of them has that character in a tag", async () => {
+    const response = await sendBatch({ add: [fileLog(2), fileLog(3, { tags: ["35mm", "fes\u0000tival", "\u0000"] }), fileLog(4)] });
+    expect(response.status).toBe(200);
+    const answer = await response.json();
+    expect(answer.notSaved).toEqual([]);
+    expect(answer.saved).toMatchObject([{ id: id(2) }, { id: id(3), tags: ["35mm", "festival"] }, { id: id(4) }]);
+  });
+
+  it("names the logs whose words do not fit in the account, and saves the rest", async () => {
+    await fillReviews(TESS, 10);
+    const answer = await (await sendBatch({ add: [fileLog(1, { text: "Eleven char" }), fileLog(2, { text: "Ten chars." }), fileLog(3, { text: "x" }), fileLog(4)] })).json();
+    expect(answer.notSaved).toEqual([
+      { id: id(1), reason: "too-much-text" },
+      { id: id(3), reason: "too-much-text" },
+    ]);
+    expect(answer.saved).toMatchObject([{ id: id(2) }, { id: id(4) }]);
+  });
+
+  it("leaves no import row and no profile row behind when none of its logs is saved", async () => {
+    const response = await sendBatch({
+      add: Array.from({ length: LOG_BATCH_IMPORTS_MAX }, (_, i) => fileLog(i + 1, { tmdbId: NO_SUCH_FILM, importId: id(900 + i) })),
+    });
+    expect(response.status).toBe(200);
+    expect((await response.json()).notSaved).toHaveLength(LOG_BATCH_IMPORTS_MAX);
+    expect(await sql("select id from imports")).toEqual([]);
+    expect(await sql("select id from profiles")).toEqual([]);
+  });
+
+  it("keeps a moment from long ago as itself, and refuses one from before there were films with a 400", async () => {
+    const old = await sendBatch({ add: [fileLog(1, { loggedAt: "1888-01-01T00:00:00.000Z" }), fileLog(2, { loggedAt: "1950-07-04T10:20:30.400Z" })] });
+    expect(await old.json()).toMatchObject({ saved: [{ loggedAt: "1888-01-01T00:00:00.000Z" }, { loggedAt: "1950-07-04T10:20:30.400Z" }] });
+
+    // Year 0 is a moment the database cannot hold, and year 1 would not read back as year 1.
+    for (const loggedAt of ["0000-01-01T00:00:00.000Z", "0001-01-01T00:00:00.000Z", "1887-12-31T23:59:59.000Z"]) {
+      const response = await sendBatch({ add: [fileLog(3, { loggedAt })] });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "Check what you sent." });
+    }
+    expect(await logCount()).toBe(2);
+  });
+
   it("saves every log as the person who is signed in, whoever the body names", async () => {
     const response = await sendBatch({ userId: MARA, add: [fileLog(1, { userId: MARA, user_id: MARA })] });
     expect(response.status).toBe(200);
@@ -645,6 +748,7 @@ describe("POST /me/logs/batch", () => {
     ["more logs than a batch may hold, counted over its parts", { add: Array.from({ length: LOG_BATCH_MAX }, (_, i) => fileLog(100 + i)), remove: [id(1)] }],
     ["more words than a batch may hold", { add: Array.from({ length: 11 }, (_, i) => fileLog(100 + i, { text: "a".repeat(LOG_STORED_TEXT_MAX_CHARS) })) }],
     ["a log named twice", { add: [fileLog(1)], remove: [id(1)] }],
+    ["more imports than a batch may name", { add: Array.from({ length: LOG_BATCH_IMPORTS_MAX + 1 }, (_, i) => fileLog(i + 1, { importId: id(900 + i) })) }],
     ["a part that is not a list", { add: fileLog(1) }],
     ["an id to remove that is not a uuid", { remove: ["kept-27205"] }],
   ])("refuses %s, and saves none of it", async (_, body) => {

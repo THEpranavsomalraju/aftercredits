@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { check, refuse, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
-import { answerWithLogs, logNotFound, refuseChangedAccount } from "@/lib/logs/answers";
+import { answerWithLogs, DATE_NEEDED, logNotFound, refuseChangedAccount, tooMuchText } from "@/lib/logs/answers";
 import { RATING_NEEDED } from "@/lib/logs/log";
 import { changeLog, removeLog } from "@/lib/logs/saved";
 import { idSchema, logChangeSchema, type LogAnswer, type RemovedAnswer } from "@/lib/logs/wire";
@@ -30,6 +30,8 @@ export async function PATCH(request: Request, { params }: Context) {
     const changed = await changeLog(user.id, log.id, change);
     if (changed === null) return logNotFound();
     if (changed === "needs-rating") return refuse(400, RATING_NEEDED);
+    if (changed === "needs-date") return refuse(400, DATE_NEEDED);
+    if (changed === "too-much-text") return tooMuchText();
     return Response.json({ log: changed } satisfies LogAnswer);
   });
 }

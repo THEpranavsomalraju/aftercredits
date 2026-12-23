@@ -1,5 +1,5 @@
 import { answerWith, CHECK_WHAT_YOU_SENT, refuse } from "@/lib/api/answers";
-import { LOGS_MAX } from "@/lib/config";
+import { LOGS_MAX, LOGS_TOTAL_CHARS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import { SIGNED_IN_AS_HEADER } from "./wire";
 
@@ -19,6 +19,14 @@ export function filmNotFound(): Response {
 export function logFull(): Response {
   return refuse(409, `Your log is full at ${formatCount(LOGS_MAX)}. This one wasn’t saved.`);
 }
+
+/** The person's reviews hold as many characters as one account may. */
+export function tooMuchText(): Response {
+  return refuse(409, `Your reviews are at the most one account can hold, ${formatCount(LOGS_TOTAL_CHARS_MAX)} characters. This one wasn’t saved.`);
+}
+
+/** A log made in the log window always has the day it was watched. */
+export const DATE_NEEDED = "Pick a date.";
 
 /**
  * The id of a new log cannot be used. It says no more than that, because the id may be someone else's log.
