@@ -190,7 +190,11 @@ describe("toTmdbFilm premiere", () => {
       ],
     };
     expect(toTmdbFilm({ ...answer, release_dates: releaseDates }).details.premiere).toEqual({
-      festival: "Venice Film Festival",
+      place: "Venice Film Festival",
+      date: "2018-09-02",
+    });
+    expect(toTmdbFilm({ ...answer, release_dates: releaseDates }).details.earliestPremiere).toEqual({
+      place: "Venice Film Festival",
       date: "2018-09-02",
     });
   });

@@ -1,0 +1,653 @@
+{
+  "head" : {
+    "vars" : [ "kind", "award", "date", "precision", "rank", "person", "english", "anyLanguage" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q1966965"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "film-won"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q106301"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "film-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q236711"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Laurie Metcalf"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Laurie Metcalf"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q41417"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "film-nominated"
+      },
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q271967"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q61654146"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "film-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-02-02T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q102427"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "film-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q47498340"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Eli Bush"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Eli Bush"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q102427"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "film-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q47015680"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Evelyn O'Neill"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q102427"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "film-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q461529"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Scott Rudin"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Scott Rudin"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q103618"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "film-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q228603"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Saoirse Ronan"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Saoirse Ronan"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q103360"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "film-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q271967"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q1011564"
+      },
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q228603"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "person-won"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-01T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "9"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Saoirse Ronan"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Saoirse Ronan"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q1170507"
+      },
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q271967"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "person-won"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-03-03T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      }
+    }, {
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q696998"
+      },
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q271967"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "person-won"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2017-11-28T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      }
+    }, {
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q228603"
+      },
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q103618"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "person-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Saoirse Ronan"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Saoirse Ronan"
+      }
+    }, {
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q236711"
+      },
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q106301"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "person-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Laurie Metcalf"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Laurie Metcalf"
+      }
+    }, {
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q271967"
+      },
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q103360"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "person-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      }
+    }, {
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q271967"
+      },
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q41417"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "person-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Greta Gerwig"
+      }
+    }, {
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q461529"
+      },
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q102427"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "person-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Scott Rudin"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Scott Rudin"
+      }
+    }, {
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q47015680"
+      },
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q102427"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "person-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Evelyn O'Neill"
+      }
+    }, {
+      "person" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q47498340"
+      },
+      "award" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q102427"
+      },
+      "rank" : {
+        "type" : "uri",
+        "value" : "http://wikiba.se/ontology#NormalRank"
+      },
+      "kind" : {
+        "type" : "literal",
+        "value" : "person-nominated"
+      },
+      "date" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "2018-01-23T00:00:00Z"
+      },
+      "precision" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "11"
+      },
+      "english" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Eli Bush"
+      },
+      "anyLanguage" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Eli Bush"
+      }
+    } ]
+  }
+}

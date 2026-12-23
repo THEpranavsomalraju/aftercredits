@@ -60,7 +60,11 @@ export type PictureFacts = {
 };
 
 /** Everything we read about one film from Wikidata: how it looks (here) and how it was received (recognition.ts). */
-export type FilmFacts = PictureFacts & Recognition;
+export type FilmFacts = PictureFacts &
+  Recognition & {
+    /** The title of the film's article on the English Wikipedia: "Lady Bird (film)". Missing when it has none. */
+    wikipediaTitle?: string;
+  };
 
 /** True for text shaped like a Wikidata id: "Q34414". Check this before putting an id in an address. */
 export function isWikidataId(text: string): boolean {
@@ -104,6 +108,9 @@ const linkStatementSchema = z.object({
 // One film in Wikidata's answer. "claims" is Wikidata's word for its statements, listed by fact.
 const filmSchema = z.object({ claims: z.record(z.string(), z.array(z.unknown())) });
 
+// The film's article on the English Wikipedia, which Wikidata calls its "enwiki" site link.
+const articleSchema = z.object({ sitelinks: z.object({ enwiki: z.object({ title: z.string().min(1) }) }) });
+
 const answerSchema = z.object({ entities: z.record(z.string(), z.unknown()) });
 
 /** The pages one fact links to, leaving out statements marked as wrong and ones we cannot read. */
@@ -129,6 +136,12 @@ export function toPictureFacts(wikidataFilm: unknown): PictureFacts {
   };
 }
 
+/** The title of a film's article on the English Wikipedia, as Wikidata gives it. Undefined when it gives none. */
+export function wikipediaTitleOf(wikidataFilm: unknown): string | undefined {
+  const film = articleSchema.safeParse(wikidataFilm);
+  return film.success ? film.data.sitelinks.enwiki.title : undefined;
+}
+
 /**
  * Asks Wikidata about many films at once. Gives back the facts by Wikidata id.
  * An id that is not shaped like a Wikidata id is never sent, and a film Wikidata does not have is left out.
@@ -146,8 +159,14 @@ export async function fetchFilmFacts(wikidataIds: string[]): Promise<Map<string,
       const asked = ids.slice(start, start + WIKIDATA_IDS_PER_REQUEST);
       const films = await wikidataFilms(asked);
       for (const id of asked) {
-        // Both are read from the one answer, so the awards cost no extra request.
-        if (films[id] !== undefined) facts.set(id, { ...toPictureFacts(films[id]), ...toRecognition(films[id]) });
+        if (films[id] === undefined) continue;
+        // All are read from the one answer, so the awards and the article's title cost no extra request.
+        const wikipediaTitle = wikipediaTitleOf(films[id]);
+        facts.set(id, {
+          ...toPictureFacts(films[id]),
+          ...toRecognition(films[id]),
+          ...(wikipediaTitle !== undefined && { wikipediaTitle }),
+        });
       }
     }
     return facts;
@@ -159,8 +178,15 @@ export async function fetchFilmFacts(wikidataIds: string[]): Promise<Map<string,
 
 /** Wikidata's statements about these films, by id, not yet checked. Throws when Wikidata says no or takes too long. */
 async function wikidataFilms(ids: string[]): Promise<Record<string, unknown>> {
-  // "wbgetentities" is the documented way to read several pages in one request. "claims" asks for the statements only.
-  const query = new URLSearchParams({ action: "wbgetentities", ids: ids.join("|"), props: "claims", format: "json" });
+  // "wbgetentities" is the documented way to read several pages in one request. "claims" asks for the statements,
+  // and "sitelinks" for the film's article on each Wikipedia, of which we ask only for the English one.
+  const query = new URLSearchParams({
+    action: "wbgetentities",
+    ids: ids.join("|"),
+    props: "claims|sitelinks",
+    sitefilter: "enwiki",
+    format: "json",
+  });
   const response = await fetch(`${API_URL}?${query}`, {
     headers: { "User-Agent": WIKIDATA_USER_AGENT, Accept: "application/json" },
     signal: AbortSignal.timeout(WIKIDATA_TIMEOUT_MS),
