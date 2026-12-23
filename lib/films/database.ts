@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { after, connection } from "next/server";
 import { cache } from "react";
 import { ZodError } from "zod";
@@ -133,19 +133,41 @@ async function saveFilm(tmdbId: number, fetched: FetchedFilm): Promise<FilmRows>
     // The row is locked until we are done, so two saves of one film never mix their credits.
     const [kept] = await tx.select().from(films).where(eq(films.tmdbId, tmdbId)).for("no key update");
 
+    // Each column is named, because Drizzle quietly leaves out a key that has no column.
+    const columns = toFilmColumns(fetched, kept);
     const [film] = await tx
       .update(films)
-      .set(toFilmColumns(fetched, kept))
+      .set({
+        title: columns.title,
+        originalTitle: columns.originalTitle,
+        year: columns.year,
+        releaseDate: columns.releaseDate,
+        runtime: columns.runtime,
+        synopsis: columns.synopsis,
+        language: columns.language,
+        countries: columns.countries,
+        posterPath: columns.posterPath,
+        backdropPath: columns.backdropPath,
+        accentHex: columns.accentHex,
+        facts: columns.facts,
+        updatedAt: sql`now()`,
+      })
       .where(eq(films.id, kept.id))
       .returning();
 
     // Credits and genres are replaced, so nobody TMDB has taken off the film stays on it.
     await tx.delete(peopleCredits).where(eq(peopleCredits.filmId, film.id));
     await tx.delete(filmGenres).where(eq(filmGenres.filmId, film.id));
-    const credits = toCreditRows(film.id, fetched.film);
-    const genres = toGenreRows(film.id, fetched.film);
-    if (credits.length > 0) await tx.insert(peopleCredits).values(credits);
-    if (genres.length > 0) await tx.insert(filmGenres).values(genres);
+    const credits = toCreditRows(fetched.film);
+    const genres = toGenreRows(fetched.film);
+    if (credits.length > 0) {
+      await tx.insert(peopleCredits).values(
+        credits.map(({ role, position, name, tmdbPersonId }) => ({ filmId: film.id, role, position, name, tmdbPersonId })),
+      );
+    }
+    if (genres.length > 0) {
+      await tx.insert(filmGenres).values(genres.map(({ genre, position }) => ({ filmId: film.id, genre, position })));
+    }
 
     return { film, credits, genres };
   });
