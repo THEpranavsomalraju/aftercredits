@@ -1,0 +1,34 @@
+import { toOneDecimal, usualRatingOf } from "@/lib/calls/guess";
+import type { Film } from "@/lib/films/types";
+import { formatCount, formatScore } from "@/lib/format";
+
+/**
+ * What stands in the Everyone place on a film page. A film with too few ratings here starts from TMDB's average:
+ * it stands as the Everyone score, and the line under it says whose number it is. At the minimum number of ratings
+ * the place switches to the average of the ratings made here. The two are never blended (#192 decides that).
+ */
+export type EveryonePlace =
+  /** The film has enough ratings here. `ratings` is how many the score is built from. */
+  | { kind: "everyone"; score: string; ratings: string }
+  /** Too few ratings here, and enough votes on TMDB. `score` is TMDB's average in stars, and `source` says so. */
+  | { kind: "tmdb"; score: string; source: string }
+  /** Too few of both. */
+  | { kind: "none"; words: string };
+
+/**
+ * Which of the three a film gets. It asks usualRatingOf, the same as the Your taste score beside it,
+ * so the number here and the one in the line under Your taste are always the same number from the same place.
+ */
+export function everyonePlace(film: Pick<Film, "everyoneScore" | "ratingCount" | "tmdbRating">): EveryonePlace {
+  const usual = usualRatingOf(film);
+  if (!usual) return { kind: "none", words: "Not enough ratings yet" };
+  if (usual.from === "everyone") {
+    return { kind: "everyone", score: formatScore(usual.value), ratings: formatCount(film.ratingCount) };
+  }
+  return {
+    kind: "tmdb",
+    // Rounded the way the guess rounds it, so "TMDB’s average is 4.3 stars" under Your taste says the same.
+    score: formatScore(toOneDecimal(usual.value)),
+    source: "TMDB’s average, until enough people rate it here",
+  };
+}
