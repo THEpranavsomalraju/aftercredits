@@ -1,3 +1,4 @@
+import { HistoryPictureButtons } from "@/components/history-picture";
 import { REVIEW_MIN_CHARS } from "@/lib/config";
 import { formatCount, formatScore } from "@/lib/format";
 import type { ImportStats } from "@/lib/import/stats";
@@ -63,6 +64,8 @@ export function ImportStatsView({ stats, wanted = 0, lists = 0 }: ImportStatsVie
           )}
         </>
       )}
+
+      <HistoryPictureButtons stats={stats} wanted={wanted} lists={lists} />
     </section>
   );
 }

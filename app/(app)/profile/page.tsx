@@ -6,6 +6,7 @@ import { DownloadData } from "@/components/download-data";
 import { ListsSection } from "@/components/lists-section";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { ImportLine } from "@/components/import-line";
+import { ImportedFilms } from "@/components/imported-films";
 import { LogFilmButton } from "@/components/log-film";
 import { Poster } from "@/components/poster";
 import { ProfileHeader } from "@/components/profile-header";
@@ -78,6 +79,7 @@ async function ProfileBody() {
 
       <WantToWatchSection />
       <ListsSection />
+      <ImportedFilms />
 
       <section className="mt-10 max-w-[760px]">
         <h2 className="text-xl leading-tight font-semibold">Your log</h2>
