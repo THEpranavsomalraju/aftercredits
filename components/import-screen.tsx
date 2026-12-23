@@ -34,6 +34,7 @@ import {
   UNZIPPED_HINT,
   countsInWords,
   keptInBrowser,
+  WANT_NOT_SAVED,
   notSavedYet,
   nothingLeftOut,
   progressInWords,
@@ -105,6 +106,10 @@ type Outcome = {
   askedToWaitMs?: number | null;
   /** Where the log is kept. */
   keptIn: "account" | "browser";
+  /** True when the import's films for Want to watch went to the account, and not to this browser. */
+  wantInAccount: boolean;
+  /** True when the account did not take every one of those films. */
+  wantNotSaved: boolean;
   /** Whether the import was taken back. An account answers a moment after the press, so it is "waiting" first. */
   undone: "no" | "waiting" | "yes" | "failed" | "not-started";
 };
@@ -121,7 +126,7 @@ type Outcome = {
  * Where logs are kept in the account, keeping the films sends each log there, with its rating, watch date, review and tags.
  */
 export function ImportScreen() {
-  const { keep, undo, ready: storesRead, logsOutcome, logsKeptIn, logsProgress, logsPerson, sendAgain } = useImport();
+  const { keep, undo, ready: storesRead, logsOutcome, logsKeptIn, logsProgress, logsPerson, sendAgain, savedKeptIn, savedOutcome } = useImport();
   const { status: profileStatus, needsUsername } = useMyProfile();
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
@@ -275,12 +280,21 @@ export function ImportScreen() {
     const keptIn = logsKeptIn ?? "browser";
     // An import that added no log sent nothing to the account, so there is no answer to wait for.
     const sentLogs = keptIn === "account" && summary.films.logs + summary.films.updated > 0;
-    const kept = sentLogs ? "waiting" : "yes";
-    setOutcome({ summary, importId, warnings: whole.warnings, kept, total: 0, left: NO_CHANGES, refused: {}, person: logsPerson(), someoneElse: false, keptIn, undone: "no" });
-    if (keptIn === "account" && !sentLogs) return;
-    // Whether the log was really kept is only known a moment later.
-    void logsOutcome().then((saved) => {
-      setOutcome((now) => (now?.importId === importId ? { ...now, ...afterTry(now, saved), total: saved.total } : now));
+    // The same for Want to watch, where the account keeps it.
+    const wantInAccount = savedKeptIn === "account";
+    const sentWant = wantInAccount && summary.want.added > 0;
+    const kept = sentLogs || sentWant ? "waiting" : "yes";
+    setOutcome({ summary, importId, warnings: whole.warnings, kept, total: 0, left: NO_CHANGES, refused: {}, person: logsPerson(), someoneElse: false, keptIn, wantInAccount, wantNotSaved: false, undone: "no" });
+    const logsSaved = keptIn === "account" && !sentLogs ? null : logsOutcome();
+    const wantSaved = sentWant ? savedOutcome() : null;
+    if (!logsSaved && !wantSaved) return;
+    // Whether it was really kept is only known a moment later.
+    void Promise.all([logsSaved, wantSaved]).then(([logs, want]) => {
+      setOutcome((now) => {
+        if (now?.importId !== importId) return now;
+        const tried = logs ? { ...afterTry(now, logs), total: logs.total } : { kept: "yes" as const };
+        return { ...now, ...tried, wantNotSaved: want !== null && !want.kept };
+      });
     });
   }
 
@@ -579,7 +593,8 @@ function AccountProgress({ progress, label }: { progress: SaveProgress | null; l
 
 /**
  * The one line that says where the log is kept. It is true of the code: see createMyLogs in lib/logs/store.ts.
- * Want to watch and the films set aside are kept in the browser either way, which keptInBrowser says for an account.
+ * The films set aside are kept in the browser either way, which keptInBrowser says for an account.
+ * Want to watch is kept where the log is (createMySaved in lib/saved/store.ts), and WHERE_KEPT_WITH_WANT says so.
  * The lists are kept where the lists store says, and keptInBrowser names them only when that is the browser.
  */
 const WHERE_KEPT = {
@@ -590,15 +605,19 @@ const WHERE_KEPT = {
   account: { yes: "Your log is kept in your account." },
 };
 
+/** In place of the account's line when the import also put films in Want to watch there. */
+const WHERE_KEPT_WITH_WANT = "Your log and Want to watch are kept in your account.";
+
 /**
  * What leaves the browser, said before a file is chosen. Each is true of one way the log is kept: matching sends
  * titles, years and IMDb ids either way, and an account is also sent every log that is kept
- * (accountKeeper in lib/logs/account.ts) and every list (listsKeeper in lib/lists/account.ts). Want to watch is not sent anywhere.
+ * (accountKeeper in lib/logs/account.ts), every film for Want to watch (savedAccount in lib/saved/account.ts) and
+ * every list (listsKeeper in lib/lists/account.ts).
  */
 const WHAT_IS_SENT = {
   browser: "The file is read in this browser. Only film titles, years and IMDb ids are sent, to find each film. Nothing is kept until you say so.",
   account:
-    "The file is read in this browser. To find each film, only titles, years and IMDb ids are sent. Nothing is kept until you say so. Then each film’s rating, watch date, review and tags are saved to your account, and so are the lists you keep. Private logs and reviews are saved there too.",
+    "The file is read in this browser. To find each film, only titles, years and IMDb ids are sent. Nothing is kept until you say so. Then each film’s rating, watch date, review and tags are saved to your account. Private logs and reviews are saved there too, and so are the films for Want to watch and the lists you keep.",
 };
 
 /** The store could not count what was not saved: the write was never sent, or the account could not be read after it. */
@@ -667,7 +686,8 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
   const { summary } = outcome;
   const changed =
     summary.films.logs + summary.films.updated + summary.want.added + summary.lists.added + summary.aside.added > 0;
-  const inBrowser = outcome.keptIn === "account" ? keptInBrowser(summary, listsKeptIn === "account") : "";
+  const inBrowser = outcome.keptIn === "account" ? keptInBrowser(summary, outcome.wantInAccount, listsKeptIn === "account") : "";
+  const wantNotSaved = outcome.wantNotSaved && <p role="alert">{WANT_NOT_SAVED}</p>;
   // A browser that would not store the undo. An account's failed undo is said on its own, above.
   const undoFailed = outcome.undone === "failed" && <p role="alert">{UNDO_NOT_FINISHED}</p>;
   const undoButton = changed && (
@@ -692,6 +712,7 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
             {counted && left > 0 && <p>{notSavedYet(left)}</p>}
             {counted && left > 0 && outcome.askedToWaitMs !== undefined && <p>{askedToWait(outcome.askedToWaitMs)}</p>}
             {counted && refused.map((line) => <p key={line}>{line}</p>)}
+            {wantNotSaved}
             {inBrowser && <p>{inBrowser}</p>}
             <ListsNotSaved />
             {undoFailed}
@@ -713,7 +734,9 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
   const { headline, details } = summaryInWords(summary);
   // "Nothing was left out" is only true once the log is kept.
   const complete = outcome.kept === "yes" ? nothingLeftOut(summary, outcome.warnings.length) : "";
-  const whereKept = outcome.keptIn === "account" ? WHERE_KEPT.account.yes : WHERE_KEPT.browser[outcome.kept === "no" ? "no" : "yes"];
+  const wantKept = outcome.wantInAccount && summary.want.added > 0 && !outcome.wantNotSaved;
+  const inAccount = wantKept ? WHERE_KEPT_WITH_WANT : WHERE_KEPT.account.yes;
+  const whereKept = outcome.keptIn === "account" ? inAccount : WHERE_KEPT.browser[outcome.kept === "no" ? "no" : "yes"];
 
   return (
     <>
@@ -728,6 +751,7 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
           {/* What the reader of the file skipped was said before the button. It is said again here, with what was left out. */}
           {changed && outcome.warnings.map((warning) => <p key={warning}>{warning}</p>)}
           {complete && <p>{complete}</p>}
+          {wantNotSaved}
           {changed && <p>{whereKept}</p>}
           {changed && inBrowser && <p>{inBrowser}</p>}
           <ListsNotSaved />

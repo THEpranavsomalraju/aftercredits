@@ -10,6 +10,11 @@ test.afterAll(() => sql.end());
 
 const LISTS_ROUTE = "**/api/v1/me/lists**";
 
+// Sign-ins are counted by the network address they come from ("sign-in" in RATE_LIMITS), and every spec in this
+// folder comes from one address. This spec's come from a made-up address of its own, so the folder does not run out.
+const FROM_ELSEWHERE = { "x-real-ip": "203.0.113.35" };
+test.use({ extraHTTPHeaders: FROM_ELSEWHERE });
+
 /**
  * Puts a made-up film in the database, as if somebody had opened it before. This copy of the site has no TMDB
  * token, so it cannot fetch a film, and a list can only hold a film the database has.
@@ -155,7 +160,7 @@ test("making a list, adding films, a new order, a note and deleting are each sti
   await expect(page.getByText("2 films, ranked")).toBeVisible();
 
   // The same person in a browser that has never seen this one.
-  const second = await (await browser.newContext()).newPage();
+  const second = await (await browser.newContext({ extraHTTPHeaders: FROM_ELSEWHERE })).newPage();
   await signIn(second, "lena_lists@example.com", `/lists/${made.id}`);
   await expect(second.getByRole("heading", { level: 1, name: "Night films, ranked" })).toBeVisible();
   await expect(rows(second)).toHaveText(["Harbour Lights", "Motel Hours"]);
@@ -388,7 +393,7 @@ test("the list window names a list and fills it from the search in one save, mar
   expect((await filmsOf(made.id)).map((film) => film.title)).toEqual(["Glass Orchard", "Glass Canal"]);
 
   // In a browser that has never seen this one.
-  const second = await (await browser.newContext()).newPage();
+  const second = await (await browser.newContext({ extraHTTPHeaders: FROM_ELSEWHERE })).newPage();
   await signIn(second, "nora_lists@example.com", `/lists/${made.id}`);
   await expect(rows(second)).toHaveText(["Glass Orchard", "Glass Canal"]);
 });

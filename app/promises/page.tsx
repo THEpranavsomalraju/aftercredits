@@ -28,7 +28,7 @@ const LETTERBOXD_FILE: Commitment = {
 /** The same promise where the account keeps the log: the logs and the lists a person keeps are sent to it (lib/logs/account.ts, lib/lists/account.ts). */
 const LETTERBOXD_FILE_IN_ACCOUNT: Commitment = {
   statement: FROM_A_FILE,
-  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included. The lists you keep are saved there too, with their notes.`,
+  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included. Films for Want to watch are saved there too, and so are the lists you keep, with their notes.`,
 };
 
 const STAYS_PRIVATE = "A private log stays private.";
@@ -91,8 +91,8 @@ const PROMISES: Commitment[] = [
 // Where a person's log is kept depends on the copy of the site: see logsKeptInAccount in lib/logs/source.ts and
 // createMyLogs in lib/logs/store.ts. Each set of lines below is true of one of the two.
 
-/** On a copy with accounts and a database. A statement that says it all. */
-const LOG_IN_ACCOUNT: Commitment = { statement: "Your log is kept in your account." };
+/** On a copy with accounts and a database. A statement that says it all. Want to watch is kept where the log is: createMySaved in lib/saved/store.ts. */
+const LOG_IN_ACCOUNT: Commitment = { statement: "Your log and Want to watch are kept in your account." };
 
 /**
  * On that copy, where the lists are kept and who reads them. True of createMyLists in lib/lists/store.ts and of
@@ -110,15 +110,6 @@ const LOG_LEFT_IN_BROWSER: Commitment = {
   meaning:
     "Films logged before accounts kept them are still in the browser that logged them. Your profile and the import page count them and read the newest watch date, and show nothing else. They’re added to your account only if you say they’re yours. The browser’s copy is deleted only if you then say so, and only what your account holds.",
 };
-
-/** On that copy, what is still only in the browser. */
-const NOT_IN_ACCOUNT_YET: Commitment[] = [
-  {
-    statement: "Want to watch on a server.",
-    meaning:
-      "Planned. Today it’s kept in the browser you use and nowhere else. Clear its data and it’s gone, unless you’ve downloaded it.",
-  },
-];
 
 /** On a copy with no database, where the browser keeps everything. */
 const LOG_IN_BROWSER: Commitment = {
@@ -138,7 +129,7 @@ export default function PromisesPage() {
   const promises = inAccount
     ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER]
     : PROMISES;
-  const notBuiltYet = inAccount ? [...NOT_IN_ACCOUNT_YET, DELETE_ACCOUNT] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
+  const notBuiltYet = inAccount ? [DELETE_ACCOUNT] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 
   return (
     <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 py-11">

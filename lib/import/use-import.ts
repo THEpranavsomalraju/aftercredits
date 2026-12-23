@@ -25,8 +25,9 @@ function readAll(stores: ImportStores): Everything {
 }
 
 /**
- * Writes the parts that changed, and only those. Want to watch and the trail are kept in this browser. The lists
- * are kept where their store says (lib/lists/store.ts): in an account, a write here is sent as what changed.
+ * Writes the parts that changed, and only those. Want to watch and the lists go wherever their own stores keep
+ * them: the account, or this browser (createMySaved in lib/saved/store.ts, createMyLists in lib/lists/store.ts).
+ * In an account, a write of the lists here is sent as what changed. The trail is kept in this browser.
  */
 function writeChanges(stores: ImportStores, before: Everything, after: Everything): void {
   if (after.logs !== before.logs) writeLogs(stores, before, after);
@@ -46,10 +47,28 @@ function writeTheRest(stores: ImportStores, before: Everything, after: Everythin
 }
 
 /**
+ * Takes back what one import did besides its logs. False when Want to watch did not take it.
+ *
+ * The films go off Want to watch first, and the lists and the import's record are only touched once that is
+ * kept, which an account says a moment later. An undo that did not finish therefore still has its record, and
+ * can be run again.
+ */
+async function undoTheRest(stores: ImportStores, importId: string): Promise<boolean> {
+  const before = readAll(stores);
+  const after = undoWhole(before, importId);
+  if (after.saved !== before.saved) {
+    stores.saved.write(after.saved);
+    if (!(await stores.saved.kept())) return false;
+  }
+  writeTheRest(stores, { ...before, saved: after.saved }, after);
+  return true;
+}
+
+/**
  * What came of undoing an import.
  * - "undone": everything it added is gone, and that is kept.
  * - "not-finished": the account did not take all of it. What is left is on screen again, and it can be run again.
- * - "not-started": the person's log could not be read, so nothing is known about what the import left there.
+ * - "not-started": the person's log or Want to watch could not be read, so nothing is known about what the import left there.
  *   Nothing was touched, and it can be run again.
  * - "someone-else": the logs on screen are another person's now. Nothing was touched.
  */
@@ -65,11 +84,16 @@ export type Undone = "undone" | "not-finished" | "not-started" | "someone-else";
  * - The logs go first, and Want to watch, the lists and the import's record are only touched once the server has
  *   said the logs are gone. An undo that did not finish therefore still has its record, and running it again
  *   removes what is left and puts back what the import filled in.
+ *
+ * Want to watch is read first too, wherever it is kept: a list that was not read looks like one the import added
+ * nothing to, and the import's record would go while its films stayed.
  */
 export async function undoImport(stores: ImportStores, importId: string, person?: string | null): Promise<Undone> {
   if (stores.logs.status() === "failed") stores.logs.retry();
+  if (stores.saved.status() === "failed") stores.saved.retry();
   try {
     await stores.logs.ready();
+    await stores.saved.ready();
   } catch {
     return "not-started";
   }
@@ -81,10 +105,7 @@ export async function undoImport(stores: ImportStores, importId: string, person?
 
   const before = readAll(stores);
   const after = undoWhole(before, importId);
-  if (after.logs === before.logs) {
-    writeTheRest(stores, before, after);
-    return "undone";
-  }
+  if (after.logs === before.logs) return (await undoTheRest(stores, importId)) ? "undone" : "not-finished";
   if (!inAccount) {
     writeChanges(stores, before, after);
     return (await stores.logs.kept()) ? "undone" : "not-finished";
@@ -95,9 +116,7 @@ export async function undoImport(stores: ImportStores, importId: string, person?
   // Another person may have signed in while this waited. The rest is then theirs to keep, so it is left alone.
   if (stores.logs.keptIn() === "account" && stores.logs.person() !== whose) return "someone-else";
   if (!kept) return "not-finished";
-  const now = readAll(stores);
-  writeTheRest(stores, now, undoWhole(now, importId));
-  return "undone";
+  return (await undoTheRest(stores, importId)) ? "undone" : "not-finished";
 }
 
 /** What `sendAgain` answers when the logs on screen are no longer those of the person who imported the file. */
@@ -176,12 +195,15 @@ export function useImport(stores: ImportStores = STORES) {
   const logsKeptIn = useSyncExternalStore(stores.logs.subscribe, stores.logs.keptIn, () => null);
   const logsProgress = useSyncExternalStore(stores.logs.subscribe, stores.logs.progress, () => null);
   const saved = useSyncExternalStore(stores.saved.subscribe, stores.saved.read, () => NOTHING_SAVED);
+  const savedRead = useSyncExternalStore(stores.saved.subscribe, stores.saved.isReady, () => false);
+  const savedKeptIn = useSyncExternalStore(stores.saved.subscribe, stores.saved.keptIn, () => null);
   const lists = useSyncExternalStore(stores.lists.subscribe, stores.lists.read, () => NO_LISTS);
   const trail = useSyncExternalStore(stores.trail.subscribe, stores.trail.read, () => NO_TRAIL);
-  // Lists kept in an account are not there at once. An import is laid over the lists that are there, so it waits for them.
+  // An import is laid over Want to watch and the lists as well as the log, so all three must have been read. Lists
+  // kept in an account are not there at once.
   const listsRead = useSyncExternalStore(stores.lists.subscribe, () => listsAreRead(stores.lists), () => false);
   const listsIn = useSyncExternalStore(stores.lists.subscribe, () => listsKeptIn(stores.lists), () => null);
-  const ready = useInBrowser() && logsRead && listsRead;
+  const ready = useInBrowser() && logsRead && savedRead && listsRead;
 
   function change(apply: (before: Everything) => Everything): void {
     const before = readAll(stores);
@@ -206,6 +228,10 @@ export function useImport(stores: ImportStores = STORES) {
     logsOutcome: () => stores.logs.outcome(),
     /** Where the log is kept: the person's account, or this browser. */
     logsKeptIn,
+    /** Where Want to watch is kept: the person's account, or this browser. Null until that is known. */
+    savedKeptIn,
+    /** Resolves once what the last change did to Want to watch has an answer: kept, or the reason it was not. */
+    savedOutcome: () => stores.saved.outcome(),
     /** Where the lists are kept: the person's account, or this browser. Null until that is known. */
     listsKeptIn: listsIn,
     /** How far the logs on their way to the account have got. Null when none are, and where the browser keeps the log. */

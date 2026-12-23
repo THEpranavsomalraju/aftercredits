@@ -65,6 +65,8 @@ export type ExportData = {
   exportedAt: string;
   /** Where the logs were read from. Left out, it is this browser. The readme says which. */
   logsKeptIn?: "account" | "browser";
+  /** Where Want to watch was read from. Left out, it is this browser. */
+  wantToWatchKeptIn?: "account" | "browser";
   /** Where the lists were read from. Left out, it is this browser. */
   listsKeptIn?: "account" | "browser";
 };
@@ -257,17 +259,27 @@ export function exportJson(data: ExportData): string {
 }
 
 /** The short note that says what each file is. */
-export function readmeText(exportedAt: string, logsKeptIn: "account" | "browser" = "browser", listsKeptIn: "account" | "browser" = "browser"): string {
-  // Where things are kept, as true of the code: see createMyLogs in lib/logs/store.ts and createMyLists in lib/lists/store.ts.
-  const whereKept =
-    logsKeptIn === "account" && listsKeptIn === "account"
-      ? `- Your log and your lists come from your account. Want to watch comes from
-  the browser you downloaded this in, the only place it's kept.`
-      : logsKeptIn === "account"
-      ? `- Your log comes from your account. Want to watch and your lists come from
-  the browser you downloaded this in, the only place they're kept.`
-      : `- Your log, Want to watch and your lists come from the browser you downloaded
+export function readmeText(
+  exportedAt: string,
+  logsKeptIn: "account" | "browser" = "browser",
+  wantToWatchKeptIn: "account" | "browser" = "browser",
+  listsKeptIn: "account" | "browser" = "browser",
+): string {
+  // Where things are kept, as true of the code: see createMyLogs in lib/logs/store.ts, createMySaved in
+  // lib/saved/store.ts and createMyLists in lib/lists/store.ts. Want to watch and the lists are only ever in an
+  // account that keeps the log too.
+  const wantInAccount = logsKeptIn === "account" && wantToWatchKeptIn === "account";
+  const listsInAccount = logsKeptIn === "account" && listsKeptIn === "account";
+  const fromThisBrowser = "the browser you downloaded this in, the only place";
+  let whereKept = `- Your log, Want to watch and your lists come from the browser you downloaded
   this in, the only place they're kept.`;
+  if (wantInAccount && listsInAccount) whereKept = "- Your log, Want to watch and your lists come from your account.";
+  else if (wantInAccount) whereKept = `- Your log and Want to watch come from your account. Your lists come from
+  ${fromThisBrowser} they're kept.`;
+  else if (listsInAccount) whereKept = `- Your log and your lists come from your account. Want to watch comes from
+  ${fromThisBrowser} it's kept.`;
+  else if (logsKeptIn === "account") whereKept = `- Your log comes from your account. Want to watch and your lists come from
+  ${fromThisBrowser} they're kept.`;
 
   return `${APP_NAME}: your data
 Downloaded ${exportedAt}
@@ -320,7 +332,7 @@ export function exportZipName(now: Date): string {
  */
 export function buildExportFiles(data: ExportData): Record<string, string> {
   return {
-    "README.txt": readmeText(data.exportedAt, data.logsKeptIn, data.listsKeptIn),
+    "README.txt": readmeText(data.exportedAt, data.logsKeptIn, data.wantToWatchKeptIn, data.listsKeptIn),
     "logs.csv": logsCsv(data.logs),
     "want-to-watch.csv": wantToWatchCsv(data.wantToWatch),
     "lists.csv": listsCsv(data.lists),

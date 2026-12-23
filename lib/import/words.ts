@@ -155,14 +155,14 @@ export function refusedInWords(refused: Refused): string[] {
 }
 
 /**
- * Said with an import's result where the log is kept in the account, because some of what an import adds is
- * not: Want to watch and the films set aside are kept in this browser (lib/saved/store.ts, lib/import/store.ts),
- * and so are the lists unless `listsInAccount` says the account keeps them (lib/lists/store.ts).
- * "" when the import added none of them.
+ * Said with an import's result where the log is kept in the account, because some of what an import adds may
+ * not be: the films set aside are kept in this browser (lib/import/store.ts), and so are Want to watch and the
+ * lists unless `wantInAccount` and `listsInAccount` say the account keeps them (lib/saved/store.ts,
+ * lib/lists/store.ts). "" when the import added none of what the browser keeps.
  */
-export function keptInBrowser(summary: KeepSummary, listsInAccount = false): string {
+export function keptInBrowser(summary: KeepSummary, wantInAccount = false, listsInAccount = false): string {
   const parts = [
-    ...(summary.want.added > 0 ? ["Want to watch"] : []),
+    ...(summary.want.added > 0 && !wantInAccount ? ["Want to watch"] : []),
     ...(summary.lists.added > 0 && !listsInAccount ? ["your lists"] : []),
     ...(summary.aside.added > 0 ? ["the films set aside"] : []),
   ];
@@ -171,6 +171,9 @@ export function keptInBrowser(summary: KeepSummary, listsInAccount = false): str
   const alone = parts.length === 1 && parts[0] === "Want to watch";
   return `${said.charAt(0).toUpperCase()}${said.slice(1)} ${alone ? "is" : "are"} kept in this browser.`;
 }
+
+/** The account did not take every film an import had for Want to watch. Importing the file again adds only the ones that are missing. */
+export const WANT_NOT_SAVED = "Some films for Want to watch didn’t save. Import the file again.";
 
 /** The account did not take the whole undo. What is left of the import is on screen again, and Undo is still there. */
 export const UNDO_NOT_FINISHED = "The undo didn’t finish. Some of what that import added is still in your account. Try again.";
