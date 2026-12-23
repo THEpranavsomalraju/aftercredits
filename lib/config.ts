@@ -908,7 +908,18 @@ export const RATE_LIMITS = {
    */
   "logs-batch": { max: 3 * Math.ceil(LOGS_MAX / LOG_BATCH_MAX), seconds: HOUR },
   /**
-   * Films the site fetches from TMDB because a log names one we do not have (lib/films/quick.ts). Counted in films,
+   * Saving one film to Want to watch, or taking one off. Two a second, kept up for a minute: a person going down a
+   * crew member's films and saving many of them stays well under it.
+   */
+  "saved-write": { max: 120, seconds: 60 },
+  /**
+   * Want to watch in batches: an import, its undo, and moving a browser's list to the account. A full list is
+   * SAVED_FILMS_MAX / SAVED_BATCH_MAX = 10 requests, so this lets a person do each of those twice within the hour.
+   * The films a batch would fetch from TMDB are counted toward "films-fetch" as well.
+   */
+  "saved-batch": { max: 6 * Math.ceil(SAVED_FILMS_MAX / SAVED_BATCH_MAX), seconds: HOUR },
+  /**
+   * Films the site fetches from TMDB because a log, or a film saved to Want to watch, names one we do not have (lib/films/quick.ts). Counted in films,
    * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
    * so nobody importing a real history reaches it, and a film we already have costs nothing. At the limit one
    * account asks TMDB under six questions a second, averaged over the hour.
