@@ -19,8 +19,8 @@ export default function PeoplePage() {
 }
 
 async function PeopleList() {
-  const { people, following } = await getPeoplePage();
-  return <PeopleSections people={people} following={following} />;
+  const { people, following, account } = await getPeoplePage();
+  return <PeopleSections people={people} following={following} account={account} />;
 }
 
 /** Gray boxes in the same places as the real page, so nothing jumps when it arrives. */

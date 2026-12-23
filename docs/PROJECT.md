@@ -213,7 +213,9 @@ Match `design/demo.html` for layout and motion.
 - "Close to your taste": people they do not follow, closest match first, at most `PEOPLE_CLOSE_SHOWN`. Only people with a match of `MATCH_MIN_PERCENT` or more are listed. Following someone moves them to the first section
 - With nobody to list, "Following" says "You’re not following anyone." and "Close to your taste" says what a match takes: `MATCH_MIN_SHARED_FILMS` films both people rated
 - Names break every tie, in alphabetical order
-- Until follows are saved (#31) and matches are stored (#51), both come through `getReader` in `lib/people/source.ts`: the demo's made-up follows and matches on laptops and preview links, and nobody on the live site. A follow made on the page is gone on reload
+- **With a database, follows are kept in the account.** The page lists the people the signed-in person really follows (`getPeoplePage` in `lib/people/source.ts`), and never a made-up one. "Following" on a row unfollows through `DELETE /api/v1/people/:username/follow`: the row moves at once, and comes back with the reason when the server refuses. Nobody is listed as close in taste until matches are stored (#51), so for now the page has no row, and so no button, for a person who is not followed yet: a first follow can only be made through the route. A followed person's row has their name and the button, and not yet what they reviewed last
+- Who a person follows is theirs alone to read. Nothing on the site, and no route, says who follows a person or how many do
+- On a copy with no database, the page is the demo's made-up people on laptops and preview links, nobody on the live site, and a follow made on the page is gone on reload
 
 ### Profile
 - At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens those fields in a window. On a copy of the site with no database, the profile and the home page each show one quiet line that leads to the welcome step until a username is chosen
@@ -418,7 +420,7 @@ Each film page takes its color from the poster. When a film is added:
 | `user_film_scores` | user_id, film_id, taste_avg, taste_count |
 | `imports` | id, user_id, status (`waiting`, `running`, `done`, `failed`), total, matched, unmatched, error, created_at |
 
-`saved_films`, `lists`, `list_films` and `favourites` have their tables, and Want to watch and follows can be saved and read on the server (`lib/saved/database.ts`, `lib/people/follows.ts`), and Want to watch has its routes under `/api/v1/me/saved`. No screen uses any of it yet: all four are still kept in the browser, or not at all, until the steps of #229 turn them on.
+`saved_films`, `lists`, `list_films` and `favourites` have their tables, and Want to watch and follows can be saved and read on the server (`lib/saved/database.ts`, `lib/people/follows.ts`), and both have their routes (`/api/v1/me/saved`, `/api/v1/me/following`, `/api/v1/people/:username/follow`). The People page keeps a follow in the account. No other screen uses any of it yet: Want to watch, lists and favourites are still kept in the browser until the steps of #229 turn them on.
 
 `taste_matches` and `user_film_scores` do not exist yet. The Everyone score has no table: it is worked out from `logs` (section 5). The tickets that need them add them.
 
@@ -529,7 +531,8 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `PUT` and `DELETE /reviews/:id/appreciations/:kind` | Say or take back "changed" or "noticed". Refused on your own review. Totals go to the writer only |
 | `GET /home` | Front page |
 | `GET /people/matches` | People you follow, and people with your taste |
-| `PUT` and `DELETE /people/:id/follow` | Follow |
+| `GET /me/following` | The people you follow, newest follow first, and whose list it is. Nobody else's can be asked for, and nothing says who follows a person |
+| `PUT` and `DELETE /people/:username/follow` | Follow and unfollow, by username. Following twice follows once. A username nobody has, a person with no username and a block in either direction all answer the same 404. 409 at `FOLLOWS_MAX` |
 | `PUT` and `DELETE /people/:id/block` | Block |
 | `GET /me/profile`, `PUT /me/profile` | Your own username, name and about line |
 | `POST /me/profile/skip` | Get a random username, for a person who skips the welcome step |

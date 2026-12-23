@@ -8,6 +8,7 @@ import { FollowButton } from "@/components/follow-button";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
 import { MATCH_MIN_SHARED_FILMS, PEOPLE_RECENT_FILMS } from "@/lib/config";
+import { sendFollow } from "@/lib/people/account";
 import { peopleSections, type PersonRow } from "@/lib/people/reviewers";
 import { openingWords } from "@/lib/reviews";
 
@@ -16,17 +17,21 @@ type PeopleSectionsProps = {
   people: PersonRow[];
   /** The usernames the viewer follows as the page opens. */
   following: string[];
+  /** The signed-in person's id, when their follows are kept in the account. Left out where a follow lives only in the page. */
+  account?: string;
 };
 
 /**
  * The two lists on the People page: the people the viewer follows, and people they do not
  * follow whose taste is close to theirs. Following someone moves them to the first list.
  *
- * For now a follow is kept only in the page and is gone on reload: nothing is saved.
- * The Follow API (#31) replaces the `following` kept here.
+ * With `account`, a follow is saved through the follow routes: the row moves at once, and moves back with the
+ * reason when the server refuses. Without it a follow is kept only in the page and is gone on reload.
  */
-export function PeopleSections({ people, following: startsFollowing }: PeopleSectionsProps) {
+export function PeopleSections({ people, following: startsFollowing, account }: PeopleSectionsProps) {
   const [following, setFollowing] = useState(startsFollowing);
+  // Why the last follow was not saved. Empty while there is nothing to say.
+  const [problem, setProblem] = useState<string | null>(null);
   const lists = peopleSections(people, following);
 
   // The person whose button was just pressed. Their row is drawn again in the other list, so the keyboard is put back on it.
@@ -36,8 +41,20 @@ export function PeopleSections({ people, following: startsFollowing }: PeopleSec
   }, [moved, following]);
 
   function follow(name: string, on: boolean) {
+    /** The list with this person in it or out of it. Made from the newest list, because an answer can come late. */
+    const withThem = (list: string[], listed: boolean) => (listed ? [...list.filter((one) => one !== name), name] : list.filter((one) => one !== name));
+
     setMoved(name);
-    setFollowing(on ? [...following, name] : following.filter((one) => one !== name));
+    setProblem(null);
+    setFollowing((list) => withThem(list, on));
+    if (account === undefined) return;
+
+    void sendFollow(account, name, on).then((sent) => {
+      if (sent.ok) return;
+      // Not saved, so the row goes back to where it was, and the line says why.
+      setFollowing((list) => withThem(list, !on));
+      setProblem(sent.reason);
+    });
   }
 
   const rows = (list: PersonRow[], isFollowing: boolean) => (
@@ -50,6 +67,11 @@ export function PeopleSections({ people, following: startsFollowing }: PeopleSec
 
   return (
     <>
+      {problem && (
+        <p role="alert" className="mt-3 text-sm text-soft">
+          {problem}
+        </p>
+      )}
       <section aria-labelledby="people-following" className="mt-8">
         <h2 id="people-following" className="text-xl leading-tight font-semibold">
           Following
