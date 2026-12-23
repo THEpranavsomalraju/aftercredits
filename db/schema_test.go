@@ -48,32 +48,21 @@ func TestRatingsAreHalfSteps(t *testing.T) {
 			0, -low, 3.04, 'NaN', 'Infinity', '-Infinity'
 		])::text from limits`, limits...)
 
-	columns := []struct{ insert, constraint string }{
-		{
-			`insert into ratings (user_id, film_id, value, source) values ($1, $2, $3::text::numeric, 'site')
-			on conflict (user_id, film_id) do update set value = excluded.value`,
-			"ratings_value_half_steps",
-		},
-		{
-			`insert into diary_entries (user_id, film_id, rating) values ($1, $2, $3::text::numeric)`,
-			"diary_entries_rating_half_steps",
-		},
-	}
-	for _, column := range columns {
-		for _, rating := range allowed {
-			if by := refusedBy(t, conn, column.insert, person, film, rating); by != "" {
-				t.Errorf("a rating of %s was refused by %s. %s", rating, by, numbersDiffer)
-			}
+	const insert = `insert into logs (user_id, film_id, rating) values ($1, $2, $3::text::numeric)`
+	const constraint = "logs_rating_half_steps"
+	for _, rating := range allowed {
+		if by := refusedBy(t, conn, insert, person, film, rating); by != "" {
+			t.Errorf("a rating of %s was refused by %s. %s", rating, by, numbersDiffer)
 		}
-		for _, rating := range refused {
-			if by := refusedBy(t, conn, column.insert, person, film, rating); by != column.constraint {
-				t.Errorf("a rating of %s should be refused by %s, got %q. %s", rating, column.constraint, by, numbersDiffer)
-			}
+	}
+	for _, rating := range refused {
+		if by := refusedBy(t, conn, insert, person, film, rating); by != constraint {
+			t.Errorf("a rating of %s should be refused by %s, got %q. %s", rating, constraint, by, numbersDiffer)
 		}
 	}
 
-	// A viewing may have no rating at all.
-	testdb.MustExec(t, conn, `insert into diary_entries (user_id, film_id) values ($1, $2)`, person, film)
+	// A log may have no rating at all.
+	testdb.MustExec(t, conn, `insert into logs (user_id, film_id) values ($1, $2)`, person, film)
 }
 
 // Every character JavaScript's trim() removes.
@@ -81,47 +70,89 @@ const javaScriptSpaces = "\t\n\v\f\r \u00a0\u1680" +
 	"\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a" +
 	"\u2028\u2029\u202f\u205f\u3000\ufeff"
 
-func TestPublishedReviewsHaveWords(t *testing.T) {
+// The app trims what a person writes before it is saved. The database refuses anything that is not trimmed,
+// so "this log has words" is the same question everywhere: review <> ”.
+func TestReviewsAreKeptTrimmed(t *testing.T) {
 	conn := migratedDatabase(t)
 	person, film := addPerson(t, conn), addFilm(t, conn)
-	const save = `insert into reviews (user_id, film_id, body, status) values ($1, $2, $3, $4)
-		on conflict (user_id, film_id) do update set body = excluded.body, status = excluded.status`
-	const constraint = "reviews_published_not_empty"
+	const save = `insert into logs (user_id, film_id, review) values ($1, $2, $3)`
+	const constraint = "logs_review_trimmed"
 
-	// A review of any length can be published. There is no minimum.
-	allowed := map[string][2]string{
-		"one letter":             {"a", "published"},
-		"three words":            {"Loved the ending.", "published"},
-		"one letter, with space": {"  é\n", "published"},
-		"a long one":             {strings.Repeat("a", 5000), "published"},
-		"empty but private":      {"", "private"},
-		"empty but removed":      {"", "removed"},
+	// A review of any length is kept. There is no minimum.
+	allowed := map[string]string{
+		"nothing written":        "",
+		"one letter":             "a",
+		"three words":            "Loved the ending.",
+		"spaces and lines in it": "The first half.\n\n\tThen the second.",
+		"an accent and an emoji": "é 🎬",
 	}
 	for name, review := range allowed {
-		if by := refusedBy(t, conn, save, person, film, review[0], review[1]); by != "" {
+		if by := refusedBy(t, conn, save, person, film, review); by != "" {
 			t.Errorf("%s: refused by %s", name, by)
 		}
 	}
 
 	refused := map[string]string{
-		"empty":                       "",
 		"nothing but spaces":          "   ",
 		"nothing but kinds of spaces": javaScriptSpaces,
+		"a space before":              " a",
+		"a line break after":          "a\n",
 	}
 	for _, space := range javaScriptSpaces {
 		refused["nothing but "+strconv.QuoteRuneToASCII(space)] = string(space)
+		refused[strconv.QuoteRuneToASCII(space)+" before"] = string(space) + "a"
+		refused[strconv.QuoteRuneToASCII(space)+" after"] = "a" + string(space)
 	}
-	for name, body := range refused {
-		if by := refusedBy(t, conn, save, person, film, body, "published"); by != constraint {
+	for name, review := range refused {
+		if by := refusedBy(t, conn, save, person, film, review); by != constraint {
 			t.Errorf("%s: should be refused by %s, got %q", name, constraint, by)
 		}
 	}
 
-	// Publishing an empty review that is already saved is checked as well.
-	testdb.MustExec(t, conn, save, person, film, "", "private")
-	if by := refusedBy(t, conn, `update reviews set status = 'published'`); by != constraint {
-		t.Errorf("publishing an empty review should be refused by %s, got %q", constraint, by)
+	// Changing a saved review is checked as well.
+	if by := refusedBy(t, conn, `update logs set review = ' a' where review = 'a'`); by != constraint {
+		t.Errorf("changing a review to an untrimmed one should be refused by %s, got %q", constraint, by)
 	}
+}
+
+func TestReviewsHaveAMaximum(t *testing.T) {
+	conn := migratedDatabase(t)
+	person, film := addPerson(t, conn), addFilm(t, conn)
+	most, err := strconv.Atoi(configNumber(t, "LOG_STORED_TEXT_MAX_CHARS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const save = `insert into logs (user_id, film_id, review) values ($1, $2, $3)`
+	const constraint = "logs_review_not_too_long"
+
+	if by := refusedBy(t, conn, save, person, film, strings.Repeat("a", most)); by != "" {
+		t.Errorf("a review of %d characters was refused by %s. %s", most, by, numbersDiffer)
+	}
+	// An emoji is one character here, whatever JavaScript makes of it.
+	if by := refusedBy(t, conn, save, person, film, strings.Repeat("🎬", most)); by != "" {
+		t.Errorf("a review of %d emoji was refused by %s. %s", most, by, numbersDiffer)
+	}
+	if by := refusedBy(t, conn, save, person, film, strings.Repeat("a", most+1)); by != constraint {
+		t.Errorf("a review of %d characters should be refused by %s, got %q. %s", most+1, constraint, by, numbersDiffer)
+	}
+}
+
+func TestSpoilersNeedWords(t *testing.T) {
+	conn := migratedDatabase(t)
+	person, film := addPerson(t, conn), addFilm(t, conn)
+	const save = `insert into logs (user_id, film_id, review, spoilers) values ($1, $2, $3, $4)`
+	const constraint = "logs_spoilers_need_words"
+
+	testdb.MustExec(t, conn, save, person, film, "He was dead all along.", true)
+	testdb.MustExec(t, conn, save, person, film, "", false)
+	if by := refusedBy(t, conn, save, person, film, "", true); by != constraint {
+		t.Errorf("a spoiler mark on a log with no words should be refused by %s, got %q", constraint, by)
+	}
+	// Taking the words away from a marked review is refused too, until the mark goes with them.
+	if by := refusedBy(t, conn, `update logs set review = '' where spoilers`); by != constraint {
+		t.Errorf("emptying a review marked as a spoiler should be refused by %s, got %q", constraint, by)
+	}
+	testdb.MustExec(t, conn, `update logs set review = '', spoilers = false where spoilers`)
 }
 
 func TestNobodyFollowsThemselves(t *testing.T) {
@@ -136,22 +167,66 @@ func TestNobodyFollowsThemselves(t *testing.T) {
 	testdb.MustExec(t, conn, follow, theo, mara)
 }
 
-func TestOnlyOnePerPersonPerFilm(t *testing.T) {
+// A film watched twice is two logs, each with its own rating and review.
+func TestAFilmCanBeLoggedTwice(t *testing.T) {
 	conn := migratedDatabase(t)
 	mara, theo, film := addPerson(t, conn), addPerson(t, conn), addFilm(t, conn)
 
-	const rate = `insert into ratings (user_id, film_id, value, source) values ($1, $2, 4, $3)`
-	testdb.MustExec(t, conn, rate, mara, film, "site")
-	testdb.MustExec(t, conn, rate, theo, film, "site")
-	if by := refusedBy(t, conn, rate, mara, film, "import"); by != "ratings_pkey" {
-		t.Errorf("a second rating should be refused by ratings_pkey, got %q", by)
+	const log = `insert into logs (user_id, film_id, watched_on, rating, review) values ($1, $2, $3, $4, $5)`
+	testdb.MustExec(t, conn, log, mara, film, "2024-03-01", "3", "Slow, I thought.")
+	testdb.MustExec(t, conn, log, mara, film, "2026-11-20", "4.5", "I was wrong the first time.")
+	// The same day twice is allowed too: a double showing happens.
+	testdb.MustExec(t, conn, log, mara, film, "2026-11-20", "4.5", "And again that evening.")
+	testdb.MustExec(t, conn, log, theo, film, "2026-11-20", "2", "Not for me.")
+
+	if n := testdb.One[int](t, conn, `select count(*) from logs where user_id = $1 and review <> ''`, mara); n != 3 {
+		t.Errorf("one person should have 3 reviews of one film, got %d", n)
 	}
 
-	const review = `insert into reviews (user_id, film_id, body) values ($1, $2, 'A note')`
-	testdb.MustExec(t, conn, review, mara, film)
-	testdb.MustExec(t, conn, review, theo, film)
-	if by := refusedBy(t, conn, review, mara, film); by != "reviews_user_id_film_id_key" {
-		t.Errorf("a second review should be refused by reviews_user_id_film_id_key, got %q", by)
+	// The id is the one thing that cannot repeat. The browser chooses it, so the same log sent twice is saved once.
+	const withID = `insert into logs (id, user_id, film_id) values ($1, $2, $3)`
+	const id = "8d0f7c1e-4a55-4a0b-9d5e-2f1f3b6a7c10"
+	testdb.MustExec(t, conn, withID, id, mara, film)
+	if by := refusedBy(t, conn, withID, id, theo, film); by != "logs_pkey" {
+		t.Errorf("a second log with the same id should be refused by logs_pkey, got %q", by)
+	}
+}
+
+// A log needs a person and a film that exist, and an import that exists when it names one.
+func TestLogsPointAtRealRows(t *testing.T) {
+	conn := migratedDatabase(t)
+	person, film := addPerson(t, conn), addFilm(t, conn)
+	const nobody = "00000000-0000-4000-8000-000000000001"
+
+	if by := refusedBy(t, conn, `insert into logs (user_id, film_id) values ($1, $2)`, nobody, film); by != "logs_user_id_fkey" {
+		t.Errorf("a log by nobody should be refused by logs_user_id_fkey, got %q", by)
+	}
+	if by := refusedBy(t, conn, `insert into logs (user_id, film_id) values ($1, $2)`, person, nobody); by != "logs_film_id_fkey" {
+		t.Errorf("a log of no film should be refused by logs_film_id_fkey, got %q", by)
+	}
+	if by := refusedBy(t, conn, `insert into logs (user_id, film_id, import_id) values ($1, $2, $3)`, person, film, nobody); by != "logs_import_id_fkey" {
+		t.Errorf("a log from no import should be refused by logs_import_id_fkey, got %q", by)
+	}
+
+	// A film that has logs cannot be deleted from under them, and neither can an import.
+	testdb.MustExec(t, conn, `insert into imports (id, user_id) values ($1, $2)`, nobody, person)
+	testdb.MustExec(t, conn, `insert into logs (user_id, film_id, import_id) values ($1, $2, $3)`, person, film, nobody)
+	if by := refusedBy(t, conn, `delete from films where id = $1`, film); by != "logs_film_id_fkey" {
+		t.Errorf("deleting a logged film should be refused by logs_film_id_fkey, got %q", by)
+	}
+	if by := refusedBy(t, conn, `delete from imports where id = $1`, nobody); by != "logs_import_id_fkey" {
+		t.Errorf("deleting an import that has logs should be refused by logs_import_id_fkey, got %q", by)
+	}
+}
+
+// The server's own clock says when a log arrived, whatever the log says about when it was made.
+func TestALogKeepsWhenItArrived(t *testing.T) {
+	conn := migratedDatabase(t)
+	person, film := addPerson(t, conn), addFilm(t, conn)
+
+	testdb.MustExec(t, conn, `insert into logs (user_id, film_id, created_at) values ($1, $2, '2019-05-04T10:00:00Z')`, person, film)
+	if !testdb.One[bool](t, conn, `select created_at = '2019-05-04T10:00:00Z' and received_at > now() - interval '1 minute' from logs`) {
+		t.Error("a log from 2019 should keep that moment in created_at, and have now in received_at")
 	}
 }
 
@@ -209,17 +284,16 @@ func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
 
 	testdb.MustExec(t, conn, `insert into invites (code, created_by) values ('MADE-BY-PERSON', $1)`, person)
 	testdb.MustExec(t, conn, `insert into invites (code, created_by, used_by, used_at) values ('USED-BY-PERSON', $1, $2, now())`, other, person)
-	testdb.MustExec(t, conn, `insert into imports (user_id) values ($1)`, person)
 	testdb.MustExec(t, conn, `insert into reports (reporter_id, target_type, target_id, reason) values ($1, 'person', $2, 'Rude')`, person, other)
 
+	// Each has a log from the log window and one from an import of their own.
 	for _, one := range []string{person, other} {
-		testdb.MustExec(t, conn, `insert into ratings (user_id, film_id, value, source) values ($1, $2, 4, 'site')`, one, film)
-		testdb.MustExec(t, conn, `insert into diary_entries (user_id, film_id, watched_on) values ($1, $2, '2026-01-01')`, one, film)
-		testdb.MustExec(t, conn, `insert into reviews (user_id, film_id, body) values ($1, $2, 'A note')`, one, film)
+		testdb.MustExec(t, conn, `insert into logs (user_id, film_id, watched_on, rating, review) values ($1, $2, '2026-01-01', 4, 'A note')`, one, film)
+		testdb.MustExec(t, conn, `
+			with added as (insert into imports (user_id) values ($1) returning id)
+			insert into logs (user_id, film_id, import_id) select $1, $2, id from added`, one, film)
 	}
-	// Each marks the other's review as helpful, follows them, and blocks them.
-	testdb.MustExec(t, conn, `insert into helpful_votes (review_id, user_id)
-		select reviews.id, profiles.id from reviews join profiles on profiles.id <> reviews.user_id`)
+	// Each follows the other, and blocks them.
 	for _, table := range []string{"follows (follower_id, followee_id)", "blocks (blocker_id, blocked_id)"} {
 		testdb.MustExec(t, conn, `insert into `+table+` values ($1, $2), ($2, $1)`, person, other)
 	}
@@ -234,8 +308,8 @@ func TestDeletingAnAccount(t *testing.T) {
 
 	// What is left belongs to the other person, or to nobody.
 	rowsLeft := map[string]int{
-		"profiles": 1, "ratings": 1, "diary_entries": 1, "reviews": 1,
-		"helpful_votes": 0, "follows": 0, "blocks": 0, "imports": 0,
+		"profiles": 1, "logs": 2, "imports": 1,
+		"follows": 0, "blocks": 0,
 		"reports": 1, "invites": 2, "films": 1,
 	}
 	for table, want := range rowsLeft {
@@ -243,9 +317,10 @@ func TestDeletingAnAccount(t *testing.T) {
 			t.Errorf("%s has %d rows left, want %d", table, got, want)
 		}
 	}
-	for _, table := range []string{"ratings", "diary_entries", "reviews"} {
-		if left := testdb.One[string](t, conn, `select user_id::text from `+table); left != other {
-			t.Errorf("%s kept the row of the deleted person", table)
+	// The deleted person's logs point at their imports, and both go in the one statement.
+	for _, table := range []string{"logs", "imports"} {
+		if left := testdb.List[string](t, conn, `select distinct user_id::text from `+table); !slices.Equal(left, []string{other}) {
+			t.Errorf("%s should hold only the other person's rows, got rows of %v", table, left)
 		}
 	}
 	if !testdb.One[bool](t, conn, `select reporter_id is null from reports`) {
@@ -268,8 +343,8 @@ func TestEveryTableIsLocked(t *testing.T) {
 
 	tables := testdb.List[string](t, conn, publicTables)
 	for _, table := range []string{
-		"profiles", "invites", "films", "people_credits", "film_genres", "ratings", "diary_entries",
-		"reviews", "helpful_votes", "follows", "blocks", "reports", "imports", "goose_db_version",
+		"profiles", "invites", "films", "people_credits", "film_genres", "logs",
+		"follows", "blocks", "reports", "imports", "goose_db_version",
 	} {
 		if !slices.Contains(tables, table) {
 			t.Errorf("there is no table named %s", table)

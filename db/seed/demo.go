@@ -37,12 +37,19 @@ type person struct {
 }
 
 // A review points at its film by the film's short name, and at its author by the person's name.
+// The day and how the film was seen are the rest of the log the review belongs to. Only the day is always there.
 type review struct {
-	FilmID   string
-	Author   string
-	Rating   float64
-	Text     string
-	Spoilers bool
+	FilmID      string
+	Author      string
+	Rating      float64
+	Text        string
+	Spoilers    bool
+	WatchedOn   string
+	HowWatched  *string
+	Cut         *string
+	VersionNote *string
+	Where       *string
+	Rewatch     bool
 }
 
 func readDemo() (demo, error) {
