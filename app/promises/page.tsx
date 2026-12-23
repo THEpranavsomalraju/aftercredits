@@ -5,7 +5,7 @@ import { logsKeptInAccount } from "@/lib/logs/source";
 
 export const metadata: Metadata = {
   title: `What you can count on: ${APP_NAME}`,
-  description: `What ${APP_NAME} promises about ads, price, private logs and your data, and what isn’t built yet.`,
+  description: `What ${APP_NAME} promises about ads, price, private logs and your data.`,
 };
 
 // Change this by hand whenever the text below changes.
@@ -25,10 +25,10 @@ const LETTERBOXD_FILE: Commitment = {
   meaning: `${FILE_READ_HERE} Only film titles, years and IMDb ids are, to find each film.`,
 };
 
-/** The same promise where the account keeps the log: the logs a person keeps are sent to it (lib/logs/account.ts). */
+/** The same promise where the account keeps the log: the logs and the lists a person keeps are sent to it (lib/logs/account.ts, lib/lists/account.ts). */
 const LETTERBOXD_FILE_IN_ACCOUNT: Commitment = {
   statement: FROM_A_FILE,
-  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included. Films for Want to watch are saved there too.`,
+  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included. Films for Want to watch are saved there too, and so are the lists you keep, with their notes.`,
 };
 
 const STAYS_PRIVATE = "A private log stays private.";
@@ -102,6 +102,12 @@ const ACCOUNT_CAN_BE_DELETED: Commitment = {
 };
 
 /**
+ * On that copy, where the lists are kept and who reads them. True of createMyLists in lib/lists/store.ts and of
+ * addList in lib/lists/database.ts: every list is made `only_me`, and no screen changes that.
+ */
+const LISTS_IN_ACCOUNT: Commitment = { statement: "Your lists are kept in your account.", meaning: "Nobody else can read them." };
+
+/**
  * On that copy, what happens to the log a browser kept before. True of lib/logs/left-here.ts and lib/logs/mover.ts:
  * `count` gives out a count and the newest watch day, the logs are read and sent only after "Add them to my account",
  * and deleted only after "Delete the copy", and then only the ones the account holds.
@@ -111,15 +117,6 @@ const LOG_LEFT_IN_BROWSER: Commitment = {
   meaning:
     "Films logged before accounts kept them are still in the browser that logged them. Your profile and the import page count them and read the newest watch date, and show nothing else. They’re added to your account only if you say they’re yours. The browser’s copy is deleted only if you then say so, and only what your account holds.",
 };
-
-/** On that copy, what is still only in the browser. */
-const NOT_IN_ACCOUNT_YET: Commitment[] = [
-  {
-    statement: "Lists on a server.",
-    meaning:
-      "Planned. Today they’re kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
-  },
-];
 
 /** On a copy with no database, where the browser keeps everything. */
 const LOG_IN_BROWSER: Commitment = {
@@ -138,9 +135,10 @@ const DELETE_ACCOUNT: Commitment = {
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
   const promises = inAccount
-    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
+    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
     : PROMISES;
-  const notBuiltYet = inAccount ? NOT_IN_ACCOUNT_YET : [LOG_IN_BROWSER, DELETE_ACCOUNT];
+  // With accounts and a database, everything this page once called planned is built, so that part is left out.
+  const notBuiltYet = inAccount ? [] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 
   return (
     <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 py-11">
@@ -151,13 +149,19 @@ export default function PromisesPage() {
       </p>
 
       <h1 className="mt-10 text-4xl leading-tight font-bold tracking-tight text-balance">What you can count on</h1>
-      <p className="mt-4 text-soft">Each line here is true today, or a rule already set. What isn&rsquo;t built yet says so.</p>
+      <p className="mt-4 text-soft">
+        Each line here is true today, or a rule already set.{notBuiltYet.length > 0 && " What isn’t built yet says so."}
+      </p>
 
       <PromiseList promises={promises} />
 
-      <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
-      <p className="mt-2 text-soft">None of these exist today.</p>
-      <PromiseList promises={notBuiltYet} />
+      {notBuiltYet.length > 0 && (
+        <>
+          <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
+          <p className="mt-2 text-soft">None of these exist today.</p>
+          <PromiseList promises={notBuiltYet} />
+        </>
+      )}
 
       <h2 className="mt-14 text-xl leading-tight font-semibold">Who makes it</h2>
       <p className="mt-2 text-soft">{APP_NAME} is made by four students.</p>

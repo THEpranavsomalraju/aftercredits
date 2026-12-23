@@ -6,6 +6,7 @@ import { Button } from "@/components/button";
 import { CheckRow } from "@/components/check-row";
 import { Dialog } from "@/components/dialog";
 import { TextInput } from "@/components/field";
+import { ListsNotSaved } from "@/components/lists-not-saved";
 import { PosterCorner } from "@/components/poster-corner";
 import { LIST_NAME_MAX_CHARS, LISTS_MAX } from "@/lib/config";
 import { formatCount, formatFilmCount } from "@/lib/format";
@@ -25,7 +26,9 @@ function listsWith(lists: FilmList[], film: FilmToSave): number {
 
 /** Opens the window that puts a film in the person's own lists. Quiet, like "Want to watch" beside it. */
 export function AddToListButton({ film }: AddToListProps) {
-  const { ready, lists } = useLists();
+  const { ready: listsRead, failed, lists } = useLists();
+  // Lists that did not load leave the plain button, and the window it opens says so.
+  const ready = listsRead || failed;
   // The window is only built once it has been asked for.
   const [asked, setAsked] = useState(false);
   const [open, setOpen] = useState(false);
@@ -57,11 +60,11 @@ export function AddToListButton({ film }: AddToListProps) {
 
 /** The same choice as a small round button on a poster, under the "Want to watch" one. */
 export function AddToListCorner({ film }: AddToListProps) {
-  const { ready, lists } = useLists();
+  const { ready, failed, lists } = useLists();
   const [asked, setAsked] = useState(false);
   const [open, setOpen] = useState(false);
   // Nothing is drawn until the lists have been read, like the button above it.
-  if (!ready) return null;
+  if (!ready && !failed) return null;
   const holding = listsWith(lists, film);
 
   return (
@@ -89,7 +92,7 @@ type AddToListWindowProps = AddToListProps & { open: boolean; onClose: () => voi
  * this film in it. Every change is kept at once, so there is nothing to save.
  */
 function AddToListWindow({ film, open, onClose }: AddToListWindowProps) {
-  const { lists, create, addFilm, removeFilm } = useLists();
+  const { lists, failed, retry, create, addFilm, removeFilm } = useLists();
   const [name, setName] = useState("");
   // What just happened, read out to a screen reader.
   const [said, setSaid] = useState("");
@@ -117,6 +120,17 @@ function AddToListWindow({ film, open, onClose }: AddToListWindowProps) {
         {film.year !== undefined && `, ${film.year}`}
       </p>
 
+      <ListsNotSaved className="mt-3" />
+
+      {failed && (
+        <div role="alert" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-soft">Your lists didn’t load.</p>
+          <Button variant="quiet" onClick={retry}>
+            Try again
+          </Button>
+        </div>
+      )}
+
       {lists.length > 0 && (
         <ul className="mt-3 max-h-[min(46dvh,340px)] overflow-y-auto border-y border-line py-1.5">
           {lists.map((list) => {
@@ -137,7 +151,7 @@ function AddToListWindow({ film, open, onClose }: AddToListWindowProps) {
         </ul>
       )}
 
-      {noMoreLists ? (
+      {failed ? null : noMoreLists ? (
         <p className="mt-4 max-w-[46ch] text-sm text-soft">
           That’s all {formatCount(LISTS_MAX)} lists. Delete one to start another.
         </p>

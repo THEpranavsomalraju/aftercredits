@@ -110,7 +110,7 @@ test("a saved film is there after a reload and in a second browser, and the list
   await expect(onTheList(page, "A Long Way Round")).toBeVisible();
   await expect(section(page)).toContainText("1\u00a0film");
   await expect(page.getByText("Somebody Else’s Film")).toHaveCount(0);
-  await expect(page.getByText("Your log, profile and Want to watch are kept in your account.")).toBeVisible();
+  await expect(page.getByText("Your log, profile, Want to watch and lists are kept in your account.")).toBeVisible();
   // So does the import screen, which lays a file over the list.
   await page.goto("/import");
   await expect(page.getByRole("heading", { name: "Import your films" })).toBeVisible();
