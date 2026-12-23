@@ -984,7 +984,12 @@ export const RATE_LIMITS = {
    */
   "lists-write": { max: 120, seconds: 60 },
   /**
-   * Films the site fetches from TMDB because a log, a film saved to Want to watch or a film put in a list names one we do not have (lib/films/quick.ts). Counted in films,
+   * Setting favourites. Every film added, removed or moved is one request that carries the whole row. One a
+   * second, kept up for a minute, is more than a person arranging FAVOURITES_MAX posters by hand.
+   */
+  "favourites-write": { max: 60, seconds: 60 },
+  /**
+   * Films the site fetches from TMDB because a log, a film saved to Want to watch, a film put in a list or a favourite names one we do not have (lib/films/quick.ts). Counted in films,
    * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
    * so nobody importing a real history reaches it, and a film we already have costs nothing. At the limit one
    * account asks TMDB under six questions a second, averaged over the hour.

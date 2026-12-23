@@ -423,7 +423,7 @@ Each film page takes its color from the poster. When a film is added:
 | `rate_limits` | name (a key of `RATE_LIMITS`), key (a hash of a person's id or of a network address, never either as it is), count, expires_at. Unique on name and key. One row is one count that is running |
 | `imports` | id, user_id, status (`waiting`, `running`, `done`, `failed`), total, matched, unmatched, error, created_at |
 
-`saved_films`, `lists`, `list_films` and `favourites` have their tables, and Want to watch and follows can be saved and read on the server (`lib/saved/database.ts`, `lib/people/follows.ts`), and both have their routes (`/api/v1/me/saved`, `/api/v1/me/following`, `/api/v1/people/:username/follow`). Lists can be saved and read on the server too (`lib/lists/database.ts`, `/api/v1/me/lists`), and nothing calls those routes yet. The People page keeps a follow in the account. No other screen uses any of it yet: Want to watch, lists and favourites are still kept in the browser until the steps of #229 turn them on.
+`saved_films`, `lists`, `list_films` and `favourites` have their tables, and Want to watch and follows can be saved and read on the server (`lib/saved/database.ts`, `lib/people/follows.ts`), and both have their routes (`/api/v1/me/saved`, `/api/v1/me/following`, `/api/v1/people/:username/follow`). Lists and favourites can be saved and read on the server too (`lib/lists/database.ts`, `/api/v1/me/lists`, `lib/favourites/database.ts`, `/api/v1/me/favourites`), and nothing calls those routes yet. The People page keeps a follow in the account. No other screen uses any of it yet: Want to watch, lists and favourites are still kept in the browser until the steps of #229 turn them on.
 
 `taste_matches` and `user_film_scores` do not exist yet. The Everyone score has no table: it is worked out from `logs` (section 5). The tickets that need them add them.
 
@@ -533,6 +533,8 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `POST /me/lists` | Make a list. The browser chooses the id, so sending it twice makes it once. A new list is only yours to read. 409 at `LISTS_MAX` |
 | `PATCH /me/lists/:id`, `DELETE /me/lists/:id` | Change a list's name, description or ranking, or delete it with its films. Someone else's list is a 404, the same as one that does not exist |
 | `PUT /me/lists/:id/films` | The list now holds exactly these films, in this order, with these notes: at most `LIST_FILMS_MAX`. Adding, removing, a note and a new order are all this one write. A film that could not be loaded comes back in `notSaved`, and the rest are saved |
+| `GET /me/favourites` | Your own favourites, in your order, and whose they are |
+| `PUT /me/favourites` | Your favourites are now exactly these films, in this order: at most `FAVOURITES_MAX`. A film that could not be loaded comes back in `notSaved`, and the rest are saved |
 | `GET /films/:filmId/reviews` | Other people's public reviews of a film (`tmdb-<id>`), newest watch day first, a page at a time (`?after=`). Never a private or removed one, one by a writer with no username, or one across a block. Signed-in people only. Ordering by follows and taste waits for follows and matches (#31, #51) |
 | `GET /reviews/:id` | One review, and whether it is yours. One you may not read is a 404, the same as one that does not exist |
 | `PUT` and `DELETE /reviews/:id/appreciations/:kind` | Say or take back "changed" or "noticed". Refused on your own review. Totals go to the writer only |
