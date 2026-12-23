@@ -3,7 +3,7 @@ import { TMDB_POSTER_SIZE } from "@/lib/config";
 import { isLiveSite } from "@/lib/env";
 import { tmdbImageUrl, tmdbToken } from "@/lib/tmdb/client";
 import { fetchTmdbPerson, type TmdbPerson } from "@/lib/tmdb/person";
-import { CREW_ROLES, pickCrewRole, type CrewRole } from "./crew";
+import { PERSON_JOBS, pickCrewRole, type PersonJob } from "./crew";
 import { getDevFilms } from "./dev";
 import type { Film } from "./types";
 
@@ -30,11 +30,13 @@ export type CrewUpcomingFilm = {
 export type CrewPage = {
   personId: number;
   name: string;
-  /** The role being shown. */
-  role: CrewRole;
-  /** Every role this person has films in, for the links between roles. */
-  roles: CrewRole[];
-  /** Newest first. */
+  /** The path of their photo on TMDB: "/abc.jpg". Missing when TMDB has none. */
+  photoPath?: string;
+  /** The job being shown. */
+  role: PersonJob;
+  /** Every job this person has films in, for the links between jobs. */
+  roles: PersonJob[];
+  /** Newest first. The films they acted in are the best known first. */
   films: CrewFilm[];
   /** How many films they have in this role, which can be more than the films shown. */
   total: number;
@@ -43,13 +45,13 @@ export type CrewPage = {
 };
 
 /**
- * A person's films in one role, or null when we cannot show that person:
- * no TMDB token, TMDB failed, or they have no films in any role we know.
+ * A person's films in one job, or null when we cannot show that person:
+ * no TMDB token, TMDB failed, or they have no films in any job we know.
  *
  * Like the film pages, this is for laptops and preview links only. The live
  * site has no films yet, so nothing there links to a person.
  */
-export async function getCrewPage(personId: number, asked: CrewRole | undefined): Promise<CrewPage | null> {
+export async function getCrewPage(personId: number, asked: PersonJob | undefined): Promise<CrewPage | null> {
   if (isLiveSite() || tmdbToken() === "") return null;
 
   const person = await cachedPerson(personId);
@@ -59,9 +61,9 @@ export async function getCrewPage(personId: number, asked: CrewRole | undefined)
 }
 
 /** Lays a person's films over our catalogue, so the films we have can link to their pages. */
-export function toCrewPage(person: TmdbPerson, asked: CrewRole | undefined, catalogue: Film[]): CrewPage | null {
-  const filmCounts = {} as Record<CrewRole, number>;
-  for (const one of CREW_ROLES) filmCounts[one] = person.roles[one].total;
+export function toCrewPage(person: TmdbPerson, asked: PersonJob | undefined, catalogue: Film[]): CrewPage | null {
+  const filmCounts = {} as Record<PersonJob, number>;
+  for (const one of PERSON_JOBS) filmCounts[one] = person.roles[one].total;
 
   const role = pickCrewRole(asked, filmCounts);
   if (!role) return null;
@@ -69,8 +71,9 @@ export function toCrewPage(person: TmdbPerson, asked: CrewRole | undefined, cata
   return {
     personId: person.tmdbId,
     name: person.name,
+    ...(person.photoPath && { photoPath: person.photoPath }),
     role,
-    roles: CREW_ROLES.filter((one) => filmCounts[one] > 0),
+    roles: PERSON_JOBS.filter((one) => filmCounts[one] > 0),
     films: person.roles[role].films.map((film) => ({
       tmdbId: film.tmdbId,
       title: film.title,

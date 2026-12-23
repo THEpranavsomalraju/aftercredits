@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AddToListButton } from "@/components/add-to-list";
 import { Backdrop } from "@/components/backdrop";
 import { CrewNames } from "@/components/crew-names";
+import { FilmCast } from "@/components/film-cast";
 import { FilmReviews } from "@/components/film-reviews";
 import { getSaidAboutMine } from "@/lib/appreciations/source";
 import { FilmSections } from "@/components/film-sections";
@@ -86,7 +87,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               {film.year}, directed by{" "}
               {/* A demo film has only the director's name, with no person to open. */}
               {film.directors && film.directors.length > 0 ? (
-                <CrewNames people={film.directors} role="director" separator=" and " />
+                <CrewNames people={film.directors} role="director" separator=" and " photos />
               ) : (
                 film.director
               )}
@@ -121,6 +122,8 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
           </p>
 
           <Scores film={film} />
+
+          <FilmCast cast={film.details?.cast ?? []} />
 
           <Credits film={film} />
 
@@ -205,7 +208,7 @@ function Credits({ film }: { film: Film }) {
   if (rows.length === 0) return null;
 
   return (
-    <dl className={`mt-8 ${creditsClass}`}>
+    <dl className={`mt-7 ${creditsClass}`}>
       {rows.map((row) => (
         // On a wide screen the div steps aside, so every label and value lines up on the one grid.
         <div key={row.label} className="min-[480px]:contents">

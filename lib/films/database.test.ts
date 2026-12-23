@@ -62,13 +62,13 @@ const orbit = {
   external_ids: { wikidata_id: "Q101" },
   credits: {
     crew: [
-      { id: 10, job: "Director", name: "Ines Valdarno" },
-      { id: 11, job: "Director", name: "Bo Cutter" },
-      { id: 12, job: "Editor", name: "Ed Page" },
+      { id: 10, job: "Director", name: "Ines Valdarno", profile_path: "/ines.jpg" },
+      { id: 11, job: "Director", name: "Bo Cutter", profile_path: null },
+      { id: 12, job: "Editor", name: "Ed Page", profile_path: "/ed.jpg" },
     ],
     cast: [
-      { name: "Second Name", order: 1 },
-      { name: "First Name", order: 0 },
+      { id: 21, name: "Second Name", order: 1, character: "The Voice", profile_path: null },
+      { id: 20, name: "First Name", order: 0, character: "The Engineer", profile_path: "/first.jpg" },
     ],
   },
   release_dates: {
@@ -161,7 +161,7 @@ describe("opening a film for the first time", () => {
       year: 2019,
       director: "Ines Valdarno and Bo Cutter",
       directors: [
-        { id: 10, name: "Ines Valdarno" },
+        { id: 10, name: "Ines Valdarno", photoPath: "/ines.jpg" },
         { id: 11, name: "Bo Cutter" },
       ],
       runtime: 164,
@@ -177,7 +177,10 @@ describe("opening a film for the first time", () => {
         editing: [{ id: 12, name: "Ed Page" }],
         music: [],
         writing: [],
-        cast: ["First Name", "Second Name"],
+        cast: [
+          { id: 20, name: "First Name", character: "The Engineer", photoPath: "/first.jpg" },
+          { id: 21, name: "Second Name", character: "The Voice" },
+        ],
         countries: ["France", "Belgium"],
         language: "French",
         originalTitle: "Une orbite tranquille",
@@ -318,6 +321,36 @@ describe("opening a saved film", () => {
     expect(await database.select().from(filmGenres)).toHaveLength(1);
     // The copy is new again.
     expect(test.later).toEqual([]);
+  });
+
+  it("still opens a film saved when cast were only names, and makes them people on its next refresh", async () => {
+    await openFilm(101);
+    // What a film saved before cast were people holds: the names in the credits table, and nothing about them in the facts.
+    await database.$client.exec("update films set facts = facts - 'cast' - 'directorPhotos'");
+
+    const old = await openFilm(101);
+    expect(old?.film.details?.cast).toEqual([
+      { name: "First Name", character: "" },
+      { name: "Second Name", character: "" },
+    ]);
+    expect(old?.film.directors).toEqual([
+      { id: 10, name: "Ines Valdarno" },
+      { id: 11, name: "Bo Cutter" },
+    ]);
+    // Reading the old shape asks TMDB nothing and changes nothing.
+    expect(tmdb).toHaveBeenCalledTimes(1);
+    expect(test.later).toEqual([]);
+
+    await age(FILM_REFRESH_AFTER_DAYS + 1);
+    await openFilm(101);
+    await finishLater();
+
+    const refreshed = await openFilm(101);
+    expect(refreshed?.film.details?.cast).toEqual([
+      { id: 20, name: "First Name", character: "The Engineer", photoPath: "/first.jpg" },
+      { id: 21, name: "Second Name", character: "The Voice" },
+    ]);
+    expect(refreshed?.film.directors?.[0]).toEqual({ id: 10, name: "Ines Valdarno", photoPath: "/ines.jpg" });
   });
 
   it("asks TMDB once when many people open an old copy at the same moment", async () => {

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddToListCorner } from "@/components/add-to-list";
 import { Lean } from "@/components/lean";
+import { PersonPhoto } from "@/components/person-photo";
 import { Poster } from "@/components/poster";
 import { WantToWatchCorner } from "@/components/want-to-watch-button";
 import { CREW_ROLE_NAMES, crewAddress, crewIdSchema, crewJobSchema, crewRoleLine } from "@/lib/films/crew";
@@ -19,10 +20,13 @@ export async function generateMetadata({ params }: PageProps<"/crew/[id]">): Pro
 }
 
 const pageClass = "mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16";
+// The photo beside the name. The loading boxes use the same two, so nothing moves when the person arrives.
+const headClass = "flex items-center gap-4 sm:gap-6";
+const photoClass = "w-[88px] flex-none sm:w-[120px]";
 // The same wall of posters as the Films page.
 const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-3.5 gap-y-[22px]";
 
-// The crew screen: one person who works behind the camera, and their films in one role.
+// The person's screen: one person who makes films or acts in them, with their photo and their films in one job.
 export default function CrewPage({ params, searchParams }: PageProps<"/crew/[id]">) {
   return (
     // Which person and role this is depends on the address, which is only known per request.
@@ -43,11 +47,20 @@ async function CrewDetail({ params, searchParams }: PageProps<"/crew/[id]">) {
 
   return (
     <main className={pageClass}>
-      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">{page.name}</h1>
-      <p className="mt-1.5 text-soft tabular-nums">
-        {crewRoleLine(page.role, page.total)}
-        {page.films.length < page.total && `, the newest ${formatCount(page.films.length)} shown`}
-      </p>
+      <div className={headClass}>
+        <div className={photoClass}>
+          <PersonPhoto name={page.name} photoPath={page.photoPath} sizes="(min-width: 640px) 120px, 88px" nameBeside eager />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-[clamp(28px,7vw,36px)] leading-tight font-bold tracking-tight text-balance">{page.name}</h1>
+          <p className="mt-1.5 text-soft tabular-nums">
+            {crewRoleLine(page.role, page.total)}
+            {/* The films a person acted in are sorted by how well known they are, and every other job's by date. */}
+            {page.films.length < page.total &&
+              `, the ${page.role === "acting" ? "best known" : "newest"} ${formatCount(page.films.length)} shown`}
+          </p>
+        </div>
+      </div>
 
       {page.roles.length > 1 && (
         <nav aria-label={`${page.name}’s roles`} className="mt-4">
@@ -187,8 +200,13 @@ function UpcomingFilmCard({ film }: { film: CrewUpcomingFilm }) {
 function CrewLoading() {
   return (
     <main aria-busy="true" aria-label="Loading the person" className={pageClass}>
-      <div className="h-[45px] w-72 max-w-[70%] rounded-button bg-raised" />
-      <div className="mt-1.5 h-6 w-56 max-w-[55%] rounded-button bg-raised" />
+      <div className={headClass}>
+        <div className={`${photoClass} aspect-[2/3] rounded-poster bg-raised`} />
+        <div className="min-w-0 flex-1">
+          <div className="h-[45px] w-72 max-w-[70%] rounded-button bg-raised" />
+          <div className="mt-1.5 h-6 w-56 max-w-[55%] rounded-button bg-raised" />
+        </div>
+      </div>
       <div className={`${gridClass} mt-7`}>
         {Array.from({ length: 12 }, (_, box) => (
           <div key={box}>

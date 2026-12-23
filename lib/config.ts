@@ -329,7 +329,7 @@ export const MORE_LIKE_THIS_COUNT = 6;
 /** The most names a film page lists for one crew role (cinematography, editing, music, writing). */
 export const FILM_CREW_PER_ROLE = 3;
 
-/** How many top-billed cast names a film page lists. */
+/** How many of the top-billed cast a film page shows. */
 export const FILM_CAST_SHOWN = 5;
 
 /** How many films the log window offers at once while a person searches. */
@@ -368,6 +368,14 @@ export const LOG_VERSION_NOTE_MAX_CHARS = 80;
 /** TMDB image sizes. The names are TMDB's own: "w500" is 500 pixels wide. */
 export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";
+
+/**
+ * TMDB's sizes for a photo of a person. It offers "w45", "w185", "h632" and "original", and every photo is a 2:3 portrait.
+ * The small one is 185 pixels wide: enough for a photo drawn up to 60 pixels wide on the densest screens.
+ * The other is 632 pixels tall, so 421 wide: enough for one drawn up to 140 pixels wide. Nothing is drawn larger, so "original" is never asked for.
+ */
+export const TMDB_PHOTO_SIZE_SMALL = "w185";
+export const TMDB_PHOTO_SIZE = "h632";
 
 /** The small poster we read a film's accent color from. Tiny, because only its main color matters. */
 export const TMDB_SWATCH_SIZE = "w92";
@@ -471,7 +479,7 @@ export const ACCENT_SAMPLE_HEIGHT = 48;
 /** An accent is made at least this vivid (0 to 1), so a muted poster still gives a real color. */
 export const ACCENT_MIN_SATURATION = 0.45;
 
-/** The most films a crew member's screen shows for one role. The newest are kept. */
+/** The most films a person's screen shows for one role. The newest are kept, or the best known of the films they acted in. */
 export const CREW_FILMS_SHOWN = 60;
 
 /** The most films a crew member's screen shows as not released yet, for one role. The soonest are kept. */

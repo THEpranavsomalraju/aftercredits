@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CREW_FILMS_SHOWN } from "@/lib/config";
-import { fetchTmdbPerson, filmsInRole, toTmdbPerson, upcomingInRole } from "./person";
+import { fetchTmdbPerson, filmsActedIn, filmsInRole, toTmdbPerson, upcomingInRole } from "./person";
 
 const today = "2020-06-15";
 
@@ -94,7 +94,80 @@ describe("upcomingInRole", () => {
   });
 });
 
+// One line of the films a TMDB person acted in. "votes" is how many people rated the film there.
+function part(id: number, votes: number, character = "Somebody", release_date = "2001-01-01") {
+  return { id, title: `Film ${id}`, character, release_date, poster_path: `/poster-${id}.jpg`, vote_count: votes };
+}
+
+describe("filmsActedIn", () => {
+  it("puts the best known film first, and the newer of two as well known as each other", () => {
+    const cast = [part(1, 50), part(2, 9000), part(3, 400, "Somebody", "1990-01-01"), part(4, 400, "Somebody", "2010-01-01")];
+    expect(idsOf(filmsActedIn(cast, today))).toEqual([2, 4, 3, 1]);
+  });
+
+  it("lists a film once when the person plays two parts in it", () => {
+    expect(idsOf(filmsActedIn([part(1, 10, "The Twin"), part(1, 10, "The Other Twin")], today))).toEqual([1]);
+  });
+
+  it("leaves out the films the person appears in as themselves", () => {
+    const cast = [
+      part(1, 10, "Self"),
+      part(2, 10, "Self (archive footage)"),
+      part(3, 10, "Himself"),
+      part(4, 10, "Herself - Host"),
+      part(5, 10, "Selfridge"),
+      part(6, 10, ""),
+    ];
+    expect(idsOf(filmsActedIn(cast, today))).toEqual([5, 6]);
+  });
+
+  it("leaves out a film that is not released yet, or has no date", () => {
+    const cast = [part(1, 10, "Somebody", "2020-06-15"), part(2, 10, "Somebody", "2020-06-16"), part(3, 10, "Somebody", "")];
+    expect(idsOf(filmsActedIn(cast, today))).toEqual([1]);
+  });
+
+  it("gives each film its title, year, and poster path", () => {
+    expect(filmsActedIn([part(1, 10, "Somebody", "1994-10-14")], today)).toEqual([
+      { tmdbId: 1, title: "Film 1", year: 1994, posterPath: "/poster-1.jpg" },
+    ]);
+  });
+});
+
 describe("toTmdbPerson", () => {
+  it("takes the path of the person's photo, and null when TMDB has none or sends none", () => {
+    const movie_credits = { crew: [] };
+    expect(toTmdbPerson({ id: 151, name: "Ann Lens", profile_path: "/ann.jpg", movie_credits }, today).photoPath).toBe("/ann.jpg");
+    expect(toTmdbPerson({ id: 151, name: "Ann Lens", profile_path: null, movie_credits }, today).photoPath).toBeNull();
+    expect(toTmdbPerson({ id: 151, name: "Ann Lens", movie_credits }, today).photoPath).toBeNull();
+  });
+
+  it("lists the films the person acted in as one more job, apart from the films still to come", () => {
+    const cast = [part(1, 10), part(2, 9000), part(3, 0, "Somebody", "2030-01-01"), part(4, 5000, "Self")];
+    const answer = { id: 151, name: "Ann Lens", movie_credits: { crew: [credit(2, "Director")], cast } };
+    const { acting, director } = toTmdbPerson(answer, today).roles;
+
+    expect(idsOf(acting.films)).toEqual([2, 1]);
+    expect(acting.total).toBe(2);
+    expect(idsOf(acting.upcoming)).toEqual([3]);
+    // The film she also directed is under directing too, once.
+    expect(idsOf(director.films)).toEqual([2]);
+  });
+
+  it("gives a person TMDB lists no acting for no films acted in", () => {
+    const { acting } = toTmdbPerson({ id: 151, name: "Bo Cutter", movie_credits: { crew: [] } }, today).roles;
+    expect(acting).toEqual({ films: [], total: 0, upcoming: [] });
+  });
+
+  it("keeps only the best known films acted in up to the cap, and still counts them all", () => {
+    // Film 1 has one vote, film 2 has two, and so on, so the highest ids are the best known.
+    const cast = Array.from({ length: CREW_FILMS_SHOWN + 5 }, (_, index) => part(index + 1, index + 1));
+    const { acting } = toTmdbPerson({ id: 151, name: "Ann Lens", movie_credits: { crew: [], cast } }, today).roles;
+
+    expect(acting.total).toBe(CREW_FILMS_SHOWN + 5);
+    expect(acting.films).toHaveLength(CREW_FILMS_SHOWN);
+    expect(acting.films[0].tmdbId).toBe(CREW_FILMS_SHOWN + 5);
+  });
+
   it("keeps a role's films that are not out yet apart from the count", () => {
     const crew = [credit(1, "Editor"), credit(2, "Editor", "2030-01-01")];
     const { editing } = toTmdbPerson({ id: 151, name: "Bo Cutter", movie_credits: { crew } }, today).roles;

@@ -9,7 +9,7 @@ import {
   TMDB_TIMEOUT_MS,
 } from "@/lib/config";
 import type { CrewMember, CrewRole } from "@/lib/films/crew";
-import type { FilmDetails, TmdbRating } from "@/lib/films/types";
+import type { CastMember, FilmDetails, TmdbRating } from "@/lib/films/types";
 import { isWikidataId } from "@/lib/wikidata/film";
 import { earliestPremiere, festivalPremiere, type Release } from "./premiere";
 
@@ -17,17 +17,17 @@ import { earliestPremiere, festivalPremiere, type Release } from "./premiere";
 // Server only: the token is secret, so never import this file from a client component.
 
 const API_URL = "https://api.themoviedb.org/3";
-const IMAGE_URL = "https://image.tmdb.org/t/p";
 
 /** The secret TMDB token from .env.local, or "" on a machine that has none. */
 export function tmdbToken(): string {
   return process.env.TMDB_READ_TOKEN ?? "";
 }
 
-/** The full address of a TMDB image. The path comes from TMDB and starts with a slash. */
-export function tmdbImageUrl(path: string, size: string): string {
-  return `${IMAGE_URL}/${size}${path}`;
-}
+// Kept in a file of its own, so a component can build an image address without this file and its token.
+export { tmdbImageUrl } from "./image";
+
+/** The path of a person's photo. An extra, so a missing one, and one we cannot read, both count as no photo. */
+export const photoPathSchema = z.string().startsWith("/").nullish().catch(null);
 
 // The parts of TMDB's film answer that we use. Anything else it sends is ignored.
 const filmSchema = z.object({
@@ -51,9 +51,19 @@ const filmSchema = z.object({
   vote_count: z.number().int().min(0).optional().catch(undefined),
   credits: z.object({
     // "id" is TMDB's id for the person, which the crew screen is opened with.
-    crew: z.array(z.object({ id: z.number(), job: z.string(), name: z.string() })),
-    // "order" is the billing order: 0 is the first name on the poster.
-    cast: z.array(z.object({ name: z.string(), order: z.number() })).optional(),
+    crew: z.array(z.object({ id: z.number(), job: z.string(), name: z.string(), profile_path: photoPathSchema })),
+    // "order" is the billing order: 0 is the first name on the poster. "character" is who they play.
+    cast: z
+      .array(
+        z.object({
+          id: z.number(),
+          name: z.string(),
+          order: z.number(),
+          character: z.string().optional().catch(undefined),
+          profile_path: photoPathSchema,
+        }),
+      )
+      .optional(),
   }),
   // The film's ids on other sites. We read the Wikidata one: "Q34414". TMDB has none for some films.
   external_ids: z.object({ wikidata_id: z.string().nullish() }).optional(),
@@ -169,7 +179,8 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
   const film = filmSchema.parse(answer);
   const directors = film.credits.crew
     .filter((person) => DIRECTOR_JOBS.includes(person.job))
-    .map((person) => ({ id: person.id, name: person.name }));
+    // Only a director's photo is shown on a film page, so only theirs is kept.
+    .map((person) => ({ id: person.id, name: person.name, ...(person.profile_path && { photoPath: person.profile_path }) }));
   const composers = crewWith(film.credits.crew, COMPOSER_JOBS);
   const cast = [...(film.credits.cast ?? [])].sort((a, b) => a.order - b.order);
   const originalTitle = film.original_title ?? "";
@@ -200,7 +211,15 @@ export function toTmdbFilm(answer: unknown): TmdbFilm {
       editing: crewWith(film.credits.crew, EDITING_JOBS),
       music: composers.length > 0 ? composers : crewWith(film.credits.crew, MUSIC_JOBS),
       writing: crewWith(film.credits.crew, WRITING_JOBS),
-      cast: cast.slice(0, FILM_CAST_SHOWN).map((person) => person.name),
+      cast: cast.slice(0, FILM_CAST_SHOWN).map(
+        (person): CastMember => ({
+          id: person.id,
+          name: person.name,
+          character: person.character ?? "",
+          // Left out, not set to undefined, for a person with no photo.
+          ...(person.profile_path && { photoPath: person.profile_path }),
+        }),
+      ),
       countries: (film.production_countries ?? []).map((country) => country.name),
       language: languageName(film.original_language ?? ""),
       originalTitle: originalTitle === film.title ? "" : originalTitle,

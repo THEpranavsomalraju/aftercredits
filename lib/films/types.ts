@@ -67,7 +67,7 @@ export type FilmDetails = {
   music: CrewMember[];
   writing: CrewMember[];
   /** The top-billed cast, first billed first. */
-  cast: string[];
+  cast: CastMember[];
   /** The countries that produced it, by their English names. */
   countries: string[];
   /** The language it was made in, as an English name: "French". */
@@ -89,6 +89,17 @@ export type FilmDetails = {
   awards?: FilmAwards;
   /** The year it was added to the National Film Registry of the United States. */
   registryYear?: number;
+};
+
+/** One person in a film's cast. */
+export type CastMember = {
+  /** TMDB's id for the person, which their page is opened with. Missing in a film saved when we kept only names. */
+  id?: number;
+  name: string;
+  /** Who they play: "Michael Corleone". "" when TMDB does not say. */
+  character: string;
+  /** The path of their photo on TMDB: "/abc.jpg". Missing when TMDB has none. */
+  photoPath?: string;
 };
 
 /** Where and when a film was first shown: "Venice Film Festival", "1954-08-22". */
