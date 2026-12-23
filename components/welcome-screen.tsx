@@ -4,12 +4,10 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { buttonClass } from "@/components/button";
 import { ProfileForm } from "@/components/profile-form";
 import { afterWelcomePath } from "@/lib/auth/paths";
 import { APP_NAME } from "@/lib/config";
 import { hasHeldFile } from "@/lib/import/held-store";
-import type { ProfileDetails } from "@/lib/profile/details";
 import { useProfileDetails } from "@/lib/profile/use-profile";
 
 const pageClass = "mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-11";
@@ -17,24 +15,23 @@ const quietLink =
   "flex min-h-11 items-center rounded-xs text-sm text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
 /**
- * The welcome step: a new person chooses a username and a name, then says whether they
- * are bringing films with them. Sign-in ends here (see afterSignInPath), with the page the
- * person was going to in `next`.
+ * The welcome step: one screen where a new person chooses a username and a name, or leaves
+ * it for later. Sign-in ends here (see afterSignInPath), with the page the person was going
+ * to in `next`. Where each way out leads is decided in one place, afterWelcomePath.
  *
  * - Someone who already has a profile is sent straight on to `next`.
- * - Someone who read a file on the public screen (/try) goes straight from the form to the
- *   import screen, where the held file is waiting. This step only looks at the held file.
- *   It never takes it, so it cannot be lost here.
+ * - This step only looks at a file held from the public screen (/try). It never takes it,
+ *   so it cannot be lost here.
  */
 export function WelcomeScreen() {
   const router = useRouter();
-  const next = afterWelcomePath(useSearchParams().get("next")) as Route;
+  const asked = useSearchParams().get("next");
+  const next = afterWelcomePath(asked) as Route;
   const { details, ready, save } = useProfileDetails();
   // True once the person sends the form on this visit, so the profile it makes is not read as one they came with.
   const [submitted, setSubmitted] = useState(false);
-  // Set when the form is kept and no file is held: the person is asked about their films.
-  const [asking, setAsking] = useState<ProfileDetails | null>(null);
   const [held, setHeld] = useState(false);
+  const onward = afterWelcomePath(asked, held) as Route;
 
   const cameWithProfile = ready && details !== null && !submitted;
 
@@ -52,13 +49,10 @@ export function WelcomeScreen() {
     };
   }, []);
 
-  async function onSaved(kept: ProfileDetails) {
+  async function onSaved() {
     // Asked again now, because a held file is only good for a while and time has passed.
-    if (await hasHeldFile()) router.replace("/import");
-    else setAsking(kept);
+    router.replace(afterWelcomePath(asked, await hasHeldFile()) as Route);
   }
-
-  if (asking) return <FilmsStep details={asking} next={next} />;
 
   // Nothing is drawn until the browser's profile is read, or while the person is being sent on.
   if (!ready || cameWithProfile || (submitted && details !== null)) {
@@ -72,7 +66,7 @@ export function WelcomeScreen() {
         <h1 className="mt-6 text-4xl leading-none font-bold tracking-tight text-balance">Choose your name</h1>
         <p className="mt-4 text-soft">
           You can change it later.
-          {held && " Your films come next."}
+          {onward === "/import" && " Your films come next."}
         </p>
       </div>
 
@@ -84,36 +78,10 @@ export function WelcomeScreen() {
         }}
         onSaved={onSaved}
       >
-        <Link href={held ? "/import" : next} className={quietLink}>
+        <Link href={onward} className={quietLink}>
           Do this later
         </Link>
       </ProfileForm>
-    </main>
-  );
-}
-
-/** The step after the form: bring films over from another place, or start with none. */
-function FilmsStep({ details, next }: { details: ProfileDetails; next: Route }) {
-  return (
-    <main className={pageClass}>
-      <div>
-        <p className="text-xl font-bold tracking-tight">{APP_NAME}</p>
-        <h1 className="mt-6 text-4xl leading-none font-bold tracking-tight text-balance wrap-anywhere">
-          Welcome, {details.displayName}
-        </h1>
-        <p role="status" className="mt-4 text-soft">
-          You&rsquo;re @{details.username}. If you kept a log somewhere else, import it.
-        </p>
-      </div>
-
-      <div className="grid gap-3">
-        <Link href="/import" className={buttonClass("white")}>
-          Import your films
-        </Link>
-        <Link href={next} className={buttonClass("quiet")}>
-          Start with an empty log
-        </Link>
-      </div>
     </main>
   );
 }
