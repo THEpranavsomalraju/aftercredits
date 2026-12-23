@@ -3,28 +3,38 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
 /**
- * A spread in a database write. The database code drops a field that has no
- * column, and TypeScript does not check a spread for extra fields, so the field
- * is lost and nobody is told.
+ * A database write has to name each column. Drizzle drops a field that has no column, and TypeScript only checks
+ * for extra fields when they are written out in place, so a spread or a whole object can lose a field silently.
+ * A list of rows is written with .map((row) => ({ ... })).
  */
 const INSERT = 'CallExpression[callee.property.name="values"][callee.object.callee.property.name="insert"]';
 const UPDATE = 'CallExpression[callee.property.name="set"][callee.object.callee.property.name="update"]';
 const UPSERT = 'CallExpression[callee.property.name="onConflictDoUpdate"]';
-const spreadInDatabaseWrite = [
+const MAP = 'CallExpression[callee.property.name="map"]';
+const columnsNotNamed = [
+  // Something other than a row written out in place.
+  `${INSERT} > .arguments:not(ObjectExpression, ArrayExpression, ${MAP})`,
+  `${INSERT} > ArrayExpression > :not(ObjectExpression)`,
+  `${INSERT} > ${MAP} > .arguments:not(ArrowFunctionExpression)`,
+  `${INSERT} > ${MAP} > ArrowFunctionExpression > .body:not(ObjectExpression)`,
+  `${UPDATE} > .arguments:not(ObjectExpression)`,
+  `${UPSERT} > .arguments:not(ObjectExpression)`,
+  `${UPSERT} > ObjectExpression > Property[key.name="set"] > .value:not(ObjectExpression)`,
+  // A spread inside a row.
   `${INSERT} > ObjectExpression > SpreadElement`,
   `${INSERT} > ArrayExpression > ObjectExpression > SpreadElement`,
-  `${INSERT} > CallExpression > ArrowFunctionExpression > ObjectExpression > SpreadElement`,
+  `${INSERT} > ${MAP} > ArrowFunctionExpression > ObjectExpression > SpreadElement`,
   `${UPDATE} > ObjectExpression > SpreadElement`,
   `${UPSERT} > ObjectExpression > Property[key.name="set"] > ObjectExpression > SpreadElement`,
 ].map((selector) => ({
   selector,
-  message: "Name each column here. A spread can hold a field with no column, and that field is lost without an error.",
+  message: "Name each column here. A field with no column is lost without an error.",
 }));
 
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  { rules: { "no-restricted-syntax": ["error", ...spreadInDatabaseWrite] } },
+  { rules: { "no-restricted-syntax": ["error", ...columnsNotNamed] } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
