@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { KeepSummary } from "./whole";
-import { IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
+import { IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, LOGS_TOTAL_CHARS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
-import { countsInWords, nothingLeftOut, stillToFind, summaryInWords } from "./words";
+import { askedToWait, countsInWords, keptInBrowser, notSavedYet, nothingLeftOut, progressInWords, refusedInWords, savedSoFar, stillToFind, summaryInWords } from "./words";
 
 const nothing: KeepSummary = {
   films: { added: 0, logs: 0, published: 0, keptPrivate: 0, updated: 0, alreadyKept: 0, noRoom: 0, ratingsLeftOut: 0, skipped: 0 },
@@ -128,5 +128,80 @@ describe("stillToFind", () => {
   it("counts the films set aside", () => {
     expect(stillToFind(1)).toBe("1 film still to find");
     expect(stillToFind(3)).toBe("3 films still to find");
+  });
+});
+
+describe("an import on its way to the account", () => {
+  it("says how many of how many logs", () => {
+    expect(progressInWords(0, 1000)).toBe("0 of 1,000 logs");
+    expect(progressInWords(350, 1000)).toBe("350 of 1,000 logs");
+    expect(progressInWords(1, 1)).toBe("1 of 1 log");
+  });
+
+  it("says how many logs are in the account when it did not take them all", () => {
+    expect(savedSoFar(788, 1000)).toBe("788 of 1,000 logs are in your account.");
+    expect(savedSoFar(0, 1)).toBe("0 of 1 log is in your account.");
+  });
+
+  it("counts the logs that another try may save", () => {
+    expect(notSavedYet(212)).toBe("212 logs aren’t saved yet.");
+    expect(notSavedYet(1)).toBe("1 log isn’t saved yet.");
+  });
+});
+
+describe("refusedInWords", () => {
+  it("says nothing when nothing was refused", () => {
+    expect(refusedInWords({})).toEqual([]);
+    expect(refusedInWords({ full: 0 })).toEqual([]);
+  });
+
+  it("gives each reason its own line and count, and never suggests trying again", () => {
+    const lines = refusedInWords({ other: 2, "too-much-text": 1, full: 1200, "film-not-found": 3 });
+    expect(lines).toEqual([
+      "3 logs weren’t saved. Their films can’t be added here.",
+      `1,200 logs weren’t saved. Your log is full at ${formatCount(LOGS_MAX)}.`,
+      `1 log wasn’t saved. Your reviews are at their limit of ${formatCount(LOGS_TOTAL_CHARS_MAX)} characters.`,
+      "2 logs weren’t saved. Trying again won’t add them.",
+    ]);
+    for (const line of lines) expect(line).not.toMatch(/Try again/);
+  });
+
+  it("speaks of one log as one", () => {
+    expect(refusedInWords({ "film-not-found": 1 })).toEqual(["1 log wasn’t saved. Its film can’t be added here."]);
+    expect(refusedInWords({ other: 1 })).toEqual(["1 log wasn’t saved. Trying again won’t add it."]);
+  });
+});
+
+describe("keptInBrowser", () => {
+  const withAdded = (want: number, lists: number, aside: number): KeepSummary => ({
+    ...nothing,
+    want: { ...nothing.want, added: want },
+    lists: { ...nothing.lists, added: lists },
+    aside: { ...nothing.aside, added: aside },
+  });
+
+  it("says nothing when the import added only logs", () => {
+    expect(keptInBrowser(nothing)).toBe("");
+  });
+
+  it("names what the import added that this browser keeps", () => {
+    expect(keptInBrowser(withAdded(4, 0, 0))).toBe("Want to watch is kept in this browser.");
+    expect(keptInBrowser(withAdded(0, 2, 0))).toBe("Your lists are kept in this browser.");
+    expect(keptInBrowser(withAdded(0, 0, 1))).toBe("The films set aside are kept in this browser.");
+    expect(keptInBrowser(withAdded(4, 2, 0))).toBe("Want to watch and your lists are kept in this browser.");
+    expect(keptInBrowser(withAdded(4, 2, 7))).toBe("Want to watch, your lists and the films set aside are kept in this browser.");
+  });
+});
+
+describe("askedToWait", () => {
+  it("says when to try again, in whole minutes, rounded up", () => {
+    expect(askedToWait(90_000)).toBe("The site asked for a pause. Try again in 2 minutes.");
+    expect(askedToWait(300_000)).toBe("The site asked for a pause. Try again in 5 minutes.");
+    expect(askedToWait(61_000)).toBe("The site asked for a pause. Try again in 2 minutes.");
+    expect(askedToWait(60_000)).toBe("The site asked for a pause. Try again in a minute.");
+  });
+
+  it("does not make up a time when the server gave none", () => {
+    expect(askedToWait(null)).toBe("The site asked for a pause. Try again in a few minutes.");
   });
 });
