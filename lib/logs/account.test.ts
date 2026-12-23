@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
+import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_SAVE_WAIT_MAX_MS, LOG_SAVE_WAITS_MAX, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
 import { accountKeeper, ID_USED, NO_ANSWER, retryAfterMs, toBatches } from "./account";
 import type { LogChanges } from "./changes";
 import type { MyLog } from "./mine";
@@ -568,19 +568,20 @@ describe("one log, when the server asks to slow down (429)", () => {
     expect([sentBody(0).id, sentBody(1).id]).toEqual([id(1), id(1)]);
   });
 
-  it("waits no longer than a batch would, and gives the server's line for a longer wait", async () => {
-    const line = "That’s too many in a short time. Try again in 12 minutes.";
-    server.mockResolvedValueOnce(slowDown(LOG_BATCH_WAIT_MAX_MS / 1000 + 1, line));
+  it("gives the server's line at once for a longer wait, even one a batch would sit through", async () => {
+    const line = "That’s too many in a short time. Try again in 16 seconds.";
+    expect(LOG_SAVE_WAIT_MAX_MS).toBeLessThan(LOG_BATCH_WAIT_MAX_MS);
+    server.mockResolvedValueOnce(slowDown(LOG_SAVE_WAIT_MAX_MS / 1000 + 1, line));
     expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: line });
     expect(server).toHaveBeenCalledTimes(1);
     expect(waits).toEqual([]);
   });
 
-  it("gives the server's line when it is told to wait every time", async () => {
+  it("waits LOG_SAVE_WAITS_MAX times and no more, then gives the server's line", async () => {
     server.mockImplementation(async () => slowDown(3));
     expect(await keeper.add(TESS, newLog)).toEqual({ ok: false, reason: TOO_MANY });
-    expect(server).toHaveBeenCalledTimes(LOG_SAVE_TRIES);
-    expect(waits).toEqual(Array(LOG_SAVE_TRIES - 1).fill(3000));
+    expect(server).toHaveBeenCalledTimes(LOG_SAVE_WAITS_MAX + 1);
+    expect(waits).toEqual(Array(LOG_SAVE_WAITS_MAX).fill(3000));
   });
 
   it("gives the server's line when the answer does not say how long", async () => {

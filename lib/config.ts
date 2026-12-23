@@ -245,6 +245,15 @@ export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;
 
 /**
+ * When the server asks the browser to slow down as one log is saved from the log window (429 with Retry-After),
+ * the browser waits and sends it again by itself only when the wait is this short, in milliseconds, and only this
+ * many times. A person is watching the window, so it is far shorter than what a batch sits through
+ * (LOG_BATCH_WAIT_MAX_MS). Past it the window shows the server's line, which says when to try again.
+ */
+export const LOG_SAVE_WAIT_MAX_MS = 15_000;
+export const LOG_SAVE_WAITS_MAX = 1;
+
+/**
  * How many times the browser sends a log of a batch whose film did not load in time ("film-unavailable"): once
  * with its batch, and once more after every batch has been sent. Then it stops, and the person is offered "Try again".
  */
@@ -255,9 +264,6 @@ export const LOG_BATCH_FILM_TRIES = 2;
  * browser waits and carries on by itself, as long as the wait asked for is no longer than LOG_BATCH_WAIT_MAX_MS
  * and it has not already waited LOG_BATCH_WAITS_MAX times for this write. Past either, it stops, keeps what is
  * left for "Try again", and says when. A 5,000-log import is 100 requests in a row, so a rate limit is expected.
- *
- * One log from the log window waits by the same LOG_BATCH_WAIT_MAX_MS, at most LOG_SAVE_TRIES - 1 times. Past
- * that the person gets the server's line, which says when to try again.
  */
 export const LOG_BATCH_WAIT_MAX_MS = 60_000;
 export const LOG_BATCH_WAITS_MAX = 5;
