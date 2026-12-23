@@ -25,7 +25,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Awards that Wikidata keeps on a person's page and not the film's (an actor's or cinematographer's award "for work" on the film). Reading them needs a request per person, which waits on the contact address above
 - More awards on the film page than the short list in `lib/wikidata/recognition.ts`: acting prizes at Cannes, Venice and Berlin, the other BAFTA and César categories, critics' circles
 - Look in our own films before asking TMDB when matching an import (#27), once films are stored in the database (#4)
-- Show imported films on the profile, with their ratings. For now the profile only counts them (#122)
 - Fill the Tags column of the downloaded `logs.csv` from how a film was watched and which cut ("70mm", "restoration"), so that detail survives an import elsewhere
 - Check the downloaded `logs.csv` against Letterboxd's importer with a real import. Its help page could not be read while building #121, so the columns are from memory
 - Put the day in the download's file name, so two downloads do not overwrite each other
@@ -50,3 +49,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - A card of the history figures that a visitor can share (#137)
 - Show the held file again when a visitor comes back to the public history screen from the join page. For now the screen starts empty, and the held file is still taken up after sign-in (#137)
 - Throw a held file away on a timer, not only when a screen next looks at it. For now one that is never used stays in the browser until the public screen or the import screen is opened again (#137)
+- Open a film's page from its poster under "Brought over" on the profile, once imported films are looked up in our own films. For now the poster is a plain picture (#140)
+- Show the watch date on each film under "Brought over". For now it only decides the order (#140)
+- Show the films an import could not find under "Brought over" too, by title and year. For now they are only behind the "still to find" link (#140)
