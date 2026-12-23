@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import type { Route } from "next";
-import { Appreciations } from "@/components/appreciations";
+import { ReviewResponses } from "@/components/review-responses";
 import { Avatar } from "@/components/avatar";
 import { buttonClass } from "@/components/button";
 import { Dialog } from "@/components/dialog";
@@ -110,9 +110,8 @@ function ReviewWindow({ entry, authorColor }: { entry: FilmReview; authorColor?:
         review={review}
         className="mt-2 font-read text-[18px] leading-[1.65] text-pretty whitespace-pre-line [overflow-wrap:anywhere]"
         coverClassName="mt-3"
+        after={<ReviewResponses review={review} className="mt-2" />}
       />
-
-      <Appreciations review={review} className="mt-2" />
 
       <div className="mt-3 flex justify-end border-t border-line pt-4">
         <span className="flex flex-wrap gap-2">

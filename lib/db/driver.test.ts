@@ -13,6 +13,7 @@ import {
   LISTS_MAX,
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
+  MORE_FROM_WRITER_COUNT,
   RATE_LIMITS,
   REPORTS_OPEN_MAX,
   REVIEWS_PAGE_SIZE,
@@ -32,7 +33,7 @@ import { follow, listFollowing, unfollow } from "@/lib/people/follows";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
 import { idForNobody, saveReport } from "@/lib/reports/saved";
 import { newReportSchema } from "@/lib/reports/wire";
-import { countPublicReviews, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
+import { countPublicReviews, moreReviewsBy, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
 import { cursorSchema } from "@/lib/reviews/wire";
 import { addSavedFilm, listSavedFilms, removeSavedFilm, saveSavedBatch } from "@/lib/saved/database";
 import { savedFilmSchema } from "@/lib/saved/model";
@@ -546,6 +547,81 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         // The same earlier log, once it is not private, makes it a rewatch.
         await getDatabase().$client`update logs set only_me = false where id = ${id(9010)}`;
         expect((await reviewFor(id(9011), mara))?.review.rewatch).toBe(true);
+      });
+
+      // "More from" on the review page (moreReviewsBy). The writer is named by the username a reader already has.
+      describe("more from one writer", () => {
+        // A film of their own, so the checks above never count these reviews.
+        const OWN_FILM = 4244;
+        const theirs = (n: number, more: Record<string, unknown> = {}) => review(n, { tmdbId: OWN_FILM, ...more });
+        beforeAll(async () => {
+          await getDatabase().$client`insert into films (tmdb_id, title, year) values (${OWN_FILM}, 'Stalker', 1979)`;
+        });
+        const usernameOf = async (who: string): Promise<string> =>
+          (await getDatabase().$client`select username from profiles where id = ${who}`)[0].username;
+        const moreIds = async (username: string, except: number, reader: string) =>
+          (await moreReviewsBy(username, id(except), reader)).map((one) => one.review.id);
+
+        it("gives a writer's other public reviews, newest first, with the film, and never the review on screen", async () => {
+          const [tess, mara] = [await writer(), await writer()];
+          await write(tess, theirs(9100, { watchedOn: "2026-12-01" }));
+          await write(tess, theirs(9101, { watchedOn: "2026-12-03" }));
+          await write(tess, theirs(9102, { watchedOn: "2026-12-02" }));
+
+          const more = await moreReviewsBy(await usernameOf(tess), id(9100), mara);
+          expect(more.map((one) => one.review.id)).toEqual([id(9101), id(9102)]);
+          expect(more[0]).toMatchObject({ review: { filmId: `tmdb-${OWN_FILM}`, text: "Review number 9101." }, film: { title: "Stalker", year: 1979, posterPath: null, accentHex: null } });
+        });
+
+        it("never holds more than MORE_FROM_WRITER_COUNT", async () => {
+          const [tess, mara] = [await writer(), await writer()];
+          for (let n = 0; n < MORE_FROM_WRITER_COUNT + 3; n++) await write(tess, theirs(9110 + n));
+          expect(await moreIds(await usernameOf(tess), 9110, mara)).toHaveLength(MORE_FROM_WRITER_COUNT);
+        });
+
+        it("never gives a review that is only theirs, kept private, removed by an admin, or without words", async () => {
+          const [tess, mara] = [await writer(), await writer()];
+          await write(tess, theirs(9120));
+          await write(tess, theirs(9121, { onlyMe: true }));
+          await write(tess, theirs(9122, { unpublished: true }));
+          await write(tess, theirs(9123));
+          await getDatabase().$client`update logs set review_removed_at = now() where id = ${id(9123)}`;
+          await write(tess, theirs(9124, { text: "" }));
+          await write(tess, theirs(9125));
+
+          expect(await moreIds(await usernameOf(tess), 9120, mara)).toEqual([id(9125)]);
+          // Making the last one private takes it away from the very next read.
+          await getDatabase().$client`update logs set review_private = true where id = ${id(9125)}`;
+          expect(await moreIds(await usernameOf(tess), 9120, mara)).toEqual([]);
+        });
+
+        it("gives nothing of a writer who blocked the reader, or whom the reader blocked", async () => {
+          const [olga, pia, mara, other] = [await writer(), await writer(), await writer(), await writer()];
+          await write(olga, theirs(9130));
+          await write(olga, theirs(9131));
+          await write(pia, theirs(9132));
+          await write(pia, theirs(9133));
+          await getDatabase().$client`insert into blocks (blocker_id, blocked_id) values (${olga}, ${mara}), (${mara}, ${pia})`;
+
+          expect(await moreIds(await usernameOf(olga), 9130, mara)).toEqual([]);
+          expect(await moreIds(await usernameOf(pia), 9132, mara)).toEqual([]);
+          // Someone neither of them blocked reads both.
+          expect(await moreIds(await usernameOf(olga), 9130, other)).toEqual([id(9131)]);
+          expect(await moreIds(await usernameOf(pia), 9132, other)).toEqual([id(9133)]);
+        });
+
+        it("never gives another writer's reviews, who they watched with, their tags or the import", async () => {
+          const [tess, olga, mara] = [await writer(), await writer(), await writer()];
+          await write(tess, theirs(9140));
+          await write(olga, theirs(9141));
+          await saveBatch(tess, logBatchSchema.parse({ add: [{ ...theirs(9142, { watchedWith: "Ingrid from work" }), tags: ["secret-tag"], importId: id(9149) }] }));
+
+          const more = await moreReviewsBy(await usernameOf(tess), id(9140), mara);
+          expect(more.map((one) => one.review.id)).toEqual([id(9142)]);
+          for (const secret of ["Ingrid", "secret-tag", id(9149), tess]) expect(JSON.stringify(more)).not.toContain(secret);
+          // A name nobody has gives nothing.
+          expect(await moreReviewsBy("nobody_by_this_name", id(9140), mara)).toEqual([]);
+        });
       });
 
       it("holds every review once over three pages, when all were made in one statement at one moment", async () => {

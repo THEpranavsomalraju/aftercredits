@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/button";
 import { FilmReview, OwnFilmReview } from "@/components/film-review";
-import type { SaidTotals } from "@/lib/appreciations/model";
 import { orderForReader } from "@/lib/films/detail";
 import type { Person, ShownReview } from "@/lib/films/types";
 import { filmIdForTmdb, logsOfFilm, rewatchIds, type FilmRef, type MyLog } from "@/lib/logs/mine";
 import { useMyLogs } from "@/lib/logs/use-my-logs";
 import type { Reader } from "@/lib/people/reader";
+import { showsThanksReceived } from "@/lib/responses/model";
+import { useWritersNotForMe } from "@/lib/responses/use-responses";
 import { canPublish } from "@/lib/reviews";
 import { toShownReview } from "@/lib/reviews/shown";
 import { reviewsAnswerSchema } from "@/lib/reviews/wire";
@@ -25,8 +26,8 @@ type FilmReviewsProps = {
   reader: Reader | null;
   /** The stand-in log's entries for this film (see getStandInLogs). */
   standIn: MyLog[];
-  /** What readers said about the reader's own reviews, by log id. */
-  said: Record<string, SaidTotals>;
+  /** Who thanked the reader for their own reviews, by log id. */
+  thanks: Record<string, string[]>;
 };
 
 /** Can other people read what this log says? Only a review that is neither private nor kept back. */
@@ -34,21 +35,22 @@ const isPublished = (log: MyLog) => !log.onlyMe && !log.unpublished && canPublis
 
 /**
  * The reviews on a film page. The reader's own review is on top. The rest come in the order
- * made for them (see orderForReader), and "Newest" switches to plain newest first.
+ * made for them (see orderForReader), with the writers they pressed “Not for me” on last, and "Newest" switches to plain newest first.
  */
-export function FilmReviews({ film, reviews: firstPage, more, people, reader, standIn, said }: FilmReviewsProps) {
+export function FilmReviews({ film, reviews: firstPage, more, people, reader, standIn, thanks }: FilmReviewsProps) {
   const [newestFirst, setNewestFirst] = useState(false);
   const { laterReviews, next, loading, failed, showMore } = useLaterPages(film.tmdbId, more ?? null);
 
-  const { logs } = useMyLogs(standIn);
+  const { logs, own: ownLogs } = useMyLogs(standIn);
   const mine = useMemo(() => logsOfFilm(logs, film), [logs, film]);
   const own = mine.find(isPublished);
 
   // The reader's own review is drawn on top, from their own log. From the database it would come a second time.
   const reviews = useMemo(() => [...firstPage, ...laterReviews].filter((review) => review.id !== own?.id), [firstPage, laterReviews, own]);
 
-  const forReader = useMemo(() => orderForReader(reviews, reader), [reviews, reader]);
-  // With nobody followed and no match, both orders are the same, and the switch would do nothing.
+  const notForMe = useWritersNotForMe();
+  const forReader = useMemo(() => orderForReader(reviews, reader, notForMe), [reviews, reader, notForMe]);
+  // With nobody followed, no match and nobody marked, both orders are the same, and the switch would do nothing.
   const hasOrders = forReader.some((review, at) => review !== reviews[at]);
   const ordered = hasOrders && !newestFirst ? forReader : reviews;
 
@@ -63,7 +65,7 @@ export function FilmReviews({ film, reviews: firstPage, more, people, reader, st
           <Choice label="Newest" pressed={newestFirst} onPress={() => setNewestFirst(!newestFirst)} />
         </div>
       )}
-      {own && <OwnFilmReview log={own} rewatch={rewatchIds(mine).has(own.id)} said={said[own.id]} />}
+      {own && <OwnFilmReview log={own} rewatch={rewatchIds(mine).has(own.id)} thanks={showsThanksReceived(ownLogs) ? thanks[own.id] : undefined} />}
       {ordered.map((review) => (
         <FilmReview key={review.id} review={review} authorColor={colorOf(review.author)} />
       ))}

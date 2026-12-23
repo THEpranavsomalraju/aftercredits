@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
 import { JustWatched } from "@/components/just-watched";
 import { LovedCarousel } from "@/components/loved-carousel";
+import { HomeReviews } from "@/components/home-reviews";
 import { ReviewPreview } from "@/components/review-preview";
 import { SetUpProfileLine } from "@/components/set-up-profile-line";
 import { getHomeFeed } from "@/lib/home/source";
@@ -55,9 +56,13 @@ async function HomeFeed() {
         {feed.reviews.length > 0 && (
           <section className="mt-[52px]">
             <h2 className="text-xl leading-tight font-semibold">Reviews from people you follow</h2>
-            {feed.reviews.map((entry) => (
-              <ReviewPreview key={entry.review.id} {...entry} />
-            ))}
+            <HomeReviews
+              entries={feed.reviews.map((entry) => ({
+                id: entry.review.id,
+                author: entry.review.author,
+                preview: <ReviewPreview {...entry} />,
+              }))}
+            />
           </section>
         )}
       </div>

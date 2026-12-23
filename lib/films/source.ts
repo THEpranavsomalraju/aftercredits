@@ -3,11 +3,12 @@ import { isLiveSite } from "@/lib/env";
 import { demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
 import { openFilm } from "./database";
-import { reviewsOf } from "./detail";
+import { MORE_FROM_WRITER_COUNT } from "@/lib/config";
+import { moreFromWriter, reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
 import type { Reader } from "@/lib/people/reader";
 import { getReader } from "@/lib/people/source";
-import { getSavedFilmReviews, getSavedReview, reviewsAreSaved } from "@/lib/reviews/source";
+import { getSavedFilmReviews, getSavedReview, reviewsAreSaved, type ReviewedFilm } from "@/lib/reviews/source";
 import { withSavedScore } from "@/lib/scores/saved";
 import { getTmdbFilm, tmdbIdOf } from "./tmdb-film";
 import type { Film, Person, ShownReview } from "./types";
@@ -80,6 +81,12 @@ export type ReviewPage = {
   author: Person | null;
   /** How many reviews the film has, this one included. */
   filmReviewCount: number;
+  /** The film's reviews, this one included, newest first. From the database, the first page of them. */
+  filmReviews: ShownReview[];
+  /** Who the reader follows and whose taste is close to theirs, for the order of those reviews. Null when not known. */
+  reader: Reader | null;
+  /** A few more reviews by the same writer, each with its film, newest first. */
+  moreFromWriter: { review: ShownReview; film: ReviewedFilm }[];
 };
 
 /** One review with its film, or null when there is no review with that id. */
@@ -88,7 +95,11 @@ export async function getReviewPage(id: string): Promise<ReviewPage | null> {
   if (databaseConfigured()) {
     const saved = await getSavedReview(id);
     const film = saved && (await getFilm(`tmdb-${saved.tmdbId}`));
-    if (saved && film) return { review: saved.review, film, author: null, filmReviewCount: saved.filmReviewCount };
+    // Follows and matches are not in the database yet (#31, #51), so no reader orders the film's reviews.
+    if (saved && film) {
+      const { review, filmReviewCount, filmReviews, moreFromWriter } = saved;
+      return { review, film, author: null, filmReviewCount, filmReviews, reader: null, moreFromWriter };
+    }
   }
 
   const films = await allFilms();
@@ -101,5 +112,11 @@ export async function getReviewPage(id: string): Promise<ReviewPage | null> {
     film,
     author: demoPeople.find((person) => person.name === review.author) ?? null,
     filmReviewCount: reviewsOf(demoReviews, film.id).length,
+    filmReviews: reviewsOf(demoReviews, film.id),
+    reader: await getReader(),
+    moreFromWriter: moreFromWriter(demoReviews, review, MORE_FROM_WRITER_COUNT).flatMap((other) => {
+      const otherFilm = films.find((one) => one.id === other.filmId);
+      return otherFilm ? [{ review: other, film: otherFilm }] : [];
+    }),
   };
 }
