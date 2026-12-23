@@ -1,7 +1,7 @@
 import "server-only";
 import { eq, isNull } from "drizzle-orm";
 import { RANDOM_USERNAME_MAX_TRIES } from "@/lib/config";
-import { getDatabase, isAlreadyTaken } from "@/lib/db";
+import { getDatabase, isAlreadyTaken, type DatabaseOrTransaction } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import type { ProfileDetails } from "./details";
 import { profileLinkSchema } from "./link";
@@ -41,9 +41,17 @@ export async function openProfile(userId: string): Promise<ProfileDetails | null
   const [row] = await getDatabase().select(PROFILE_COLUMNS).from(profiles).where(eq(profiles.id, userId));
   if (row) return toProfile(row);
 
-  // Two pages can open at once for a new person. The second finds the row already there, which is fine.
-  await getDatabase().insert(profiles).values({ id: userId }).onConflictDoNothing({ target: profiles.id });
+  await ensureProfileRow(userId);
   return null;
+}
+
+/**
+ * Makes the person's row when it is missing. Everything a person owns points at it, so a write for someone who
+ * has not opened a page yet calls this first, inside its own transaction.
+ */
+export async function ensureProfileRow(userId: string, database: DatabaseOrTransaction = getDatabase()): Promise<void> {
+  // Two requests can arrive at once for a new person. The second finds the row already there, which is fine.
+  await database.insert(profiles).values({ id: userId }).onConflictDoNothing({ target: profiles.id });
 }
 
 /**

@@ -24,42 +24,69 @@ export function toPickedFilm(film: Film): PickedFilm {
   return { id, title, year, director, accent, poster, tmdbId };
 }
 
-/** One short written detail: trimmed, at most `max` characters, and left out when nothing is written. */
+/** The words of one short written detail: trimmed, and at most `max` characters. */
+export function shortText(name: string, max: number) {
+  return z.string().trim().max(max, `${name} can be at most ${max} characters.`);
+}
+
+/** One short written detail, left out when nothing is written. */
 function shortDetail(name: string, max: number) {
-  return z
-    .string()
-    .trim()
-    .max(max, `${name} can be at most ${max} characters.`)
+  return shortText(name, max)
     .optional()
     .transform((value) => value || undefined);
 }
 
-const RATING_NEEDED = "Pick a rating.";
+/** The three short details by the names a person reads, each with its longest length. */
+export const SHORT_DETAILS = {
+  versionNote: ["The version note", LOG_VERSION_NOTE_MAX_CHARS],
+  where: ["Where you saw it", LOG_WHERE_MAX_CHARS],
+  watchedWith: ["Who you saw it with", LOG_WATCHED_WITH_MAX_CHARS],
+} as const;
 
-/** What a person sends when they save a log. The server checks every part. */
-export const logSchema = z
-  .object({
-    filmId: z.string().min(1).max(64),
-    rating: z.number().refine(isValidRating, RATING_NEEDED).optional(),
-    text: z.string().trim().max(REVIEW_MAX_CHARS, `A review can be at most ${REVIEW_MAX_CHARS} characters.`),
-    howWatched: howWatchedSchema.optional(),
-    cut: cutSchema.optional(),
-    /** Three short details in the person's own words. Each is left out when empty. */
-    versionNote: shortDetail("The version note", LOG_VERSION_NOTE_MAX_CHARS),
-    where: shortDetail("Where you saw it", LOG_WHERE_MAX_CHARS),
-    /** Kept to the person who wrote it. See detailsForOthers. */
-    watchedWith: shortDetail("Who you saw it with", LOG_WATCHED_WITH_MAX_CHARS),
-    /** They stopped watching before the end. */
-    didNotFinish: z.boolean().default(false),
-    /** The whole log is kept to the person who wrote it. */
-    onlyMe: z.boolean().default(false),
-    /** What they wrote gives away the plot, so readers see it covered until they ask. */
-    spoilers: z.boolean().default(false),
-  })
-  // A rating may be left out only for a film they did not finish.
-  .refine((log) => log.didNotFinish || log.rating !== undefined, { path: ["rating"], message: RATING_NEEDED })
-  // With nothing written there is nothing to cover.
-  .transform((log) => ({ ...log, spoilers: marksSpoilers(log) }));
+/** The line a person reads when a finished film has no rating. */
+export const RATING_NEEDED = "Pick a rating.";
+
+/**
+ * The fields of a log that a person fills in, apart from which film it is and when they saw it.
+ * A plain object, so the log window's action and the API routes (lib/logs/wire.ts) build on one set of rules.
+ */
+export const logFields = {
+  rating: z.number().refine(isValidRating, RATING_NEEDED).optional(),
+  text: z.string().trim().max(REVIEW_MAX_CHARS, `A review can be at most ${REVIEW_MAX_CHARS} characters.`),
+  howWatched: howWatchedSchema.optional(),
+  cut: cutSchema.optional(),
+  /** Three short details in the person's own words. Each is left out when empty. */
+  versionNote: shortDetail(...SHORT_DETAILS.versionNote),
+  where: shortDetail(...SHORT_DETAILS.where),
+  /** Kept to the person who wrote it. See detailsForOthers. */
+  watchedWith: shortDetail(...SHORT_DETAILS.watchedWith),
+  /** They stopped watching before the end. */
+  didNotFinish: z.boolean().default(false),
+  /** The whole log is kept to the person who wrote it. */
+  onlyMe: z.boolean().default(false),
+  /** What they wrote gives away the plot, so readers see it covered until they ask. */
+  spoilers: z.boolean().default(false),
+};
+
+/** What the two closing rules read. */
+type RuledLog = { rating?: number; text: string; didNotFinish: boolean; spoilers: boolean };
+
+/**
+ * Adds the two rules that look at more than one field, to any schema that has the fields above:
+ * a rating unless they did not finish, and the spoiler mark only with words.
+ */
+export function withLogRules<Schema extends z.ZodType<RuledLog>>(fields: Schema) {
+  return (
+    fields
+      // A rating may be left out only for a film they did not finish.
+      .refine((log) => log.didNotFinish || log.rating !== undefined, { path: ["rating"], message: RATING_NEEDED })
+      // With nothing written there is nothing to cover.
+      .transform((log) => ({ ...log, spoilers: marksSpoilers(log) }))
+  );
+}
+
+/** What a person sends when they save a log in the log window. The server checks every part. */
+export const logSchema = withLogRules(z.object({ filmId: z.string().min(1).max(64), ...logFields }));
 
 export type LogInput = z.infer<typeof logSchema>;
 

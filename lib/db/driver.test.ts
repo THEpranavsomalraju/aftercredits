@@ -1,6 +1,9 @@
 import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { DATABASE_RECONNECT_SECONDS } from "@/lib/config";
+import { DATABASE_RECONNECT_SECONDS, LOG_BATCH_MAX, LOGS_MAX } from "@/lib/config";
+import { myLogSchema } from "@/lib/logs/mine";
+import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
+import { logBatchSchema, newLogSchema } from "@/lib/logs/wire";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
 import { getDatabase, isAlreadyTaken } from "./index";
 import { profiles } from "./schema";
@@ -65,6 +68,103 @@ describe.skipIf(!address)("the driver the live site uses", () => {
     const refused = await insert.catch((error: unknown) => error);
     expect(refused).toMatchObject({ cause: { code: "23514", constraint_name: "profiles_username_allowed" } });
     expect(isAlreadyTaken(refused, "profiles_username_key")).toBe(false);
+  });
+
+  describe("logs", () => {
+    /** A film nobody added, so no row stands for it. */
+    const NO_SUCH_FILM = 999;
+    let film = "";
+    // Ids are shared by every person in the table, so each test names its logs from a number of its own.
+    const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const windowLog = (n: number) => newLogSchema.parse({ id: id(n), tmdbId: 1398, watchedOn: "2026-12-20", rating: 4, text: "Quiet and exact." });
+    const fileLogs = (from: number, count: number, more: Record<string, unknown> = {}) =>
+      Array.from({ length: count }, (_, i) => ({ id: id(from + i), tmdbId: 1398, text: "", ...more }));
+    const logCount = async (userId: string) => (await listLogs(userId)).total;
+
+    beforeAll(async () => {
+      [{ id: film }] = await getDatabase().$client`insert into films (tmdb_id, title) values (1398, 'Stalker') returning id`;
+    });
+
+    it("saves a log and reads it back, in the shape the screens draw", async () => {
+      const tess = await person();
+      const saved = await addLog(tess, windowLog(1));
+      expect(saved).toMatchObject({ made: true, log: { id: id(1), rating: 4, text: "Quiet and exact.", watchedOn: "2026-12-20" } });
+      const { logs } = await listLogs(tess);
+      expect(logs).toEqual([(saved as { log: unknown }).log]);
+      // This driver writes a moment in its own way, so the moment is read here as well.
+      expect(myLogSchema.parse(logs[0])).toEqual(logs[0]);
+      expect(Math.abs(Date.parse(logs[0].loggedAt) - Date.now())).toBeLessThan(60_000);
+    });
+
+    it("saves a batch of the most logs a batch may hold, in one transaction", async () => {
+      const tess = await person();
+      const answer = await saveBatch(tess, logBatchSchema.parse({ add: fileLogs(100, LOG_BATCH_MAX, { importId: id(190), loggedAt: "2019-04-03T08:00:00.000Z" }) }));
+      expect(answer.notSaved).toEqual([]);
+      expect(answer.saved).toHaveLength(LOG_BATCH_MAX);
+      expect(answer.saved[0]).toMatchObject({ importId: id(190), loggedAt: "2019-04-03T08:00:00.000Z" });
+      expect(await logCount(tess)).toBe(LOG_BATCH_MAX);
+    });
+
+    it("saves the rest of a batch when one film is not one we have", async () => {
+      const tess = await person();
+      const [first, bad, last] = fileLogs(200, 3);
+      const answer = await saveBatch(tess, logBatchSchema.parse({ add: [first, { ...bad, tmdbId: NO_SUCH_FILM }, last] }));
+      expect(answer.notSaved).toEqual([{ id: bad.id, reason: "film-not-found" }]);
+      expect(answer.saved.map((log) => log.id)).toEqual([first.id, last.id]);
+      expect(await logCount(tess)).toBe(2);
+    });
+
+    it("refuses a log that points at another person's import", async () => {
+      const [tess, mara] = [await person(), await person()];
+      await saveBatch(mara, logBatchSchema.parse({ add: fileLogs(300, 1, { importId: id(390) }) }));
+      const answer = await saveBatch(tess, logBatchSchema.parse({ add: fileLogs(301, 2, { importId: id(390) }) }));
+      expect(answer.saved).toEqual([]);
+      expect(answer.notSaved).toEqual([
+        { id: id(301), reason: "not-found" },
+        { id: id(302), reason: "not-found" },
+      ]);
+      expect(await getDatabase().$client`select user_id from logs where import_id = ${id(390)}`).toEqual([{ user_id: mara }]);
+    });
+
+    it("undoes the whole batch when the database refuses one row", async () => {
+      const tess = await person();
+      await addLog(tess, windowLog(400));
+      // Stands in for anything the database refuses that the checks before it did not catch: a second film that may not be logged.
+      const [{ id: banned }] = await getDatabase().$client`insert into films (tmdb_id, title) values (593, 'Solaris') returning id`;
+      await getDatabase().$client.unsafe(`alter table logs add constraint no_solaris check (film_id <> '${banned}')`);
+      try {
+        const [fine, refusedRow] = fileLogs(401, 2);
+        const refused = saveBatch(tess, logBatchSchema.parse({ add: [fine, { ...refusedRow, tmdbId: 593 }], remove: [id(400)] }));
+        await expect(refused).rejects.toMatchObject({ cause: { code: "23514" } });
+        expect((await listLogs(tess)).logs.map((log) => log.id)).toEqual([id(400)]);
+      } finally {
+        await getDatabase().$client.unsafe("alter table logs drop constraint no_solaris");
+      }
+    });
+
+    it("saves one log when the same one arrives many times at the same moment", async () => {
+      const tess = await person();
+      const outcomes = await Promise.all(Array.from({ length: 8 }, () => addLog(tess, windowLog(500))));
+      expect(outcomes.filter((outcome) => typeof outcome === "object" && outcome.made)).toHaveLength(1);
+      expect(outcomes.filter((outcome) => typeof outcome === "object" && !outcome.made)).toHaveLength(7);
+      expect(await logCount(tess)).toBe(1);
+    });
+
+    it("lets one person have an id that two send at the same moment", async () => {
+      const [tess, mara] = [await person(), await person()];
+      const outcomes = await Promise.all([addLog(tess, windowLog(600)), addLog(mara, windowLog(600))]);
+      expect(outcomes.filter((outcome) => outcome === "taken")).toHaveLength(1);
+      expect((await logCount(tess)) + (await logCount(mara))).toBe(1);
+    });
+
+    it("never goes over the limit when many logs arrive together", async () => {
+      const tess = await person();
+      await openProfile(tess);
+      await getDatabase().$client`insert into logs (user_id, film_id) select ${tess}, ${film} from generate_series(1, ${LOGS_MAX - 2})`;
+      const outcomes = await Promise.all(Array.from({ length: 6 }, (_, i) => addLog(tess, windowLog(700 + i))));
+      expect(outcomes.filter((outcome) => outcome === "full")).toHaveLength(4);
+      expect(await logCount(tess)).toBe(LOGS_MAX);
+    });
   });
 
   it("works again right after the database comes back", { timeout: 30_000 }, async () => {

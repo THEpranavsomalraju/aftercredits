@@ -20,6 +20,12 @@ export function databaseConfigured(): boolean {
 
 type Database = ReturnType<typeof openDatabase>;
 
+/** What a transaction hands to its work. Every query made through it is saved together, or none is. */
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** The database, or a transaction on it, for a function that may run on its own or as one step of a larger write. */
+export type DatabaseOrTransaction = Database | Transaction;
+
 // Kept on the global object, because while developing every edit loads this file again. The new copy then finds
 // the open connections instead of opening more next to them.
 const kept = globalThis as { halationDatabase?: Database };

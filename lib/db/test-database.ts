@@ -26,3 +26,19 @@ export async function testDatabase() {
 export async function addAccount(database: TestDatabase, id: string): Promise<void> {
   await database.$client.query("insert into auth.users (id) values ($1)", [id]);
 }
+
+/** What a made-up film has, beyond its title. All of it may be left out. */
+type TestFilm = { title?: string; year?: number; directors?: string[]; posterPath?: string; accent?: string };
+
+/** Adds a made-up film that TMDB would know by `tmdbId`, with its directors in billing order. Gives the row's id. */
+export async function addFilm(database: TestDatabase, tmdbId: number, film: TestFilm = {}): Promise<string> {
+  const { rows } = await database.$client.query<{ id: string }>(
+    "insert into films (tmdb_id, title, year, poster_path, accent_hex) values ($1, $2, $3, $4, $5) returning id",
+    [tmdbId, film.title ?? `Made-up film ${tmdbId}`, film.year ?? null, film.posterPath ?? null, film.accent ?? null],
+  );
+  const [{ id }] = rows;
+  for (const [position, name] of (film.directors ?? []).entries()) {
+    await database.$client.query("insert into people_credits (film_id, role, position, name) values ($1, 'director', $2, $3)", [id, position, name]);
+  }
+  return id;
+}

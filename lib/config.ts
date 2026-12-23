@@ -122,10 +122,42 @@ export const TASTE_READ_WAIT_MS = 8_000;
 export const TMDB_VOTE_MAX = 10;
 
 /**
- * The most logs one person's log holds in the browser, whatever made them: the log window or a file.
- * Checked with 10,000 (see the pull request for #151). The database (#4) lifts it.
+ * The most logs one person's log holds, whatever made them: the log window or a file. The browser checks it for a
+ * log it keeps itself, and the server checks it again for a log kept in the account, in the same transaction as
+ * the insert. Checked in the browser with 10,000 (see the pull request for #151).
  */
 export const LOGS_MAX = 20_000;
+
+/**
+ * A person's own logs are read a page at a time (GET /api/v1/me/logs). A page ends at this many logs or this many
+ * characters of review text, whichever comes first, and always holds at least one log. One stored review may be
+ * LOG_STORED_TEXT_MAX_CHARS long, so a count of logs alone could make an answer far too large.
+ */
+export const LOGS_API_PAGE_SIZE = 500;
+export const LOGS_API_PAGE_MAX_CHARS = 1_000_000;
+
+/**
+ * The most logs one batch request may add, change and remove together, and the most characters of review text it
+ * may carry. Vercel refuses a request body over about 4.5 MB, so both limits are needed.
+ */
+export const LOG_BATCH_MAX = 50;
+export const LOG_BATCH_MAX_CHARS = 1_000_000;
+
+/** How many of other people's reviews of a film are read at a time. */
+export const REVIEWS_PAGE_SIZE = 20;
+
+/** How many times the browser sends one new log before it says the log was not saved, and how long it waits between tries. */
+export const LOG_SAVE_TRIES = 3;
+export const LOG_SAVE_RETRY_WAIT_MS = 500;
+
+/** The largest TMDB film id a log may name: nine digits. TMDB's own ids are far below it. */
+export const TMDB_ID_MAX = 999_999_999;
+
+/**
+ * A watch date may be this many days after the server's own day. It is tomorrow somewhere on Earth before it is
+ * tomorrow on the server, and a later day than that has not happened anywhere.
+ */
+export const WATCHED_ON_MAX_DAYS_AHEAD = 1;
 
 /**
  * The most characters of writing one stored log keeps. It is far above REVIEW_MAX_CHARS on purpose:
