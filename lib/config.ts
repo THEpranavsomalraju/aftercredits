@@ -358,6 +358,39 @@ export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
  */
 export const TASTE_SCORE_DOUBT = 5;
 
+/**
+ * On the record: before a watch the site states its guess of the person's rating, the person can state
+ * their own, and the log settles both. The guess is layers 1 and 2 of the Your taste score (lib/calls/guess.ts).
+ */
+
+/**
+ * A person needs this many rated films before the site makes a guess. The same as TASTE_SCORE_DOUBT on purpose:
+ * from here on, their own ratings weigh at least as much as the doubt. A starting guess. Set it on real imports (#47).
+ */
+export const GUESS_MIN_RATINGS = 5;
+
+/**
+ * How tough a grader a person is gets read from this many of their newest rated films, and no more.
+ * Each one may be a question to TMDB, and TMDB allows about 50 a second, so one page stays under that.
+ * Past 40 ratings the doubt already changes the answer by less than an eighth.
+ */
+export const GUESS_RATINGS_READ = 40;
+
+/** TMDB's public average runs from 0 to this. It is turned into stars out of RATING_MAX. */
+export const TMDB_AVERAGE_MAX = 10;
+
+/**
+ * TMDB's average stands in for a film's usual rating only when at least this many people voted.
+ * At 50 votes the average is off by about a tenth of a star, well inside the half star a guess is given in.
+ */
+export const TMDB_AVERAGE_MIN_VOTES = 50;
+
+/** The most calls one person's record holds. It keeps the browser's storage small until the database exists (#4). */
+export const CALLS_MAX = 500;
+
+/** How many settled calls the record on the profile shows as posters. The rest are counted. */
+export const RECORD_SETTLED_SHOWN = 12;
+
 /** How long a taste story slide stays before the next one, in milliseconds. */
 export const TASTE_SLIDE_MS = 6000;
 

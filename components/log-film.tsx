@@ -21,6 +21,8 @@ import {
   SEARCH_MAX_CHARS,
 } from "@/lib/config";
 import { formatScore } from "@/lib/format";
+import { settledLine, type SettledCall } from "@/lib/calls/model";
+import { settleCallOn } from "@/lib/calls/store";
 import { findFilmsToLog, saveLog, type SaveLogResult } from "@/lib/logs/actions";
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
 import { chosenDetailsLine, marksSpoilers, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
@@ -137,6 +139,8 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
     ),
   );
   const [saved, setSaved] = useState<Saved | null>(null);
+  // The call this log settled, when the person had made one on the film.
+  const [settledCall, setSettledCall] = useState<SettledCall | null>(null);
   const [problem, setProblem] = useState("");
   const [saving, startSaving] = useTransition();
 
@@ -202,6 +206,8 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
       logStore.write(addLog(logs, log));
       clearDraft();
       forgetSavedFilm(film.id);
+      // A rating settles the call the person made on this film. Without one the call stays open.
+      if (log.rating !== undefined) setSettledCall(settleCallOn(log.film, log.rating, log.loggedAt));
       setSaved(result);
     });
   }
@@ -407,7 +413,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
         )}
 
         {film && saved && rating !== null && (
-          <Reveal film={film} rating={rating} saved={saved} choices={choices} onClose={onClose} />
+          <Reveal film={film} rating={rating} saved={saved} choices={choices} call={settledCall} onClose={onClose} />
         )}
         {/* Without a rating there is nothing to set beside the Everyone score. */}
         {film && saved && rating === null && <SavedWithoutRating film={film} choices={choices} saved={saved} onClose={onClose} />}
@@ -535,12 +541,15 @@ function Reveal({
   rating,
   saved,
   choices,
+  call,
   onClose,
 }: {
   film: PickedFilm;
   rating: number;
   saved: Saved;
   choices: LogChoices;
+  /** The call this log settled, or null when there was none on the film. */
+  call: SettledCall | null;
   onClose: () => void;
 }) {
   return (
@@ -580,7 +589,8 @@ function Reveal({
           />
         </div>
 
-        <p className="mt-5 text-sm text-soft">{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
+        {call && <p className="mt-5 max-w-[44ch] text-pretty">{settledLine(call)}</p>}
+        <p className={`${call ? "mt-2" : "mt-5"} text-sm text-soft`}>{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
         <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-4`}>
           Read reviews
         </Link>

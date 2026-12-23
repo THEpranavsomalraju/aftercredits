@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RATING_MAX, RATING_MIN, TASTE_SCORE_DOUBT } from "@/lib/config";
-import { buildTasteLayers, guessRating, type TasteLayers, type TasteRating } from "./score";
+import { buildTasteLayers, guessFromUsual, guessRating, personLiftFrom, type TasteLayers, type TasteRating } from "./score";
 
 // Ann gives every film one star more than Ben, and both like Cars one star more than Up.
 const ratings: TasteRating[] = [
@@ -85,5 +85,36 @@ describe("guessRating", () => {
     };
     expect(guessRating(extreme, "generous", "best")).toBe(RATING_MAX);
     expect(guessRating(extreme, "tough", "worst")).toBe(RATING_MIN);
+  });
+});
+
+describe("personLiftFrom", () => {
+  it("is the average difference, pulled toward 0 by the doubt", () => {
+    expect(personLiftFrom([1, 1, 1, 1, 1])).toBeCloseTo(5 / (5 + TASTE_SCORE_DOUBT));
+    expect(personLiftFrom([-1, 0.5])).toBeCloseTo(-0.5 / (2 + TASTE_SCORE_DOUBT));
+  });
+
+  it("is 0 for a person with no ratings", () => {
+    expect(personLiftFrom([])).toBe(0);
+  });
+
+  it("gives what buildTasteLayers gives the same person", () => {
+    // Three others give each film 3, 4 and 5, and ann gives each a 5. Every film averages 4.25, so no film is lifted.
+    const films = ["a", "b", "c"];
+    const others = films.flatMap((filmId) => [3, 4, 5].map((value, index) => ({ userId: `other-${index}`, filmId, value })));
+    const anns = films.map((filmId) => ({ userId: "ann", filmId, value: 5 }));
+    const layers = buildTasteLayers([...others, ...anns]);
+    expect(layers?.personLifts.get("ann")).toBeCloseTo(personLiftFrom([0.75, 0.75, 0.75]));
+  });
+});
+
+describe("guessFromUsual", () => {
+  it("adds the person's lift to the film's usual rating", () => {
+    expect(guessFromUsual(3.8, -0.3)).toBeCloseTo(3.5);
+  });
+
+  it("stays on the rating scale", () => {
+    expect(guessFromUsual(4.8, 1)).toBe(RATING_MAX);
+    expect(guessFromUsual(0.7, -1)).toBe(RATING_MIN);
   });
 });

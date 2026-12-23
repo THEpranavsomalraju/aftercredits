@@ -26,6 +26,8 @@ type CoveredScoreProps = {
   filmTitle: string;
   /** "line" sits in a line of small text. "block" fills the tall space of a film page's large score. */
   size?: "line" | "block";
+  /** What the button uncovers, read out with the film's title. "the Everyone score" unless said. */
+  what?: string;
   /** The score itself. It is only drawn when the person has not hidden scores, or has asked to see this one. */
   children: ReactNode;
 };
@@ -42,24 +44,24 @@ const showButtonClass = {
 };
 
 /**
- * An Everyone score that respects "Hide scores until I ask".
+ * A score that respects "Hide scores until I ask".
  *
  * When hiding is on, a quiet "Show score" button stands in for the score, and
  * pressing it shows this one score until the page is loaded again. Until the
  * choice is known there is an empty space, never the number.
  */
-export function CoveredScore({ filmTitle, size = "line", children }: CoveredScoreProps) {
+export function CoveredScore({ filmTitle, size = "line", what, children }: CoveredScoreProps) {
   return (
     // The space keeps the line's height while the choice loads.
     <Suspense fallback={<span aria-hidden="true">&nbsp;</span>}>
-      <Cover filmTitle={filmTitle} size={size}>
+      <Cover filmTitle={filmTitle} size={size} what={what}>
         {children}
       </Cover>
     </Suspense>
   );
 }
 
-function Cover({ filmTitle, size = "line", children }: CoveredScoreProps) {
+function Cover({ filmTitle, size = "line", what = "the Everyone score", children }: CoveredScoreProps) {
   const hidden = useHideScores();
   const [asked, setAsked] = useState(false);
   const score = useRef<HTMLSpanElement>(null);
@@ -82,7 +84,7 @@ function Cover({ filmTitle, size = "line", children }: CoveredScoreProps) {
   return (
     <button
       type="button"
-      aria-label={`Show the Everyone score for ${filmTitle}`}
+      aria-label={`Show ${what} for ${filmTitle}`}
       onClick={() => setAsked(true)}
       className={showButtonClass[size]}
     >
