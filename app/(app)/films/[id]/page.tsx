@@ -224,8 +224,8 @@ function RecognitionBlock({ recognition: { rows, credits } }: { recognition: Rec
             <dd className={row.quiet ? "text-sm text-pretty text-soft min-[480px]:leading-6" : "text-pretty"}>
               <AwardLines lines={row.lines} together={row.quiet} />
               {row.more && (
-                <details className="group">
-                  <summary className={`w-fit cursor-pointer list-none text-sm text-soft min-[480px]:leading-6 [&::-webkit-details-marker]:hidden ${quietLinkClass}`}>
+                <details className="group open:flex open:flex-col">
+                  <summary className={`w-fit cursor-pointer list-none group-open:order-last text-sm text-soft min-[480px]:leading-6 [&::-webkit-details-marker]:hidden ${quietLinkClass}`}>
                     <span className="group-open:hidden">{row.more.summary}</span>
                     <span className="hidden group-open:inline">Show fewer</span>
                   </summary>
