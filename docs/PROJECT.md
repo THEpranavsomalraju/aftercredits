@@ -62,7 +62,7 @@ Do not reopen these without asking Pranav.
 | Social model | Follow people. No small matched group chats |
 | Film discussion | Separate from reviews. Casual posts and jokes go there and never affect scores |
 | Taste forums | Created by the app when a taste group is big enough. Users are invited, never added automatically |
-| Votes on reviews | "Helpful," not "Like" |
+| Votes on reviews | None. No like or helpful count is shown on a review, and nothing is ordered by popularity. A reader can say one of two named things about a review, and only its writer sees how many did |
 | Front page | Led by films that people you follow love. Do not center it on films where scores differ |
 | Return hooks | No streaks and no forced weekly events. People come back when they watch a film |
 | Money | Later. A paid tier for extras. No third-party ads, ever. Logging, scores, and forums stay free |
@@ -153,11 +153,11 @@ Match `design/demo.html` for layout and motion.
 - Every sign-in ends here (`afterSignInPath` in `lib/auth/paths.ts`), and a person who already has a profile passes straight through. The profile is kept in the browser until the database exists (#58), on the same kind of store as "Want to watch", so it is only on the device it was made on. "Is this username taken" is one function, `isUsernameTaken`, that answers "free" until then
 
 ### Home
-1. Poster carousel, "Loved by people you follow." Films rated 4 or higher by people the user follows, ranked by number of those people, then by Helpful votes. The page color follows the centered film. With no follows, show "Loved this week."
+1. Poster carousel, "Loved by people you follow." Films rated 4 or higher by people the user follows, ranked by number of those people, then by which was loved most lately. The page color follows the centered film. With no follows, show "Loved this week."
 2. "Friends just watched." Each poster has the friend and their rating. If they wrote a review, its opening words sit underneath, and clicking them opens the review in a window
 3. "Because you loved [film]"
 4. "Being talked about" (version two)
-5. Reviews from people the user follows, cut to four lines with a link to the full review
+5. Reviews from people the user follows, newest first, cut to four lines with a link to the full review. One person gets at most `HOME_REVIEWS_PER_PERSON` of them
 
 ### Films
 - Poster grid with both scores under each poster
@@ -182,7 +182,11 @@ Match `design/demo.html` for layout and motion.
 - "Your taste", beside the Everyone score, is the site's guess of the rating this person will give, to one decimal like the Everyone score and in the film's color, with one line on what it is made from ("The Everyone score is 4.2. Across 6 films you rate higher than most people, which adds 0.3."). It is layers 1 and 2 of section 5, from `siteGuess` in `lib/calls/guess.ts`: the film's usual rating (the Everyone score, or TMDB's public average in stars where the film has none and at least `TMDB_AVERAGE_MIN_VOTES` people voted) plus how tough a grader the person is, read from their newest `GUESS_RATINGS_READ` rated films. That is worked out once and kept in the browser until their rated films change, so a film page asks the server nothing. Under `GUESS_MIN_RATINGS` rated films that have a usual rating it says how many more are needed, and a film with no usual rating has no guess. "Hide scores" covers it like any score
 - Under the guess, once `RECORD_MIN_GUESSES` guesses have been answered by a rating, one gray line says how far off they have been ("Off by 0.4 stars on average over your last 60 films."). Under that count there is no line. "Call it" is a small text control that opens the star control for the rating the person expects to give. One call per film. Making it freezes the site's guess beside it for good, and the call can be changed or taken back until the film has a rating. Once the film is rated, the page shows the guess that was kept and one line ("You gave 3." or "You said 3.5 and gave 4.5. Halation was closer."). A rated film with no guess on record shows no "Your taste" at all
 - A film in the person's log that we have no page for opens at `/films/tmdb-<id>`, filled straight from TMDB (`lib/films/tmdb-film.ts`). It has no Everyone score and no Wikidata facts yet
-- Reviews sorted by taste match, then by Helpful votes. The user's own review sits on top
+- Reviews come in the order made for the reader (`orderForReader` in `lib/films/detail.ts`): people they follow, then writers whose taste is closest to theirs, then everyone else, each newest first. "Newest" switches to plain newest first, and it is the only other order. With no reader, or nobody followed and no match, the order is newest first and the switch is not shown. Nothing is ever ordered by votes, appreciations or how many people follow the writer. The user's own published review sits on top
+- No review shows a count of any kind. The only number beside a review is its writer's rating
+- Beside each review, one small gray line: the day it was watched and how it was seen, where the log says (in a cinema or at home, the format, the cut, the version note, where, and "Rewatch"). It never says who with (`seenLine` in `lib/logs/log.ts`). The home page, the review screen and the review window show the same line
+- Under someone else's review, two quiet text choices the reader turns on and off: "Changed how I saw it" and "Noticed something I missed" (`APPRECIATIONS` in `lib/config.ts`). The reader sees only their own choices. The writer, and only the writer, sees what readers said, on their own review on the film page and on its own screen: "2 people said this changed how they saw it". Nobody can say either about their own review. The review screen and the review window have the same two choices
+- A reader's choices sit behind one store (`lib/appreciations/store.ts`), kept in the browser and checked with Zod in and out, so until the database holds them they reach nobody. What a writer sees comes through `getSaidAboutMine` in `lib/appreciations/source.ts`: made-up demo numbers on laptops and preview links, and nothing on the live site
 - "More like this"
 
 ### Log a film
@@ -197,7 +201,12 @@ Match `design/demo.html` for layout and motion.
 5. The server checks the log with Zod and hands it back, and the browser keeps it in the person's log (`lib/logs/store.ts`), so it is there after a reload. Until the Log API (#21) it reaches nobody else and no score, and the window says so
 
 ### People
-- Match percent, a short reason, five films in common, Follow button
+- Two sections and nothing else. Nobody is ranked by votes, appreciations, followers or how much they wrote, and no such number is shown (`peopleSections` in `lib/people/reviewers.ts`)
+- "Following": the people the person follows, whoever watched something most lately first. Each has their match percent where there is one, the opening words of their newest review, the films they reviewed last, and "Following"
+- "Close to your taste": people they do not follow, closest match first, at most `PEOPLE_CLOSE_SHOWN`. Only people with a match of `MATCH_MIN_PERCENT` or more are listed. Following someone moves them to the first section
+- With nobody to list, "Following" says "You’re not following anyone." and "Close to your taste" says what a match takes: `MATCH_MIN_SHARED_FILMS` films both people rated
+- Names break every tie, in alphabetical order
+- Until follows are saved (#31) and matches are stored (#51), both come through `getReader` in `lib/people/source.ts`: the demo's made-up follows and matches on laptops and preview links, and nobody on the live site. A follow made on the page is gone on reload
 
 ### Profile
 - At the top: the person's mark (a circle with their initial), name, @username and about line, with "Edit profile", which opens the same three fields in a window. Until a username is chosen, the profile and the home page each show one quiet line that leads to the welcome step
@@ -275,7 +284,7 @@ Rules:
 
 The method, the settings it was tried with, and the numbers are in `docs/MOVIELENS.md` and `research/movielens.ipynb`. The settings there were picked on MovieLens. Pick them again on real imports before anyone sees a score.
 
-Matching between two people (above) keeps its other job: the People page and the match percent.
+Matching between two people (above) keeps its other jobs: the People page, the match percent, and the order of a film's reviews.
 
 ### When to compute
 - Recompute a user's matches after an import and in a nightly job
@@ -367,7 +376,7 @@ Each film page takes its color from the poster. When a film is added:
 | `ratings` | user_id, film_id, value, source (`site` or `import`), updated_at. The one public rating: unique on user and film |
 | `diary_entries` | id, user_id, film_id, watched_on, rewatch, how_watched, cut, version_note, place, watched_with (only the author sees it), did_not_finish, only_me, rating, note, created_at. One row per viewing |
 | `reviews` | id, user_id, film_id, body, status (`private`, `published`, `removed`), spoilers, published_at. Unique on user and film |
-| `helpful_votes` | review_id, user_id, created_at. Unique together |
+| `helpful_votes` | review_id, user_id, created_at. Unique together. Nothing reads it: it is to become the table for the two appreciations (`docs/LATER.md`) |
 | `follows` | follower_id, followee_id, created_at. Unique together |
 | `blocks` | blocker_id, blocked_id, created_at. Unique together |
 | `reports` | id, reporter_id, target_type (`review`, `person`), target_id, reason, status (`open`, `closed`), created_at |
@@ -475,10 +484,10 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `GET /films`, `GET /films/:id` | Search, film page |
 | `PUT /films/:id/log` | Save rating, date, and review |
 | `DELETE /films/:id/log` | Remove a log |
-| `GET /films/:id/reviews` | Reviews, sorted by match |
-| `PUT` and `DELETE /reviews/:id/helpful` | Helpful vote |
+| `GET /films/:id/reviews` | Reviews: people you follow, then closest taste, then newest. `?order=newest` for plain newest first |
+| `PUT` and `DELETE /reviews/:id/appreciations/:kind` | Say or take back "changed" or "noticed". Refused on your own review. Totals go to the writer only |
 | `GET /home` | Front page |
-| `GET /people/matches` | People with your taste |
+| `GET /people/matches` | People you follow, and people with your taste |
 | `PUT` and `DELETE /people/:id/follow` | Follow |
 | `PUT` and `DELETE /people/:id/block` | Block |
 | `GET /me/taste` | Taste card and story data |
@@ -557,7 +566,7 @@ On Reddit, read each community's promotion rules and ask the moderators before p
 | Matching adds little to the taste score | Tested on MovieLens (`docs/MOVIELENS.md`): it adds 1 to 3%. Test again on real imports (#47) before relying on it |
 | Too few ratings for scores to show | Start in one niche and show clear "not enough" states |
 | People stay on Letterboxd | Make import and logging fast, and add export so they can use both |
-| Joke reviews return as long filler | Helpful votes first, then the AI check in version two |
+| Joke reviews return as long filler | No like counts to write for, and nothing ordered by popularity. Then the AI check in version two |
 | Abuse in reviews or forums | Report, block, and removal exist before the beta |
 | Film data costs money after launch | Confirm the TMDB license before a paid tier. Its free use is non-commercial only |
 | Four people, too much scope | Version one only. New ideas go in `docs/LATER.md` |

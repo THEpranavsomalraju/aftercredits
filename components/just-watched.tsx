@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import type { Route } from "next";
+import { Appreciations } from "@/components/appreciations";
 import { Avatar } from "@/components/avatar";
 import { buttonClass } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { Poster } from "@/components/poster";
+import { ReviewSeen } from "@/components/review-seen";
 import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
 import type { Person } from "@/lib/films/types";
-import { formatCount } from "@/lib/format";
 import { openingWords } from "@/lib/reviews";
 import type { FilmReview } from "@/lib/home/feed";
 
@@ -102,15 +103,18 @@ function ReviewWindow({ entry, authorColor }: { entry: FilmReview; authorColor?:
         </div>
       </div>
 
+      <ReviewSeen review={review} className="mt-4" />
+
       {/* Line breaks the writer typed are kept. */}
       <ReviewText
         review={review}
-        className="mt-5 font-read text-[18px] leading-[1.65] text-pretty whitespace-pre-line [overflow-wrap:anywhere]"
+        className="mt-2 font-read text-[18px] leading-[1.65] text-pretty whitespace-pre-line [overflow-wrap:anywhere]"
         coverClassName="mt-3"
       />
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
-        <span className="text-sm text-soft tabular-nums">{formatCount(review.helpfulCount)}&nbsp;found this helpful</span>
+      <Appreciations review={review} className="mt-2" />
+
+      <div className="mt-3 flex justify-end border-t border-line pt-4">
         <span className="flex flex-wrap gap-2">
           <Link href={`/reviews/${review.id}` as Route} className={buttonClass("quiet")}>
             Read review

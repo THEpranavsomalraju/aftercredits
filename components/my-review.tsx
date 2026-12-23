@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+import { WhatReadersSaid } from "@/components/appreciations";
 import { Button, buttonClass } from "@/components/button";
 import { PageTint } from "@/components/page-tint";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
+import type { SaidTotals } from "@/lib/appreciations/model";
 import { formatFullDate } from "@/lib/format";
 import { watchDetailsLine } from "@/lib/logs/log";
 import { setPublished, type MyLog } from "@/lib/logs/mine";
@@ -19,12 +21,12 @@ const columnClass = "mx-auto w-full max-w-[720px] px-4";
 /**
  * What the person wrote on one of their own logs, on the review screen. It is drawn in the
  * browser because that is where their logs live (lib/logs/store.ts). Under the words it says
- * who can read them, and lets the person publish a full review or make it private again.
+ * what readers said about them and who can read them, and lets the person publish a full review or make it private again.
  *
  * The words are always drawn as text. A review brought from another place can hold markup,
  * and it is shown as the characters it is, never run.
  */
-export function MyReview({ id, around }: { id: string; around: LogSurroundings }) {
+export function MyReview({ id, around, said }: { id: string; around: LogSurroundings; said?: SaidTotals }) {
   const { logs, own, ready, catalogue, change } = useLogsAround(around);
 
   if (!ready) {
@@ -86,6 +88,9 @@ export function MyReview({ id, around }: { id: string; around: LogSurroundings }
         <p className="mt-6 max-w-[65ch] font-read text-[clamp(18px,2.2vw,21px)] leading-[1.65] text-pretty whitespace-pre-line [overflow-wrap:anywhere]">
           {log.text}
         </p>
+
+        {/* What readers said. Only the writer is on this screen. */}
+        <WhatReadersSaid totals={said} className="mt-6" />
 
         <WhoCanRead log={log} onChange={own ? (publish) => change((all) => setPublished(all, log.id, publish)) : undefined} />
 

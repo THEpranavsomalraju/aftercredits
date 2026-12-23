@@ -2,14 +2,14 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Route } from "next";
 import { Poster } from "@/components/poster";
+import { ReviewSeen } from "@/components/review-seen";
 import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
-import { formatCount } from "@/lib/format";
 import type { FilmReview } from "@/lib/home/feed";
 
 /**
  * A review shown away from its film page: the poster, who wrote it, and the
- * first four lines, with a link to read the rest.
+ * first four lines, with when and how it was seen and a link to read the rest.
  */
 export function ReviewPreview({ review, film }: FilmReview) {
   const filmPage = `/films/${film.id}` as Route;
@@ -31,6 +31,7 @@ export function ReviewPreview({ review, film }: FilmReview) {
           <b>{review.author}</b>
           <Stars rating={review.rating} />
         </p>
+        <ReviewSeen review={review} className="mt-0.5" />
         <ReviewText
           review={review}
           className="mt-1.5 mb-1.5 line-clamp-4 max-w-[65ch] font-read text-[17px] leading-[1.6] text-pretty [overflow-wrap:anywhere]"
@@ -39,7 +40,6 @@ export function ReviewPreview({ review, film }: FilmReview) {
           <Link href={`/reviews/${review.id}` as Route} className="flex min-h-11 items-center underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink">
             Read review
           </Link>
-          <span className="text-soft tabular-nums">{formatCount(review.helpfulCount)}&nbsp;found this helpful</span>
         </p>
       </div>
     </article>

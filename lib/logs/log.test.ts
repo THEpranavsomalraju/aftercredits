@@ -11,6 +11,7 @@ import {
   marksSpoilers,
   reviewHint,
   savedLine,
+  seenLine,
   watchDetailsLine,
   whoCanSee,
 } from "./log";
@@ -390,5 +391,25 @@ describe("logStatus", () => {
     expect(logStatus({ text: "Gave up.", didNotFinish: true })).toBe("Private note");
     expect(logStatus({ text: full, didNotFinish: true })).toBe("Reviewed");
     expect(logStatus({ text: "Gave up.", didNotFinish: true, onlyMe: true })).toBe("Private");
+  });
+});
+
+describe("seenLine", () => {
+  it("says how it was seen, with the public details and rewatch", () => {
+    expect(seenLine({ howWatched: "70mm", cut: "directors", versionNote: "New print", where: "Prism Cinema", rewatch: true })).toBe(
+      "On 70mm, director’s cut; New print; Prism Cinema; Rewatch",
+    );
+    expect(seenLine({ howWatched: "home" })).toBe("At home");
+    expect(seenLine({ rewatch: true })).toBe("Rewatch");
+  });
+
+  it("never says who they saw it with", () => {
+    expect(seenLine({ howWatched: "cinema", watchedWith: "Maya" })).toBe("In a cinema");
+    expect(seenLine({ watchedWith: "Maya" })).toBe("");
+    expect(seenLine({ howWatched: "cinema", where: "Prism Cinema", watchedWith: "Maya", rewatch: true })).not.toMatch(/Maya|With/);
+  });
+
+  it("is empty when the log says nothing", () => {
+    expect(seenLine({})).toBe("");
   });
 });
