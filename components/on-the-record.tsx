@@ -9,7 +9,6 @@ import {
   accuracyOf,
   callsOf,
   closerCountLine,
-  callLine,
   closerLine,
   closerOf,
   isSettled,
@@ -158,23 +157,16 @@ function CallRow({ call, catalogue, withSite }: { call: Call; catalogue: Catalog
         <span>{title}</span>
       )}
       <span className="text-soft tabular-nums">
-        {!withSite && isSettled(call) ? (
-          // With only the person's side in the row, a settled call is the one line on how it landed.
-          callLine(call.mine, call.settled.gave)
+        You said {formatRating(call.mine)}
+        {withSite && <>, {site}</>}
+        {isSettled(call) ? (
+          <>
+            , gave {formatRating(call.settled.gave)}
+            {closer && <>. {closerLine(closer)}</>}
+          </>
         ) : (
           <>
-            You said {formatRating(call.mine)}
-            {withSite && <>, {site}</>}
-            {isSettled(call) ? (
-              <>
-                , gave {formatRating(call.settled.gave)}
-                {closer && <>. {closerLine(closer)}</>}
-              </>
-            ) : (
-              <>
-                , called <time dateTime={day}>{shortDay(day)}</time>
-              </>
-            )}
+            , called <time dateTime={day}>{shortDay(day)}</time>
           </>
         )}
       </span>
