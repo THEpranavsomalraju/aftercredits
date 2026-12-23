@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AddToListButton } from "@/components/add-to-list";
 import { Backdrop } from "@/components/backdrop";
 import { CrewNames } from "@/components/crew-names";
+import { FavouriteButton } from "@/components/favourite-button";
 import { FilmReviews } from "@/components/film-reviews";
 import { FilmSections } from "@/components/film-sections";
 import { CoveredScore } from "@/components/hide-scores";
@@ -89,6 +90,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               <WantToWatchButton film={filmToSave(film)} />
               <AddToListButton film={filmToSave(film)} />
               <PairThisFilmButton film={filmToSave(film)} />
+              <FavouriteButton film={filmToSave(film)} />
             </div>
             <PairedWithLine film={filmToSave(film)} />
           </div>

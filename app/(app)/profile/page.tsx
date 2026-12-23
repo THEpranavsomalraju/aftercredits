@@ -5,6 +5,7 @@ import { Button } from "@/components/button";
 import { DoubleBillsSection } from "@/components/double-bills-section";
 import { DownloadData } from "@/components/download-data";
 import { ListsSection } from "@/components/lists-section";
+import { FavouritesSection } from "@/components/favourites-section";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { ImportLine } from "@/components/import-line";
 import { ImportedFilms } from "@/components/imported-films";
@@ -78,6 +79,7 @@ async function ProfileBody() {
       <ImportLine />
       <PlayMyTaste story={await getMyTasteStory()} />
 
+      <FavouritesSection />
       <DoubleBillsSection />
       <WantToWatchSection />
       <ListsSection />

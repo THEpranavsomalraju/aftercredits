@@ -282,6 +282,9 @@ export const LIST_NOTE_MAX_CHARS = 280;
 /** How many of a list's first posters make the small stack on the profile. */
 export const LIST_STACK_POSTERS = 4;
 
+/** The most favourites one profile holds. A person can pick any number up to this. */
+export const FAVOURITES_MAX = 12;
+
 /**
  * Double bills: two films a person programmes together, with one line on why.
  * A profile holds only a few, so they stay a selection and not a collection.

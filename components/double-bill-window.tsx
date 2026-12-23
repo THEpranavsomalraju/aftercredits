@@ -217,8 +217,8 @@ type PickStepProps = {
   onPick: (film: FilmToSave) => void;
 };
 
-/** A search and the films it finds, as posters to press. It is the search the log window uses. */
-function PickStep({ label, intro, whyNot, onPick }: PickStepProps) {
+/** A search and the films it finds, as posters to press. It is the search the log window uses. Favourites are picked with it too. */
+export function PickStep({ label, intro, whyNot, onPick }: PickStepProps) {
   // null means the first films have not arrived yet.
   const [films, setFilms] = useState<FilmToSave[] | null>(null);
   const [failed, setFailed] = useState(false);

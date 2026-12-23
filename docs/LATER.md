@@ -85,3 +85,5 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Run the browser tests on a port of their own, so they never pick up another copy of the app already open on port 3000 (#42)
 - Check the signed-in screens with axe when sign-in keys are present. For now a signed-out test browser only sees the join page (#42)
 - Run the accessibility pass over what merged while it was being done: the Everyone score panel (its button is 38px tall on phones), the "set up your profile" line on Home (it sits outside the page's main area), the welcome and profile-editing screens, double bills and the share picture (#42)
+- Put favourites into "Download everything". For now the download holds logs, Want to watch and lists (#154)
+- Drag double bills and list films with `lib/use-drag-to-place.ts`, which favourites use, so there is one copy of the dragging (#154)
