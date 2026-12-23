@@ -597,6 +597,11 @@ export const LIST_NAME_MAX_CHARS = 80;
 export const LIST_DESCRIPTION_MAX_CHARS = 500;
 /** The longest note on one film in a list. */
 export const LIST_NOTE_MAX_CHARS = 280;
+/**
+ * How many lists one answer of GET /api/v1/me/lists carries, each with all its films. Twenty full lists with
+ * notes are about 3.5 MB, close to the 4.5 MB the host allows one answer, so they come a few at a time.
+ */
+export const LISTS_API_PAGE_SIZE = 5;
 /** How many of a list's first posters make the small stack on the profile. */
 export const LIST_STACK_POSTERS = 4;
 

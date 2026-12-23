@@ -9,6 +9,7 @@ import {
   FOLLOWS_MAX,
   LOG_BATCH_MAX,
   LOG_STORED_TEXT_MAX_CHARS,
+  LISTS_MAX,
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
   REVIEWS_PAGE_SIZE,
@@ -18,6 +19,8 @@ import {
 import { openFilm } from "@/lib/films/database";
 import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
+import { addList, listLists, setListFilms } from "@/lib/lists/database";
+import { listFilmsSchema, newListSchema } from "@/lib/lists/wire";
 import { logBatchSchema, newLogSchema, type NewLog } from "@/lib/logs/wire";
 import { follow, listFollowing, unfollow } from "@/lib/people/follows";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
@@ -672,6 +675,95 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       // Whichever went first, the answer says what the database then held.
       const made = typeof added === "object" && added.made;
       expect(await savedCount(tess)).toBe(made ? 1 : 0);
+    });
+  });
+
+  describe("lists", () => {
+    /** Stands in for TMDB. It has every film, and nothing here reaches the real one. */
+    const tmdb = testTmdb();
+    let made = 0;
+    /** A list id nobody has used. Ids are shared by every person in the table. */
+    const newId = () => `00000000-0000-4000-9000-${String(++made).padStart(12, "0")}`;
+    const newList = (id = newId()) => newListSchema.parse({ id, name: "A list" });
+    const filmsOf = (tmdbIds: number[]) => listFilmsSchema.parse({ films: tmdbIds.map((tmdbId) => ({ tmdbId, note: `Note ${tmdbId}` })) }).films;
+    const listCount = async (userId: string) => {
+      let [lists, after] = [0, undefined as string | undefined];
+      do {
+        const page = await listLists(userId, after);
+        lists += page.lists.length;
+        after = page.next ?? undefined;
+      } while (after);
+      return lists;
+    };
+
+    beforeAll(async () => {
+      await getDatabase().$client`insert into films (tmdb_id, title) select 830000 + n, 'Listed ' || n from generate_series(1, 40) n`;
+      vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+      vi.stubGlobal("fetch", tmdb.fetch);
+    });
+    afterAll(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("makes a list once when the same list arrives many times at the same moment", async () => {
+      // No profile row yet, so the first of them also has to make it.
+      const tess = await person();
+      const list = newList();
+      const outcomes = await Promise.all(Array.from({ length: 8 }, () => addList(tess, list)));
+      expect(outcomes.filter((outcome) => typeof outcome === "object" && outcome.made)).toHaveLength(1);
+      expect(outcomes.filter((outcome) => typeof outcome === "object" && !outcome.made)).toHaveLength(7);
+      expect(await listCount(tess)).toBe(1);
+    });
+
+    it("gives one id to one of two people who send it at the same moment, and tells the other only that it is taken", async () => {
+      const [tess, mara] = [await person(), await person()];
+      const list = newList();
+      const outcomes = await Promise.all([addList(tess, list), addList(mara, list)]);
+      expect(outcomes.filter((outcome) => typeof outcome === "object" && outcome.made)).toHaveLength(1);
+      expect(outcomes.filter((outcome) => outcome === "taken")).toHaveLength(1);
+      expect((await listCount(tess)) + (await listCount(mara))).toBe(1);
+    });
+
+    it("never goes over the limit when many lists arrive together", async () => {
+      const tess = await person();
+      for (let n = 0; n < LISTS_MAX - 2; n++) await addList(tess, newList());
+      const outcomes = await Promise.all(Array.from({ length: 6 }, () => addList(tess, newList())));
+      expect(outcomes.filter((outcome) => outcome === "full")).toHaveLength(4);
+      expect(await listCount(tess)).toBe(LISTS_MAX);
+    });
+
+    it("leaves one of the two orders, never a mix, when two writes of one list's films arrive at the same moment", async () => {
+      const tess = await person();
+      const list = newList();
+      await addList(tess, list);
+      const first = Array.from({ length: 30 }, (_, i) => 830001 + i);
+      // The other way round, without some of the films and with some new ones.
+      const second = Array.from({ length: 30 }, (_, i) => 830040 - i);
+      await setListFilms(tess, list.id, filmsOf(first.slice(0, 12)));
+
+      for (let round = 0; round < 5; round++) {
+        const answers = await Promise.all([setListFilms(tess, list.id, filmsOf(first)), setListFilms(tess, list.id, filmsOf(second))]);
+        for (const answer of answers) expect(answer?.notSaved).toEqual([]);
+        const [held] = (await listLists(tess)).lists;
+        const order = held.entries.map((entry) => entry.film.tmdbId);
+        expect([first, second]).toContainEqual(order);
+        expect(held.entries.map((entry) => entry.note)).toEqual(order.map((tmdbId) => `Note ${tmdbId}`));
+        const places = await getDatabase().$client`select position from list_films where list_id = ${list.id} order by position`;
+        expect(places.map((place) => place.position)).toEqual(order.map((_, position) => position));
+      }
+    });
+
+    it("writes nothing when the list is deleted at the moment its films are set", async () => {
+      const tess = await person();
+      const list = newList();
+      await addList(tess, list);
+      const [, removed] = await Promise.all([
+        setListFilms(tess, list.id, filmsOf([830001, 830002])),
+        getDatabase().$client`delete from lists where id = ${list.id} returning id`,
+      ]);
+      expect(removed).toHaveLength(1);
+      const [{ rows }] = await getDatabase().$client`select count(*)::int as rows from list_films where list_id = ${list.id}`;
+      expect(rows).toBe(0);
     });
   });
 

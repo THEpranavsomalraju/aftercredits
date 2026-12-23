@@ -1,12 +1,12 @@
 import "server-only";
 import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
-import { SAVED_FILMS_MAX, SAVED_TITLE_MAX_CHARS, TMDB_POSTER_SIZE } from "@/lib/config";
+import { SAVED_FILMS_MAX } from "@/lib/config";
 import { getDatabase, type DatabaseOrTransaction } from "@/lib/db";
 import { films, savedFilms } from "@/lib/db/schema";
 import { filmRowsFor } from "@/lib/logs/films";
 import { ensureProfileRow, holdPerson } from "@/lib/profile/saved";
-import { tmdbImageUrl } from "@/lib/tmdb/client";
-import { idWithoutPage, type SavedFilm } from "./model";
+import { FILM_COLUMNS, toFilmToSave, type FilmRow } from "./film-row";
+import type { SavedFilm } from "./model";
 import type { NotSavedReason, SavedBatch, SavedBatchAnswer } from "./wire";
 
 // "Want to watch" in the database. One row of saved_films is one film a person saved to watch later.
@@ -21,42 +21,12 @@ import type { NotSavedReason, SavedBatch, SavedBatchAnswer } from "./wire";
 const SAVED_COLUMNS = {
   // As the screens read a moment: "2026-12-22T19:30:00.000Z". Made by the database, so it is the same from every driver.
   savedAt: sql<string>`to_char(${savedFilms.savedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
-  filmRowId: films.id,
-  tmdbId: films.tmdbId,
-  title: films.title,
-  year: films.year,
-  runtime: films.runtime,
-  releaseDate: films.releaseDate,
-  posterPath: films.posterPath,
-  accentHex: films.accentHex,
+  ...FILM_COLUMNS,
 };
 
-type SavedRow = Pick<typeof films.$inferSelect, "tmdbId" | "title" | "year" | "runtime" | "releaseDate" | "posterPath" | "accentHex"> & {
-  savedAt: string;
-  filmRowId: string;
-};
-
-/** The only shape of color a saved film may carry (savedFilmSchema in lib/saved/model.ts). */
-const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
-
-/**
- * A row as the saved film the screens draw (SavedFilm in lib/saved/model.ts). What the film's row does not have is
- * left out, exactly as the browser keeps a saved film. Every film here has a row, so every one has a page.
- */
-function toSavedFilm(row: SavedRow): SavedFilm {
-  return {
-    // The browser knows a film by its TMDB id. A made-up film has none, so it goes by its row.
-    filmId: row.tmdbId === null ? row.filmRowId : idWithoutPage(row.tmdbId),
-    savedAt: row.savedAt,
-    title: row.title.slice(0, SAVED_TITLE_MAX_CHARS),
-    inCatalogue: true,
-    ...(row.year !== null && { year: row.year }),
-    ...(row.runtime !== null && row.runtime > 0 && { runtime: row.runtime }),
-    ...(row.releaseDate !== null && { releaseDate: row.releaseDate }),
-    ...(row.posterPath && { poster: tmdbImageUrl(row.posterPath, TMDB_POSTER_SIZE) }),
-    ...(row.accentHex && HEX_COLOR.test(row.accentHex) && { accent: row.accentHex }),
-    ...(row.tmdbId !== null && { tmdbId: row.tmdbId }),
-  };
+/** A row as the saved film the screens draw (SavedFilm in lib/saved/model.ts). */
+function toSavedFilm(row: FilmRow & { savedAt: string }): SavedFilm {
+  return { ...toFilmToSave(row), savedAt: row.savedAt };
 }
 
 /** One person's saved films, newest saved first. `which` narrows them further, and can never widen them to another person's. */
