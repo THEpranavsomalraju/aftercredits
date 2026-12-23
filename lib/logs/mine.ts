@@ -101,6 +101,26 @@ export const myLogSchema = logWordsSchema.extend({
 
 export type MyLog = z.infer<typeof myLogSchema>;
 
+/** A checked log in the shape the person's own log keeps it: a choice that is "no" is left out. */
+export type CheckedLog = Pick<MyLog, "rating" | "text" | "howWatched" | "cut" | "versionNote" | "where" | "watchedWith" | "didNotFinish" | "onlyMe" | "spoilers">;
+
+/** What the rules in lib/logs/log.ts give back for a log that passed them: every choice is a plain yes or no. */
+type RuledWords = Omit<CheckedLog, "didNotFinish" | "onlyMe" | "spoilers"> & { didNotFinish: boolean; onlyMe: boolean; spoilers: boolean };
+
+/** A log that passed the rules, in the shape the person's own log keeps it. Anything else it carried is dropped. */
+export function toCheckedLog(log: RuledWords): CheckedLog {
+  const { rating, text, howWatched, cut, versionNote, where, watchedWith, didNotFinish, onlyMe, spoilers } = log;
+  const words = { rating, text, howWatched, cut, versionNote, where, watchedWith };
+  // Left out, not set to undefined, so the log reads the same before and after it is kept.
+  const kept = Object.fromEntries(Object.entries(words).filter(([, value]) => value !== undefined)) as typeof words;
+  return {
+    ...kept,
+    ...(didNotFinish && { didNotFinish: true as const }),
+    ...(onlyMe && { onlyMe: true as const }),
+    ...(spoilers && { spoilers: true as const }),
+  };
+}
+
 /**
  * A log on its way in from a file. It has no import yet. Only a log from our own download
  * comes with its id and the moment it was first made, so it can come back as what it was.
@@ -200,8 +220,11 @@ function fill(log: MyLog, from: LogToAdd): MyLog {
  *
  * A log from the file is here already when:
  * - it carries an id (our own download) and a log with that id is here, or
- * - it has a watch date, and the same film has a log on that day, or
+ * - it has a watch date, and the same film has a log on that day that no other log of this file stands for, or
  * - it has no watch date, and the same film has any log at all.
+ *
+ * A log here stands for one log of the file, not for all of them: two logs of one film on one day in the file
+ * need two here. So when only one of the two was kept the first time, bringing the file again adds the other.
  *
  * One exception, which is not a change to anything the person wrote: a log that an earlier
  * file left without a watch date takes the date, and whatever else it lacks, from the first
@@ -226,6 +249,9 @@ export function addLogs(logs: MyLog[], incoming: LogToAdd[], importId: string, n
   const filled = new Map<string, MyLog>();
   let alreadyHere = 0;
   let noRoom = 0;
+  // The logs here that a log of the file already stands for. Those found by their own id are taken first, so a log
+  // of the file without one can never take the place of the very log another was matched to.
+  const taken = new Set(incoming.flatMap((log) => (log.id !== undefined && ids.has(log.id) ? [log.id] : [])));
 
   for (const log of incoming) {
     const mine = here.get(filmKeyOf(log.film)) ?? [];
@@ -233,11 +259,20 @@ export function addLogs(logs: MyLog[], incoming: LogToAdd[], importId: string, n
       alreadyHere++;
       continue;
     }
-    if (log.watchedOn === undefined ? mine.length > 0 : mine.some((one) => (filled.get(one.id) ?? one).watchedOn === log.watchedOn)) {
-      alreadyHere++;
-      continue;
+    if (log.watchedOn === undefined) {
+      if (mine.length > 0) {
+        alreadyHere++;
+        continue;
+      }
+    } else {
+      const same = mine.find((one) => !taken.has(one.id) && (filled.get(one.id) ?? one).watchedOn === log.watchedOn);
+      if (same) {
+        taken.add(same.id);
+        alreadyHere++;
+        continue;
+      }
     }
-    const empty = log.watchedOn === undefined ? undefined : mine.find((one) => canFill(one) && !filled.has(one.id));
+    const empty = log.watchedOn === undefined ? undefined : mine.find((one) => canFill(one) && !filled.has(one.id) && !taken.has(one.id));
     if (empty) {
       before.push(empty);
       filled.set(empty.id, fill(empty, log));

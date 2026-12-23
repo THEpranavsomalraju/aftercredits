@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isAdmin, isAdminPath } from "@/lib/admin/ids";
 import { isPublicPath } from "@/lib/auth/paths";
 import { signInFirst } from "@/lib/auth/sign-in-first";
 import { supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env";
@@ -7,9 +8,10 @@ import { supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env
 /**
  * The sign-in gate. Runs before every page and API route.
  *
- * It does two jobs:
+ * It does three jobs:
  * 1. Keeps the person's session fresh.
  * 2. Sends signed-out visitors to /join.
+ * 3. Answers anyone who is not an admin, at any address under /api/v1/admin, as if no route were there.
  *
  * This is the first check, not the only one. Every API route must still
  * check the user itself before reading or changing data.
@@ -21,7 +23,8 @@ export async function proxy(request: NextRequest) {
     // A teammate without Supabase keys can still run the app locally.
     // A deployed site with missing keys stays locked.
     if (process.env.NODE_ENV !== "production" || isPublicPath(pathname)) {
-      return NextResponse.next();
+      // With no sign-in there are no admins.
+      return isAdminPath(pathname) ? noSuchRoute(request) : NextResponse.next();
     }
     return blocked(request, NextResponse.next());
   }
@@ -53,6 +56,10 @@ export async function proxy(request: NextRequest) {
     return blocked(request, response, pathname + search);
   }
 
+  if (isAdminPath(pathname) && !isAdmin(data?.claims.sub)) {
+    return withCookies(noSuchRoute(request), response);
+  }
+
   if (signedIn && pathname === "/join") {
     return withCookies(NextResponse.redirect(new URL("/", request.url)), response);
   }
@@ -73,6 +80,17 @@ function blocked(request: NextRequest, response: NextResponse, next?: string) {
   const url = new URL("/join", request.url);
   if (next && next !== "/") url.searchParams.set("next", next);
   return withCookies(NextResponse.redirect(url), response);
+}
+
+/**
+ * Next's own 404 for this address, whatever the method: the answer of an address with no route behind it. The
+ * request is handed to an address that can never have a route, because a folder that starts with an underscore
+ * is never one. So an admin route and a mistyped address look the same to everyone but an admin: the same
+ * status and the same page. Next adds a header that names the hand-over, and it is the same at every address
+ * under /api/v1/admin, route or not.
+ */
+function noSuchRoute(request: NextRequest) {
+  return NextResponse.rewrite(new URL("/_no-such-route", request.url));
 }
 
 /** Carries refreshed session cookies over to a different response. */

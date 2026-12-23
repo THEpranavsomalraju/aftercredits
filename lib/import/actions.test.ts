@@ -6,7 +6,11 @@ import { matchImportedFilms, searchFilmsToFix } from "./actions";
 vi.mock("next/cache", () => ({ cacheLife: () => {} }));
 
 const signedIn = vi.hoisted(() => ({ value: true }));
-vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => signedIn.value }));
+vi.mock("@/lib/auth/session", () => ({ whoIsAsking: async () => ({ signedIn: signedIn.value, id: null }) }));
+
+// The rate limit itself is tested in lib/limits. Here it lets everything through, unless a test has it say "wait".
+const overLimit = vi.hoisted(() => vi.fn(async (name: string, person: string | null, options?: object): Promise<number | null> => (void [name, person, options], null)));
+vi.mock("@/lib/limits", () => ({ overLimit }));
 
 // Made-up films, in the shape TMDB answers a search with. Each title finds one film from 2022.
 const fetchMock = vi.fn(async (url: string) => {
@@ -22,6 +26,7 @@ const fetchMock = vi.fn(async (url: string) => {
 beforeEach(() => {
   signedIn.value = true;
   fetchMock.mockClear();
+  overLimit.mockClear();
   vi.stubEnv("TMDB_READ_TOKEN", "test-token");
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -118,5 +123,39 @@ describe("searchFilmsToFix", () => {
 
   it("says so when TMDB fails", async () => {
     expect(await searchFilmsToFix("Broken")).toMatchObject({ ok: false, reason: "failed" });
+  });
+});
+
+describe("the rate limits", () => {
+  it("count the films of a group toward the import's limit, and say when to go on without asking TMDB", async () => {
+    const films = [{ title: "Halogen", year: 2022 }, { title: "Nine Pears", year: null }];
+    await matchImportedFilms(films);
+    expect(overLimit).toHaveBeenCalledExactlyOnceWith("import-match", null, { cost: 2 });
+
+    fetchMock.mockClear();
+    overLimit.mockResolvedValueOnce(240);
+    // "failed" is the reason the import screen offers to try again for, with what it has kept.
+    expect(await matchImportedFilms(films)).toEqual({ ok: false, reason: "failed", message: "That’s too many in a short time. Try again in 4 minutes." });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("count a search for an unmatched film toward the search limit", async () => {
+    await searchFilmsToFix("Halogen");
+    expect(overLimit).toHaveBeenCalledExactlyOnceWith("search", null);
+
+    fetchMock.mockClear();
+    overLimit.mockResolvedValueOnce(12);
+    expect(await searchFilmsToFix("Halogen")).toEqual({ ok: false, reason: "failed", message: "That’s too many in a short time. Try again in 12 seconds." });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("count nothing for a request that is refused first", async () => {
+    signedIn.value = false;
+    await matchImportedFilms([{ title: "Halogen", year: 2022 }]);
+    await searchFilmsToFix("Halogen");
+    signedIn.value = true;
+    await matchImportedFilms([]);
+    await searchFilmsToFix("");
+    expect(overLimit).not.toHaveBeenCalled();
   });
 });

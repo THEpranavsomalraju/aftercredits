@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithProfile } from "@/lib/profile/answers";
 import { giveRandomUsername } from "@/lib/profile/saved";
 
@@ -6,6 +7,9 @@ import { giveRandomUsername } from "@/lib/profile/saved";
 export async function POST() {
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  const over = await refuseOverLimit("profile-write", user.id);
+  if (over) return over;
 
   return answerWithProfile(() => giveRandomUsername(user.id));
 }

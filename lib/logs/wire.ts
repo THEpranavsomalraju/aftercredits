@@ -29,6 +29,9 @@ import { myLogSchema, tidyTags } from "./mine";
  */
 export const SIGNED_IN_AS_HEADER = "X-Signed-In-As";
 
+/** The line a write is refused with when the header names someone other than the person signed in now. */
+export const SIGNED_IN_AS_SOMEONE_ELSE = "You’re signed in as someone else in this browser now. Reload the page.";
+
 const MS_IN_A_DAY = 24 * 60 * 60 * 1000;
 
 /** A day as year-month-day. Postgres has no year 0, so neither do we. */
@@ -59,7 +62,8 @@ export const idSchema = z.uuid().toLowerCase();
 /** What GET /me/logs reads from its address: the id the last page gave as `next`. Left out for the first page. */
 export const logsPageSchema = z.object({ after: idSchema.optional() });
 
-const tmdbIdSchema = z.number().int().positive().max(TMDB_ID_MAX);
+/** A film's id on TMDB, as a log names it. Checked before anything is looked up or TMDB is asked. */
+export const tmdbIdSchema = z.number().int().positive().max(TMDB_ID_MAX);
 
 /** What a log may hold when it came from a file: longer than a review written here may be. */
 const storedTextSchema = logText().max(LOG_STORED_TEXT_MAX_CHARS);
@@ -107,6 +111,14 @@ export const batchAddSchema = z
   .transform((log) => ({ ...log, spoilers: marksSpoilers(log) }));
 
 export type BatchAdd = z.infer<typeof batchAddSchema>;
+
+/**
+ * The moment a log says it was made, but never later than the clock it is kept by. The server keeps a batch's
+ * logs this way (lib/logs/saved.ts), and the move asks the same to tell what the account would hold (lib/logs/move.ts).
+ */
+export function notInTheFuture(loggedAt: string, now: Date): string {
+  return Date.parse(loggedAt) > now.getTime() ? now.toISOString() : loggedAt;
+}
 
 /** One short written detail in a change: words set it, and null or nothing but spaces takes it away. */
 function changedDetail([name, max]: readonly [string, number]) {
@@ -210,8 +222,8 @@ export type RemovedAnswer = z.infer<typeof removedAnswerSchema>;
 /**
  * Why one log of a batch was not saved, while the rest was.
  * - "not-found": there is no such log, or it is someone else's, or it names someone else's log or import. These are never told apart.
- * - "film-not-found": the film is not one we have.
- * - "film-unavailable": the film could not be loaded just now. Nothing gives this reason until films are saved from TMDB (#198).
+ * - "film-not-found": TMDB has no such film, so sending the log again will not help.
+ * - "film-unavailable": we do not have the film yet and TMDB did not give it in time. Sending the log again may work.
  * - "full": the person's log holds as many logs as it may (LOGS_MAX).
  * - "too-much-text": the person's reviews hold as many characters as they may in all (LOGS_TOTAL_CHARS_MAX).
  */

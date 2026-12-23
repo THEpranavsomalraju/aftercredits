@@ -4,6 +4,7 @@ import {
   formatFullDate,
   formatRating,
   formatRuntime,
+  formatWait,
   runtimeInWords,
 } from "@/lib/format";
 
@@ -64,5 +65,20 @@ describe("formatRating", () => {
     expect(formatRating(4)).toBe("4");
     expect(formatRating(3.5)).toBe("3.5");
     expect(formatRating(0.5)).toBe("0.5");
+  });
+});
+
+describe("formatWait", () => {
+  it("says seconds under a minute, then minutes, then hours, each rounded up", () => {
+    expect(formatWait(1)).toBe("1 second");
+    expect(formatWait(0.2)).toBe("1 second");
+    expect(formatWait(59)).toBe("59 seconds");
+    expect(formatWait(60)).toBe("1 minute");
+    expect(formatWait(61)).toBe("2 minutes");
+    expect(formatWait(600)).toBe("10 minutes");
+    expect(formatWait(3540)).toBe("59 minutes");
+    expect(formatWait(3541)).toBe("1 hour");
+    expect(formatWait(3600)).toBe("1 hour");
+    expect(formatWait(3601)).toBe("2 hours");
   });
 });

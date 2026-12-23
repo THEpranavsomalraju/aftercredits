@@ -32,6 +32,11 @@ type FactsColumn = Pick<Film, "wikidataId" | "wikipediaTitle" | "tmdbRating"> &
     incomplete?: true;
     /** When we last set out to refresh the film, if no save has happened since. See FILM_REFRESH_RETRY_AFTER_MINUTES. */
     refreshTriedAt?: string;
+    /**
+     * There when the film was saved in a hurry for a log (lib/films/quick.ts), so Wikidata and the poster were never
+     * asked. Such a film is fetched again the first time somebody opens it, however new its copy is.
+     */
+    extrasNotAsked?: true;
   };
 
 /**
@@ -74,6 +79,15 @@ export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<F
   };
 }
 
+/**
+ * The columns of a new film's row from TMDB's answer alone: no poster color and nothing from Wikidata.
+ * It is marked as incomplete and as never asked, so the first person to open the film has it fetched in full.
+ */
+export function toQuickFilmColumns(film: TmdbFilm) {
+  const columns = toFilmColumns({ film, accent: null, facts: null }, { accentHex: null, facts: {} });
+  return { ...columns, facts: { ...columns.facts, incomplete: true, extrasNotAsked: true } satisfies FactsColumn };
+}
+
 /** Who made a film and who is in it, as rows. */
 export function toCreditRows({ directors, details }: TmdbFilm): CreditRow[] {
   const crew: Record<CrewRole, CrewMember[]> = {
@@ -101,6 +115,11 @@ export function isIncomplete(film: FilmRow): boolean {
   return (film.facts as FactsColumn).incomplete === true;
 }
 
+/** True when a film was saved in a hurry for a log, and nobody has opened it since. See toQuickFilmColumns. */
+export function extrasNotAsked(film: FilmRow): boolean {
+  return (film.facts as FactsColumn).extrasNotAsked === true;
+}
+
 /** When we last set out to refresh a saved film, in milliseconds. Null when the last thing that happened to it was a save. */
 export function refreshTriedAt(film: FilmRow): number | null {
   const tried = (film.facts as FactsColumn).refreshTriedAt;
@@ -108,15 +127,29 @@ export function refreshTriedAt(film: FilmRow): number | null {
 }
 
 /**
+ * What the Everyone score reads from a film's row (lib/scores/saved.ts): TMDB's public average, and the day the film
+ * was first shown. That day is the earliest we know of: its release date or a premiere before it. Null when we know
+ * of none.
+ */
+export function scoreFactsOf(film: Pick<FilmRow, "releaseDate" | "facts">): Pick<Film, "tmdbRating"> & { firstShown: string | null } {
+  const { tmdbRating, premiere, earliestPremiere } = film.facts as FactsColumn;
+  // Days are "YYYY-MM-DD", so the first in order as text is the earliest day.
+  const days = [film.releaseDate, premiere?.date, earliestPremiere?.date].filter((day) => day !== null && day !== undefined).sort();
+  return { ...(tmdbRating && { tmdbRating }), firstShown: days[0] ?? null };
+}
+
+/**
  * A saved film as the pages show it. It goes by the same "tmdb-" id as its address, because the logs and lists in
  * people's browsers already know it by that id. Our tables point at the row's own id instead.
  *
- * The Everyone score is not stored yet (#23), so a rating count of 0 makes every page say "Not enough reviews yet".
+ * The Everyone score is not in the row: it is worked out from the film's ratings (withSavedScore in lib/scores/saved.ts).
+ * Here it is 0 from no ratings, which a page shows as TMDB's average or as "Not enough ratings yet".
  */
 export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Film {
-  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, refreshTriedAt, ...details } = film.facts as FactsColumn;
+  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, refreshTriedAt, extrasNotAsked, ...details } = film.facts as FactsColumn;
   void incomplete;
   void refreshTriedAt;
+  void extrasNotAsked;
   const directors = crewIn(credits, "director");
 
   return {

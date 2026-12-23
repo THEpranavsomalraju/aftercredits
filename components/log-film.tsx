@@ -15,23 +15,21 @@ import { StarRatingInput } from "@/components/star-rating";
 import {
   FILM_CUTS,
   HOW_WATCHED,
-  LOGS_MAX,
   LOG_VERSION_NOTE_MAX_CHARS,
   LOG_WATCHED_WITH_MAX_CHARS,
   LOG_WHERE_MAX_CHARS,
   RATING_MAX,
   REVIEW_MAX_CHARS,
 } from "@/lib/config";
-import { formatCount, formatScore } from "@/lib/format";
+import { formatScore } from "@/lib/format";
 import { keepRecordSoon } from "@/lib/calls/keep";
 import { findEntry, isSettled, resultLine, type Entry, type Settled } from "@/lib/calls/model";
 import { recordStore } from "@/lib/calls/store";
-import { saveLog, type SaveLogResult } from "@/lib/logs/actions";
+import { TMDB_SHORT_SOURCE } from "@/lib/scores/everyone";
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
 import { chosenDetailsLine, marksSpoilers, reviewHint, savedLine, type LogChoices, type PickedFilm } from "@/lib/logs/log";
 import { starFillPercent } from "@/lib/ratings";
-import { addLog, isLogFull, type MyLog } from "@/lib/logs/mine";
-import { logStore } from "@/lib/logs/store";
+import { logStore, type ShownAfterSaving } from "@/lib/logs/store";
 import { localDay } from "@/lib/saved/model";
 import { forgetSavedFilm } from "@/lib/saved/store";
 
@@ -81,7 +79,7 @@ function focusStep(step: HTMLElement | null) {
 const stepGrid =
   "grid gap-x-5 gap-y-4 min-[480px]:grid-cols-[clamp(88px,26%,150px)_minmax(0,1fr)] max-[479px]:[&>:first-child]:w-[88px]";
 
-type Saved = Extract<SaveLogResult, { ok: true }>;
+type Saved = ShownAfterSaving;
 
 /** What the last step says where logs cannot be scored yet (see `scored` in lib/logs/actions.ts). */
 const NOT_SCORED_YET = "Logs don’t count toward any score yet.";
@@ -110,6 +108,10 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
     };
   });
 
+  // The log's id, made for one film in this opening of the window. A second press of Save after no answer came back
+  // sends the same id, so the log is never saved twice. Another film is another log, so it gets an id of its own:
+  // with the old one the account would answer with the first film's log and this one would not be saved.
+  const [logId, setLogId] = useState(() => crypto.randomUUID());
   const [film, setFilm] = useState<PickedFilm | null>(start?.film ?? null);
   const [rating, setRating] = useState<number | null>(start?.rating ?? null);
   const [text, setText] = useState(start?.text ?? "");
@@ -151,11 +153,13 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   }
 
   function pick(picked: PickedFilm) {
+    if (picked.id !== film?.id) setLogId(crypto.randomUUID());
     setFilm(picked);
     keepDraft({ film: picked });
   }
 
   function pickAgain() {
+    setLogId(crypto.randomUUID());
     setFilm(null);
     setProblem("");
     clearDraft();
@@ -166,9 +170,27 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
     if (!film || (rating === null && !didNotFinish)) return;
     setProblem("");
     startSaving(async () => {
+      // The logs as they are before this one. When they could not be read, `add` says so below.
+      await logStore.ready().catch(() => {});
+      const before = logStore.read();
+      const now = new Date();
+      const pressed = now.toISOString();
+      // The log goes to wherever the person's logs are kept (lib/logs/store.ts), which checks it first.
       // A rating or a detail that was not chosen is left out.
-      const result = await saveLog({
-        filmId: film.id,
+      const result = await logStore.add({
+        id: logId,
+        film: {
+          filmId: film.id,
+          title: film.title,
+          year: film.year,
+          accent: film.accent,
+          ...(film.tmdbId !== undefined && { tmdbId: film.tmdbId }),
+          ...(film.director && { director: film.director }),
+          ...(film.poster && { poster: film.poster }),
+        },
+        // The day on the person's own calendar, not the server's.
+        watchedOn: localDay(now),
+        loggedAt: pressed,
         rating: rating ?? undefined,
         text,
         howWatched: howWatched ?? undefined,
@@ -180,40 +202,17 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
         onlyMe,
         spoilers: givesAwayPlot,
       });
-      if (!result.ok) return setProblem(result.message);
+      // Not saved. The form stays as the person left it, and so does the draft, for a reload or another try.
+      if (!result.ok) return setProblem(result.reason);
 
-      // The log goes into the person's own log, as the server checked it (lib/logs/store.ts).
-      await logStore.ready();
-      const logs = logStore.read();
-      if (isLogFull(logs)) return setProblem(`Your log is full at ${formatCount(LOGS_MAX)}. This one wasn’t saved.`);
-      const now = new Date();
-      const log: MyLog = {
-        ...result.log,
-        id: crypto.randomUUID(),
-        film: {
-          filmId: film.id,
-          title: film.title,
-          year: film.year,
-          accent: film.accent,
-          ...(film.tmdbId !== undefined && { tmdbId: film.tmdbId }),
-          // A film found by searching comes without its director. The server looked the film up, and says who.
-          ...((film.director || result.director) && { director: film.director || result.director }),
-          ...(film.poster && { poster: film.poster }),
-        },
-        // The day on the person's own calendar, not the server's.
-        watchedOn: localDay(now),
-        loggedAt: now.toISOString(),
-      };
-      const after = addLog(logs, log);
-      logStore.write(after);
       clearDraft();
       forgetSavedFilm(film.id);
       // A rating answers the site's guess for this film, and the person's call if they made one.
-      // The last step says how it came out. An entry settled before this log is old news.
-      await keepRecordSoon(logs, after, log.loggedAt);
-      const entry = findEntry(recordStore.read(), log.film);
-      if (entry && isSettled(entry) && entry.settled.at === log.loggedAt) setAnswered(entry);
-      setSaved(result);
+      // The last step says how it came out. An entry settled before this press is old news.
+      await keepRecordSoon(before, logStore.read(), pressed);
+      const entry = findEntry(recordStore.read(), result.log.film);
+      if (entry && isSettled(entry) && entry.settled.at >= pressed) setAnswered(entry);
+      setSaved(result.shown);
     });
   }
 
@@ -496,6 +495,9 @@ function Reveal({
   answered: (Entry & Settled) | null;
   onClose: () => void;
 }) {
+  // "" for a kept guess with no call while the Your taste score is hidden: there is nothing to say of it.
+  const result = answered ? resultLine(answered) : "";
+
   return (
     <div ref={focusStep} className={`mt-2 ${stepGrid}`}>
       <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} decorative />
@@ -515,7 +517,10 @@ function Reveal({
                 <CountUp to={saved.everyoneScore} />
               </dd>
             )}
-            <dt className="mt-1 text-sm text-soft">Everyone</dt>
+            <dt className="mt-1 text-sm text-soft">
+              Everyone
+              {saved.everyoneFromTmdb && <>, {TMDB_SHORT_SOURCE}</>}
+            </dt>
           </div>
         </dl>
 
@@ -533,8 +538,8 @@ function Reveal({
           />
         </div>
 
-        {answered && <p className="mt-5 max-w-[44ch] text-pretty">{resultLine(answered)}</p>}
-        <p className={`${answered ? "mt-2" : "mt-5"} text-sm text-soft empty:hidden`}>{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
+        {result && <p className="mt-5 max-w-[44ch] text-pretty">{result}</p>}
+        <p className={`${result ? "mt-2" : "mt-5"} text-sm text-soft empty:hidden`}>{saved.scored ? savedLine(choices, saved.counted) : NOT_SCORED_YET}</p>
         <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-4`}>
           Read reviews
         </Link>

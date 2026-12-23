@@ -1,18 +1,33 @@
 import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DATABASE_RECONNECT_SECONDS,
+  EVERYONE_FALLBACK_MEAN,
+  EVERYONE_START_RATINGS,
+  FILMS_FOR_LOGS_BUDGET_MS,
   FILM_REFRESH_AFTER_DAYS,
   LOG_BATCH_MAX,
   LOG_STORED_TEXT_MAX_CHARS,
   LOGS_MAX,
   LOGS_TOTAL_CHARS_MAX,
+  RATE_LIMITS,
+  REPORTS_OPEN_MAX,
+  REVIEWS_PAGE_SIZE,
+  RATER_MIN_WEIGHT,
 } from "@/lib/config";
+import { closeReport, openReports, removeReview } from "@/lib/admin/saved";
 import { openFilm } from "@/lib/films/database";
+import { countAgain, overLimit, sweepEnded } from "@/lib/limits";
 import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
-import { logBatchSchema, newLogSchema } from "@/lib/logs/wire";
+import { logBatchSchema, newLogSchema, type NewLog } from "@/lib/logs/wire";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
+import { idForNobody, saveReport } from "@/lib/reports/saved";
+import { newReportSchema } from "@/lib/reports/wire";
+import { countPublicReviews, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
+import { cursorSchema } from "@/lib/reviews/wire";
+import { readEveryone, readSiteMean } from "@/lib/scores/saved";
+import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { getDatabase, isAlreadyTaken } from "./index";
 import { filmGenres, films, peopleCredits, profiles } from "./schema";
 
@@ -107,13 +122,37 @@ describe.skipIf(!address)("the driver the live site uses", () => {
     });
     const openMany = () => Promise.all(Array.from({ length: 20 }, () => openFilm(101)));
 
+    // How long each test here may take, in milliseconds. One round of openMany is about 20 transactions, one after
+    // another, because each waits for the film's row. Measured: a round takes 20 to 60 ms on a laptop, and about
+    // 130 ms when every commit waits for the disk, which the test database no longer does (db/testdb). So twenty
+    // rounds are about 1 second and at worst 2.6. The limits leave room for a runner ten times slower than that.
+    const ONE_ROUND_MS = 15_000;
+    const TWENTY_ROUNDS_MS = 30_000;
+
+    // Vitest does not stop a test that runs out of time: it goes on to the next one while the first is still
+    // opening and deleting films. So each test hands its work over here, stops at its next step once it is out of
+    // time, and the next test waits for it to have stopped before it starts from a table of its own making.
+    let stillRunning: Promise<unknown> = Promise.resolve();
+    function run(work: () => Promise<void>): Promise<void> {
+      const running = work();
+      stillRunning = running.catch(() => {});
+      return running;
+    }
+
     beforeAll(() => {
       vi.stubEnv("TMDB_READ_TOKEN", "test-token");
       vi.stubGlobal("fetch", tmdb);
     });
     afterAll(() => void vi.unstubAllGlobals());
 
-    it("saves a new film once, with the cast of one answer", async () => {
+    beforeEach(async () => {
+      await stillRunning;
+      await getDatabase().$client`delete from films`;
+      page.later.length = 0;
+      page.accent = () => null;
+    });
+
+    it("saves a new film once, with the cast of one answer", { timeout: ONE_ROUND_MS }, () => run(async () => {
       const opened = await openMany();
       expect(new Set(opened.map((film) => film?.rowId)).size).toBe(1);
 
@@ -123,33 +162,47 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       expect(cast).toHaveLength(1 + (Number(film.title.split(" ")[1]) % 3));
       for (const { name } of cast) expect(name).toMatch(new RegExp(`of answer ${film.title.split(" ")[1]}$`));
       expect(await getDatabase().select().from(filmGenres)).toHaveLength(1);
-    });
+    }));
 
-    it("keeps the color that only one of them got from the poster", async () => {
+    it("keeps the color that only one of them got from the poster", { timeout: TWENTY_ROUNDS_MS }, ({ signal }) => run(async () => {
       // Which one gets it differs per round, because the harm needs two saves to overlap in one order.
       for (let lucky = 1; lucky <= 20; lucky++) {
+        // Out of time: the test has already failed, and the next one is waiting for this to stop.
+        signal.throwIfAborted();
         await getDatabase().$client`delete from films`;
         let asked = 0;
         page.accent = () => (++asked === lucky ? "#abcdef" : null);
         await openMany();
         expect((await getDatabase().select().from(films))[0].accentHex).toBe("#abcdef");
       }
-    });
+    }));
 
-    it("refreshes an old copy once", async () => {
+    it("refreshes an old copy once", { timeout: ONE_ROUND_MS }, () => run(async () => {
+      // The copy is this test's own, so it is here whatever happened to the tests before.
+      await openMany();
+      page.later.length = 0;
       await getDatabase().$client`update films set updated_at = now() - make_interval(days => ${FILM_REFRESH_AFTER_DAYS + 1})`;
       tmdb.mockClear();
       await openMany();
       expect(page.later).toHaveLength(20);
       await Promise.all(page.later.splice(0).map((work) => work()));
       expect(tmdb).toHaveBeenCalledTimes(1);
-    });
+    }));
   });
 
   // After the films above on purpose: those tests empty the films table, which a film with logs does not allow.
   describe("logs", () => {
-    /** A film nobody added, so no row stands for it. */
+    /** A film nobody added and TMDB does not have, so no row stands for it and none can. */
     const NO_SUCH_FILM = 999;
+    /** A film nobody added yet, on a day when TMDB fails for it. */
+    const FILM_TMDB_FAILS_FOR = 503;
+    /** Stands in for TMDB. It has every other film, and nothing here reaches the real one. */
+    const tmdb = testTmdb();
+    tmdb.answer = (tmdbId) => {
+      if (tmdbId === NO_SUCH_FILM) return tmdbSays(404);
+      if (tmdbId === FILM_TMDB_FAILS_FOR) return tmdbSays(503);
+      return Response.json(madeUpTmdbFilm(tmdbId));
+    };
     let film = "";
     // Ids are shared by every person in the table, so each test names its logs from a number of its own.
     const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -160,6 +213,13 @@ describe.skipIf(!address)("the driver the live site uses", () => {
 
     beforeAll(async () => {
       [{ id: film }] = await getDatabase().$client`insert into films (tmdb_id, title) values (1398, 'Stalker') returning id`;
+      vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+      vi.stubGlobal("fetch", tmdb.fetch);
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+    afterAll(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
     });
 
     it("saves a log and reads it back, in the shape the screens draw", async () => {
@@ -171,6 +231,32 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       // This driver writes a moment in its own way, so the moment is read here as well.
       expect(myLogSchema.parse(logs[0])).toEqual(logs[0]);
       expect(Math.abs(Date.parse(logs[0].loggedAt) - Date.now())).toBeLessThan(60_000);
+    });
+
+    it("works out a film's Everyone score from its ratings, each weighed by its rater's history", async () => {
+      const [{ id: scored }] = await getDatabase().$client`
+        insert into films (tmdb_id, title, release_date, facts)
+        values (1400, 'Mirror', '1975-03-07', '{"tmdbRating": {"average": 8, "votes": 900}}') returning id`;
+      const [regular, newcomer, stopped] = [await person(), await person(), await person()];
+      await getDatabase().$client`insert into profiles (id) values (${regular}), (${newcomer}), (${stopped})`;
+      // The regular has rated the film above and nine more along the scale. The newcomer has rated only this one.
+      await getDatabase().$client`
+        insert into films (tmdb_id, title) select 2000 + n, 'Filler ' || n from generate_series(1, 9) n`;
+      await getDatabase().$client`
+        insert into logs (user_id, film_id, rating)
+        select ${regular}, id, (tmdb_id - 2000) * 0.5 from films where tmdb_id between 2001 and 2009`;
+      await getDatabase().$client`
+        insert into logs (user_id, film_id, rating, did_not_finish, received_at) values
+          (${regular}, ${scored}, 5, false, '2026-06-01T00:00:00Z'),
+          (${newcomer}, ${scored}, 0.5, false, '2026-06-02T00:00:00Z'),
+          (${stopped}, ${scored}, null, true, '2026-06-03T00:00:00Z')`;
+
+      const everyone = await readEveryone(1400, Date.parse("2026-12-23T12:00:00Z"));
+      // It starts at TMDB's 4 stars as EVERYONE_START_RATINGS ratings. The regular's 5 counts in full, the newcomer's 0.5 for the least.
+      const sum = EVERYONE_START_RATINGS * 4 + 5 + RATER_MIN_WEIGHT * 0.5;
+      expect(everyone).toMatchObject({ ratings: 2, startsFrom: "tmdb", didNotFinish: 1, watchedAgain: 0, waiting: { notScreened: 0, burst: 0 } });
+      expect(everyone!.score).toBeCloseTo(sum / (EVERYONE_START_RATINGS + 1 + RATER_MIN_WEIGHT));
+      expect(await readSiteMean()).toBe(EVERYONE_FALLBACK_MEAN);
     });
 
     it("saves a batch of the most logs a batch may hold, in one transaction", async () => {
@@ -189,6 +275,93 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       expect(answer.notSaved).toEqual([{ id: bad.id, reason: "film-not-found" }]);
       expect(answer.saved.map((log) => log.id)).toEqual([first.id, last.id]);
       expect(await logCount(tess)).toBe(2);
+    });
+
+    describe("of films we do not have yet", () => {
+      /** How many rows stand for each of these films, and how many credits each has. */
+      const savedFilms = (tmdbIds: number[]) => getDatabase().$client<{ tmdb_id: number; credits: number }[]>`
+        select tmdb_id, (select count(*)::int from people_credits c where c.film_id = films.id) as credits
+        from films where tmdb_id in ${getDatabase().$client(tmdbIds)} order by tmdb_id`;
+      /** A batch of logs, one for each of these films. */
+      const logsOf = (from: number, tmdbIds: number[]) => logBatchSchema.parse({ add: tmdbIds.map((tmdbId, i) => ({ id: id(from + i), tmdbId, text: "" })) });
+
+      it("saves a new film once when many people log it at the same moment", async () => {
+        tmdb.delayMs = () => 20;
+        const people = await Promise.all(Array.from({ length: 12 }, person));
+        const outcomes = await Promise.all(
+          people.map((who, i) => addLog(who, newLogSchema.parse({ id: id(2000 + i), tmdbId: 7001, watchedOn: "2026-12-20", rating: 4, text: "" }))),
+        );
+        for (const outcome of outcomes) expect(outcome).toMatchObject({ made: true, log: { film: { title: "Made-up film 7001", director: "Ana Reyes" } } });
+        // One row, with the credits of one save: a director and one name of the cast.
+        expect(await savedFilms([7001])).toEqual([{ tmdb_id: 7001, credits: 2 }]);
+      });
+
+      it("saves each film once, and never waits for ever, when batches bring the same new films in other orders", async () => {
+        tmdb.delayMs = () => 5;
+        const tmdbIds = Array.from({ length: 20 }, (_, i) => 7100 + i);
+        const people = await Promise.all(Array.from({ length: 8 }, person));
+        const answers = await Promise.all(
+          people.map((who, i) => {
+            // Each person's file lists the films from another place, and every second one backwards.
+            const turned = [...tmdbIds.slice(i * 2), ...tmdbIds.slice(0, i * 2)];
+            return saveBatch(who, logsOf(2100 + i * 20, i % 2 === 0 ? turned : turned.reverse()));
+          }),
+        );
+        for (const answer of answers) {
+          expect(answer.notSaved).toEqual([]);
+          expect(answer.saved).toHaveLength(tmdbIds.length);
+        }
+        expect(await savedFilms(tmdbIds)).toEqual(tmdbIds.map((tmdbId) => ({ tmdb_id: tmdbId, credits: 2 })));
+      });
+
+      it("holds nobody, and keeps no transaction open, while it waits for TMDB", async () => {
+        const tess = await person();
+        const sql = getDatabase().$client;
+        tmdb.delayMs = () => 1500;
+        tmdb.asked.length = 0;
+
+        let answered = false;
+        const slow = saveBatch(tess, logsOf(2400, [7200])).finally(() => (answered = true));
+        while (tmdb.asked.length === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+
+        expect(await sql`select pid from pg_stat_activity where datname = current_database() and state like 'idle in transaction%'`).toEqual([]);
+        // The same person's other write goes straight through, because nothing of theirs is held yet.
+        expect(await addLog(tess, windowLog(2401))).toMatchObject({ made: true });
+        expect(answered).toBe(false);
+
+        expect((await slow).saved.map((log) => log.id)).toEqual([id(2400)]);
+        tmdb.delayMs = () => 0;
+      });
+
+      it("names the film TMDB failed for and saves the rest", async () => {
+        const tess = await person();
+        const answer = await saveBatch(tess, logsOf(2500, [7300, FILM_TMDB_FAILS_FOR, 1398, NO_SUCH_FILM]));
+        expect(answer.notSaved).toEqual([
+          { id: id(2501), reason: "film-unavailable" },
+          { id: id(2503), reason: "film-not-found" },
+        ]);
+        expect(answer.saved.map((log) => log.id)).toEqual([id(2500), id(2502)]);
+        expect(await savedFilms([7300, FILM_TMDB_FAILS_FOR, NO_SUCH_FILM])).toEqual([{ tmdb_id: 7300, credits: 2 }]);
+      });
+
+      it("saves a full batch of logs of new films inside the time it may take, with a TMDB as slow as the real one", { timeout: 20_000 }, async () => {
+        const tess = await person();
+        // The real TMDB answers for one film with its credits in about 150 to 400 milliseconds.
+        tmdb.delayMs = (tmdbId) => 150 + ((tmdbId * 37) % 250);
+        const tmdbIds = Array.from({ length: LOG_BATCH_MAX }, (_, i) => 8000 + i);
+
+        const start = Date.now();
+        const answer = await saveBatch(tess, logsOf(2600, tmdbIds));
+        const took = Date.now() - start;
+        tmdb.delayMs = () => 0;
+
+        expect(answer.notSaved).toEqual([]);
+        expect(answer.saved).toHaveLength(LOG_BATCH_MAX);
+        expect(await savedFilms(tmdbIds)).toHaveLength(LOG_BATCH_MAX);
+        expect(took).toBeLessThan(FILMS_FOR_LOGS_BUDGET_MS);
+        // Shown in the test run, so the time it really took can be read there.
+        process.stdout.write(`A batch of ${LOG_BATCH_MAX} logs of new films took ${took} ms.\n`);
+      });
     });
 
     it("refuses a log that points at another person's import", async () => {
@@ -296,6 +469,275 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       const outcomes = await Promise.all(Array.from({ length: 6 }, (_, i) => addLog(tess, windowLog(700 + i))));
       expect(outcomes.filter((outcome) => outcome === "full")).toHaveLength(4);
       expect(await logCount(tess)).toBe(LOGS_MAX);
+    });
+
+    // Other people's reviews (lib/reviews/saved.ts), with the driver and the Postgres the live site has.
+    // Tess writes and Mara reads. A film of their own, so no other test's logs are among its reviews.
+    describe("other people's reviews", () => {
+      const FILM = 4242;
+      let names = 0;
+      /** A new person with a username, which a writer needs before anyone else can read them. */
+      async function writer(): Promise<string> {
+        const who = await person();
+        await saveProfile(who, { ...mara, username: `writer_${++names}`, displayName: "Writer" });
+        return who;
+      }
+      const review = (n: number, more: Record<string, unknown> = {}) =>
+        newLogSchema.parse({ id: id(n), tmdbId: FILM, watchedOn: "2026-12-20", rating: 4, text: `Review number ${n}.`, ...more });
+      /** Saves a log, and fails the test when it was not saved, so no check below passes on a log that is not there. */
+      const write = async (who: string, log: NewLog) => expect(await addLog(who, log)).toMatchObject({ made: true });
+      const idsFor = async (reader: string) => (await publicReviewsOf(FILM, reader)).reviews.map((one) => one.id);
+
+      beforeAll(async () => {
+        await getDatabase().$client`insert into films (tmdb_id, title) values (${FILM}, 'Mirror')`;
+      });
+
+      it("gives a public review to another person, and keeps every private kind from them by list and by id", async () => {
+        const [tess, olga, mara] = [await writer(), await writer(), await writer()];
+        const nameless = await person();
+        await write(tess, review(9000));
+        await write(tess, review(9001, { onlyMe: true }));
+        await write(tess, review(9002, { unpublished: true }));
+        await write(tess, review(9003));
+        await getDatabase().$client`update logs set review_removed_at = now() where id = ${id(9003)}`;
+        await write(tess, review(9004, { text: "" }));
+        await write(nameless, review(9005));
+        await write(olga, review(9006));
+        await getDatabase().$client`insert into blocks (blocker_id, blocked_id) values (${olga}, ${mara})`;
+        const blockedByMara = await writer();
+        await write(blockedByMara, review(9007));
+        await getDatabase().$client`insert into blocks (blocker_id, blocked_id) values (${mara}, ${blockedByMara})`;
+
+        expect(await idsFor(mara)).toEqual([id(9000)]);
+        expect(await countPublicReviews(FILM, mara)).toBe(1);
+        expect(await reviewFor(id(9000), mara)).toMatchObject({ mine: false, review: { id: id(9000), filmId: `tmdb-${FILM}`, rating: 4, text: "Review number 9000." } });
+        for (const kept of [9001, 9002, 9003, 9004, 9005, 9006, 9007]) expect(await reviewFor(id(kept), mara), String(kept)).toBeNull();
+        // A review that was never written is the same answer.
+        expect(await reviewFor(id(9099), mara)).toBeNull();
+
+        // Each is there for its writer, by its id.
+        for (const own of [9000, 9001, 9002, 9003, 9004]) expect(await reviewFor(id(own), tess), String(own)).toMatchObject({ mine: true, review: { id: id(own) } });
+        expect(await reviewFor(id(9005), nameless)).toMatchObject({ mine: true });
+        // And someone neither of them blocked reads both.
+        expect((await idsFor(tess)).sort()).toEqual([id(9000), id(9006), id(9007)]);
+      });
+
+      it("never gives who they watched with, their tags or the import, and does not say rewatch because of a private earlier log", async () => {
+        const [tess, mara] = [await writer(), await writer()];
+        await write(tess, review(9010, { watchedOn: "2026-01-05", onlyMe: true, text: "" }));
+        await saveBatch(tess, logBatchSchema.parse({ add: [{ ...review(9011, { watchedWith: "Ingrid from work" }), tags: ["secret-tag"], importId: id(9019) }] }));
+
+        const answers = JSON.stringify([await publicReviewsOf(FILM, mara), await reviewFor(id(9011), mara), await reviewFor(id(9011), tess)]);
+        expect(answers).toContain("Review number 9011.");
+        for (const secret of ["Ingrid", "secret-tag", id(9019), tess]) expect(answers).not.toContain(secret);
+        expect((await reviewFor(id(9011), mara))?.review.rewatch).toBe(false);
+
+        // The same earlier log, once it is not private, makes it a rewatch.
+        await getDatabase().$client`update logs set only_me = false where id = ${id(9010)}`;
+        expect((await reviewFor(id(9011), mara))?.review.rewatch).toBe(true);
+      });
+
+      it("holds every review once over three pages, when all were made in one statement at one moment", async () => {
+        const [tess, mara] = [await writer(), await writer()];
+        await openProfile(tess);
+        const [{ id: film }] = await getDatabase().$client`insert into films (tmdb_id, title) values (4243, 'Nostalghia') returning id`;
+        const count = 2 * REVIEWS_PAGE_SIZE + 3;
+        // One insert, so every row has the very same created_at, down to the millionth of a second.
+        await getDatabase().$client`
+          insert into logs (user_id, film_id, watched_on, rating, review)
+          select ${tess}, ${film}, case when n % 4 = 0 then null else date '2026-12-10' + (n % 3) end, 4, 'Review ' || n
+          from generate_series(1, ${count}) as n`;
+
+        const ids: string[] = [];
+        const sizes: number[] = [];
+        let cursor: string | null = null;
+        do {
+          const page = await publicReviewsOf(4243, mara, cursor === null ? undefined : cursorSchema.parse(cursor));
+          sizes.push(page.reviews.length);
+          ids.push(...page.reviews.map((one) => one.id));
+          cursor = page.next;
+        } while (cursor !== null);
+        expect(sizes).toEqual([REVIEWS_PAGE_SIZE, REVIEWS_PAGE_SIZE, 3]);
+        expect(new Set(ids).size).toBe(count);
+      });
+    });
+  });
+
+  describe("rate limits", () => {
+    const { max } = RATE_LIMITS["profile-write"];
+    const count = (name: string) => getDatabase().$client<{ count: number }[]>`select count from rate_limits where name = ${name}`;
+
+    beforeEach(async () => {
+      countAgain();
+      await getDatabase().$client`delete from rate_limits`;
+    });
+
+    it("never lets more through than the rule says, when many requests from one person arrive at once", async () => {
+      const tess = await person();
+      const told = await Promise.all(Array.from({ length: max * 3 }, () => overLimit("profile-write", tess)));
+      expect(told.filter((wait) => wait === null)).toHaveLength(max);
+      for (const wait of told.filter((wait) => wait !== null)) {
+        expect(wait).toBeGreaterThan(0);
+        expect(wait).toBeLessThanOrEqual(RATE_LIMITS["profile-write"].seconds);
+      }
+
+      // Every one of them was counted, and another person has a count of their own.
+      const mara = await person();
+      expect(await overLimit("profile-write", mara)).toBeNull();
+      expect((await count("profile-write")).map((row) => row.count).sort((a, b) => a - b)).toEqual([1, max * 3]);
+    });
+
+    it("never lets more films through than the rule says, when requests that each cost many arrive at once", async () => {
+      const tess = await person();
+      const films = RATE_LIMITS["films-fetch"].max;
+      // Each asks for a tenth of the limit, and there are three times too many of them.
+      const told = await Promise.all(Array.from({ length: 30 }, () => overLimit("films-fetch", tess, { cost: films / 10 })));
+      expect(told.filter((wait) => wait === null)).toHaveLength(10);
+    });
+
+    it("starts a count again once, when many requests arrive after its stretch ended", async () => {
+      const tess = await person();
+      await Promise.all(Array.from({ length: max * 2 }, () => overLimit("logs-write", tess)));
+      await getDatabase().$client`update rate_limits set expires_at = now() - interval '1 second' where name = 'logs-write'`;
+
+      const told = await Promise.all(Array.from({ length: 30 }, () => overLimit("logs-write", tess)));
+      expect(told).toEqual(Array(30).fill(null));
+      expect(await count("logs-write")).toEqual([{ count: 30 }]);
+    });
+
+    it("deletes ended counts while requests are being counted, and loses none of those", async () => {
+      const tess = await person();
+      await overLimit("search", await person());
+      await getDatabase().$client`update rate_limits set expires_at = now() - interval '1 second' where name = 'search'`;
+
+      const asked = Array.from({ length: 40 }, (_, n) => (n % 4 === 0 ? sweepEnded() : overLimit("me-read", tess)));
+      expect((await Promise.all(asked)).filter((wait) => wait !== undefined)).toEqual(Array(30).fill(null));
+      expect(await count("me-read")).toEqual([{ count: 30 }]);
+      expect(await count("search")).toEqual([]);
+    });
+  });
+
+  it("lets every request through while the database is away, and counts again when it is back", { timeout: 30_000 }, async () => {
+    const serverLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const tess = await person();
+    door.close();
+    for (const socket of open) socket.destroy();
+
+    expect(await overLimit("profile-write", tess)).toBeNull();
+    // The one kind of request that is refused instead.
+    expect(await overLimit("taste-read", null, { whenDown: "refuse" })).toBeGreaterThan(0);
+    expect(serverLog).toHaveBeenCalledWith(expect.stringContaining("could not be counted"));
+    // Nothing that was logged holds the address of the database, which has the password in it.
+    expect(JSON.stringify(serverLog.mock.calls)).not.toContain("127.0.0.1");
+
+    await openDoor();
+    while (!(await openProfile(tess).then(() => true, () => false)));
+    // On the site this happens by itself, RATE_LIMIT_PAUSE_SECONDS after the failure.
+    countAgain();
+    const told: (number | null)[] = [];
+    for (let n = 0; n <= RATE_LIMITS["profile-write"].max; n++) told.push(await overLimit("profile-write", tess));
+    expect(told.at(-1)).not.toBeNull();
+    serverLog.mockRestore();
+  });
+
+  describe("reports", () => {
+    const FILM = 4250;
+    const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    let names = 0;
+    /** A new person with a username. */
+    async function named(): Promise<{ id: string; username: string }> {
+      const who = await person();
+      const username = `reporter_${++names}`;
+      await saveProfile(who, { ...mara, username, displayName: "Reporter" });
+      return { id: who, username };
+    }
+    const report = (target: object) => newReportSchema.parse({ target, reason: "Calls people names." });
+
+    beforeAll(async () => {
+      await getDatabase().$client`insert into films (tmdb_id, title, release_date) values (${FILM}, 'Nostalghia', '1983-05-17')`;
+    });
+
+    it("saves one report when one person sends the same one many times at the same moment, on a review and on a person", async () => {
+      const [reporter, writer] = [await named(), await named()];
+      for (const target of [{ type: "review", id: uuid(9500) }, { type: "person", username: writer.username }, { type: "person", username: "nobody_has_this" }]) {
+        const answers = await Promise.all(Array.from({ length: 8 }, () => saveReport(reporter.id, report(target))));
+        expect(answers.filter((answer) => typeof answer === "object" && answer.made)).toHaveLength(1);
+        const ids = new Set(answers.map((answer) => (typeof answer === "object" ? answer.report.id : answer)));
+        expect(ids.size).toBe(1);
+      }
+      const saved = await getDatabase().$client`select target_type, target_id from reports where reporter_id = ${reporter.id} order by created_at`;
+      expect(saved.map((row) => ({ ...row }))).toEqual([
+        { target_type: "review", target_id: uuid(9500) },
+        { target_type: "person", target_id: writer.id },
+        { target_type: "person", target_id: idForNobody("nobody_has_this") },
+      ]);
+    });
+
+    it("never lets one person pass the most open reports, however many arrive at once", async () => {
+      const reporter = await named();
+      const answers = await Promise.all(
+        Array.from({ length: REPORTS_OPEN_MAX + 5 }, (_, n) => saveReport(reporter.id, report({ type: "review", id: uuid(9600 + n) }))),
+      );
+      expect(answers.filter((answer) => answer === "full")).toHaveLength(5);
+      const [{ open }] = await getDatabase().$client`select count(*)::int as open from reports where reporter_id = ${reporter.id} and status = 'open'`;
+      expect(open).toBe(REPORTS_OPEN_MAX);
+    });
+
+    it("refuses a report on yourself, and makes the profile row of a person who has none", async () => {
+      const writer = await named();
+      const log = newLogSchema.parse({ id: uuid(9700), tmdbId: FILM, watchedOn: "2026-12-20", rating: 4, text: "My own words." });
+      expect(await addLog(writer.id, log)).toMatchObject({ made: true });
+      expect(await saveReport(writer.id, report({ type: "review", id: uuid(9700) }))).toBe("own");
+      expect(await saveReport(writer.id, report({ type: "person", username: writer.username }))).toBe("own");
+
+      const newcomer = await person();
+      expect(await saveReport(newcomer, report({ type: "review", id: uuid(9700) }))).toMatchObject({ made: true, report: { targetType: "review", status: "open" } });
+    });
+
+    it("lets an admin read a report, remove the review and close the report, and the film's score does not move", async () => {
+      const [reporter, writer, other] = [await named(), await named(), await named()];
+      const words = "Everyone who likes this is a fool.";
+      expect(await addLog(writer.id, newLogSchema.parse({ id: uuid(9800), tmdbId: FILM, watchedOn: "2026-12-20", rating: 0.5, text: words }))).toMatchObject({ made: true });
+      expect(await addLog(other.id, newLogSchema.parse({ id: uuid(9801), tmdbId: FILM, watchedOn: "2026-12-20", rating: 4.5, text: "" }))).toMatchObject({ made: true });
+      const made = await saveReport(reporter.id, report({ type: "review", id: uuid(9800) }));
+      if (typeof made !== "object") throw new Error(`the report was not saved: ${made}`);
+
+      const mine = (await openReports()).reports.find((one) => one.id === made.report.id);
+      expect(mine).toEqual({
+        id: made.report.id,
+        reporter: { id: reporter.id, username: reporter.username },
+        reason: "Calls people names.",
+        createdAt: made.report.createdAt,
+        target: { type: "review", id: uuid(9800), review: { writer: { id: writer.id, username: writer.username }, words: "shown", text: words, removed: false } },
+      });
+
+      const now = Date.now();
+      const before = await readEveryone(FILM, now);
+      expect(await reviewFor(uuid(9800), reporter.id)).not.toBeNull();
+
+      const removed = await removeReview(uuid(9800));
+      expect(removed).toMatchObject({ made: true, review: { id: uuid(9800) } });
+      expect(new Date(removed!.review.removedAt).toISOString()).toBe(removed!.review.removedAt);
+      expect(await removeReview(uuid(9800))).toEqual({ ...removed, made: false });
+      // A log with no words can be removed too, so words written into it later stay down.
+      expect(await removeReview(uuid(9801))).toMatchObject({ made: true });
+      expect(await removeReview(uuid(9899))).toBeNull();
+
+      expect(await reviewFor(uuid(9800), reporter.id)).toBeNull();
+      expect(await reviewFor(uuid(9800), writer.id)).toMatchObject({ mine: true });
+      expect(await readEveryone(FILM, now)).toEqual(before);
+      expect(before?.ratings).toBeGreaterThanOrEqual(2);
+
+      // Not as "review-removed" for a report on a person, and yes for this one, whose review is down.
+      const onPerson = await saveReport(reporter.id, report({ type: "person", username: writer.username }));
+      if (typeof onPerson !== "object") throw new Error(`the report was not saved: ${onPerson}`);
+      expect(await closeReport(onPerson.report.id, "review-removed")).toBe("not-removed");
+      expect(await closeReport(made.report.id, "review-removed")).toEqual({ report: { id: made.report.id, status: "closed" }, made: true });
+      expect(await closeReport(made.report.id, "no-action")).toEqual({ report: { id: made.report.id, status: "closed" }, made: false });
+      expect(await closeReport(uuid(9899), "no-action")).toBeNull();
+      expect((await openReports()).reports.some((one) => one.id === made.report.id)).toBe(false);
+      // Closed, so the same person may report it again.
+      expect(await saveReport(reporter.id, report({ type: "review", id: uuid(9800) }))).toMatchObject({ made: true });
     });
   });
 

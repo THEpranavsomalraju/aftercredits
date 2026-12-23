@@ -33,9 +33,10 @@ type ListScreenProps = {
 export function ListScreen({ listId, around }: ListScreenProps) {
   const { lists, ready: listsReady, remove } = useLists();
   // Which films are watched comes from the person's own log, kept in the browser like the lists.
-  const { logs, ready: logsReady, catalogue } = useLogsAround(around);
+  const { logs, ready: logsReady, failed: logsFailed, catalogue } = useLogsAround(around);
   const logged = useMemo(() => loggedFilmIds(logs, catalogue), [logs, catalogue]);
-  const ready = listsReady && logsReady;
+  // A log that could not be read does not hold the list back. Its films only go unmarked.
+  const ready = listsReady && (logsReady || logsFailed);
   const router = useRouter();
   // Set once the person deletes the list, so the moment before the profile opens does not say the list is missing.
   const [deleted, setDeleted] = useState(false);

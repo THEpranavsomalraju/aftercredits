@@ -14,6 +14,8 @@ import { logStore, type LogStore } from "./store";
 export function useMyLogs(standIn: MyLog[] = NO_LOGS, store: LogStore = logStore) {
   const own = useSyncExternalStore(store.subscribe, store.read, () => NO_LOGS);
   const ready = useSyncExternalStore(store.subscribe, store.isReady, () => false);
+  const status = useSyncExternalStore(store.subscribe, store.status, () => "loading" as const);
+  const keptIn = useSyncExternalStore(store.subscribe, store.keptIn, () => null);
 
   return {
     /** The logs to show. Empty until the person's own have been read, so a stand-in never flashes first. */
@@ -22,11 +24,21 @@ export function useMyLogs(standIn: MyLog[] = NO_LOGS, store: LogStore = logStore
     own: ready && own.length > 0,
     /** False until the logs have been read. */
     ready,
-    /** Changes the person's own logs. `change` gets them as they are and gives them as they should be. */
-    change: (apply: (logs: MyLog[]) => MyLog[]) => {
+    /** True when the server could not say what the person has logged. Nothing is shown then, and `retry` asks again. */
+    failed: status === "failed",
+    retry: store.retry,
+    /** Where the logs are kept: the person's account, or this browser. Null until that is known. */
+    keptIn,
+    /**
+     * Changes the person's own logs. `change` gets them as they are and gives them as they should be.
+     * Resolves once the change is kept: true when it is really in the account or in this browser.
+     */
+    change: (apply: (logs: MyLog[]) => MyLog[]): Promise<boolean> => {
       const before = store.read();
       const after = apply(before);
-      if (after !== before) store.write(after);
+      if (after === before) return Promise.resolve(true);
+      store.write(after);
+      return store.kept();
     },
   };
 }

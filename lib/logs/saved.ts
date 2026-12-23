@@ -5,10 +5,10 @@ import { getDatabase, type DatabaseOrTransaction, type Transaction } from "@/lib
 import { films, imports, logs, peopleCredits, profiles } from "@/lib/db/schema";
 import { ensureProfileRow } from "@/lib/profile/saved";
 import { tmdbImageUrl } from "@/lib/tmdb/client";
-import { filmRowsFor } from "./films";
+import { filmRowsFor, type FilmRowIds } from "./films";
 import { cutSchema, howWatchedSchema } from "./log";
 import { filmIdForTmdb, type MyLog } from "./mine";
-import type { BatchAdd, BatchAnswer, BatchChange, LogBatch, LogChange, NewLog, NotSavedReason } from "./wire";
+import { notInTheFuture, type BatchAdd, type BatchAnswer, type BatchChange, type LogBatch, type LogChange, type NewLog, type NotSavedReason } from "./wire";
 
 // A person's logs in the database. One row of the logs table is one viewing.
 //
@@ -216,17 +216,12 @@ type Added = {
   notSaved: NotSaved[];
 };
 
-/** The moment a log says it was made, but never later than the server's own clock. */
-function notInTheFuture(loggedAt: string, now: Date): string {
-  return Date.parse(loggedAt) > now.getTime() ? now.toISOString() : loggedAt;
-}
-
 /**
  * Adds logs for one person, inside a transaction that holds them (holdPerson), taking from `room`.
- * `filmRows` says which row each TMDB film is. Each log is added, or found to be there already, or named in
- * `notSaved` with the reason.
+ * `filmRows` says which row each TMDB film is, and which films could not be loaded. Each log is added, or found
+ * to be there already, or named in `notSaved` with the reason.
  */
-async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd[], filmRows: Map<number, string>, room: Room): Promise<Added> {
+async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd[], filmRows: FilmRowIds, room: Room): Promise<Added> {
   const outcome: Added = { added: [], alreadyThere: [], notSaved: [] };
   const refuse = (log: LogToAdd, reason: NotSavedReason) => void outcome.notSaved.push({ id: log.id, reason });
   if (toAdd.length === 0) return outcome;
@@ -246,10 +241,10 @@ async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd
 
   let fits: { log: LogToAdd; filmId: string }[] = [];
   for (const log of toAdd) {
-    const filmId = filmRows.get(log.tmdbId);
+    const filmId = filmRows.rows.get(log.tmdbId);
     // The film comes first. Whether an id is in use is then only ever answered to a request that would
     // otherwise have added a real log to the asker's own account.
-    if (filmId === undefined) refuse(log, "film-not-found");
+    if (filmId === undefined) refuse(log, filmRows.unavailable.has(log.tmdbId) ? "film-unavailable" : "film-not-found");
     else if (logOwner.get(log.id) === userId) outcome.alreadyThere.push(log.id);
     else if (logOwner.has(log.id)) refuse(log, "not-found");
     else if (log.importId !== undefined && (importOwner.get(log.importId) ?? userId) !== userId) refuse(log, "not-found");
@@ -323,22 +318,24 @@ async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd
  * What came of adding one log. `made` is false when a log with that id was the person's already: the row that was
  * there comes back, untouched, so sending a log again after no answer is safe.
  * "taken" is an id that cannot be used, "full" is a log at LOGS_MAX, "too-much-text" is reviews at
- * LOGS_TOTAL_CHARS_MAX, and "film-not-found" is a film we do not have.
+ * LOGS_TOTAL_CHARS_MAX, "film-not-found" is a film TMDB does not have, and "film-unavailable" is a film that
+ * could not be loaded from TMDB just now.
  */
-export type AddedLog = { log: MyLog; made: boolean } | "taken" | "full" | "too-much-text" | "film-not-found";
+export type AddedLog = { log: MyLog; made: boolean } | "taken" | "full" | "too-much-text" | "film-not-found" | "film-unavailable";
 
 /** Adds one log to the person's own log, and gives it back as the database saved it. */
 export async function addLog(userId: string, log: NewLog): Promise<AddedLog> {
+  // Before the transaction, because a film we do not have is fetched from TMDB, and nobody is held while that waits.
   const filmRows = await filmRowsFor([log.tmdbId]);
-  // Nothing is written for a film we do not have: not a profile row, and no question about the id.
-  if (!filmRows.has(log.tmdbId)) return "film-not-found";
+  // Nothing of the person's is written without a film: not a profile row, and no question about the id.
+  if (!filmRows.rows.has(log.tmdbId)) return filmRows.unavailable.has(log.tmdbId) ? "film-unavailable" : "film-not-found";
 
   return getDatabase().transaction(async (transaction) => {
     await ensureProfileRow(userId, transaction);
     await holdPerson(transaction, userId);
     const { added, notSaved } = await addMany(transaction, userId, [log], filmRows, await roomOf(transaction, userId));
     const [refused] = notSaved;
-    if (refused) return refused.reason === "not-found" || refused.reason === "film-unavailable" ? "taken" : refused.reason;
+    if (refused) return refused.reason === "not-found" ? "taken" : refused.reason;
 
     const [saved] = await readLogsById(transaction, userId, [log.id]);
     return { log: saved, made: added.length > 0 };
@@ -509,11 +506,12 @@ export async function removeLog(userId: string, id: string): Promise<string | nu
  * `saved` is read back from the database, so it is what was saved and not what was sent.
  */
 export async function saveBatch(userId: string, batch: LogBatch): Promise<BatchAnswer> {
+  // Before the transaction, because the films we do not have are fetched from TMDB, and nobody is held while that waits.
   const filmRows = await filmRowsFor(batch.add.map((log) => log.tmdbId));
 
   return getDatabase().transaction(async (transaction) => {
     // The row is made only when a log may really be added, so a batch of nothing but refusals leaves nothing behind.
-    if (batch.add.some((log) => filmRows.has(log.tmdbId))) await ensureProfileRow(userId, transaction);
+    if (batch.add.some((log) => filmRows.rows.has(log.tmdbId))) await ensureProfileRow(userId, transaction);
     await holdPerson(transaction, userId);
     const notSaved: NotSaved[] = [];
 
@@ -563,12 +561,19 @@ export function isReviewPublic(log: Pick<typeof logs.$inferSelect, "onlyMe" | "r
  * log with no watch date comes after every log that has one.
  *
  * "Only me" is deliberately not looked at: a private rating counts, as one number among everyone's. This takes a
- * film's row and no person, because it is every person's rating. It answers no route in this step: the Everyone
- * score (#23, #192) is built on it, and nothing is stored, so nothing can drift.
+ * film's row and no person, because it is every person's rating. The Everyone score is built on it
+ * (lib/scores/saved.ts), and nothing is stored, so nothing can drift.
+ *
+ * `receivedAt` is when our server received that viewing, in milliseconds. No file and no browser can set it.
  */
-export async function countedRatings(filmRowId: string): Promise<{ userId: string; rating: number }[]> {
+export async function countedRatings(filmRowId: string): Promise<{ userId: string; rating: number; receivedAt: number }[]> {
   const rows = await getDatabase()
-    .selectDistinctOn([logs.userId], { userId: logs.userId, rating: logs.rating })
+    .selectDistinctOn([logs.userId], {
+      userId: logs.userId,
+      rating: logs.rating,
+      // Asked for as a number, so nothing has to read Postgres's own way of writing a moment.
+      receivedAt: sql`(extract(epoch from ${logs.receivedAt}) * 1000)::float8`.mapWith(Number),
+    })
     .from(logs)
     .where(and(eq(logs.filmId, filmRowId), isNotNull(logs.rating), not(logs.didNotFinish)))
     .orderBy(
@@ -578,7 +583,7 @@ export async function countedRatings(filmRowId: string): Promise<{ userId: strin
       desc(logs.createdAt),
       desc(logs.id),
     );
-  return rows.map((row) => ({ userId: row.userId, rating: Number(row.rating) }));
+  return rows.map((row) => ({ userId: row.userId, rating: Number(row.rating), receivedAt: row.receivedAt }));
 }
 
 type RatedLog = Pick<typeof logs.$inferSelect, "id" | "rating" | "didNotFinish" | "importId" | "watchedOn" | "createdAt">;

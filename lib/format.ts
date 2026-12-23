@@ -68,3 +68,11 @@ export function runtimeInWords(minutes: number): string {
   if (rest > 0) parts.push(rest === 1 ? "1 minute" : `${rest} minutes`);
   return parts.join(" ");
 }
+
+/** How long to wait, in words, rounded up: "40 seconds", "1 minute", "12 minutes", "1 hour". */
+export function formatWait(seconds: number): string {
+  const said = (count: number, unit: string) => `${formatCount(count)} ${unit}${count === 1 ? "" : "s"}`;
+  if (seconds < 60) return said(Math.max(1, Math.ceil(seconds)), "second");
+  const minutes = Math.ceil(seconds / 60);
+  return minutes < 60 ? said(minutes, "minute") : said(Math.ceil(minutes / 60), "hour");
+}

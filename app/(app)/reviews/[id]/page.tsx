@@ -70,9 +70,11 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
             <Avatar name={review.author} color={author?.color} size="large" />
             <span>{review.author}</span>
           </h1>
-          <p className="mt-3 text-2xl">
-            <Stars rating={review.rating} />
-          </p>
+          {review.rating !== undefined && (
+            <p className="mt-3 text-2xl">
+              <Stars rating={review.rating} />
+            </p>
+          )}
           <ReviewSeen review={review} className="mt-1.5" />
 
           {/* Line breaks the writer typed are kept. */}

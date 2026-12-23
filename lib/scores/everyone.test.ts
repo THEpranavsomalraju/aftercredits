@@ -13,7 +13,7 @@ describe("everyonePlace", () => {
 
   it("is TMDB’s average in stars, named as TMDB’s, one rating under the minimum", () => {
     const place = everyonePlace({ everyoneScore: 5, ratingCount: EVERYONE_MIN_RATINGS - 1, tmdbRating });
-    expect(place).toEqual({ kind: "tmdb", score: "4.3", source: "TMDB’s average, until enough people rate it here" });
+    expect(place).toEqual({ kind: "tmdb", score: "4.3", source: "TMDB’s average, until enough people rate it here", shortSource: "TMDB’s average" });
   });
 
   it("is the line about too few ratings when TMDB has too few votes as well, or no average", () => {

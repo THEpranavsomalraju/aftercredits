@@ -13,10 +13,82 @@ export const RATING_MAX = 5;
 export const RATING_STEP = 0.5;
 
 /**
- * How many reviewed ratings a film needs before the Everyone score shows.
- * Low for the beta because there are few users. The long-term plan is 10.
+ * How many ratings made here a film needs before the Everyone score and the chart of its ratings show. With fewer
+ * it shows TMDB's average, named as TMDB's. Ten for two reasons:
+ * - The owner decided it (#192, 23 Dec): TMDB's number stands until about ten people here have rated the film.
+ * - A private rating counts as one number with no name on it. In a chart of three ratings, two of them public, the
+ *   third is plainly the private one. Among ten it cannot be picked out.
  */
-export const EVERYONE_MIN_RATINGS = 3;
+export const EVERYONE_MIN_RATINGS = 10;
+
+/**
+ * The measures that keep joke and bad-faith ratings from moving the Everyone score (#192). Each is one step in
+ * lib/scores/measures.ts. None reads a review, and none deletes or hides a rating: a rating counts for less, or waits.
+ * Every number is a starting guess, set gently. Set them again from real ratings.
+ */
+
+/**
+ * The pull toward the middle. A score starts at TMDB's average, as if this many people here had given it, and every
+ * rating made here moves it. So three ratings cannot swing a film from one end of the scale to the other, and at
+ * fifty ratings the start is a tenth of the score. The same number as TASTE_SCORE_DOUBT, for the same reason.
+ */
+export const EVERYONE_START_RATINGS = 5;
+
+/**
+ * Where a score starts when TMDB has too few votes to trust (under TMDB_AVERAGE_MIN_VOTES): the average of every
+ * rating on the site, once the site has this many. Before that it is the fallback, a little above the middle of the
+ * scale, because people rate the films they chose to watch.
+ */
+export const EVERYONE_SITE_MEAN_MIN_RATINGS = 500;
+export const EVERYONE_FALLBACK_MEAN = 3.25;
+
+/**
+ * The trim. This share of the ratings at each end of the scale, from 0 to 1, is left out of the average, so a few
+ * ratings at one extreme move it less. The share is of the weight, after each rater's weight. Films with fewer
+ * ratings than the minimum are not trimmed: five percent of ten ratings is half a rating, which says nothing.
+ */
+export const EVERYONE_TRIM_SHARE = 0.05;
+export const EVERYONE_TRIM_MIN_RATINGS = 20;
+
+/**
+ * Rater weight. A rating from an account with few rated films counts for less: a share of a full rating equal to
+ * its rated films over this many. Ten films is an evening's import or a few weeks of use, so a real person gets
+ * there without trying, and a pile of new accounts made to move one film does not.
+ */
+export const RATER_FULL_WEIGHT_FILMS = 10;
+/** No rating ever counts for less than this share of a full one. Never zero: one rating cannot be called fake. */
+export const RATER_MIN_WEIGHT = 0.25;
+
+/**
+ * An account whose ratings are nearly all at one end of the scale tells films apart very little, so its ratings
+ * count for this share of a full one. "Nearly all" is this share of its rated films, from 0 to 1, at this rating or
+ * lower, or at this rating or higher. It is only asked of an account with enough rated films to have a spread, and
+ * it looks at where the ratings sit together, never at how harsh they are: a person who rates low and uses the
+ * scale keeps full weight. It ends as soon as their ratings spread out.
+ */
+export const RATER_SPREAD_MIN_FILMS = 10;
+export const RATER_ONE_EXTREME_SHARE = 0.9;
+export const RATER_LOW_EXTREME_MAX = 1;
+export const RATER_HIGH_EXTREME_MIN = 5;
+export const RATER_ONE_EXTREME_WEIGHT = 0.5;
+
+/**
+ * The burst hold. A film's newest ratings wait outside its score when three things are true of the last window:
+ * at least the minimum number of ratings arrived, that is more than this many times what the film usually gets in
+ * a window (read from the weeks before it), and at least this share of them, from 0 to 1, are from accounts under
+ * RATER_FULL_WEIGHT_FILMS at the same end of the scale. They join the score when the window has passed.
+ */
+export const BURST_WINDOW_HOURS = 24;
+export const BURST_USUAL_READ_FROM_DAYS = 28;
+export const BURST_MIN_RATINGS = 10;
+export const BURST_TIMES_USUAL = 5;
+export const BURST_NEW_AT_ONE_EXTREME_SHARE = 0.5;
+
+/**
+ * How long a film's worked-out score is kept before it is worked out again, in seconds. Short, because a rating
+ * should show soon, and because the screening date and the burst hold depend on the time of day.
+ */
+export const EVERYONE_SCORE_CACHE = { revalidate: 60, expire: 600 };
 
 /**
  * The closer look at an Everyone score (the panel a film page opens) says in one word how people's ratings sit:
@@ -159,6 +231,13 @@ export const LOGS_TOTAL_CHARS_MAX = 10_000_000;
 export const LOG_BATCH_IMPORTS_MAX = 5;
 
 /**
+ * How long the profile's line about where things are kept waits to learn whether this browser holds logs from
+ * before accounts kept them, so the card about them can arrive with the line and move nothing. Counting them takes a
+ * few milliseconds. A browser that does not answer in this time gets the line without the card, and the card when it does.
+ */
+export const LEFT_HERE_COUNT_WAIT_MS = 1_500;
+
+/**
  * The earliest moment a log may say it was made. No log was made before there were films, and the first film
  * that survives is from 1888. It keeps out years the database cannot hold (year 0) and years that do not read
  * back as themselves.
@@ -168,9 +247,45 @@ export const LOGGED_AT_EARLIEST = "1888-01-01T00:00:00.000Z";
 /** How many of other people's reviews of a film are read at a time. */
 export const REVIEWS_PAGE_SIZE = 20;
 
+/** The most characters a report's reason may have. Enough to say what is wrong, and too few to paste a review into. */
+export const REPORT_REASON_MAX_CHARS = 1_000;
+
+/**
+ * The most reports one person may have open at a time. A report stays open until an admin closes it, so this is
+ * also the most one person can add to what the admins have to read.
+ */
+export const REPORTS_OPEN_MAX = 20;
+
+/** How many open reports an admin reads at a time, the oldest first. */
+export const ADMIN_REPORTS_PAGE_SIZE = 50;
+
 /** How many times the browser sends one new log before it says the log was not saved, and how long it waits between tries. */
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;
+
+/**
+ * When the server asks the browser to slow down as one log is saved from the log window (429 with Retry-After),
+ * the browser waits and sends it again by itself only when the wait is this short, in milliseconds, and only this
+ * many times. A person is watching the window, so it is far shorter than what a batch sits through
+ * (LOG_BATCH_WAIT_MAX_MS). Past it the window shows the server's line, which says when to try again.
+ */
+export const LOG_SAVE_WAIT_MAX_MS = 15_000;
+export const LOG_SAVE_WAITS_MAX = 1;
+
+/**
+ * How many times the browser sends a log of a batch whose film did not load in time ("film-unavailable"): once
+ * with its batch, and once more after every batch has been sent. Then it stops, and the person is offered "Try again".
+ */
+export const LOG_BATCH_FILM_TRIES = 2;
+
+/**
+ * When the server asks the browser to slow down in the middle of sending batches (429 with Retry-After), the
+ * browser waits and carries on by itself, as long as the wait asked for is no longer than LOG_BATCH_WAIT_MAX_MS
+ * and it has not already waited LOG_BATCH_WAITS_MAX times for this write. Past either, it stops, keeps what is
+ * left for "Try again", and says when. A 5,000-log import is 100 requests in a row, so a rate limit is expected.
+ */
+export const LOG_BATCH_WAIT_MAX_MS = 60_000;
+export const LOG_BATCH_WAITS_MAX = 5;
 
 /** The largest TMDB film id a log may name: nine digits. TMDB's own ids are far below it. */
 export const TMDB_ID_MAX = 999_999_999;
@@ -447,6 +562,20 @@ export const FILM_REFRESH_RETRY_AFTER_MINUTES = 30;
 /** How long the first person to open a film waits for those two, in milliseconds. The film is saved without them after that. */
 export const FILM_EXTRAS_TIMEOUT_MS = 3_000;
 
+/**
+ * Saving the films a person's logs name that we do not have yet (lib/films/quick.ts). One request asks TMDB for at
+ * most this many films at the same moment, the same number an import matches at a time.
+ */
+export const FILMS_FOR_LOGS_AT_ONCE = IMPORT_MATCH_CHUNK_SIZE;
+
+/**
+ * How long one request may spend asking TMDB for those films, in milliseconds. A film not fetched by then is
+ * answered "film-unavailable", the rest of the request is saved, and the browser sends that log again.
+ * A function on Vercel can be stopped after as little as ten seconds, and the database still needs its share of that.
+ * A full batch (LOG_BATCH_MAX new films) takes about two seconds when TMDB answers as it usually does.
+ */
+export const FILMS_FOR_LOGS_BUDGET_MS = 6_000;
+
 /** The page color an accent has to be readable on. Keep it the same as --bg in app/globals.css. */
 export const ACCENT_PAGE_COLOR = "#191919";
 
@@ -563,6 +692,17 @@ export const TASTE_SPLIT_MIN_RATING_SPREAD = 1.25;
  * A starting guess. On MovieLens, 3 to 5 all came within 0.4% of the best value. Pick it on real imports (#47).
  */
 export const TASTE_SCORE_DOUBT = 5;
+
+/**
+ * THE ONE SWITCH for the Your taste score. While it is false no page shows the score or says it exists, the site
+ * makes and keeps no guess of a person's rating, and a call is compared with the person's own rating only.
+ * Guesses kept before it was turned off stay in the browser, unseen.
+ *
+ * It is off because the score is meant to be what people who rate like you gave a film, and today nothing in it comes
+ * from other people: it is the film's usual rating moved by how tough a rater the person is (#213). Turn it on when
+ * the matching layer is built. Nothing else needs to change.
+ */
+export const TASTE_SCORE_SHOWN: boolean = false;
 
 /**
  * On the record: the site states its guess of the rating a person will give a film, and keeps each guess beside
@@ -721,6 +861,101 @@ export const DATABASE_QUERY_SECONDS = 8;
 
 /** How many seconds to wait after a failed connection. Short, so the site works again soon after the database does. */
 export const DATABASE_RECONNECT_SECONDS = 0.5;
+
+/**
+ * Rate limits (lib/limits): how many times one person may do a thing in a stretch of seconds. A person is counted
+ * by their account, and a visitor who is not signed in by their network address. The counts are kept in the
+ * database, because the copies of the server share nothing else.
+ *
+ * A stretch starts with the first request and ends `seconds` later, when the count starts again. So a burst can be
+ * twice `max` across the end of one stretch and the start of the next, and every number here is sized with that in mind.
+ * Each one is far above what a person does by hand, and low enough that one account or one address cannot use up
+ * what the whole site shares: TMDB answers about 40 questions a second for all of us.
+ *
+ * A new limit is one line here and one line in its route. See "Rate limits" in CONTRIBUTING.md.
+ */
+export const RATE_LIMITS = {
+  /**
+   * Signing in or creating an account with an email, and coming back from Google or a confirmation link, by network
+   * address. Supabase has its own limits on passwords and emails, so this only stops a flood from one address.
+   * An address can be a whole campus, so it is not tight.
+   */
+  "sign-in": { max: 60, seconds: 10 * 60 },
+  /** Reading your own logs and profile. A full log is LOGS_MAX / LOGS_API_PAGE_SIZE = 40 pages, read up to twice per page load. */
+  "me-read": { max: 600, seconds: 60 },
+  /**
+   * Reading other people's reviews: a page of a film's, or one by its id. A count of its own, so reading reviews
+   * never uses up what reading your own log needs. Two a second is more than a person turns pages, and at
+   * REVIEWS_PAGE_SIZE reviews a page it keeps one account from copying the site's reviews out quickly.
+   */
+  "reviews-read": { max: 120, seconds: 60 },
+  /**
+   * Reporting a review or a person. Reporting is rare, and a person can only have REPORTS_OPEN_MAX reports open,
+   * so this is that many and half again in an hour: enough to fill the list and send some of them twice, and
+   * few enough that the route cannot be asked over and over to find out what it answers.
+   */
+  "reports-write": { max: REPORTS_OPEN_MAX + REPORTS_OPEN_MAX / 2, seconds: HOUR },
+  /**
+   * Everything under /api/v1/admin, as one count for each admin, taken only once the route knows the person is
+   * an admin. An admin working through a page of ADMIN_REPORTS_PAGE_SIZE reports makes two or three requests
+   * for each, so this is far more than a person does. It is here to stop a script that runs away or an admin's
+   * sign-in in the wrong hands, not to slow an admin down.
+   */
+  "admin": { max: 300, seconds: 60 },
+  /** Adding, changing or removing one log, and checking one on a copy with no database. One a second, kept up for a minute. */
+  "logs-write": { max: 60, seconds: 60 },
+  /**
+   * Batch requests: an import, its undo, and moving a browser's logs to the account. A full log is
+   * LOGS_MAX / LOG_BATCH_MAX = 400 requests. This lets a person import a full log, undo it and import it again
+   * within the hour. An import of 5,000 logs is 100 requests.
+   */
+  "logs-batch": { max: 3 * Math.ceil(LOGS_MAX / LOG_BATCH_MAX), seconds: HOUR },
+  /**
+   * Films the site fetches from TMDB because a log names one we do not have (lib/films/quick.ts). Counted in films,
+   * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
+   * so nobody importing a real history reaches it, and a film we already have costs nothing. At the limit one
+   * account asks TMDB under six questions a second, averaged over the hour.
+   */
+  "films-fetch": { max: LOGS_MAX, seconds: HOUR },
+  /**
+   * The Everyone score the log window shows after a save (everyoneAfterSaving in lib/logs/actions.ts). It is asked
+   * once for each log saved, so it has the same number as saving one.
+   */
+  "score-after-save": { max: 60, seconds: 60 },
+  /** Saving a profile, and "Do this later" on the welcome step. Each can take a username somebody else then cannot have. */
+  "profile-write": { max: 20, seconds: 10 * 60 },
+  /**
+   * Film searches, in the log window, a film picker and an import's unmatched films. A person typing pauses
+   * SEARCH_TYPING_PAUSE_MS before each one, and a new search is up to SEARCH_DIRECTORS_MAX + 2 questions to TMDB,
+   * so at the limit one person asks TMDB under seven questions a second.
+   */
+  search: { max: 100, seconds: 60 },
+  /**
+   * Films matched to TMDB for an import, counted in films. Each is one or two questions to TMDB. Twice LOGS_MAX
+   * lets a person match the largest history twice in an hour.
+   */
+  "import-match": { max: 2 * LOGS_MAX, seconds: HOUR },
+  /**
+   * The taste read's lookup, the one a visitor without an account may make, by network address. One request is
+   * one file chosen and up to TASTE_READ_LOOKUP_MAX searches of TMDB.
+   */
+  "taste-read": { max: 30, seconds: 10 * 60 },
+  /**
+   * What films usually get, for the site's guess, counted in films. One request is up to GUESS_RATINGS_READ films,
+   * and it is asked again only when the person's ratings change.
+   */
+  "usual-ratings": { max: 30 * GUESS_RATINGS_READ, seconds: 10 * 60 },
+} as const;
+
+/**
+ * When the database cannot keep count, a copy of the server stops asking it for this many seconds, so a database
+ * that is down does not also make every request wait for it. Until then nothing is limited on that copy.
+ */
+export const RATE_LIMIT_PAUSE_SECONDS = 30;
+
+/** Counts that have ended are deleted on about one request in this many, at most this many rows at a time. */
+export const RATE_LIMIT_SWEEP_ONE_IN = 100;
+export const RATE_LIMIT_SWEEP_ROWS = 1_000;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";

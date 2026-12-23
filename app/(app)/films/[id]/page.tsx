@@ -85,7 +85,7 @@ async function FilmDetail({ params, searchParams }: Pick<PageProps<"/films/[id]"
   const page = await getFilmPage(id);
   if (!page) notFound();
 
-  const { film, reviews, people, reader } = page;
+  const { film, reviews, moreReviews, people, reader } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
   const still = treatment === "current" || treatment === "none" ? null : await getFilmStill(film);
 
@@ -187,6 +187,7 @@ async function FilmDetail({ params, searchParams }: Pick<PageProps<"/films/[id]"
                 key={film.id}
                 film={filmRef}
                 reviews={reviews}
+                more={moreReviews}
                 people={people}
                 reader={reader}
                 standIn={logsOfFilm(await getStandInLogs(), filmRef)}

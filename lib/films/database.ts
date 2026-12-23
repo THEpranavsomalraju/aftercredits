@@ -16,6 +16,7 @@ import { fetchTmdbFilm, isNotOnTmdb, tmdbToken, type TmdbFilm } from "@/lib/tmdb
 import { posterAccent } from "@/lib/tmdb/poster-color";
 import { fetchFilmFacts, type FilmFacts } from "@/lib/wikidata/film";
 import {
+  extrasNotAsked,
   isIncomplete,
   refreshTriedAt,
   toCreditRows,
@@ -29,6 +30,7 @@ import type { Film } from "./types";
 
 // The films saved in our database. A film is saved when somebody opens it or logs it, and never for only
 // turning up in a search. Call this only where databaseConfigured() is true.
+// A film that a log names is saved by lib/films/quick.ts, and completed here the first time it is opened.
 
 /** A film in our database. */
 export type SavedFilm = {
@@ -83,7 +85,8 @@ function toSavedFilm(tmdbId: number, rows: FilmRows): SavedFilm {
 function needsRefresh(film: FilmRows["film"]): boolean {
   const now = Date.now();
   const days = isIncomplete(film) ? FILM_INCOMPLETE_REFRESH_AFTER_DAYS : FILM_REFRESH_AFTER_DAYS;
-  if (now - Date.parse(film.updatedAt) <= days * 24 * 60 * 60 * 1000) return false;
+  // A film saved in a hurry for a log is due at once: nobody has asked for its color or its facts yet.
+  if (!extrasNotAsked(film) && now - Date.parse(film.updatedAt) <= days * 24 * 60 * 60 * 1000) return false;
   const tried = refreshTriedAt(film);
   return tried === null || now - tried > FILM_REFRESH_RETRY_AFTER_MINUTES * 60 * 1000;
 }

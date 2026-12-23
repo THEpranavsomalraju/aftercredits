@@ -15,7 +15,7 @@ New to this? Read this page once. It takes five minutes.
    ```
    npm run check
    ```
-   Changed something in `db/` or `lib/db/`? Run `npm run db:test` too. Changed signing in or profiles? Run `npm run test:account` too.
+   Changed something in `db/` or `lib/db/`? Run `npm run db:test` too. Changed signing in, profiles or logs? Run `npm run test:account` too.
 5. **Open a pull request.** Write `Closes #16` in the description so the issue closes when it merges. Add a screenshot for anything visual.
 6. **Get one review.** Ask in the group chat. Fix what the reviewer asks for, or explain why not.
 7. **Merge** with "Squash and merge" once the checks are green and you have an approval.
@@ -80,6 +80,7 @@ So every route under `app/api/` checks for itself, in this order:
 import { z } from "zod";
 import { check, refuse, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLogs, DATE_NEEDED, logNotFound, refuseChangedAccount, tooMuchText } from "@/lib/logs/answers";
 import { RATING_NEEDED } from "@/lib/logs/log";
 import { changeLog } from "@/lib/logs/saved";
@@ -93,6 +94,10 @@ export async function PATCH(request: Request, { params }: Context) {
   // 1. Who is asking? Signed out gets a 401.
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  // Are they over the limit for writes? A 429 that says when to try again.
+  const over = await refuseOverLimit("logs-write", user.id);
+  if (over) return over;
 
   // 2. Is this browser still showing the log of the person who is signed in?
   const changedAccount = refuseChangedAccount(request, user.id);
@@ -122,6 +127,24 @@ export async function PATCH(request: Request, { params }: Context) {
 - Step 2 is only for routes that write what a page read earlier. The page sends back the id `GET /api/v1/me/logs` gave it, in the `X-Signed-In-As` header. It is a check before the write, never who the write is for.
 - `lib/api/answers.ts` has the answers every route shares: `check` for a body of the wrong shape, and `answerWith` for a database that fails or is not there.
 - Without Supabase keys there are no users, so these routes answer 401 on your laptop. Add the keys and sign in to try them.
+
+### Rate limits
+
+Every route that writes, or that asks TMDB for something, counts the request toward a limit, right after it knows who is asking. A new route takes two steps:
+
+1. Add a line to `RATE_LIMITS` in `lib/config.ts`: a name, how many, and in how many seconds. Say in a comment why that number. Or use a limit that is already there, when the new route does the same kind of work.
+2. Ask in the route:
+
+```ts
+const over = await refuseOverLimit("logs-write", user.id);
+if (over) return over;
+```
+
+- The answer is a 429 with a `Retry-After` header and one line that says when to try again. A server action has no status to give, so it calls `overLimit`, which gives the seconds to wait, and puts `tooManyLine(seconds)` in its own answer.
+- Give the person's id from `requireUser()`. An admin route asks after `requireAdmin()`, with the name `"admin"`, so anyone else still gets its 404. Give `null` only when nobody is signed in yet: the request is then counted against the network address it came from.
+- When one request can cost a lot, count what it costs: `{ cost: films.length }`.
+- The counts are rows in the `rate_limits` table, because the copies of the server share nothing else. They hold a hash, never a person's id or an address. On a copy with no database nothing is limited.
+- When the database cannot keep count, the request goes through and the server's log says so. A limit must never be the reason the site is down. Pass `{ whenDown: "refuse" }` only where letting everything through is worse, and say why in a comment.
 
 ## Contributing from outside the team
 

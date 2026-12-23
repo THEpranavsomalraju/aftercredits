@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { LOGS_API_PAGE_MAX_CHARS, LOGS_API_PAGE_SIZE, LOGS_MAX, LOGS_TOTAL_CHARS_MAX, LOG_STORED_TEXT_MAX_CHARS } from "@/lib/config";
 import { logs } from "@/lib/db/schema";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { myLogSchema } from "./mine";
 import {
   addLog,
@@ -30,8 +31,15 @@ vi.mock("@/lib/db", async (original) => ({
 
 const TESS = "11111111-1111-4111-8111-111111111111";
 const MARA = "22222222-2222-4222-8222-222222222222";
-/** A film nobody added, so no row stands for it. */
+/** A film nobody added and TMDB does not have, so no row stands for it and none can. */
 const NO_SUCH_FILM = 999;
+/** A film nobody added yet, which TMDB has. */
+const NEW_FILM = 27205;
+/** A film nobody added yet, on a day when TMDB fails for it. */
+const FILM_TMDB_FAILS_FOR = 503;
+
+/** Stands in for TMDB. Nothing here reaches the real one. */
+let tmdb: ReturnType<typeof testTmdb>;
 
 /** A uuid for each number, so a test can name many logs. */
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -88,6 +96,23 @@ beforeAll(async () => {
 beforeEach(async () => {
   // Deleting a profile takes its logs and imports with it.
   await sql("delete from profiles");
+  await sql("delete from films where tmdb_id not in (1398, 593)");
+
+  tmdb = testTmdb();
+  tmdb.answer = (tmdbId) => {
+    if (tmdbId === NO_SUCH_FILM) return tmdbSays(404);
+    if (tmdbId === FILM_TMDB_FAILS_FOR) return tmdbSays(503);
+    return Response.json(madeUpTmdbFilm(tmdbId));
+  };
+  vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+  vi.stubGlobal("fetch", tmdb.fetch);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("addLog", () => {
@@ -204,6 +229,111 @@ describe("addLog", () => {
     const kept = typeof outcomes[0] === "object" ? id(2) : id(3);
     expect(await addLog(TESS, windowLog(kept === id(2) ? 2 : 3))).toMatchObject({ made: false });
     expect(await addLog(MARA, windowLog(5))).toMatchObject({ made: true });
+  });
+});
+
+describe("a log of a film we do not have yet", () => {
+  const filmsSaved = async () => (await sql<{ tmdb_id: number }>("select tmdb_id from films order by tmdb_id")).map((film) => film.tmdb_id);
+
+  it("saves the film from TMDB, and then the log, with what its line on screen shows", async () => {
+    const saved = await addLog(TESS, windowLog(1, { tmdbId: NEW_FILM }));
+    expect(saved).toMatchObject({
+      made: true,
+      log: {
+        id: id(1),
+        film: {
+          filmId: `tmdb-${NEW_FILM}`,
+          tmdbId: NEW_FILM,
+          title: `Made-up film ${NEW_FILM}`,
+          year: 1979,
+          director: "Ana Reyes",
+          poster: `https://image.tmdb.org/t/p/w500/poster-${NEW_FILM}.jpg`,
+        },
+      },
+    });
+    expect(myLogSchema.parse((saved as { log: unknown }).log)).toEqual((saved as { log: unknown }).log);
+    expect(await filmsSaved()).toEqual([593, 1398, NEW_FILM]);
+    expect(await sql("select count(*)::int as logs from logs l join films f on f.id = l.film_id where f.tmdb_id = $1", [NEW_FILM])).toEqual([{ logs: 1 }]);
+  });
+
+  it("asks TMDB nothing for a film we have, and once for a film logged twice", async () => {
+    await addLog(TESS, windowLog(1));
+    expect(tmdb.asked).toEqual([]);
+    await addLog(TESS, windowLog(2, { tmdbId: NEW_FILM }));
+    await addLog(MARA, windowLog(3, { tmdbId: NEW_FILM }));
+    expect(tmdb.asked).toEqual([NEW_FILM]);
+    expect(await filmsSaved()).toEqual([593, 1398, NEW_FILM]);
+  });
+
+  it("says the film did not load when TMDB is down, and saves nothing, not even the person's row", async () => {
+    expect(await addLog(TESS, windowLog(1, { tmdbId: FILM_TMDB_FAILS_FOR }))).toBe("film-unavailable");
+    expect(await sql("select id from logs")).toEqual([]);
+    expect(await sql("select id from profiles")).toEqual([]);
+    expect(await filmsSaved()).toEqual([593, 1398]);
+  });
+
+  it("looks at the film before the id when the film did not load, too", async () => {
+    await addLog(MARA, windowLog(1));
+    await addLog(TESS, windowLog(2));
+    const before = await rowOf(id(1));
+    // Someone else's id, her own id and a free id all get the one answer.
+    for (const n of [1, 2, 3]) expect(await addLog(TESS, windowLog(n, { tmdbId: FILM_TMDB_FAILS_FOR }))).toBe("film-unavailable");
+    const inBatch = await saveBatch(TESS, batch({ add: [1, 2, 3].map((n) => fileLog(n, { tmdbId: FILM_TMDB_FAILS_FOR })) }));
+    expect(inBatch).toEqual({ saved: [], removed: [], notSaved: [1, 2, 3].map((n) => ({ id: id(n), reason: "film-unavailable" })) });
+    expect(await rowOf(id(1))).toBe(before);
+  });
+
+  it("saves the rest of a batch when TMDB fails for one film and does not have another", async () => {
+    const answer = await saveBatch(
+      TESS,
+      batch({
+        add: [
+          fileLog(1, { tmdbId: NEW_FILM }),
+          fileLog(2, { tmdbId: FILM_TMDB_FAILS_FOR }),
+          fileLog(3),
+          fileLog(4, { tmdbId: NO_SUCH_FILM }),
+          fileLog(5, { tmdbId: NEW_FILM + 1 }),
+          fileLog(6, { tmdbId: NEW_FILM }),
+        ],
+      }),
+    );
+    expect(answer.notSaved).toEqual([
+      { id: id(2), reason: "film-unavailable" },
+      { id: id(4), reason: "film-not-found" },
+    ]);
+    expect(answer.saved.map((log) => [log.id, log.film.tmdbId])).toEqual([
+      [id(1), NEW_FILM],
+      [id(3), 1398],
+      [id(5), NEW_FILM + 1],
+      [id(6), NEW_FILM],
+    ]);
+    expect(await filmsSaved()).toEqual([593, 1398, NEW_FILM, NEW_FILM + 1]);
+    // Each film once, however many logs name it. The film TMDB failed for was tried more than once.
+    expect(tmdb.asked.filter((asked) => asked !== FILM_TMDB_FAILS_FOR).sort((a, b) => a - b)).toEqual([NO_SUCH_FILM, NEW_FILM, NEW_FILM + 1]);
+  });
+
+  it("makes no import row, and no profile row, for a batch whose films all failed to load", async () => {
+    const answer = await saveBatch(TESS, batch({ add: [fileLog(1, { tmdbId: FILM_TMDB_FAILS_FOR, importId: id(900) })] }));
+    expect(answer.notSaved).toEqual([{ id: id(1), reason: "film-unavailable" }]);
+    expect(await sql("select id from imports")).toEqual([]);
+    expect(await sql("select id from profiles")).toEqual([]);
+  });
+
+  it("saves the log once the film loads on a second try", async () => {
+    tmdb.answer = () => tmdbSays(503);
+    expect(await addLog(TESS, windowLog(1, { tmdbId: NEW_FILM }))).toBe("film-unavailable");
+    tmdb.answer = (tmdbId) => Response.json(madeUpTmdbFilm(tmdbId));
+    expect(await addLog(TESS, windowLog(1, { tmdbId: NEW_FILM }))).toMatchObject({ made: true });
+  });
+
+  it("saves a film that another log of the same batch could not have, when the batch is sent again", async () => {
+    const add = [fileLog(1, { tmdbId: NEW_FILM }), fileLog(2, { tmdbId: FILM_TMDB_FAILS_FOR })];
+    await saveBatch(TESS, batch({ add }));
+    tmdb.answer = (tmdbId) => Response.json(madeUpTmdbFilm(tmdbId));
+    const again = await saveBatch(TESS, batch({ add }));
+    expect(again.notSaved).toEqual([]);
+    expect(again.saved.map((log) => log.id)).toEqual([id(1), id(2)]);
+    expect(await sql("select count(*)::int as logs from logs")).toEqual([{ logs: 2 }]);
   });
 });
 
@@ -663,7 +793,7 @@ describe("countedRatings", () => {
     await sql("insert into logs (user_id, film_id, rating, watched_on) values ($1, $2, 0.5, '2026-01-01')", [MARA, film]);
     await sql("insert into logs (user_id, film_id, rating, watched_on) values ($1, $2, 5, '2026-06-01')", [TESS, solaris]);
 
-    const inSql = await countedRatings(film);
+    const inSql = (await countedRatings(film)).map(({ userId, rating }) => ({ userId, rating }));
     expect(inSql).toEqual([
       ...(expected === null ? [] : [{ userId: TESS, rating: expected }]),
       { userId: MARA, rating: 0.5 },
