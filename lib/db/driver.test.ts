@@ -12,13 +12,14 @@ import { filmGenres, films, peopleCredits, profiles } from "./schema";
 const address = process.env.TEST_DATABASE_URL;
 
 // What opening a film needs around it. Nothing here reaches TMDB.
-const page = vi.hoisted(() => ({ later: [] as (() => Promise<void>)[] }));
+const page = vi.hoisted(() => ({ later: [] as (() => Promise<void>)[], accent: () => null as string | null }));
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
   connection: async () => {},
   after: (work: () => Promise<void>) => void page.later.push(work),
 }));
 vi.mock("@/lib/auth/session", () => ({ isSignedIn: async () => true }));
+vi.mock("@/lib/tmdb/poster-color", () => ({ posterAccent: async () => page.accent() }));
 
 const mara = { username: "mara", displayName: "Mara", about: "", link: "https://mara.example/", pronouns: "she / her", showCounts: false };
 
@@ -89,7 +90,7 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         runtime: 100,
         overview: "",
         genres: [{ name: "Drama" }],
-        poster_path: null,
+        poster_path: "/poster.jpg",
         backdrop_path: null,
         credits: { cast, crew: [] },
       });
@@ -112,6 +113,17 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       expect(cast).toHaveLength(1 + (Number(film.title.split(" ")[1]) % 3));
       for (const { name } of cast) expect(name).toMatch(new RegExp(`of answer ${film.title.split(" ")[1]}$`));
       expect(await getDatabase().select().from(filmGenres)).toHaveLength(1);
+    });
+
+    it("keeps the color that only one of them got from the poster", async () => {
+      // Which one gets it differs per round, because the harm needs two saves to overlap in one order.
+      for (let lucky = 1; lucky <= 20; lucky++) {
+        await getDatabase().$client`delete from films`;
+        let asked = 0;
+        page.accent = () => (++asked === lucky ? "#abcdef" : null);
+        await openMany();
+        expect((await getDatabase().select().from(films))[0].accentHex).toBe("#abcdef");
+      }
     });
 
     it("refreshes an old copy once", async () => {
