@@ -155,14 +155,15 @@ export function refusedInWords(refused: Refused): string[] {
 }
 
 /**
- * Said with an import's result where the log is kept in the account, because the rest of what an import adds is
- * not: Want to watch, lists and the films set aside are kept in this browser (lib/saved/store.ts,
- * lib/lists/store.ts, lib/import/store.ts). "" when the import added none of them.
+ * Said with an import's result where the log is kept in the account, because some of what an import adds is
+ * not: Want to watch and the films set aside are kept in this browser (lib/saved/store.ts, lib/import/store.ts),
+ * and so are the lists unless `listsInAccount` says the account keeps them (lib/lists/store.ts).
+ * "" when the import added none of them.
  */
-export function keptInBrowser(summary: KeepSummary): string {
+export function keptInBrowser(summary: KeepSummary, listsInAccount = false): string {
   const parts = [
     ...(summary.want.added > 0 ? ["Want to watch"] : []),
-    ...(summary.lists.added > 0 ? ["your lists"] : []),
+    ...(summary.lists.added > 0 && !listsInAccount ? ["your lists"] : []),
     ...(summary.aside.added > 0 ? ["the films set aside"] : []),
   ];
   if (parts.length === 0) return "";

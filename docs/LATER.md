@@ -193,3 +193,9 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Show an admin the film a reported review is about, and how many open reports the same review or person has
 - A running count of calls landed within half a star (#253)
 - With the Your taste score shown, say how the call landed in the log window too. For now it keeps its own sentence there ("You gave 4. Halation said 3.6, you said 4.5. Halation was closer."), and only the film page has the line (#253)
+- Let a person show a list to others: the switch in the list's window, and the pages that show another person's lists. The column, the routes and `onlyMe` on `PATCH` are there, and no screen offers it (#235, #229)
+- An import's result waits for the account before it counts the lists it made, as it does for logs. For now it counts them at once, and a list the account refused is taken back with the reason under the result (#235)
+- A download put back into another person's account keeps each list's id, and an id that is someone else's list is refused. Give such a list a new id (#235)
+- One `ask()` in `lib/api/ask.ts` and one account-or-browser switch in `lib/account-store.ts` for logs, Want to watch, lists and favourites. Lists carry their own copy in `lib/lists/account.ts` and `lib/lists/store.ts` until Account 3 lands (#232, #235)
+- Reorder the picked films inside the list window, and a sheet from the bottom of a phone screen for it and the log window. For now the order is changed on the list's own page, and both windows are the same centered one (#235)
+- In a list kept in a browser, a film an import matched is marked as having no page, so its poster and title are not links. Its "tmdb-" address opens where the site can ask TMDB: link those too (#235)

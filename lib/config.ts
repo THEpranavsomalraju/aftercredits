@@ -679,6 +679,11 @@ export const LIST_NOTE_MAX_CHARS = 280;
 export const LISTS_API_PAGE_SIZE = 5;
 /** How many of a list's first posters make the small stack on the profile. */
 export const LIST_STACK_POSTERS = 4;
+/**
+ * How many times the browser sends one change to a list before it says the change was not saved. Each try of a
+ * list's films finds more of them already loaded from TMDB. The waits between tries are the log window's.
+ */
+export const LIST_SAVE_TRIES = 3;
 
 /**
  * Favourites: the films a person puts at the top of their profile, in their own order.

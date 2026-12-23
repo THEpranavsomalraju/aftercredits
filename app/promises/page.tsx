@@ -25,10 +25,10 @@ const LETTERBOXD_FILE: Commitment = {
   meaning: `${FILE_READ_HERE} Only film titles, years and IMDb ids are, to find each film.`,
 };
 
-/** The same promise where the account keeps the log: the logs a person keeps are sent to it (lib/logs/account.ts). */
+/** The same promise where the account keeps the log: the logs and the lists a person keeps are sent to it (lib/logs/account.ts, lib/lists/account.ts). */
 const LETTERBOXD_FILE_IN_ACCOUNT: Commitment = {
   statement: FROM_A_FILE,
-  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included.`,
+  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included. The lists you keep are saved there too, with their notes.`,
 };
 
 const STAYS_PRIVATE = "A private log stays private.";
@@ -95,6 +95,12 @@ const PROMISES: Commitment[] = [
 const LOG_IN_ACCOUNT: Commitment = { statement: "Your log is kept in your account." };
 
 /**
+ * On that copy, where the lists are kept and who reads them. True of createMyLists in lib/lists/store.ts and of
+ * addList in lib/lists/database.ts: every list is made `only_me`, and no screen changes that.
+ */
+const LISTS_IN_ACCOUNT: Commitment = { statement: "Your lists are kept in your account.", meaning: "Nobody else can read them." };
+
+/**
  * On that copy, what happens to the log a browser kept before. True of lib/logs/left-here.ts and lib/logs/mover.ts:
  * `count` gives out a count and the newest watch day, the logs are read and sent only after "Add them to my account",
  * and deleted only after "Delete the copy", and then only the ones the account holds.
@@ -108,9 +114,9 @@ const LOG_LEFT_IN_BROWSER: Commitment = {
 /** On that copy, what is still only in the browser. */
 const NOT_IN_ACCOUNT_YET: Commitment[] = [
   {
-    statement: "Want to watch and lists on a server.",
+    statement: "Want to watch on a server.",
     meaning:
-      "Planned. Today they’re kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
+      "Planned. Today it’s kept in the browser you use and nowhere else. Clear its data and it’s gone, unless you’ve downloaded it.",
   },
 ];
 
@@ -130,7 +136,7 @@ const DELETE_ACCOUNT: Commitment = {
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
   const promises = inAccount
-    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LOG_LEFT_IN_BROWSER]
+    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER]
     : PROMISES;
   const notBuiltYet = inAccount ? [...NOT_IN_ACCOUNT_YET, DELETE_ACCOUNT] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 

@@ -191,6 +191,12 @@ describe("keptInBrowser", () => {
     expect(keptInBrowser(withAdded(4, 2, 0))).toBe("Want to watch and your lists are kept in this browser.");
     expect(keptInBrowser(withAdded(4, 2, 7))).toBe("Want to watch, your lists and the films set aside are kept in this browser.");
   });
+
+  it("leaves the lists out where the account keeps them", () => {
+    expect(keptInBrowser(withAdded(0, 2, 0), true)).toBe("");
+    expect(keptInBrowser(withAdded(4, 2, 0), true)).toBe("Want to watch is kept in this browser.");
+    expect(keptInBrowser(withAdded(4, 2, 7), true)).toBe("Want to watch and the films set aside are kept in this browser.");
+  });
 });
 
 describe("askedToWait", () => {
