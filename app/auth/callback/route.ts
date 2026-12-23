@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { safeNextPath } from "@/lib/auth/paths";
+import { afterSignInPath } from "@/lib/auth/paths";
 import { createClient } from "@/lib/supabase/server";
 
 // Google sends the person back here after they approve the sign-in.
 // We swap the one-time code in the link for a session, then send them on.
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
-  const next = safeNextPath(request.nextUrl.searchParams.get("next"));
+  // By way of the welcome step, which a person with a profile passes straight through.
+  const next = afterSignInPath(request.nextUrl.searchParams.get("next"));
 
   if (code) {
     const supabase = await createClient();

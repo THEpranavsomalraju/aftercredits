@@ -262,6 +262,15 @@ export const LIST_NOTE_MAX_CHARS = 280;
 export const LIST_STACK_POSTERS = 4;
 
 /**
+ * Double bills: two films a person programmes together, with one line on why.
+ * A profile holds only a few, so they stay a selection and not a collection.
+ */
+/** The most double bills one profile holds. */
+export const DOUBLE_BILLS_MAX = 6;
+/** The longest line on why two films belong together. One sentence, not a review. */
+export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
+
+/**
  * "Pick one for tonight" asks how much time there is. The short choice reuses RUNTIME_SHORT_UNDER_MINUTES.
  * The middle choice takes films up to this many minutes. Keep it a whole number of hours, because the label says hours.
  */
@@ -335,6 +344,15 @@ export const EXPORT_JSON_NAME = "halation.json";
 export const EXPORT_FORMAT_VERSION = 1;
 /** The most characters of a film's title used in the name of a review file. */
 export const EXPORT_FILE_TITLE_MAX_CHARS = 40;
+
+/**
+ * A person's profile: the username in their address, the name shown beside what they write,
+ * and one optional line about them. Lengths are in characters, after trimming.
+ */
+export const USERNAME_MIN_CHARS = 3;
+export const USERNAME_MAX_CHARS = 20;
+export const DISPLAY_NAME_MAX_CHARS = 40;
+export const PROFILE_ABOUT_MAX_CHARS = 120;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";
