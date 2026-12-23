@@ -4,7 +4,8 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/button";
-import { ListDetailsWindow } from "@/components/list-details-window";
+import { ListWindow } from "@/components/list-window";
+import { ListsNotSaved } from "@/components/lists-not-saved";
 import { Poster } from "@/components/poster";
 import { LIST_STACK_POSTERS, LISTS_MAX } from "@/lib/config";
 import { formatCount, formatFilmCount } from "@/lib/format";
@@ -16,7 +17,7 @@ import { useLists } from "@/lib/lists/use-lists";
  * its first posters, its name and how many films it holds. The row opens the list.
  */
 export function ListsSection() {
-  const { lists, ready, create } = useLists();
+  const { lists, ready, failed, retry } = useLists();
   const [making, setMaking] = useState(false);
   // Counts how many times the window has been opened. Each opening starts with empty fields.
   const [opening, setOpening] = useState(0);
@@ -30,7 +31,7 @@ export function ListsSection() {
           </h2>
           {ready && lists.length > 0 && <p className="text-sm text-soft tabular-nums">{formatCount(lists.length)}</p>}
         </div>
-        {/* The lists live in the browser, so the server and the first moment in the browser draw only the heading. */}
+        {/* The lists are read in the browser, so until then there is nothing to add to. */}
         {ready && (
           <Button
             variant="quiet"
@@ -44,6 +45,23 @@ export function ListsSection() {
           </Button>
         )}
       </div>
+
+      {/* While the window is open the reason stands in it, by its button. */}
+      {!making && <ListsNotSaved className="mt-2" />}
+
+      {failed ? (
+        <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-soft">Your lists didn’t load.</p>
+          <Button variant="quiet" onClick={retry}>
+            Try again
+          </Button>
+        </div>
+      ) : (
+        !ready && (
+          // The first row's height, so the page under it moves as little as it can when the lists arrive.
+          <div aria-busy="true" aria-label="Loading your lists" className="mt-3 h-[84px] rounded-button bg-raised" />
+        )
+      )}
 
       {ready && lists.length === 0 && (
         <p className="mt-2 max-w-[52ch] text-soft">No lists yet</p>
@@ -61,16 +79,7 @@ export function ListsSection() {
         <p className="mt-3 text-sm text-soft">That’s all {formatCount(LISTS_MAX)}. Delete one to start another.</p>
       )}
 
-      {opening > 0 && (
-        <ListDetailsWindow
-          key={opening}
-          open={making}
-          title="New list"
-          action="Create list"
-          onClose={() => setMaking(false)}
-          onSave={create}
-        />
-      )}
+      {opening > 0 && <ListWindow key={opening} open={making} onClose={() => setMaking(false)} />}
     </section>
   );
 }

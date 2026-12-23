@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/button";
+import { ListsNotSaved } from "@/components/lists-not-saved";
 import { ImportAside } from "@/components/import-aside";
 import { ImportDropTarget } from "@/components/import-drop-target";
 import { ImportStatsView } from "@/components/import-stats";
@@ -23,6 +24,7 @@ import { importStats, type ImportStats } from "@/lib/import/stats";
 import { unmatchedCsv } from "@/lib/import/unmatched-csv";
 import { useFileDrop } from "@/lib/import/use-file-drop";
 import { afterTry, useImport } from "@/lib/import/use-import";
+import { useLists } from "@/lib/lists/use-lists";
 import type { KeepSummary } from "@/lib/import/whole";
 import {
   FILES_TAKEN,
@@ -591,8 +593,9 @@ function AccountProgress({ progress, label }: { progress: SaveProgress | null; l
 
 /**
  * The one line that says where the log is kept. It is true of the code: see createMyLogs in lib/logs/store.ts.
- * Lists and the films set aside are kept in the browser either way, which keptInBrowser says for an account.
+ * The films set aside are kept in the browser either way, which keptInBrowser says for an account.
  * Want to watch is kept where the log is (createMySaved in lib/saved/store.ts), and WHERE_KEPT_WITH_WANT says so.
+ * The lists are kept where the lists store says, and keptInBrowser names them only when that is the browser.
  */
 const WHERE_KEPT = {
   browser: {
@@ -608,13 +611,13 @@ const WHERE_KEPT_WITH_WANT = "Your log and Want to watch are kept in your accoun
 /**
  * What leaves the browser, said before a file is chosen. Each is true of one way the log is kept: matching sends
  * titles, years and IMDb ids either way, and an account is also sent every log that is kept
- * (accountKeeper in lib/logs/account.ts) and every film for Want to watch (savedAccount in lib/saved/account.ts).
- * Lists are not sent anywhere.
+ * (accountKeeper in lib/logs/account.ts), every film for Want to watch (savedAccount in lib/saved/account.ts) and
+ * every list (listsKeeper in lib/lists/account.ts).
  */
 const WHAT_IS_SENT = {
   browser: "The file is read in this browser. Only film titles, years and IMDb ids are sent, to find each film. Nothing is kept until you say so.",
   account:
-    "The file is read in this browser. To find each film, only titles, years and IMDb ids are sent. Nothing is kept until you say so. Then each film’s rating, watch date, review and tags are saved to your account. Private logs and reviews are saved there too, and so are the films for Want to watch.",
+    "The file is read in this browser. To find each film, only titles, years and IMDb ids are sent. Nothing is kept until you say so. Then each film’s rating, watch date, review and tags are saved to your account. Private logs and reviews are saved there too, and so are the films for Want to watch and the lists you keep.",
 };
 
 /** The store could not count what was not saved: the write was never sent, or the account could not be read after it. */
@@ -624,6 +627,7 @@ type KeptProps = { outcome: Outcome; progress: SaveProgress | null; onUndo: () =
 
 /** After the main button: what the import did, a way to take it back, and the films still to find. */
 function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
+  const { keptIn: listsKeptIn } = useLists();
   if (outcome.undone === "waiting" || outcome.undone === "yes") {
     return (
       <div className="mt-4 max-w-[60ch]">
@@ -682,7 +686,7 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
   const { summary } = outcome;
   const changed =
     summary.films.logs + summary.films.updated + summary.want.added + summary.lists.added + summary.aside.added > 0;
-  const inBrowser = outcome.keptIn === "account" ? keptInBrowser(summary, outcome.wantInAccount) : "";
+  const inBrowser = outcome.keptIn === "account" ? keptInBrowser(summary, outcome.wantInAccount, listsKeptIn === "account") : "";
   const wantNotSaved = outcome.wantNotSaved && <p role="alert">{WANT_NOT_SAVED}</p>;
   // A browser that would not store the undo. An account's failed undo is said on its own, above.
   const undoFailed = outcome.undone === "failed" && <p role="alert">{UNDO_NOT_FINISHED}</p>;
@@ -710,6 +714,7 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
             {counted && refused.map((line) => <p key={line}>{line}</p>)}
             {wantNotSaved}
             {inBrowser && <p>{inBrowser}</p>}
+            <ListsNotSaved />
             {undoFailed}
           </div>
 
@@ -749,6 +754,7 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
           {wantNotSaved}
           {changed && <p>{whereKept}</p>}
           {changed && inBrowser && <p>{inBrowser}</p>}
+          <ListsNotSaved />
           {undoFailed}
         </div>
 
