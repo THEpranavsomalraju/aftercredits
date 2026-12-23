@@ -1,6 +1,8 @@
 import { check, CHECK_WHAT_YOU_SENT, refuse, refuseChangedAccount } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
+import { refuseOverLimit } from "@/lib/limits";
 import { filmNotFound, filmUnavailable } from "@/lib/logs/answers";
+import { filmsToFetch } from "@/lib/logs/films";
 import { answerWithSaved, notInWantToWatch, wantToWatchFull } from "@/lib/saved/answers";
 import { addSavedFilm, removeSavedFilm } from "@/lib/saved/database";
 import { saveFilmSchema, savedFilmAddressSchema, type RemovedSavedAnswer, type SavedFilmAnswer } from "@/lib/saved/wire";
@@ -28,6 +30,9 @@ export async function PUT(request: Request, { params }: Context) {
   const user = await requireUser();
   if (user instanceof Response) return user;
 
+  const over = await refuseOverLimit("saved-write", user.id);
+  if (over) return over;
+
   // 2. Is this browser still showing the list of the person who is signed in?
   const changedAccount = refuseChangedAccount(request, user.id);
   if (changedAccount) return changedAccount;
@@ -42,6 +47,10 @@ export async function PUT(request: Request, { params }: Context) {
 
   // 4. Do the work, as user.id.
   return answerWithSaved(async () => {
+    // A film we do not have is fetched from TMDB, and that has a limit of its own.
+    const overFilms = await refuseOverLimit("films-fetch", user.id, { cost: await filmsToFetch([film.tmdbId]) });
+    if (overFilms) return overFilms;
+
     const added = await addSavedFilm(user.id, { tmdbId: film.tmdbId, savedAt: body.savedAt });
     if (added === "film-not-found") return filmNotFound();
     if (added === "film-unavailable") return filmUnavailable();
@@ -54,6 +63,9 @@ export async function PUT(request: Request, { params }: Context) {
 export async function DELETE(request: Request, { params }: Context) {
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  const over = await refuseOverLimit("saved-write", user.id);
+  if (over) return over;
 
   const changedAccount = refuseChangedAccount(request, user.id);
   if (changedAccount) return changedAccount;

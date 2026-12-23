@@ -104,6 +104,14 @@ export const batchAddSchema = z
 
 export type BatchAdd = z.infer<typeof batchAddSchema>;
 
+/**
+ * The moment a log says it was made, but never later than the clock it is kept by. The server keeps a batch's
+ * logs this way (lib/logs/saved.ts), and the move asks the same to tell what the account would hold (lib/logs/move.ts).
+ */
+export function notInTheFuture(loggedAt: string, now: Date): string {
+  return Date.parse(loggedAt) > now.getTime() ? now.toISOString() : loggedAt;
+}
+
 /** One short written detail in a change: words set it, and null or nothing but spaces takes it away. */
 function changedDetail([name, max]: readonly [string, number]) {
   return shortText(name, max)

@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured } from "@/lib/db";
+import { refuseOverLimit } from "@/lib/limits";
 import { answerWithSaved } from "@/lib/saved/answers";
 import { listSavedFilms } from "@/lib/saved/database";
 import type { SavedAnswer } from "@/lib/saved/wire";
@@ -14,6 +15,9 @@ export async function GET() {
   if (user instanceof Response) return user;
 
   if (!databaseConfigured()) return Response.json({ keptIn: "browser" } satisfies SavedAnswer);
+
+  const over = await refuseOverLimit("me-read", user.id);
+  if (over) return over;
 
   return answerWithSaved(async () => {
     const answer: SavedAnswer = { keptIn: "account", person: user.id, films: await listSavedFilms(user.id) };

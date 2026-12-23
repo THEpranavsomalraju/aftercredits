@@ -1,8 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SIGNED_IN_AS_HEADER } from "@/lib/api/signed-in-as";
-import { SAVED_BATCH_MAX, SAVED_FILMS_MAX } from "@/lib/config";
+import { RATE_LIMITS, SAVED_BATCH_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { countAgain } from "@/lib/limits";
+import { fillLimit } from "@/lib/limits/test-limits";
 import { savedFilmSchema } from "@/lib/saved/model";
 import { savedAnswerSchema, savedBatchAnswerSchema, savedFilmAnswerSchema } from "@/lib/saved/wire";
 import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
@@ -128,6 +130,9 @@ beforeEach(async () => {
   // Deleting a profile takes what the person saved with it.
   await sql("delete from profiles");
   await sql("delete from films where tmdb_id not in ($1, $2)", [STALKER, SOLARIS]);
+  // Every test starts with nothing counted toward a rate limit, and with the counts being kept.
+  await sql("delete from rate_limits");
+  countAgain();
 
   tmdb = testTmdb();
   tmdb.answer = (tmdbId) => {
@@ -629,5 +634,95 @@ describe("POST /me/saved/batch", () => {
 
   it("does nothing, and says so, for a batch of nothing", async () => {
     expect(await (await sendBatch({})).json()).toEqual({ saved: [], removed: [], notSaved: [] });
+  });
+});
+
+describe("rate limits", () => {
+  const TOO_MANY = /^That’s too many in a short time\. Try again in \d+ (second|minute|hour)s?\.$/;
+
+  /** A 429 in the shape of every other refusal, that says when to try again in words and in the header. */
+  async function expectTooMany(response: Response, stretchSeconds: number): Promise<void> {
+    expect(response.status).toBe(429);
+    const wait = Number(response.headers.get("Retry-After"));
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(stretchSeconds);
+    expect(await response.json()).toEqual({ error: expect.stringMatching(TOO_MANY) });
+  }
+
+  it("stops saving and removing one film at the limit, writes nothing, and leaves another person alone", async () => {
+    await save(STALKER);
+    await as(MARA, () => save(STALKER));
+    const before = [await everyRowOf(TESS), await everyRowOf(MARA)];
+    await fillLimit(database, "saved-write", TESS);
+
+    for (const send of [() => save(SOLARIS), () => remove(STALKER)]) {
+      await expectTooMany(await as(TESS, send), RATE_LIMITS["saved-write"].seconds);
+    }
+    expect([await everyRowOf(TESS), await everyRowOf(MARA)]).toEqual(before);
+
+    expect((await as(MARA, () => save(SOLARIS))).status).toBe(201);
+    // Reading and batches have limits of their own.
+    expect((await as(TESS, () => list())).status).toBe(200);
+    expect((await sendBatch({ add: [{ tmdbId: SOLARIS }] })).status).toBe(200);
+  });
+
+  it("asks before the body is read: a request over the limit is a 429 whatever it carries", async () => {
+    await fillLimit(database, "saved-write", TESS);
+    await expectTooMany(await save("not-a-film", "not json", null), RATE_LIMITS["saved-write"].seconds);
+    await fillLimit(database, "saved-batch", TESS);
+    await expectTooMany(await sendBatch("not json", MARA), RATE_LIMITS["saved-batch"].seconds);
+  });
+
+  it("lets the last save under the limit through, and stops the next", async () => {
+    await fillLimit(database, "saved-write", TESS, 1);
+    expect((await save(STALKER)).status).toBe(201);
+    await expectTooMany(await save(SOLARIS), RATE_LIMITS["saved-write"].seconds);
+    expect(await savedCount(TESS)).toBe(1);
+  });
+
+  it("stops batches at their own limit, and saves nothing of the one refused", async () => {
+    await fillLimit(database, "saved-batch", TESS);
+    await expectTooMany(await sendBatch({ add: [{ tmdbId: STALKER }] }), RATE_LIMITS["saved-batch"].seconds);
+    expect(await savedCount()).toBe(0);
+    expect((await save(STALKER)).status).toBe(201);
+  });
+
+  it("counts the films a batch would fetch from TMDB, and asks for none of them when that is over", async () => {
+    await fillLimit(database, "films-fetch", TESS, 2);
+
+    // Three films we do not have, with room for two.
+    await expectTooMany(await sendBatch({ add: [9001, 9002, 9003, STALKER].map((tmdbId) => ({ tmdbId })) }), RATE_LIMITS["films-fetch"].seconds);
+    expect(tmdb.asked).toEqual([]);
+    expect(await savedCount()).toBe(0);
+
+    // Films we already have cost nothing.
+    expect((await sendBatch({ add: [{ tmdbId: STALKER }, { tmdbId: SOLARIS }] })).status).toBe(200);
+    expect(tmdb.asked).toEqual([]);
+  });
+
+  it("counts the film one save would fetch toward the same limit", async () => {
+    await fillLimit(database, "films-fetch", TESS);
+    await expectTooMany(await save(NEW_FILM), RATE_LIMITS["films-fetch"].seconds);
+    expect(tmdb.asked).toEqual([]);
+    expect((await save(STALKER)).status).toBe(201);
+  });
+
+  it("stops reading at its limit", async () => {
+    await fillLimit(database, "me-read", TESS);
+    await expectTooMany(await list(), RATE_LIMITS["me-read"].seconds);
+    expect((await as(MARA, () => list())).status).toBe(200);
+  });
+
+  it("limits nothing on a copy of the site with no database", async () => {
+    for (const name of ["saved-write", "saved-batch", "films-fetch", "me-read"] as const) await fillLimit(database, name, TESS);
+    test.configured = false;
+    const [read, ...writes] = await Promise.all(everyRoute());
+    expect(await read.json()).toEqual({ keptIn: "browser" });
+    for (const response of writes) expect(response.status).toBe(503);
+  });
+
+  it("never stops a full Want to watch sent in batches, taken back, and sent again", async () => {
+    const batches = Math.ceil(SAVED_FILMS_MAX / SAVED_BATCH_MAX);
+    for (let n = 0; n < 3 * batches; n++) expect((await sendBatch({ add: [{ tmdbId: STALKER }] })).status).toBe(200);
   });
 });

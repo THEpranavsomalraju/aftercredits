@@ -231,6 +231,13 @@ export const LOGS_TOTAL_CHARS_MAX = 10_000_000;
 export const LOG_BATCH_IMPORTS_MAX = 5;
 
 /**
+ * How long the profile's line about where things are kept waits to learn whether this browser holds logs from
+ * before accounts kept them, so the card about them can arrive with the line and move nothing. Counting them takes a
+ * few milliseconds. A browser that does not answer in this time gets the line without the card, and the card when it does.
+ */
+export const LEFT_HERE_COUNT_WAIT_MS = 1_500;
+
+/**
  * The earliest moment a log may say it was made. No log was made before there were films, and the first film
  * that survives is from 1888. It keeps out years the database cannot hold (year 0) and years that do not read
  * back as themselves.
@@ -255,6 +262,15 @@ export const ADMIN_REPORTS_PAGE_SIZE = 50;
 /** How many times the browser sends one new log before it says the log was not saved, and how long it waits between tries. */
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;
+
+/**
+ * When the server asks the browser to slow down as one log is saved from the log window (429 with Retry-After),
+ * the browser waits and sends it again by itself only when the wait is this short, in milliseconds, and only this
+ * many times. A person is watching the window, so it is far shorter than what a batch sits through
+ * (LOG_BATCH_WAIT_MAX_MS). Past it the window shows the server's line, which says when to try again.
+ */
+export const LOG_SAVE_WAIT_MAX_MS = 15_000;
+export const LOG_SAVE_WAITS_MAX = 1;
 
 /**
  * How many times the browser sends a log of a batch whose film did not load in time ("film-unavailable"): once
@@ -847,6 +863,117 @@ export const DATABASE_QUERY_SECONDS = 8;
 
 /** How many seconds to wait after a failed connection. Short, so the site works again soon after the database does. */
 export const DATABASE_RECONNECT_SECONDS = 0.5;
+
+/**
+ * Rate limits (lib/limits): how many times one person may do a thing in a stretch of seconds. A person is counted
+ * by their account, and a visitor who is not signed in by their network address. The counts are kept in the
+ * database, because the copies of the server share nothing else.
+ *
+ * A stretch starts with the first request and ends `seconds` later, when the count starts again. So a burst can be
+ * twice `max` across the end of one stretch and the start of the next, and every number here is sized with that in mind.
+ * Each one is far above what a person does by hand, and low enough that one account or one address cannot use up
+ * what the whole site shares: TMDB answers about 40 questions a second for all of us.
+ *
+ * A new limit is one line here and one line in its route. See "Rate limits" in CONTRIBUTING.md.
+ */
+export const RATE_LIMITS = {
+  /**
+   * Signing in or creating an account with an email, and coming back from Google or a confirmation link, by network
+   * address. Supabase has its own limits on passwords and emails, so this only stops a flood from one address.
+   * An address can be a whole campus, so it is not tight.
+   */
+  "sign-in": { max: 60, seconds: 10 * 60 },
+  /** Reading your own logs and profile. A full log is LOGS_MAX / LOGS_API_PAGE_SIZE = 40 pages, read up to twice per page load. */
+  "me-read": { max: 600, seconds: 60 },
+  /**
+   * Reading other people's reviews: a page of a film's, or one by its id. A count of its own, so reading reviews
+   * never uses up what reading your own log needs. Two a second is more than a person turns pages, and at
+   * REVIEWS_PAGE_SIZE reviews a page it keeps one account from copying the site's reviews out quickly.
+   */
+  "reviews-read": { max: 120, seconds: 60 },
+  /**
+   * Reporting a review or a person. Reporting is rare, and a person can only have REPORTS_OPEN_MAX reports open,
+   * so this is that many and half again in an hour: enough to fill the list and send some of them twice, and
+   * few enough that the route cannot be asked over and over to find out what it answers.
+   */
+  "reports-write": { max: REPORTS_OPEN_MAX + REPORTS_OPEN_MAX / 2, seconds: HOUR },
+  /**
+   * Everything under /api/v1/admin, as one count for each admin, taken only once the route knows the person is
+   * an admin. An admin working through a page of ADMIN_REPORTS_PAGE_SIZE reports makes two or three requests
+   * for each, so this is far more than a person does. It is here to stop a script that runs away or an admin's
+   * sign-in in the wrong hands, not to slow an admin down.
+   */
+  "admin": { max: 300, seconds: 60 },
+  /** Adding, changing or removing one log, and checking one on a copy with no database. One a second, kept up for a minute. */
+  "logs-write": { max: 60, seconds: 60 },
+  /**
+   * Batch requests: an import, its undo, and moving a browser's logs to the account. A full log is
+   * LOGS_MAX / LOG_BATCH_MAX = 400 requests. This lets a person import a full log, undo it and import it again
+   * within the hour. An import of 5,000 logs is 100 requests.
+   */
+  "logs-batch": { max: 3 * Math.ceil(LOGS_MAX / LOG_BATCH_MAX), seconds: HOUR },
+  /**
+   * Saving one film to Want to watch, or taking one off. Two a second, kept up for a minute: a person going down a
+   * crew member's films and saving many of them stays well under it.
+   */
+  "saved-write": { max: 120, seconds: 60 },
+  /**
+   * Want to watch in batches: an import, its undo, and moving a browser's list to the account. A full list is
+   * SAVED_FILMS_MAX / SAVED_BATCH_MAX = 10 requests, so this lets a person do each of those twice within the hour.
+   * The films a batch would fetch from TMDB are counted toward "films-fetch" as well.
+   */
+  "saved-batch": { max: 6 * Math.ceil(SAVED_FILMS_MAX / SAVED_BATCH_MAX), seconds: HOUR },
+  /**
+   * Following and unfollowing. One a second, kept up for a minute. Following is done by hand, one person at a
+   * time, and this keeps a script from following and unfollowing the whole site to see what the route answers.
+   */
+  "follows-write": { max: 60, seconds: 60 },
+  /**
+   * Films the site fetches from TMDB because a log, or a film saved to Want to watch, names one we do not have (lib/films/quick.ts). Counted in films,
+   * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
+   * so nobody importing a real history reaches it, and a film we already have costs nothing. At the limit one
+   * account asks TMDB under six questions a second, averaged over the hour.
+   */
+  "films-fetch": { max: LOGS_MAX, seconds: HOUR },
+  /**
+   * The Everyone score the log window shows after a save (everyoneAfterSaving in lib/logs/actions.ts). It is asked
+   * once for each log saved, so it has the same number as saving one.
+   */
+  "score-after-save": { max: 60, seconds: 60 },
+  /** Saving a profile, and "Do this later" on the welcome step. Each can take a username somebody else then cannot have. */
+  "profile-write": { max: 20, seconds: 10 * 60 },
+  /**
+   * Film searches, in the log window, a film picker and an import's unmatched films. A person typing pauses
+   * SEARCH_TYPING_PAUSE_MS before each one, and a new search is up to SEARCH_DIRECTORS_MAX + 2 questions to TMDB,
+   * so at the limit one person asks TMDB under seven questions a second.
+   */
+  search: { max: 100, seconds: 60 },
+  /**
+   * Films matched to TMDB for an import, counted in films. Each is one or two questions to TMDB. Twice LOGS_MAX
+   * lets a person match the largest history twice in an hour.
+   */
+  "import-match": { max: 2 * LOGS_MAX, seconds: HOUR },
+  /**
+   * The taste read's lookup, the one a visitor without an account may make, by network address. One request is
+   * one file chosen and up to TASTE_READ_LOOKUP_MAX searches of TMDB.
+   */
+  "taste-read": { max: 30, seconds: 10 * 60 },
+  /**
+   * What films usually get, for the site's guess, counted in films. One request is up to GUESS_RATINGS_READ films,
+   * and it is asked again only when the person's ratings change.
+   */
+  "usual-ratings": { max: 30 * GUESS_RATINGS_READ, seconds: 10 * 60 },
+} as const;
+
+/**
+ * When the database cannot keep count, a copy of the server stops asking it for this many seconds, so a database
+ * that is down does not also make every request wait for it. Until then nothing is limited on that copy.
+ */
+export const RATE_LIMIT_PAUSE_SECONDS = 30;
+
+/** Counts that have ended are deleted on about one request in this many, at most this many rows at a time. */
+export const RATE_LIMIT_SWEEP_ONE_IN = 100;
+export const RATE_LIMIT_SWEEP_ROWS = 1_000;
 
 /** Where the site lives, as a person would type it. It is printed on the history picture. */
 export const APP_ADDRESS = "halation-pi.vercel.app";

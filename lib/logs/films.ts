@@ -18,6 +18,17 @@ export type FilmRowIds = {
 };
 
 /**
+ * How many of these films we do not have, so that saving a log of them would ask TMDB. The rate limit for that
+ * (lib/limits) is counted with it before anything is fetched. One read of an index.
+ */
+export async function filmsToFetch(tmdbIds: number[]): Promise<number> {
+  const ids = [...new Set(tmdbIds)].filter((id) => tmdbIdSchema.safeParse(id).success);
+  if (ids.length === 0) return 0;
+  const found = await getDatabase().select({ tmdbId: films.tmdbId }).from(films).where(inArray(films.tmdbId, ids));
+  return ids.length - found.length;
+}
+
+/**
  * The row of each of these films. A film we do not have yet is fetched from TMDB and saved first, so call this
  * only for a signed-in person, and before any transaction starts: it can wait for TMDB for FILMS_FOR_LOGS_BUDGET_MS.
  *

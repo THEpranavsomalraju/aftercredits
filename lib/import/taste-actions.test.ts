@@ -9,6 +9,10 @@ vi.mock("next/cache", () => ({ cacheLife: () => {} }));
 const askedWhoIsSignedIn = vi.hoisted(() => vi.fn(async () => false));
 vi.mock("@/lib/auth/session", () => ({ isSignedIn: askedWhoIsSignedIn }));
 
+// The rate limit itself is tested in lib/limits. Here it lets everything through, unless a test has it say "wait".
+const overLimit = vi.hoisted(() => vi.fn(async (name: string, person: string | null, options?: object): Promise<number | null> => (void [name, person, options], null)));
+vi.mock("@/lib/limits", () => ({ overLimit }));
+
 // Made-up films, in the shape TMDB answers a search with. Each title finds one film from 2022.
 const fetchMock = vi.fn(async (url: string) => {
   const title = new URL(url).searchParams.get("query") ?? "";
@@ -23,6 +27,7 @@ const fetchMock = vi.fn(async (url: string) => {
 beforeEach(() => {
   fetchMock.mockClear();
   askedWhoIsSignedIn.mockClear();
+  overLimit.mockClear();
   vi.stubEnv("TMDB_READ_TOKEN", "test-token");
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -105,5 +110,25 @@ describe("lookUpReadFilms", () => {
   it("never asks who is signed in: the size of the request is the only limit", async () => {
     await lookUpReadFilms([{ title: "Halogen", year: 2022 }]);
     expect(askedWhoIsSignedIn).not.toHaveBeenCalled();
+  });
+});
+
+describe("the rate limit on the taste read", () => {
+  const films = [{ title: "Halogen", year: 2022 }];
+
+  it("counts each request against the network address, and refuses when the count cannot be kept", async () => {
+    await lookUpReadFilms(films);
+    expect(overLimit).toHaveBeenCalledExactlyOnceWith("taste-read", null, { whenDown: "refuse" });
+  });
+
+  it("finds nothing over the limit, as when TMDB cannot be asked, and does not ask it", async () => {
+    overLimit.mockResolvedValueOnce(300);
+    expect(await lookUpReadFilms(films)).toEqual({ ok: false, reason: "unavailable" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("counts nothing for a request that is refused for its size", async () => {
+    await lookUpReadFilms(Array.from({ length: TASTE_READ_LOOKUP_MAX + 1 }, (_, index) => ({ title: `Film ${index}`, year: 2022 })));
+    expect(overLimit).not.toHaveBeenCalled();
   });
 });

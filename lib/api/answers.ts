@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
+import { formatWait } from "@/lib/format";
 import { SIGNED_IN_AS_HEADER, SIGNED_IN_AS_SOMEONE_ELSE } from "./signed-in-as";
 
 // The answers every route under /api/v1 gives in the same words: a refusal, a body of the wrong shape,
@@ -14,6 +15,17 @@ const DATABASE_FAILED = "The site didn’t answer. Nothing was changed. Try agai
 /** An error answer: the status, and one line in the site's voice (docs/VOICE.md) that says what to do next. */
 export function refuse(status: 400 | 404 | 409 | 503, error: string): Response {
   return Response.json({ error }, { status });
+}
+
+/** The line for a person who is over a rate limit (lib/limits). It says when to try again. */
+export function tooManyLine(waitSeconds: number): string {
+  return `That’s too many in a short time. Try again in ${formatWait(waitSeconds)}.`;
+}
+
+/** The answer for a person who is over a rate limit: a 429 that says, to the person and to the browser, when to try again. */
+export function tooMany(waitSeconds: number): Response {
+  const seconds = Math.max(1, Math.ceil(waitSeconds));
+  return Response.json({ error: tooManyLine(seconds) }, { status: 429, headers: { "Retry-After": String(seconds) } });
 }
 
 /**
