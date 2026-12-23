@@ -1047,6 +1047,13 @@ export const RATE_LIMITS = {
    * and it is asked again only when the person's ratings change.
    */
   "usual-ratings": { max: 30 * GUESS_RATINGS_READ, seconds: 10 * 60 },
+  /**
+   * Reading poster colours and Wikidata's facts for the films on a person's "You on film" card (lib/card/fill.ts),
+   * counted in views of their own profile. Each view reads at most CARD_FILL_POSTERS_PER_VIEW posters and asks
+   * Wikidata CARD_FILL_FACTS_PER_VIEW / WIKIDATA_IDS_PER_REQUEST times, so at the limit one person asks Wikidata
+   * under ten times a minute, which is what it allows a visitor.
+   */
+  "card-fill": { max: 4, seconds: 60 },
 } as const;
 
 /**
@@ -1078,3 +1085,82 @@ export const HISTORY_PICTURE_DECADES_MAX = 10;
 /** The tallest a decade row gets, and how thick its bar is. Rows get shorter to fit when there are many. */
 export const HISTORY_PICTURE_ROW_MAX_HEIGHT = 52;
 export const HISTORY_PICTURE_BAR_HEIGHT = 14;
+
+/**
+ * "You on film" (#188): the card on a person's own profile, printed from their log. One line of light for each
+ * film, in order of release. The rules are in lib/card. Every number here is a starting guess.
+ */
+
+/** A person needs this many finished films before there is a card. With fewer the strip is a handful of wide blocks. */
+export const CARD_MIN_FILMS = 10;
+
+/**
+ * The shape of the strip, as width over height. The same for everyone: the approved design took it from the
+ * person's commonest aspect ratio, and we know the aspect ratio of only about two films in three (see the pull
+ * request for #188), so that rule was dropped. At 2 the strip is as wide as the card allows, and leaves room above
+ * it for two rows of captions and, when a decade is open, its year marks.
+ */
+export const CARD_FRAME_RATIO = 2;
+
+/**
+ * A log with more films than this is a large log: every film is drawn faintly, and the highest rated stand over
+ * them as separate bright lines. It is how many lines can each be 1.5 pixels wide on a phone 390 pixels across.
+ */
+export const CARD_LARGE_LOG_OVER_FILMS = 215;
+
+/** How many films are named on the front of the card. */
+export const CARD_CAPTIONS_MAX = 2;
+
+/** The lowest rated film is only named when it is rated this low or lower. */
+export const CARD_LOW_CAPTION_MAX_RATING = 2.5;
+
+/** A film counts as far from a person's usual years when it is at least this many years from their middle film. */
+export const CARD_FAR_CAPTION_MIN_YEARS = 15;
+
+/** How many colours stand as squares by the name: the ones that come up most among the person's films. */
+export const CARD_SWATCHES = 3;
+
+/** How many sentences the front of the card carries: the leading one and the rows under it. */
+export const CARD_FRONT_FINDINGS = 4;
+
+/** A director is named only with at least this many films in the log, and more than any other director. */
+export const CARD_DIRECTOR_MIN_FILMS = 3;
+
+/** A cinematographer is named only with at least this many films in the log, for at least this many directors. */
+export const CARD_CREW_MIN_FILMS = 3;
+export const CARD_CREW_MIN_DIRECTORS = 2;
+
+/** Black and white is a finding when it is at least this share (0 to 1) of the films whose colour we know, and this many films. */
+export const CARD_BW_MIN_SHARE = 0.15;
+export const CARD_BW_MIN_FILMS = 3;
+
+/** A decade is named only with at least this many films, and more than any other decade. */
+export const CARD_DECADE_MIN_FILMS = 3;
+
+/** Countries are counted only when the log has films from at least this many. */
+export const CARD_COUNTRIES_MIN = 3;
+
+/** The chart of ratings on the back needs this many rated films. */
+export const CARD_RATINGS_MIN_RATED = 5;
+
+/** A finding on the back names at most this many films as its proof, and only as many as fit in this many characters. */
+export const CARD_PROOF_FILMS = 3;
+export const CARD_PROOF_MAX_CHARS = 54;
+
+/**
+ * Films saved in a hurry for an import have no poster colour and nothing from Wikidata (lib/films/quick.ts).
+ * Each time a person opens their own profile, at most this many of their films get a poster colour, a few at the
+ * same moment, and at most this many are asked of Wikidata, for no longer than the budget in milliseconds.
+ */
+export const CARD_FILL_POSTERS_PER_VIEW = 240;
+export const CARD_FILL_POSTERS_AT_ONCE = 8;
+export const CARD_FILL_FACTS_PER_VIEW = 2 * WIKIDATA_IDS_PER_REQUEST;
+export const CARD_FILL_BUDGET_MS = 8_000;
+
+/** "Save as a picture" under the card: the PNG a person gets, four wide by five tall like the history picture. */
+export const CARD_PICTURE_FILE_NAME = "halation-you-on-film.png";
+export const CARD_PICTURE_WIDTH = 1080;
+export const CARD_PICTURE_HEIGHT = 1350;
+
+/** When a decade is open, each film's title is set along its line. The line is lit so the title has at least this contrast: what small text needs. */
+export const CARD_TITLE_MIN_CONTRAST = 4.5;

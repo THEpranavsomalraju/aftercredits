@@ -17,6 +17,7 @@ import { RecentLogs } from "@/components/recent-logs";
 import { WantToWatchSection } from "@/components/want-to-watch-section";
 import { WhereKept } from "@/components/where-kept";
 import { PlayMyOwnTaste } from "@/components/taste-story";
+import { YouOnFilmSection, YouOnFilmLoading } from "@/components/you-on-film-section";
 import { YourLog } from "@/components/your-log";
 import { getLogSurroundings, getMyFollowingCount } from "@/lib/logs/source";
 
@@ -84,6 +85,10 @@ async function ProfileBody() {
       {/* Who the person is, at a glance: what they watched lately, then what they love. The long lists come after. */}
       <RecentLogs around={around} />
       <FavouritesSection />
+      {/* Its own wait, because it reads the whole log on the server and the rest of the page does not. */}
+      <Suspense fallback={<YouOnFilmLoading />}>
+        <YouOnFilmSection />
+      </Suspense>
       <DoubleBillsSection />
       <OnTheRecord around={around} />
       <WantToWatchSection />
