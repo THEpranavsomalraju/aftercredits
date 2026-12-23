@@ -32,6 +32,11 @@ type FactsColumn = Pick<Film, "wikidataId" | "wikipediaTitle" | "tmdbRating"> &
     incomplete?: true;
     /** When we last set out to refresh the film, if no save has happened since. See FILM_REFRESH_RETRY_AFTER_MINUTES. */
     refreshTriedAt?: string;
+    /**
+     * There when the film was saved in a hurry for a log (lib/films/quick.ts), so Wikidata and the poster were never
+     * asked. Such a film is fetched again the first time somebody opens it, however new its copy is.
+     */
+    extrasNotAsked?: true;
   };
 
 /**
@@ -74,6 +79,15 @@ export function toFilmColumns({ film, accent, facts }: FetchedFilm, kept: Pick<F
   };
 }
 
+/**
+ * The columns of a new film's row from TMDB's answer alone: no poster color and nothing from Wikidata.
+ * It is marked as incomplete and as never asked, so the first person to open the film has it fetched in full.
+ */
+export function toQuickFilmColumns(film: TmdbFilm) {
+  const columns = toFilmColumns({ film, accent: null, facts: null }, { accentHex: null, facts: {} });
+  return { ...columns, facts: { ...columns.facts, incomplete: true, extrasNotAsked: true } satisfies FactsColumn };
+}
+
 /** Who made a film and who is in it, as rows. */
 export function toCreditRows({ directors, details }: TmdbFilm): CreditRow[] {
   const crew: Record<CrewRole, CrewMember[]> = {
@@ -101,6 +115,11 @@ export function isIncomplete(film: FilmRow): boolean {
   return (film.facts as FactsColumn).incomplete === true;
 }
 
+/** True when a film was saved in a hurry for a log, and nobody has opened it since. See toQuickFilmColumns. */
+export function extrasNotAsked(film: FilmRow): boolean {
+  return (film.facts as FactsColumn).extrasNotAsked === true;
+}
+
 /** When we last set out to refresh a saved film, in milliseconds. Null when the last thing that happened to it was a save. */
 export function refreshTriedAt(film: FilmRow): number | null {
   const tried = (film.facts as FactsColumn).refreshTriedAt;
@@ -114,9 +133,10 @@ export function refreshTriedAt(film: FilmRow): number | null {
  * The Everyone score is not stored yet (#23), so a rating count of 0 makes every page say "Not enough reviews yet".
  */
 export function toFilm(tmdbId: number, { film, credits, genres }: FilmRows): Film {
-  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, refreshTriedAt, ...details } = film.facts as FactsColumn;
+  const { wikidataId, wikipediaTitle, tmdbRating, incomplete, refreshTriedAt, extrasNotAsked, ...details } = film.facts as FactsColumn;
   void incomplete;
   void refreshTriedAt;
+  void extrasNotAsked;
   const directors = crewIn(credits, "director");
 
   return {

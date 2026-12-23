@@ -2,6 +2,7 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   DATABASE_RECONNECT_SECONDS,
+  FILMS_FOR_LOGS_BUDGET_MS,
   FILM_REFRESH_AFTER_DAYS,
   LOG_BATCH_MAX,
   LOG_STORED_TEXT_MAX_CHARS,
@@ -13,6 +14,7 @@ import { myLogSchema } from "@/lib/logs/mine";
 import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
 import { logBatchSchema, newLogSchema } from "@/lib/logs/wire";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
+import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { getDatabase, isAlreadyTaken } from "./index";
 import { filmGenres, films, peopleCredits, profiles } from "./schema";
 
@@ -148,8 +150,17 @@ describe.skipIf(!address)("the driver the live site uses", () => {
 
   // After the films above on purpose: those tests empty the films table, which a film with logs does not allow.
   describe("logs", () => {
-    /** A film nobody added, so no row stands for it. */
+    /** A film nobody added and TMDB does not have, so no row stands for it and none can. */
     const NO_SUCH_FILM = 999;
+    /** A film nobody added yet, on a day when TMDB fails for it. */
+    const FILM_TMDB_FAILS_FOR = 503;
+    /** Stands in for TMDB. It has every other film, and nothing here reaches the real one. */
+    const tmdb = testTmdb();
+    tmdb.answer = (tmdbId) => {
+      if (tmdbId === NO_SUCH_FILM) return tmdbSays(404);
+      if (tmdbId === FILM_TMDB_FAILS_FOR) return tmdbSays(503);
+      return Response.json(madeUpTmdbFilm(tmdbId));
+    };
     let film = "";
     // Ids are shared by every person in the table, so each test names its logs from a number of its own.
     const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -160,6 +171,13 @@ describe.skipIf(!address)("the driver the live site uses", () => {
 
     beforeAll(async () => {
       [{ id: film }] = await getDatabase().$client`insert into films (tmdb_id, title) values (1398, 'Stalker') returning id`;
+      vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+      vi.stubGlobal("fetch", tmdb.fetch);
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+    afterAll(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
     });
 
     it("saves a log and reads it back, in the shape the screens draw", async () => {
@@ -189,6 +207,93 @@ describe.skipIf(!address)("the driver the live site uses", () => {
       expect(answer.notSaved).toEqual([{ id: bad.id, reason: "film-not-found" }]);
       expect(answer.saved.map((log) => log.id)).toEqual([first.id, last.id]);
       expect(await logCount(tess)).toBe(2);
+    });
+
+    describe("of films we do not have yet", () => {
+      /** How many rows stand for each of these films, and how many credits each has. */
+      const savedFilms = (tmdbIds: number[]) => getDatabase().$client<{ tmdb_id: number; credits: number }[]>`
+        select tmdb_id, (select count(*)::int from people_credits c where c.film_id = films.id) as credits
+        from films where tmdb_id in ${getDatabase().$client(tmdbIds)} order by tmdb_id`;
+      /** A batch of logs, one for each of these films. */
+      const logsOf = (from: number, tmdbIds: number[]) => logBatchSchema.parse({ add: tmdbIds.map((tmdbId, i) => ({ id: id(from + i), tmdbId, text: "" })) });
+
+      it("saves a new film once when many people log it at the same moment", async () => {
+        tmdb.delayMs = () => 20;
+        const people = await Promise.all(Array.from({ length: 12 }, person));
+        const outcomes = await Promise.all(
+          people.map((who, i) => addLog(who, newLogSchema.parse({ id: id(2000 + i), tmdbId: 7001, watchedOn: "2026-12-20", rating: 4, text: "" }))),
+        );
+        for (const outcome of outcomes) expect(outcome).toMatchObject({ made: true, log: { film: { title: "Made-up film 7001", director: "Ana Reyes" } } });
+        // One row, with the credits of one save: a director and one name of the cast.
+        expect(await savedFilms([7001])).toEqual([{ tmdb_id: 7001, credits: 2 }]);
+      });
+
+      it("saves each film once, and never waits for ever, when batches bring the same new films in other orders", async () => {
+        tmdb.delayMs = () => 5;
+        const tmdbIds = Array.from({ length: 20 }, (_, i) => 7100 + i);
+        const people = await Promise.all(Array.from({ length: 8 }, person));
+        const answers = await Promise.all(
+          people.map((who, i) => {
+            // Each person's file lists the films from another place, and every second one backwards.
+            const turned = [...tmdbIds.slice(i * 2), ...tmdbIds.slice(0, i * 2)];
+            return saveBatch(who, logsOf(2100 + i * 20, i % 2 === 0 ? turned : turned.reverse()));
+          }),
+        );
+        for (const answer of answers) {
+          expect(answer.notSaved).toEqual([]);
+          expect(answer.saved).toHaveLength(tmdbIds.length);
+        }
+        expect(await savedFilms(tmdbIds)).toEqual(tmdbIds.map((tmdbId) => ({ tmdb_id: tmdbId, credits: 2 })));
+      });
+
+      it("holds nobody, and keeps no transaction open, while it waits for TMDB", async () => {
+        const tess = await person();
+        const sql = getDatabase().$client;
+        tmdb.delayMs = () => 1500;
+        tmdb.asked.length = 0;
+
+        let answered = false;
+        const slow = saveBatch(tess, logsOf(2400, [7200])).finally(() => (answered = true));
+        while (tmdb.asked.length === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+
+        expect(await sql`select pid from pg_stat_activity where datname = current_database() and state like 'idle in transaction%'`).toEqual([]);
+        // The same person's other write goes straight through, because nothing of theirs is held yet.
+        expect(await addLog(tess, windowLog(2401))).toMatchObject({ made: true });
+        expect(answered).toBe(false);
+
+        expect((await slow).saved.map((log) => log.id)).toEqual([id(2400)]);
+        tmdb.delayMs = () => 0;
+      });
+
+      it("names the film TMDB failed for and saves the rest", async () => {
+        const tess = await person();
+        const answer = await saveBatch(tess, logsOf(2500, [7300, FILM_TMDB_FAILS_FOR, 1398, NO_SUCH_FILM]));
+        expect(answer.notSaved).toEqual([
+          { id: id(2501), reason: "film-unavailable" },
+          { id: id(2503), reason: "film-not-found" },
+        ]);
+        expect(answer.saved.map((log) => log.id)).toEqual([id(2500), id(2502)]);
+        expect(await savedFilms([7300, FILM_TMDB_FAILS_FOR, NO_SUCH_FILM])).toEqual([{ tmdb_id: 7300, credits: 2 }]);
+      });
+
+      it("saves a full batch of logs of new films inside the time it may take, with a TMDB as slow as the real one", { timeout: 20_000 }, async () => {
+        const tess = await person();
+        // The real TMDB answers for one film with its credits in about 150 to 400 milliseconds.
+        tmdb.delayMs = (tmdbId) => 150 + ((tmdbId * 37) % 250);
+        const tmdbIds = Array.from({ length: LOG_BATCH_MAX }, (_, i) => 8000 + i);
+
+        const start = Date.now();
+        const answer = await saveBatch(tess, logsOf(2600, tmdbIds));
+        const took = Date.now() - start;
+        tmdb.delayMs = () => 0;
+
+        expect(answer.notSaved).toEqual([]);
+        expect(answer.saved).toHaveLength(LOG_BATCH_MAX);
+        expect(await savedFilms(tmdbIds)).toHaveLength(LOG_BATCH_MAX);
+        expect(took).toBeLessThan(FILMS_FOR_LOGS_BUDGET_MS);
+        // Shown in the test run, so the time it really took can be read there.
+        process.stdout.write(`A batch of ${LOG_BATCH_MAX} logs of new films took ${took} ms.\n`);
+      });
     });
 
     it("refuses a log that points at another person's import", async () => {

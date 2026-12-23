@@ -359,6 +359,7 @@ The import screen works out what a chosen or dropped file is, and never asks (`r
 - Source for titles, years, directors, genres, runtimes, synopses, posters, and backdrops
 - Cache film data in our database (`lib/films/database.ts`). Do not call TMDB on every page view
 - A film is saved when somebody signed in opens it or logs it, never for only turning up in a search or having a link to it on screen. Adult content is not saved
+- A film saved for a log is saved in a hurry, from TMDB alone, so an import of many new films fits in one request. It has no poster colour, aspect ratio or awards until the first person opens it, and it is fetched in full then
 - A saved film is shown from our database. One older than `FILM_REFRESH_AFTER_DAYS` is shown as it is and refreshed after the page is sent. However many people open it at once, TMDB is asked one time. When TMDB fails or no longer has the film, the old copy stays, and the next try is `FILM_REFRESH_RETRY_AFTER_MINUTES` later. The time of the last try is kept in the film's facts. A refresh never changes the film's id
 - When TMDB or our database is down, a new film's page says it did not load. "We do not have that film" is for one TMDB does not have, or that we do not show. Where there is no database, both say the second
 - TMDB's terms (October 2023) do not allow keeping its data for longer than 6 months
@@ -491,9 +492,9 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `POST /imports`, `GET /imports/:id` | Start an import, check progress |
 | `GET /films`, `GET /films/:id` | Search, film page |
 | `GET /me/logs` | Your own logs, a page at a time (`?after=`), and whose log it is |
-| `POST /me/logs` | Add a log: film, date, rating, review and details. The browser chooses the id, so sending it twice saves it once |
+| `POST /me/logs` | Add a log: film, date, rating, review and details. The browser chooses the id, so sending it twice saves it once. A film we do not have yet is saved from TMDB first. 503 when TMDB did not give it in time |
 | `PATCH /me/logs/:id`, `DELETE /me/logs/:id` | Change or remove one of your own logs |
-| `POST /me/logs/batch` | Add, change and remove many of your own logs in one request. An import goes through here |
+| `POST /me/logs/batch` | Add, change and remove many of your own logs in one request. An import goes through here. A log whose film could not be loaded comes back as `film-unavailable`, and the rest is saved |
 | `GET /films/:id/reviews` | Reviews: people you follow, then closest taste, then newest. `?order=newest` for plain newest first |
 | `PUT` and `DELETE /reviews/:id/appreciations/:kind` | Say or take back "changed" or "noticed". Refused on your own review. Totals go to the writer only |
 | `GET /home` | Front page |
