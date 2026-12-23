@@ -10,6 +10,12 @@ import { madeUpLog, type MadeUpTaste } from "../../lib/card/test-log";
 const sql = postgres(process.env.TEST_DATABASE_URL!);
 test.afterAll(() => sql.end());
 
+// This file runs last, and by then the tests before it have used up most of the sign-ins one network address may
+// make ("sign-in" in RATE_LIMITS). That count is not what is tested here, so each test starts it again.
+test.beforeEach(async () => {
+  await sql`delete from rate_limits where name = 'sign-in'`;
+});
+
 async function signIn(page: Page, email: string, username: string, name: string) {
   await page.goto("/profile");
   await page.getByLabel("Email").fill(email);
@@ -128,8 +134,8 @@ test("the card names the person and its films, and reads one film at a time with
 });
 
 test("a decade opens to fill the strip with every title, and All years goes back", async ({ page }) => {
-  await signIn(page, "ines@example.com", "ines", "Ines Carvalho");
-  const { films } = await giveLog("ines", 300, { seed: 303, middleYear: 1962, yearSpread: 14 });
+  await signIn(page, "inesc@example.com", "inesc", "Ines Carvalho");
+  const { films } = await giveLog("inesc", 300, { seed: 303, middleYear: 1962, yearSpread: 14 });
   await openCard(page);
 
   const sixties = films.filter((film) => film.year! >= 1960 && film.year! < 1970);
