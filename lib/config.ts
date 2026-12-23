@@ -28,6 +28,19 @@ export const RATING_STEP = 0.5;
 export const EVERYONE_MIN_RATINGS = 3;
 
 /**
+ * The closer look at an Everyone score (the panel a film page opens) says in one word how split people are.
+ * The spread is how far a rating sits from the average rating, on average, in stars.
+ * This much or less reads as "Agreed", and the higher number or more reads as "Divided". Between them is "Mixed".
+ * Starting guesses. Set them again from real ratings (#23).
+ */
+export const EVERYONE_AGREED_MAX_SPREAD = 0.6;
+export const EVERYONE_DIVIDED_MIN_SPREAD = 0.9;
+
+/** The panel gives the share of people who rated a film this high or higher, and this low or lower. */
+export const EVERYONE_HIGH_MIN_RATING = 4.5;
+export const EVERYONE_LOW_MAX_RATING = 1;
+
+/**
  * The cookie that remembers "Hide scores until I ask", and how long the browser keeps it, in seconds.
  * A cookie for now. Saved settings (#58) will replace it.
  */
@@ -249,6 +262,15 @@ export const LIST_NOTE_MAX_CHARS = 280;
 export const LIST_STACK_POSTERS = 4;
 
 /**
+ * Double bills: two films a person programmes together, with one line on why.
+ * A profile holds only a few, so they stay a selection and not a collection.
+ */
+/** The most double bills one profile holds. */
+export const DOUBLE_BILLS_MAX = 6;
+/** The longest line on why two films belong together. One sentence, not a review. */
+export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
+
+/**
  * "Pick one for tonight" asks how much time there is. The short choice reuses RUNTIME_SHORT_UNDER_MINUTES.
  * The middle choice takes films up to this many minutes. Keep it a whole number of hours, because the label says hours.
  */
@@ -322,3 +344,32 @@ export const EXPORT_JSON_NAME = "halation.json";
 export const EXPORT_FORMAT_VERSION = 1;
 /** The most characters of a film's title used in the name of a review file. */
 export const EXPORT_FILE_TITLE_MAX_CHARS = 40;
+
+/**
+ * A person's profile: the username in their address, the name shown beside what they write,
+ * and one optional line about them. Lengths are in characters, after trimming.
+ */
+export const USERNAME_MIN_CHARS = 3;
+export const USERNAME_MAX_CHARS = 20;
+export const DISPLAY_NAME_MAX_CHARS = 40;
+export const PROFILE_ABOUT_MAX_CHARS = 120;
+
+/** Where the site lives, as a person would type it. It is printed on the history picture. */
+export const APP_ADDRESS = "halation-pi.vercel.app";
+
+/**
+ * "Save as a picture" under the history figures: the PNG a person gets. It is four wide by five tall, which most
+ * feeds show whole. Every size is in the picture's own pixels.
+ */
+export const HISTORY_PICTURE_FILE_NAME = "halation-history.png";
+export const HISTORY_PICTURE_WIDTH = 1080;
+export const HISTORY_PICTURE_HEIGHT = 1350;
+/** The empty edge on every side. */
+export const HISTORY_PICTURE_MARGIN = 96;
+/** The picture's type sizes: the film count, the other figures, the heading and the site name, and everything else. */
+export const HISTORY_PICTURE_TYPE = { count: 184, figure: 64, heading: 36, text: 28 } as const;
+/** The most rows the decade chart has. With more decades than this, the oldest share one "Before" row. */
+export const HISTORY_PICTURE_DECADES_MAX = 10;
+/** The tallest a decade row gets, and how thick its bar is. Rows get shorter to fit when there are many. */
+export const HISTORY_PICTURE_ROW_MAX_HEIGHT = 52;
+export const HISTORY_PICTURE_BAR_HEIGHT = 14;

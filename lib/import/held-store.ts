@@ -92,6 +92,19 @@ export async function takeHeldFile(now: number = Date.now()): Promise<ChosenFile
   }
 }
 
+/**
+ * True when a file is held and still worth using. It is left where it is, for the import screen to take.
+ * The welcome step asks this, so a person who came from the public screen goes straight on to their films. Never throws.
+ */
+export async function hasHeldFile(now: number = Date.now()): Promise<boolean> {
+  try {
+    const written: unknown = await change((store) => store.get(KEY));
+    return readHeld(written, now) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Throws the held file away when it is no longer worth using: too old, or not what we wrote. A good one is left alone. Never throws. */
 export async function clearStaleHeld(now: number = Date.now()): Promise<void> {
   try {

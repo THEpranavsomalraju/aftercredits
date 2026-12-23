@@ -133,6 +133,13 @@ body {
   mask: var(--star-shape) 0 / 1em 1em repeat-x;
 }
 
+/* A bar in the ratings chart grows from its start, once, when the chart opens. See components/score-breakdown.tsx. */
+@keyframes grow {
+  from {
+    scale: 0 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
