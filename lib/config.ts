@@ -919,6 +919,11 @@ export const RATE_LIMITS = {
    */
   "saved-batch": { max: 6 * Math.ceil(SAVED_FILMS_MAX / SAVED_BATCH_MAX), seconds: HOUR },
   /**
+   * Following and unfollowing. One a second, kept up for a minute. Following is done by hand, one person at a
+   * time, and this keeps a script from following and unfollowing the whole site to see what the route answers.
+   */
+  "follows-write": { max: 60, seconds: 60 },
+  /**
    * Films the site fetches from TMDB because a log, or a film saved to Want to watch, names one we do not have (lib/films/quick.ts). Counted in films,
    * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
    * so nobody importing a real history reaches it, and a film we already have costs nothing. At the limit one
