@@ -4,6 +4,7 @@ import { addAccount, testDatabase, type TestDatabase } from "@/lib/db/test-datab
 import { countAgain } from "@/lib/limits";
 import { fillLimit } from "@/lib/limits/test-limits";
 import { LINK_REASONS } from "@/lib/profile/link";
+import { hasUsername } from "@/lib/profile/saved";
 import * as random from "@/lib/profile/random-username";
 import { USERNAME_REASONS } from "@/lib/profile/username";
 import { GET, PUT } from "./route";
@@ -106,6 +107,16 @@ describe("GET", () => {
       expect(await response.json()).toEqual({ keptIn: "account", profile: null });
     }
     expect(await usernames()).toEqual([{ id: TESS, username: null }]);
+  });
+
+  it("lets the sign-in gate ask who has a username, which makes no row", async () => {
+    expect(await hasUsername(TESS)).toBe(false);
+    expect(await usernames()).toEqual([]);
+    await GET();
+    expect(await hasUsername(TESS)).toBe(false);
+    await send(tess);
+    expect(await hasUsername(TESS)).toBe(true);
+    expect(await hasUsername(MARA)).toBe(false);
   });
 
   it("never gives back a link people should not press, however it got into the table", async () => {
