@@ -60,7 +60,15 @@ export function createMyProfile(browserCopy: ProfileStore = createProfileStore()
 
     if (!answer.ok) set(FAILED);
     else if (answer.keptIn === "browser") set(inBrowser());
-    else set({ status: "ready", keptIn: "account", details: answer.profile });
+    else {
+      if (answer.profile) dropBrowserCopy();
+      set({ status: "ready", keptIn: "account", details: answer.profile });
+    }
+  }
+
+  /** Once an account has a profile, a copy left here would be offered to the next person who signs in on this browser. */
+  function dropBrowserCopy() {
+    if (browserCopy.read()) browserCopy.write(null);
   }
 
   /** Sends a write to the server and shows what it saved. Nothing changes on screen when it was refused. */
@@ -69,8 +77,7 @@ export function createMyProfile(browserCopy: ProfileStore = createProfileStore()
     if (!answer.ok) return { ok: false, reason: answer.reason, taken: answer.reason === USERNAME_REASONS.taken };
     if (answer.keptIn === "browser" || !answer.profile) return { ok: false, reason: NO_ANSWER, taken: false };
 
-    // The account has it now. A copy left here would be offered to the next person who signs in on this browser.
-    if (browserCopy.read()) browserCopy.write(null);
+    dropBrowserCopy();
     // Nobody is listening when the person left the page meanwhile. The next screen asks the server again.
     if (listeners.size > 0) {
       asked++;

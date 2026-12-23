@@ -35,13 +35,22 @@ describe("safeNextPath", () => {
   });
 
   it("refuses links to other websites", () => {
-    for (const next of ["https://evil.example", "//evil.example", "/\\evil.example", "evil.example"]) {
+    for (const next of ["https://evil.example", "//evil.example", "/\\evil.example", "evil.example", "//["]) {
       expect(safeNextPath(next)).toBe("/");
+    }
+  });
+
+  it("refuses links that turn into another website once a browser drops the tab or line break", () => {
+    for (const next of ["/\t/evil.example", "/\n/evil.example", "/\r/evil.example", "/\t\\evil.example"]) {
+      expect(new URL(next, "https://ours.example").host).toBe("evil.example");
+      expect(safeNextPath(next)).toBe("/");
+      expect(afterWelcomePath(next)).toBe("/");
     }
   });
 
   it("does not loop back to the sign-in pages", () => {
     expect(safeNextPath("/join")).toBe("/");
+    expect(safeNextPath("/join?next=%2Ffilms")).toBe("/");
     expect(safeNextPath("/auth/callback")).toBe("/");
   });
 });

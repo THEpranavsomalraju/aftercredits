@@ -40,6 +40,7 @@ export function WelcomeScreen() {
   // Set when the form is saved and no file is held: the person is asked about their films.
   const [asking, setAsking] = useState<ProfileDetails | null>(null);
   const [held, setHeld] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const [skipProblem, setSkipProblem] = useState("");
 
@@ -66,20 +67,24 @@ export function WelcomeScreen() {
   }
 
   async function doThisLater() {
-    if (skipping) return;
+    if (skipping || saving) return;
     setSkipping(true);
     setSkipProblem("");
     setSubmitted(true);
     const result = await skip();
+    if (result.ok) {
+      // It stays busy until the next page is here, so nothing can be pressed on the way out.
+      router.replace((await hasHeldFile()) ? "/import" : next);
+      return;
+    }
     setSkipping(false);
-    if (result.ok) router.replace((await hasHeldFile()) ? "/import" : next);
-    else setSkipProblem(result.reason);
+    setSkipProblem(result.reason);
   }
 
   if (asking) return <FilmsStep details={asking} next={next} />;
 
-  // Only the name of the site is drawn until the profile is read, or while the person is being sent on.
-  if (status === "loading" || details !== null) {
+  // Only the name of the site is drawn until the profile is read, or while a person who came with one is sent on.
+  if (status === "loading" || cameWithProfile) {
     return (
       <main aria-busy="true" aria-label="Loading" className={pageClass}>
         <p className="text-xl font-bold tracking-tight">{APP_NAME}</p>
@@ -124,15 +129,20 @@ export function WelcomeScreen() {
         start={readBrowserCopy()}
         action="Continue"
         offerRandom
-        onSubmit={(typed) => {
+        busy={skipping}
+        onSubmit={async (typed) => {
           setSubmitted(true);
           setSkipProblem("");
-          return save(typed);
+          setSaving(true);
+          const result = await save(typed);
+          // After a save that worked it stays busy, because the next screen is on its way.
+          if (!result.ok) setSaving(false);
+          return result;
         }}
         onSaved={onSaved}
       >
         {keptIn === "account" ? (
-          <button type="button" onClick={doThisLater} disabled={skipping} aria-busy={skipping} className={quietLink}>
+          <button type="button" onClick={doThisLater} disabled={skipping || saving} aria-busy={skipping} className={quietLink}>
             Do this later
           </button>
         ) : (

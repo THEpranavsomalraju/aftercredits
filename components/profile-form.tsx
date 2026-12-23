@@ -18,8 +18,10 @@ type ProfileFormProps = {
   offerRandom?: boolean;
   /** Saves what was typed, or says why it was refused. See lib/profile/my-profile.ts. */
   onSubmit: (typed: ProfileDetails) => Promise<SaveResult>;
-  /** Called once the details are saved. */
-  onSaved: (details: ProfileDetails) => void;
+  /** Called once the details are saved. The form stays busy until it is done. */
+  onSaved: (details: ProfileDetails) => void | Promise<void>;
+  /** True while something beside the form is running, such as a skip, so the two never run at once. */
+  busy?: boolean;
   /** A second, quieter choice beside the main button: "Cancel", or a way to skip. */
   children?: ReactNode;
 };
@@ -29,7 +31,7 @@ type ProfileFormProps = {
  * "Edit profile" are both this form. The username is checked as it is typed, against
  * the same rules the server uses (lib/profile/username.ts).
  */
-export function ProfileForm({ start, action, offerRandom = false, onSubmit, onSaved, children }: ProfileFormProps) {
+export function ProfileForm({ start, action, offerRandom = false, onSubmit, onSaved, busy = false, children }: ProfileFormProps) {
   const [username, setUsername] = useState(start?.username ?? "");
   const [displayName, setDisplayName] = useState(start?.displayName ?? "");
   const [about, setAbout] = useState(start?.about ?? "");
@@ -51,22 +53,24 @@ export function ProfileForm({ start, action, offerRandom = false, onSubmit, onSa
   // Nothing typed is not a mistake yet, so it gets the plain rules and no reason.
   const reason = username === "" ? null : (usernameProblem(username) ?? (taken || null));
   const complete = username !== "" && reason === null && displayName.trim() !== "";
+  // What is typed while a save runs would be lost, so the fields hold still.
+  const locked = saving || busy;
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!complete || saving) return;
+    if (!complete || locked) return;
     setSaving(true);
     setFailed("");
     const result = await onSubmit({ username, displayName, about });
-    setSaving(false);
     if (result.ok) {
-      onSaved(result.details);
+      await onSaved(result.details);
     } else if (result.taken) {
       setTaken(result.reason);
       setWithNumber(true);
     } else {
       setFailed(result.reason);
     }
+    setSaving(false);
   }
 
   function rollUsername() {
@@ -95,6 +99,7 @@ export function ProfileForm({ start, action, offerRandom = false, onSubmit, onSa
               setTaken("");
               setRolled("");
             }}
+            readOnly={locked}
             maxLength={USERNAME_MAX_CHARS}
             autoComplete="off"
             autoCapitalize="none"
@@ -113,7 +118,7 @@ export function ProfileForm({ start, action, offerRandom = false, onSubmit, onSa
         </p>
         {offerRandom && (
           <div>
-            <Button variant="quiet" onClick={rollUsername}>
+            <Button variant="quiet" onClick={rollUsername} disabled={locked}>
               {rolled ? "Pick another" : "Pick a random one"}
             </Button>
             <span role="status" className="sr-only">
@@ -132,6 +137,7 @@ export function ProfileForm({ start, action, offerRandom = false, onSubmit, onSa
           id={nameId}
           value={displayName}
           onChange={(event) => setDisplayName(event.target.value)}
+          readOnly={locked}
           maxLength={DISPLAY_NAME_MAX_CHARS}
           autoComplete="name"
           required
@@ -150,6 +156,7 @@ export function ProfileForm({ start, action, offerRandom = false, onSubmit, onSa
           id={aboutId}
           value={about}
           onChange={(event) => setAbout(event.target.value)}
+          readOnly={locked}
           maxLength={PROFILE_ABOUT_MAX_CHARS}
           autoComplete="off"
           aria-describedby={aboutHelpId}
@@ -166,7 +173,7 @@ export function ProfileForm({ start, action, offerRandom = false, onSubmit, onSa
       )}
 
       <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <Button type="submit" disabled={!complete || saving} aria-busy={saving}>
+        <Button type="submit" disabled={!complete || locked} aria-busy={saving}>
           {action}
         </Button>
         {children}

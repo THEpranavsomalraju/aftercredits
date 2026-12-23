@@ -108,6 +108,17 @@ describe("a profile kept in the account", () => {
     expect(items.get(PROFILE_KEY)).toBe("null");
   });
 
+  it("drops the copy in this browser when the account already has a profile, so nobody else is offered it", async () => {
+    browser({ [PROFILE_KEY]: JSON.stringify(mara) });
+    answers({ keptIn: "account", profile: mara });
+    const first = await open();
+    first.stop();
+
+    answers({ keptIn: "account", profile: null });
+    const { profile } = await open();
+    expect(profile.readBrowserCopy()).toBeNull();
+  });
+
   it("is forgotten when the last screen closes, so the next person to sign in never sees it", async () => {
     answers({ keptIn: "account", profile: mara });
     const { profile, stop } = await open();
