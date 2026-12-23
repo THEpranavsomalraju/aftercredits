@@ -72,7 +72,7 @@ describe("historyPicture", () => {
   });
 
   it("adds the films saved for later and the lists only when there are some", () => {
-    expect(words(historyPicture({ stats: stats(), wanted: 412, lists: 1 }))).toContain("412 still to watch  ·  1 list");
+    expect(words(historyPicture({ stats: stats(), wanted: 412, lists: 1 }))).toContain("412 in Want to watch  ·  1 list");
     expect(words(historyPicture({ stats: stats(), lists: 9 }))).toContain("9 lists");
     expect(words(historyPicture({ stats: stats() })).some((line) => line.includes("list"))).toBe(false);
   });

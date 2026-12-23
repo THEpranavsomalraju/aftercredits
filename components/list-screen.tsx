@@ -46,7 +46,7 @@ export function ListScreen({ listId, around }: ListScreenProps) {
     return (
       <main className={pageClass}>
         <p role="status" className="text-soft">
-          List deleted.
+          List deleted
         </p>
       </main>
     );
@@ -132,7 +132,6 @@ function ListFound({ list, loggedFilmIds, onDelete }: ListFoundProps) {
 
       {count === 0 ? (
         <p className="mt-8 max-w-[52ch] text-soft">
-          Nothing in this list yet. Open any film and press “Add to a list”.{" "}
           <Link href="/films" className={quietLink}>
             Browse films
           </Link>
@@ -140,10 +139,6 @@ function ListFound({ list, loggedFilmIds, onDelete }: ListFoundProps) {
       ) : (
         <ListFilms list={list} loggedFilmIds={loggedFilmIds} />
       )}
-
-      <p className="mt-10 max-w-[52ch] text-sm text-soft">
-        Lists are kept in this browser for now, so this one is only here, and only you can see it.
-      </p>
 
       {editOpening > 0 && (
         <ListDetailsWindow
@@ -160,13 +155,12 @@ function ListFound({ list, loggedFilmIds, onDelete }: ListFoundProps) {
       {askedToDelete && (
         <Dialog open={deleting} onClose={() => setDeleting(false)} title="Delete this list?">
           <p className="max-w-[46ch] text-soft [overflow-wrap:anywhere]">
-            “{list.name}” and the notes in it will be gone from this browser. Your log and “Want to watch” are not
-            touched.
+            “{list.name}” and the notes in it will be gone.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button onClick={onDelete}>Delete list</Button>
             <Button variant="quiet" onClick={() => setDeleting(false)}>
-              Keep it
+              Cancel
             </Button>
           </div>
         </Dialog>
@@ -179,10 +173,9 @@ function ListFound({ list, loggedFilmIds, onDelete }: ListFoundProps) {
 function ListMissing() {
   return (
     <main className={pageClass}>
-      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">This list is not on this device</h1>
+      <h1 className="text-4xl leading-tight font-bold tracking-tight text-balance">This list isn’t in this browser</h1>
       <p className="mt-3 max-w-[52ch] text-soft">
-        For now a list is kept in the browser it was made in, so it cannot be opened anywhere else, and a link to it
-        does not work for other people. It may also have been deleted.
+        A list only opens in the browser it was made in. Or it was deleted.
       </p>
       <p className="mt-4">
         <Link href="/profile" className={quietLink}>

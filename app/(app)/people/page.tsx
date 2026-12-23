@@ -33,8 +33,7 @@ async function PeopleList() {
     return (
       <>
         <p className="mt-2.5 max-w-[46ch] text-soft">
-          Nobody to show yet. This page will list the people whose reviews others found most helpful, so you can
-          follow them.
+          Nobody here yet.
         </p>
         <Link href="/films" className={`${buttonClass("quiet")} mt-4`}>
           Browse films
@@ -45,10 +44,6 @@ async function PeopleList() {
 
   return (
     <>
-      <p className="mt-2.5 max-w-[52ch] text-soft">
-        The people whose reviews others found most helpful. Follow a few, and what they watch shows up on your home
-        page.
-      </p>
       <ul className="mt-8 border-t border-line">
         {reviewers.map((reviewer) => (
           <ReviewerRow

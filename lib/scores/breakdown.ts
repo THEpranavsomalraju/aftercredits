@@ -198,13 +198,11 @@ function inStars(stars: number): string {
 export function shapeMeaning(shape: RatingShape): string {
   switch (shape.word) {
     case "Agreed":
-      return `Most people landed close together: ${formatShare(shape.share)} of ratings are within ${inStars(
-        EVERYONE_AGREED_WITHIN_HALF_STARS * RATING_STEP,
-      )} of ${shape.around}.`;
+      return `${formatShare(shape.share)} of ratings are within ${inStars(EVERYONE_AGREED_WITHIN_HALF_STARS * RATING_STEP)} of ${shape.around}.`;
     case "Divided":
-      return `Two camps: one around ${shape.high}, one around ${shape.low}, with fewer ratings between them.`;
+      return `Two camps: one around ${shape.high}, one around ${shape.low}.`;
     case "Mixed":
-      return "Ratings are spread along the scale. They are not close around one rating, and not in two camps.";
+      return "Spread along the scale, with no clear centre and no two camps.";
   }
 }
 

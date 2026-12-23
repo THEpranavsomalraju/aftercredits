@@ -56,7 +56,7 @@ export function WantToWatchSection() {
 
       {known && films.length === 0 && (
         <p className="mt-2 max-w-[52ch] text-soft">
-          Nothing saved yet. Press “Want to watch” on any film and it waits here.{" "}
+          Nothing here yet.{" "}
           <Link href="/films" className={quietLink}>
             Browse films
           </Link>

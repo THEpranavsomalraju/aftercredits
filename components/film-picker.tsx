@@ -44,8 +44,8 @@ export function focusStep(step: HTMLElement | null) {
 type FilmPickerProps = {
   /** What the search field is for, read out by a screen reader. */
   label: string;
-  /** One line above the search that says what to pick. */
-  intro: string;
+  /** A few words above the search that name the step, when the window has more than one. */
+  intro?: string;
   /** Why a film cannot be picked, in a few words, or null when it can. */
   whyNot?: (film: FilmToSave) => string | null;
   /**
@@ -96,7 +96,7 @@ export function FilmPicker({ label, intro, whyNot, isPicked, onPick }: FilmPicke
 
   return (
     <div ref={focusStep}>
-      <p className="mb-2.5 text-soft">{intro}</p>
+      {intro && <p className="mb-2.5 text-sm text-soft">{intro}</p>}
       <TextInput
         type="search"
         aria-label={label}
@@ -111,7 +111,7 @@ export function FilmPicker({ label, intro, whyNot, isPicked, onPick }: FilmPicke
       />
       <div aria-live="polite" className="mt-3.5 min-h-40">
         {failed ? (
-          <p className="text-soft">The search did not load. Check your connection and type again.</p>
+          <p className="text-soft">The search didn&rsquo;t load. Type it again.</p>
         ) : films === null ? (
           <p className="sr-only">Loading films</p>
         ) : films.length === 0 ? (

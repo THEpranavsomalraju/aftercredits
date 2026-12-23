@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/button";
 import { ListDetailsWindow } from "@/components/list-details-window";
 import { Poster } from "@/components/poster";
-import { LIST_STACK_POSTERS } from "@/lib/config";
+import { LIST_STACK_POSTERS, LISTS_MAX } from "@/lib/config";
 import { formatCount, formatFilmCount } from "@/lib/format";
 import { hasEveryList, type FilmList } from "@/lib/lists/model";
 import { useLists } from "@/lib/lists/use-lists";
@@ -46,9 +46,7 @@ export function ListsSection() {
       </div>
 
       {ready && lists.length === 0 && (
-        <p className="mt-2 max-w-[52ch] text-soft">
-          No lists yet. Start one for anything you like, then fill it with “Add to a list” on any film.
-        </p>
+        <p className="mt-2 max-w-[52ch] text-soft">No lists yet</p>
       )}
 
       {ready && lists.length > 0 && (
@@ -60,7 +58,7 @@ export function ListsSection() {
       )}
 
       {ready && hasEveryList(lists) && (
-        <p className="mt-3 text-sm text-soft">That is as many lists as fit in this browser for now.</p>
+        <p className="mt-3 text-sm text-soft">That’s all {formatCount(LISTS_MAX)}. Delete one to start another.</p>
       )}
 
       {opening > 0 && (

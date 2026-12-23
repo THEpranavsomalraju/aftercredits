@@ -2,18 +2,13 @@
 
 import { z } from "zod";
 import { isSignedIn } from "@/lib/auth/session";
-import { IMPORT_FIX_RESULTS, IMPORT_MATCH_CHUNK_SIZE, IMPORT_TITLE_MAX_CHARS, SEARCH_MAX_CHARS } from "@/lib/config";
+import { IMPORT_FIX_RESULTS, IMPORT_MATCH_CHUNK_SIZE, SEARCH_MAX_CHARS } from "@/lib/config";
 import { tmdbToken } from "@/lib/tmdb/client";
+import { filmToMatchSchema } from "./film-schema";
 import { findMatch, toMatchedFilm, type MatchedFilm } from "./match";
 import { searchTmdb } from "./tmdb";
 
-const filmSchema = z.object({
-  title: z.string().trim().min(1).max(IMPORT_TITLE_MAX_CHARS),
-  // A four-digit year, the same rule the export parser uses.
-  year: z.number().int().min(1000).max(9999).nullable(),
-});
-
-const chunkSchema = z.array(filmSchema).min(1).max(IMPORT_MATCH_CHUNK_SIZE);
+const chunkSchema = z.array(filmToMatchSchema).min(1).max(IMPORT_MATCH_CHUNK_SIZE);
 
 const searchSchema = z.string().trim().min(1).max(SEARCH_MAX_CHARS);
 
@@ -29,12 +24,12 @@ const SIGNED_OUT: ImportRefusal = { ok: false, reason: "signed-out", message: "S
 const UNAVAILABLE: ImportRefusal = {
   ok: false,
   reason: "unavailable",
-  message: "Matching films is not available right now, so nothing can be kept yet.",
+  message: "Films can’t be matched right now. Try again later.",
 };
 const FAILED: ImportRefusal = {
   ok: false,
   reason: "failed",
-  message: "We could not reach the film database. Try again in a moment.",
+  message: "The film database didn’t answer. Try again.",
 };
 
 export type MatchChunkResult =
@@ -49,7 +44,7 @@ export async function matchImportedFilms(input: unknown): Promise<MatchChunkResu
   if (!(await isSignedIn())) return SIGNED_OUT;
 
   const films = chunkSchema.safeParse(input);
-  if (!films.success) return { ok: false, reason: "invalid", message: "Those films could not be read. Choose the file again." };
+  if (!films.success) return { ok: false, reason: "invalid", message: "Those films couldn’t be read. Choose the file again." };
 
   if (tmdbToken() === "") return UNAVAILABLE;
 
@@ -67,9 +62,9 @@ export async function searchFilmsToFix(input: unknown): Promise<FixSearchResult>
   if (!(await isSignedIn())) return { ...SIGNED_OUT, message: "Sign in again to search." };
 
   const query = searchSchema.safeParse(input);
-  if (!query.success) return { ok: false, reason: "invalid", message: "Type a title to search for." };
+  if (!query.success) return { ok: false, reason: "invalid", message: "Type a title." };
 
-  if (tmdbToken() === "") return { ...UNAVAILABLE, message: "Search is not available right now." };
+  if (tmdbToken() === "") return { ...UNAVAILABLE, message: "Search isn’t available right now." };
 
   const candidates = await searchTmdb(query.data, null);
   if (candidates === null) return FAILED;

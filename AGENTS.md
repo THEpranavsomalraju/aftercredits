@@ -9,6 +9,7 @@ This is a film logging and review site built by four students. Favor clear code 
 - `docs/PROJECT.md`: what the app is and how it behaves
 - `design/demo.html`: how it looks and moves. Open it in a browser
 - `docs/SPRINTS.md`: what we are building now
+- `docs/VOICE.md`: how the site's text is written
 - `CONTRIBUTING.md`: how work gets merged
 
 ## Rules
@@ -20,6 +21,7 @@ This is a film logging and review site built by four students. Favor clear code 
 - Colors come from the tokens in `app/globals.css`. The Everyone score is always gray. The accent color is for the Your taste score, stars, and the main button.
 - Validate every input on the server with Zod, and check permissions on the server for every request.
 - Render reviews as text, never as HTML.
+- Text a visitor reads follows `docs/VOICE.md`.
 - Never commit secrets or a real person's Letterboxd export.
 - Do not scrape Letterboxd. Its data only comes from a file the user uploads.
 - The demo's films, people, and scores are made up. Use them as seed data only.

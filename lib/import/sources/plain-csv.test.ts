@@ -24,8 +24,8 @@ describe("readPlainCsvText", () => {
     ]);
     expect(read.whole.diary).toEqual([{ title: "Orbit", year: 2019, watchedOn: "2026-02-01", rewatch: false, rating: 4.5, review: "Slow and lovely." }]);
     expect(read.about).toEqual([
-      "This is a CSV file with a column of film titles.",
-      "Its ratings look like they are out of 5, so they are kept as they are.",
+      "Read as a CSV with a column of titles.",
+      "Its ratings look like they’re out of 5 and are kept as they are.",
     ]);
   });
 
@@ -91,15 +91,15 @@ describe("readPlainCsvText", () => {
     expect(read.whole.films.map((film) => film.rating)).toEqual([null, null, 4]);
     expect(read.whole.diary).toEqual([]);
     expect(read.whole.warnings).toEqual([
-      "1 rating could not be read, so it was skipped.",
-      "2 dates were not written year-month-day, like 2026-03-01, so they were skipped.",
+      "1 rating couldn’t be read and was skipped.",
+      "2 dates weren’t written year-month-day (2026-03-01) and were skipped.",
     ]);
   });
 
   it("skips every rating when the scale cannot be told", () => {
     const read = readPlainCsvText("Title,Rating\nOrbit,400\nLow Tide,3\n");
     expect(read.whole.films.map((film) => film.rating)).toEqual([null, null]);
-    expect(read.whole.warnings[0]).toMatch(/could not tell what scale/);
+    expect(read.whole.warnings[0]).toMatch(/scale of the ratings isn’t clear/);
   });
 
   it("refuses a file with a title column and no titles", () => {

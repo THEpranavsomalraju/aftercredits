@@ -77,7 +77,7 @@ Approved or verified raters, weekly matches, small group chats, swiping through 
 |---|---|
 | Final name | Decided: Halation |
 | Must new users send 1 or 2 invites to get in? | No. Show the taste card first, then offer 2 invites that can be skipped |
-| Are imported Letterboxd reviews published? | The person chooses once, before anything is kept: "Publish my reviews" or "Keep my reviews private for now". Private is the default. Only reviews that meet the 200 character minimum can be published, and shorter ones stay private notes. Afterwards any one can be published or made private, and "Your log" can publish every private one at once |
+| Are imported Letterboxd reviews published? | The person chooses once, before anything is kept: "Publish my reviews" or "Keep my reviews private". Private is the default. Only reviews that meet the 200 character minimum can be published, and shorter ones stay private notes. Afterwards any one can be published or made private, and "Your log" can publish every private one at once |
 | Do imported ratings feed the Your taste score? | Yes. They feed matching and Your taste, never the Everyone score |
 
 ---
@@ -129,9 +129,20 @@ Match `design/demo.html` for layout and motion.
 - After import: show the count, play the taste story, then offer "Find people"
 
 ### See your history first
-- A public screen at `/try`, with no sign-in. A visitor chooses or drops the same files the import screen takes and sees the same history figures
-- Everything is worked out in the browser. Nothing is sent to the server for a signed-out visitor: no matching and no search
-- One main button, "Sign in to keep these films", leads to the join page and on to the import screen
+- A public screen at `/try`, with no sign-in. A visitor chooses or drops the same files the import screen takes and sees the same film history
+- The history opens with a short read of the person's taste (`components/taste-read.tsx`, worked out by plain functions in `lib/import/taste.ts`), in this order:
+  1. Their highest rated films as a row of `TASTE_READ_POSTERS` posters, newest watch first among equal ratings. The `TASTE_READ_HIGHEST_LOOKED_UP` highest are looked up, more than the row holds, and films with a poster fill the row first, so a film TMDB does not have gives its place to the next one down. Only when there are too few posters does a film show as the plain tile with its title. A person who rated nothing sees the films they watched last
+  2. "Where you split from everyone": the film they rated furthest above TMDB's public average and the one furthest below, each with their rating and the average. A film counts only with `TASTE_READ_MIN_VOTES` votes on TMDB and a gap of at least `TASTE_READ_MIN_GAP` stars, and a side with nothing is left out. The average is gray, like every figure made from other people's ratings, and a line says it is TMDB's
+  3. "How you rate": one or two sentences from the file alone
+  4. One sentence and the main button, "Sign in to keep these films". The sentence promises only what exists today: the films as a log, with ratings, dates and reviews
+  5. The counts and the films by decade, smaller
+- With fewer than `TASTE_READ_MIN_RATED` rated films there are only the posters, the button and the counts
+- Once a file is read, the words about choosing one go, and the source and "Choose a different file" share one small line, so the posters and the start of the splits are on the first screen. What is sent is said again under the counts
+- The file is read and every figure worked out in the browser. One thing is sent to the server: the titles and years of at most `TASTE_READ_LOOKUP_MAX` films, to find the posters and public averages (`lookUpReadFilms` in `lib/import/taste-actions.ts`). It needs no sign-in, so the size of the request, checked on the server, is its limit. The page says this before a file is chosen. Nothing else is sent for a signed-out visitor: no matching of the whole file and no search
+- With TMDB down or no token, the poster row and the splits are left out and everything else shows. The page waits `TASTE_READ_WAIT_MS` at most
+- All of it arrives in one moment: the posters one after another, then the lines. With reduced motion it is simply there
+- The import screen shows the same read above "Finding your films"
+- The main button leads to the join page and on to the import screen
 - What was read is held in the browser's IndexedDB across sign-in, so the file is not chosen again. It is capped at `IMPORT_HELD_MAX_BYTES`, used once, and never used when older than `IMPORT_HELD_MAX_AGE_MS`. The import screen checks it again with Zod (`lib/import/held.ts`)
 - A signed-in person who opens `/try` is sent to the import screen
 
@@ -404,8 +415,11 @@ Clean and minimal, close to Notion in feel. Posters carry the color and everythi
 The demo's moving posters are hand-drawn. Real posters are still images, so do not try to animate them.
 
 ### Writing
-- Short, plain sentences in sentence case
+The voice, the words that are decided and the tests for every string are in `docs/VOICE.md`. In short:
+
+- Say less, and never explain the interface or repeat what the screen shows
 - A button names what happens: "Log a film," "Read reviews"
+- Flat and exact about data, privacy, import and errors
 - No slogans inside the app
 
 ### Do not copy Letterboxd

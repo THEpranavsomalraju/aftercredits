@@ -70,6 +70,9 @@ export const DEFAULT_ACCENT = "#f78fb3";
 /** The shortest password a person can sign up with. */
 export const PASSWORD_MIN_CHARS = 8;
 
+/** The longest password. Supabase hashes with bcrypt, which reads no further than this. */
+export const PASSWORD_MAX_CHARS = 72;
+
 /** Letterboxd import limits. They protect the server from huge or hostile files. */
 export const IMPORT_MAX_ZIP_BYTES = 20 * 1024 * 1024;
 export const IMPORT_MAX_UNZIPPED_BYTES = 60 * 1024 * 1024;
@@ -89,6 +92,43 @@ export const IMPORT_TITLE_MAX_CHARS = 300;
 
 /** How many films the search for an unmatched film offers. */
 export const IMPORT_FIX_RESULTS = 6;
+
+/**
+ * The short read of a person's taste on the film history page, shown before they sign in.
+ * Its posters and public averages come from TMDB, so every number here also limits what a
+ * person without an account can make the server look up.
+ */
+
+/** How many posters the row of a person's highest rated films holds. Eight is one row on a laptop. A phone shows six. */
+export const TASTE_READ_POSTERS = 8;
+
+/**
+ * How many of a person's highest rated films are looked up. More than the row holds, so a film
+ * TMDB has no poster for can give its place to the next one down. The film they rated furthest
+ * above the public average is found among the same films.
+ */
+export const TASTE_READ_HIGHEST_LOOKED_UP = 14;
+
+/** How many of a person's lowest rated films are looked up, to find the one they rated furthest below the public average. */
+export const TASTE_READ_LOWEST_LOOKED_UP = 10;
+
+/** The most films one lookup takes: both ends. The server refuses a longer request. */
+export const TASTE_READ_LOOKUP_MAX = TASTE_READ_HIGHEST_LOOKED_UP + TASTE_READ_LOWEST_LOOKED_UP;
+
+/** Below this many rated films there is too little to say how a person rates, so the read is only their posters. */
+export const TASTE_READ_MIN_RATED = 5;
+
+/** A film's public average counts only with at least this many votes on TMDB. With fewer, a handful of people move it. */
+export const TASTE_READ_MIN_VOTES = 200;
+
+/** A person splits from the public average only when they are at least this many stars from it: one whole star. */
+export const TASTE_READ_MIN_GAP = 1;
+
+/** How long the page waits for the lookup before showing the read without posters, in milliseconds. */
+export const TASTE_READ_WAIT_MS = 8_000;
+
+/** TMDB's votes are out of this. Ours are out of RATING_MAX. */
+export const TMDB_VOTE_MAX = 10;
 
 /**
  * The most logs one person's log holds in the browser, whatever made them: the log window or a file.

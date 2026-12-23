@@ -79,7 +79,7 @@ test("favourites being arranged, and the edit profile window, have no serious ac
   }).toPass();
   await films.nth(0).click();
   await films.nth(1).click();
-  await expect(page.getByText(`2 of ${FAVOURITES_MAX} favourites.`)).toBeVisible();
+  await expect(page.getByText(`2 of ${FAVOURITES_MAX} favourites`)).toBeVisible();
   expect(await seriousFindings(page)).toEqual([]);
   await page.getByRole("button", { name: "Done" }).click();
 

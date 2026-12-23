@@ -129,14 +129,9 @@ export function FavouritesSection() {
       </div>
 
       {ready && count === 0 && (
-        <>
-          <p className="mt-2 max-w-[52ch] text-soft">
-            The films you love most, as few or as many as {formatCount(FAVOURITES_MAX)}, in whatever order you like.
-          </p>
-          <Button variant="quiet" data-add onClick={openAdd} className="mt-4">
-            Add a film
-          </Button>
-        </>
+        <Button variant="quiet" data-add onClick={openAdd} className="mt-3">
+          Add a film
+        </Button>
       )}
 
       {ready && count > 0 && (
@@ -235,7 +230,7 @@ export function FavouritesSection() {
       )}
 
       {ready && isFull && (
-        <p className="mt-3 max-w-[52ch] text-sm text-soft">That is every favourite a profile holds. Remove one to add another.</p>
+        <p className="mt-3 max-w-[52ch] text-sm text-soft">That’s all {formatCount(FAVOURITES_MAX)}. Remove one to add another.</p>
       )}
 
       <p aria-live="polite" className="sr-only">
@@ -271,15 +266,13 @@ function AddFavouritesWindow({ open, onClose }: { open: boolean; onClose: () => 
     <Dialog open={open} onClose={onClose} title="Add to favourites">
       <FilmPicker
         label="Search for a film to add to your favourites"
-        intro="Press a film to add it. Press it again to take it back."
         isPicked={isFavourite}
-        whyNot={() => (isFull ? "your favourites are full" : null)}
+        whyNot={() => (isFull ? "favourites are full" : null)}
         onPick={(film) => (isFavourite(film) ? remove(film) : add(film))}
       />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-line pt-4">
         <p role="status" className="text-sm text-soft tabular-nums">
-          {formatCount(count)} of {formatCount(FAVOURITES_MAX)} favourites.
-          {isFull && " That is every one a profile holds."}
+          {formatCount(count)} of {formatCount(FAVOURITES_MAX)} favourites
         </p>
         <Button onClick={onClose}>Done</Button>
       </div>

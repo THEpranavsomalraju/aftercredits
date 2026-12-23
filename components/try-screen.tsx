@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { buttonClass } from "@/components/button";
 import { ImportDropTarget } from "@/components/import-drop-target";
 import { ImportStatsView } from "@/components/import-stats";
-import { APP_NAME, IMPORT_HELD_MAX_AGE_MS } from "@/lib/config";
+import { APP_NAME, IMPORT_HELD_MAX_AGE_MS, TASTE_READ_LOOKUP_MAX } from "@/lib/config";
+import { FILES_TAKEN, UNZIPPED_HINT } from "@/lib/import/words";
 import { clearHeld, clearStaleHeld, holdFile, type HoldResult } from "@/lib/import/held-store";
 import { readPicked } from "@/lib/import/sources/detect";
 import type { ChosenFile } from "@/lib/import/sources/types";
@@ -18,6 +19,9 @@ const EXPORT_PAGE = "https://letterboxd.com/settings/data/";
 
 /** Where the main button leads: the join page, which sends the person on to the import screen once they are signed in. */
 const SIGN_IN = `/join?next=${encodeURIComponent("/import")}`;
+
+/** What leaves the browser, said before a file is chosen. */
+const WHAT_IS_SENT = `Your file is read in this browser. Only the titles and years of up to ${TASTE_READ_LOOKUP_MAX} of your films are sent, to find their posters and public ratings.`;
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
@@ -32,20 +36,22 @@ function holdLine(hold: HoldResult): string {
   if (hold === "held") {
     const minutes = Math.round(IMPORT_HELD_MAX_AGE_MS / 60_000);
     const howLong = minutes === 60 ? "an hour" : `${minutes} minutes`;
-    return `What was read stays in this browser for ${howLong}, so you will not choose the file again after signing in.`;
+    return `Kept in this browser for ${howLong}, for when you sign in.`;
   }
-  if (hold === "too-big") return "This file is too big to hold on to, so you will choose it again after signing in.";
-  return "This browser would not hold on to your file, so you will choose it again after signing in.";
+  if (hold === "too-big") return "This file is too big to keep here. You’ll choose it again after signing in.";
+  return "This browser wouldn’t keep your file. You’ll choose it again after signing in.";
 }
 
 /**
  * The public screen. A visitor with no account chooses or drops the same kinds of file the
  * import screen takes, read the same way (readPicked), and sees their history at once.
  *
- * NOTHING HERE MAY TALK TO OUR SERVER. The file is read in the browser, the figures are worked
- * out in the browser, and what was read is held in the browser (lib/import/held-store.ts) so the
- * import screen can take it up after sign-in. Finding the films is a server function that needs
- * sign-in, and it must stay off this screen: do not import anything from a file marked "use server".
+ * ONE THING HERE TALKS TO OUR SERVER, AND NOTHING ELSE MAY. The file is read in the browser, the
+ * figures are worked out in the browser, and what was read is held in the browser
+ * (lib/import/held-store.ts) so the import screen can take it up after sign-in. The one thing
+ * is the taste read's lookup (lib/import/taste-actions.ts): the titles and years of at most
+ * TASTE_READ_LOOKUP_MAX films, to find their posters and public averages. The page says so
+ * before a file is chosen. Finding every film needs sign-in and stays off this screen.
  */
 export function TryScreen() {
   const [reading, setReading] = useState(false);
@@ -81,7 +87,7 @@ export function TryScreen() {
       setLoaded((before) => before && { ...before, hold });
     } catch (error) {
       if (pick.current !== picked) return;
-      setProblem(error instanceof ImportError ? error.message : "That could not be read. Choose it again.");
+      setProblem(error instanceof ImportError ? error.message : "The file didn’t open. Choose it again.");
     } finally {
       if (pick.current === picked) setReading(false);
     }
@@ -111,24 +117,21 @@ export function TryScreen() {
 
       <h1 className="mt-10 text-4xl leading-tight font-bold tracking-tight text-balance">See your film history</h1>
 
-      <div className="mt-4 grid max-w-[60ch] gap-2 text-soft">
-        {!loaded && (
-          <>
-            <p>
-              Choose the file of your films, or drop it anywhere on this page. It can be an export from Letterboxd, your
-              ratings from IMDb, a download from {APP_NAME}, or any spreadsheet saved as CSV with a column of titles. We work
-              out which it is.
-            </p>
-            <p>
-              Letterboxd&rsquo;s export page gives you a zip. If your browser unzipped it, drop the folder. On IMDb, open Your
-              ratings and choose Export.
-            </p>
-          </>
-        )}
-        <p>Your file is read on this device, and nothing in it is sent to us. You do not need an account.</p>
-      </div>
+      {/* Once a file is read, the words about choosing one give way to what it says. */}
+      {!loaded && (
+        <div className="mt-4 grid max-w-[60ch] gap-2 text-soft">
+          <p>{FILES_TAKEN} No account needed.</p>
+          <p>{UNZIPPED_HINT}</p>
+          <p>{WHAT_IS_SENT}</p>
+        </div>
+      )}
 
-      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div
+        className={
+          loaded ? "mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-soft" : "mt-5 flex flex-wrap items-center gap-x-5 gap-y-2"
+        }
+      >
+        {loaded && <p>{loaded.source.about[0]}</p>}
         <label
           className={
             loaded
@@ -160,43 +163,45 @@ export function TryScreen() {
 
       {loaded && (
         <>
-          <div className="mt-6 grid max-w-[60ch] gap-1">
-            {loaded.source.about.map((line, index) => (
-              <p key={line} className={index === 0 ? "" : "text-soft"}>
-                {line}
-              </p>
-            ))}
-          </div>
+          {/* Whatever else there is to say about how the file was read. Most files have only the one line above. */}
+          {loaded.source.about.length > 1 && (
+            <div className="mt-2 grid max-w-[60ch] gap-1 text-sm text-soft">
+              {loaded.source.about.slice(1).map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+          )}
 
           <ImportStatsView
+            whole={loaded.source.whole}
             stats={loaded.stats}
             asTheyWere={loaded.source.kind === "halation"}
             wanted={loaded.source.whole.wanted.length + (extras?.wantToWatch.length ?? 0)}
             lists={loaded.source.whole.lists.length + (extras?.lists.length ?? 0)}
-          />
-
-          {loaded.source.whole.warnings.length > 0 && (
-            <ul className="mt-4 grid max-w-[60ch] gap-1 text-sm text-soft">
-              {loaded.source.whole.warnings.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-          )}
-
-          <section aria-label="Keep these films" className="mt-10 max-w-[60ch]">
-            <p>These figures come from your file alone. Sign in and we find each film and put it in your log, with your ratings, dates and reviews.</p>
-            <Link href={SIGN_IN} prefetch={false} className={`${buttonClass("white")} mt-4`}>
-              Sign in to keep these films
-            </Link>
-            <p role="status" className="mt-3 text-sm text-soft empty:hidden">
-              {loaded.hold ? holdLine(loaded.hold) : ""}
-            </p>
-            <p className="mt-2 text-sm text-soft">
-              <Link href="/promises" prefetch={false} className={`${quietLink} inline-flex min-h-11 items-center`}>
-                What you can count on
+            footer={
+              loaded.source.whole.warnings.length > 0 && (
+                <div className="mt-8 grid max-w-[60ch] gap-1 text-sm text-soft">
+                  {loaded.source.whole.warnings.map((warning) => (
+                    <p key={warning}>{warning}</p>
+                  ))}
+                </div>
+              )
+            }
+          >
+            <section aria-label="Keep these films" className="mt-10 max-w-[60ch]">
+              <Link href={SIGN_IN} prefetch={false} className={buttonClass("white")}>
+                Sign in to keep these films
               </Link>
-            </p>
-          </section>
+              <p role="status" className="mt-3 text-sm text-soft empty:hidden">
+                {loaded.hold ? holdLine(loaded.hold) : ""}
+              </p>
+              <p className="mt-2 text-sm text-soft">
+                <Link href="/promises" prefetch={false} className={`${quietLink} inline-flex min-h-11 items-center`}>
+                  What you can count on
+                </Link>
+              </p>
+            </section>
+          </ImportStatsView>
         </>
       )}
 

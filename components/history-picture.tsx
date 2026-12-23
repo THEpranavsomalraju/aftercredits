@@ -66,12 +66,12 @@ export function HistoryPictureButtons({ stats, wanted, lists }: HistoryPictureBu
       </div>
       {outcome === "saved" && (
         <p role="status" className="mt-3 text-sm text-soft">
-          Your picture is saved. Look for {HISTORY_PICTURE_FILE_NAME}.
+          Saved as {HISTORY_PICTURE_FILE_NAME}.
         </p>
       )}
       {outcome === "failed" && (
         <p role="alert" className="mt-3 text-sm text-soft">
-          That did not work. Try again.
+          The picture didn&rsquo;t save. Try again.
         </p>
       )}
     </div>
@@ -107,7 +107,7 @@ async function drawFile(picture: HistoryPicture): Promise<File> {
   canvas.width = picture.width;
   canvas.height = picture.height;
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("This browser cannot draw the picture.");
+  if (!context) throw new Error("This browser can’t draw the picture.");
 
   context.fillStyle = color("bg");
   context.fillRect(0, 0, picture.width, picture.height);
@@ -136,6 +136,6 @@ async function drawFile(picture: HistoryPicture): Promise<File> {
   }
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) throw new Error("This browser could not make the picture.");
+  if (!blob) throw new Error("This browser couldn’t make the picture.");
   return new File([blob], HISTORY_PICTURE_FILE_NAME, { type: "image/png" });
 }
