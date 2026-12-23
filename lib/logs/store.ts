@@ -2,9 +2,9 @@ import { LOGS_MAX, type FilmCut, type HowWatched } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import { logsFromKept } from "@/lib/import/legacy";
 import { supabaseConfigured } from "@/lib/supabase/env";
-import { accountKeeper, type AccountKeeper } from "./account";
+import { accountKeeper, toChange, type AccountKeeper, type Refused, type SaveProgress } from "./account";
 import { checkLog, everyoneAfterSaving, type CheckLogResult } from "./actions";
-import { changesBetween, nothingChanged } from "./changes";
+import { changesBetween, countChanges, NO_CHANGES, nothingChanged, stillToMake, type LogChanges } from "./changes";
 import { addLog, isLogFull, NO_LOGS, parseLogs, toCheckedLog, type LogFilm, type MyLog } from "./mine";
 import { signedInReader, type Reader } from "./reader";
 import { newLogSchema } from "./wire";
@@ -48,6 +48,11 @@ export type LogStore = {
   keptIn: () => KeptIn | null;
   /** True while something shown here is still on its way to the account, and so may yet be taken back. */
   isSaving: () => boolean;
+  /**
+   * How far the write that is on its way to the account has got: how many of its logs are saved, of how many.
+   * Null when no write is on its way, and always where the browser keeps the log. The very same object until it changes.
+   */
+  progress: () => SaveProgress | null;
   /** Whose account these logs are from, as the server named them. Null where the browser keeps the log, and until read. */
   person: () => string | null;
   /**
@@ -58,7 +63,27 @@ export type LogStore = {
 };
 
 /** What came of a write. `notSaved` counts the logs the account did not take, when it could count them. */
-export type WriteOutcome = { kept: boolean; notSaved: number; tryAgain: boolean };
+export type WriteOutcome = {
+  kept: boolean;
+  notSaved: number;
+  /** True when `left` holds something: writing it again may save it. */
+  tryAgain: boolean;
+  /** How many logs the write had to add, change or remove. */
+  total: number;
+  /** What was not saved and may be when it is written again (see withChanges in lib/logs/changes.ts). Kept only in memory. */
+  left: LogChanges;
+  /** How many logs the account refused for good, by reason. */
+  refused: Refused;
+  /**
+   * True when nothing can be said about this write: it was never sent, or its answer came after the logs it was
+   * made on were given up. Whatever it was to save may or may not be saved, so nobody may count it as saved.
+   */
+  dropped?: boolean;
+  /** True when the server said another person is signed in now. Nothing more was sent, and nothing may be sent again. */
+  someoneElse?: boolean;
+  /** Set when the server asked for a pause before more is sent: how many milliseconds, or null when it did not say. */
+  askedToWaitMs?: number | null;
+};
 
 export type LogsStatus = "loading" | "failed" | "ready";
 export type KeptIn = "account" | "browser";
@@ -225,7 +250,7 @@ export function createLogStore(keeper: LogKeeper, older: OlderLogs = NO_OLDER_LO
       };
     },
     kept: () => lastSave,
-    outcome: () => lastSave.then((kept) => ({ kept, notSaved: 0, tryAgain: false })),
+    outcome: () => lastSave.then((kept) => ({ ...KEPT, kept })),
     /** The server checks the log and hands it back, and this browser keeps exactly that. */
     async add(typed) {
       const { id, film, watchedOn, loggedAt, ...words } = typed;
@@ -245,6 +270,7 @@ export function createLogStore(keeper: LogKeeper, older: OlderLogs = NO_OLDER_LO
     retry() {},
     keptIn: () => "browser",
     isSaving: () => false,
+    progress: () => null,
     person: () => null,
     stillTheirs: async () => true,
   };
@@ -356,9 +382,9 @@ const keptFilms: OlderLogs = {
   },
 };
 
-const KEPT: WriteOutcome = { kept: true, notSaved: 0, tryAgain: false };
+const KEPT: WriteOutcome = { kept: true, notSaved: 0, tryAgain: false, total: 0, left: NO_CHANGES, refused: {} };
 /** A write that was never sent, because the logs it was made on turned out not to be saved, or not to be this person's. */
-const DROPPED: WriteOutcome = { kept: false, notSaved: 0, tryAgain: false };
+const DROPPED: WriteOutcome = { ...KEPT, kept: false, dropped: true };
 
 /**
  * What the log window shows beside a log saved to the account. A finished, rated film counts toward the Everyone
@@ -427,6 +453,8 @@ export function createMyLogs(
   let lastSave: Promise<WriteOutcome> = Promise.resolve(KEPT);
   /** How many adds and writes are on their way to the account. */
   let sending = 0;
+  /** How far the write being sent has got. */
+  let progress: SaveProgress | null = null;
   /** How many adds and writes have ever started. A read that began before one of them may not have it. */
   let started = 0;
   // Goes up when the account is read again after a write failed. A write that was waiting its turn is then dropped:
@@ -588,26 +616,41 @@ export function createMyLogs(
     const changes = changesBetween(before, next);
     if (nothingChanged(changes)) return KEPT;
 
-    const outcome = await account.save(person, changes);
+    const total = countChanges(changes);
+    progress = { done: 0, total };
+    tell();
+    const outcome = await account.save(person, changes, (now) => {
+      // An answer for a write that was dropped meanwhile says nothing about what is on screen now.
+      if (mine !== generation) return;
+      progress = now;
+      tell();
+    });
     if (mine !== generation) return DROPPED;
     // Even a write that was not all saved may have saved some of it.
     tabs.announce();
-    const { notSaved, tryAgain } = outcome;
+    const refused = Object.values(outcome.refused).reduce((sum, count) => sum + count, 0);
     if (outcome.someoneElse) {
       // Another person is signed in now. Their logs are read, and nothing of the person before stays on screen meanwhile.
       startAgain();
-      return { kept: false, notSaved, tryAgain: false };
+      return { ...DROPPED, notSaved: outcome.notSaved, total, someoneElse: true };
     }
-    if (notSaved > 0) {
+    if (outcome.notSaved > 0) {
       await showWhatWasSaved();
-      return { kept: false, notSaved, tryAgain };
+      // A request that got no answer may have been saved all the same. What the account holds now says which were.
+      // When the account could not be read again, nothing is known, and everything that was left is still left.
+      const { left, gone } = where === "account" ? stillToMake(outcome.left, logs, (now, to) => toChange(now, to) !== null) : { left: outcome.left, gone: 0 };
+      // A change to a log that is gone from the account cannot be made by any try, so it is refused for good.
+      const refusedFor: Refused = gone > 0 ? { ...outcome.refused, other: (outcome.refused.other ?? 0) + gone } : outcome.refused;
+      const notSaved = refused + gone + countChanges(left);
+      const asked = outcome.askedToWaitMs !== undefined && countChanges(left) > 0 ? { askedToWaitMs: outcome.askedToWaitMs } : {};
+      return { kept: notSaved === 0, notSaved, tryAgain: countChanges(left) > 0, total, left, refused: refusedFor, ...asked };
     }
     // The rows as the server saved them replace the ones shown meanwhile. A log changed again since then is left
     // alone: that change is on its way in a later write.
     const shown = new Set([...changes.added, ...changes.changed.map(({ to }) => to)]);
     const saved = new Map(outcome.saved.map((log) => [log.id, log]));
     logs = logs.map((log) => (shown.has(log) ? (saved.get(log.id) ?? log) : log));
-    return KEPT;
+    return { ...KEPT, total };
   }
 
   function write(next: MyLog[]): void {
@@ -621,7 +664,13 @@ export function createMyLogs(
     started++;
     tell();
     // One write after another, so an older one can never land on top of a newer one.
-    lastSave = lastSave.then(() => send(before, next, mine)).finally(sent);
+    lastSave = lastSave
+      .then(() => send(before, next, mine))
+      .finally(() => {
+        // How far it got is said until the account has been read again, so the line does not empty while that is read.
+        progress = null;
+        sent();
+      });
   }
 
   /**
@@ -672,6 +721,7 @@ export function createMyLogs(
     choosing = null;
     logs = NO_LOGS;
     person = "";
+    progress = null;
     readLater = false;
     signedInAs = undefined;
   }
@@ -717,6 +767,7 @@ export function createMyLogs(
     retry,
     keptIn: () => where,
     isSaving: () => where === "account" && sending > 0,
+    progress: () => (where === "account" ? progress : null),
     person: () => (where === "account" ? person : null),
     stillTheirs,
   };

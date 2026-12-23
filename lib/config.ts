@@ -251,6 +251,21 @@ export const REVIEWS_PAGE_SIZE = 20;
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;
 
+/**
+ * How many times the browser sends a log of a batch whose film did not load in time ("film-unavailable"): once
+ * with its batch, and once more after every batch has been sent. Then it stops, and the person is offered "Try again".
+ */
+export const LOG_BATCH_FILM_TRIES = 2;
+
+/**
+ * When the server asks the browser to slow down in the middle of sending batches (429 with Retry-After), the
+ * browser waits and carries on by itself, as long as the wait asked for is no longer than LOG_BATCH_WAIT_MAX_MS
+ * and it has not already waited LOG_BATCH_WAITS_MAX times for this write. Past either, it stops, keeps what is
+ * left for "Try again", and says when. A 5,000-log import is 100 requests in a row, so a rate limit is expected.
+ */
+export const LOG_BATCH_WAIT_MAX_MS = 60_000;
+export const LOG_BATCH_WAITS_MAX = 5;
+
 /** The largest TMDB film id a log may name: nine digits. TMDB's own ids are far below it. */
 export const TMDB_ID_MAX = 999_999_999;
 
