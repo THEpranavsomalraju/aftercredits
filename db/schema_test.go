@@ -81,54 +81,46 @@ const javaScriptSpaces = "\t\n\v\f\r \u00a0\u1680" +
 	"\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a" +
 	"\u2028\u2029\u202f\u205f\u3000\ufeff"
 
-func TestPublishedReviewsAreLongEnough(t *testing.T) {
+func TestPublishedReviewsHaveWords(t *testing.T) {
 	conn := migratedDatabase(t)
 	person, film := addPerson(t, conn), addFilm(t, conn)
-	least, err := strconv.Atoi(configNumber(t, "REVIEW_MIN_CHARS"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	const save = `insert into reviews (user_id, film_id, body, status) values ($1, $2, $3, $4)
 		on conflict (user_id, film_id) do update set body = excluded.body, status = excluded.status`
-	const constraint = "reviews_published_long_enough"
+	const constraint = "reviews_published_not_empty"
 
-	long, short := strings.Repeat("a", least), strings.Repeat("a", least-1)
-
+	// A review of any length can be published. There is no minimum.
 	allowed := map[string][2]string{
-		"exactly long enough":         {long, "published"},
-		"long enough, with accents":   {strings.Repeat("é", least), "published"},
-		"long enough, with spaces":    {"  " + long + "\n", "published"},
-		"short but private":           {short, "private"},
-		"short but removed":           {short, "removed"},
-		"spaces inside count as text": {"a" + strings.Repeat(" ", least-2) + "a", "published"},
+		"one letter":             {"a", "published"},
+		"three words":            {"Loved the ending.", "published"},
+		"one letter, with space": {"  é\n", "published"},
+		"a long one":             {strings.Repeat("a", 5000), "published"},
+		"empty but private":      {"", "private"},
+		"empty but removed":      {"", "removed"},
 	}
 	for name, review := range allowed {
 		if by := refusedBy(t, conn, save, person, film, review[0], review[1]); by != "" {
-			t.Errorf("%s: refused by %s. %s", name, by, numbersDiffer)
+			t.Errorf("%s: refused by %s", name, by)
 		}
 	}
 
 	refused := map[string]string{
-		"one character short":         short,
-		"short, with accents":         strings.Repeat("é", least-1),
 		"empty":                       "",
-		"nothing but spaces":          strings.Repeat(" ", least),
-		"every kind of space, mixed":  javaScriptSpaces + short + javaScriptSpaces,
-		"nothing but kinds of spaces": strings.Repeat(javaScriptSpaces, least),
+		"nothing but spaces":          "   ",
+		"nothing but kinds of spaces": javaScriptSpaces,
 	}
 	for _, space := range javaScriptSpaces {
-		refused["padded with "+strconv.QuoteRuneToASCII(space)] = string(space) + short + string(space)
+		refused["nothing but "+strconv.QuoteRuneToASCII(space)] = string(space)
 	}
 	for name, body := range refused {
 		if by := refusedBy(t, conn, save, person, film, body, "published"); by != constraint {
-			t.Errorf("%s: should be refused by %s, got %q. %s", name, constraint, by, numbersDiffer)
+			t.Errorf("%s: should be refused by %s, got %q", name, constraint, by)
 		}
 	}
 
-	// Publishing a note that is already saved is checked as well.
-	testdb.MustExec(t, conn, save, person, film, short, "private")
+	// Publishing an empty review that is already saved is checked as well.
+	testdb.MustExec(t, conn, save, person, film, "", "private")
 	if by := refusedBy(t, conn, `update reviews set status = 'published'`); by != constraint {
-		t.Errorf("publishing a short note should be refused by %s, got %q", constraint, by)
+		t.Errorf("publishing an empty review should be refused by %s, got %q", constraint, by)
 	}
 }
 

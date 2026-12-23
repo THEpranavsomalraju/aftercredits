@@ -60,10 +60,9 @@ export type KeepSummary = {
     added: number;
     /** How many logs this added. More than `added` when a film was watched more than once. */
     logs: number;
-    /** Of the logs added, how many have writing that is published, long writing kept private, and shorter private notes. */
+    /** Of the logs added, how many have a review that is published, and how many have one kept private. */
     published: number;
     keptPrivate: number;
-    notes: number;
     /** Logs that had no watch date and have one now. */
     updated: number;
     /** Logs that were here already, and so were left as they are. */
@@ -284,13 +283,12 @@ export function keepWhole(
   };
 }
 
-/** How the writing on some logs is kept: published, long enough to publish but private, or a shorter private note. */
-function countWriting(logs: MyLog[]): { published: number; keptPrivate: number; notes: number } {
-  const counts = { published: 0, keptPrivate: 0, notes: 0 };
+/** How the reviews on some logs are kept: published, or private. */
+function countWriting(logs: MyLog[]): { published: number; keptPrivate: number } {
+  const counts = { published: 0, keptPrivate: 0 };
   for (const log of logs) {
-    if (log.text.trim() === "") continue;
-    if (!canPublish(log.text)) counts.notes++;
-    else if (log.unpublished || log.onlyMe) counts.keptPrivate++;
+    if (!canPublish(log.text)) continue;
+    if (log.unpublished || log.onlyMe) counts.keptPrivate++;
     else counts.published++;
   }
   return counts;

@@ -57,7 +57,7 @@ To add a migration:
 
 The app reads and writes rows with [Drizzle](https://orm.drizzle.team), through `getDatabase()` in `lib/db/index.ts`. The SQL files are the only place the tables are described, so do not use Drizzle's own `generate`, `migrate` or `push` commands. To test a query, use the temporary database in `lib/db/test-database.ts`.
 
-A few numbers from `lib/config.ts`, such as the review minimum, are also written in the SQL, because the database enforces them itself. Changing one in `lib/config.ts` needs a migration too. `npm run db:test` fails when the two differ.
+A few numbers from `lib/config.ts`, such as the rating steps, are also written in the SQL, because the database enforces them itself. Changing one in `lib/config.ts` needs a migration too. `npm run db:test` fails when the two differ.
 
 ## Fill the database
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOG_STORED_TEXT_MAX_CHARS, LOG_TAG_MAX_CHARS, LOG_TAGS_MAX, LOGS_MAX, REVIEW_MIN_CHARS } from "@/lib/config";
+import { LOG_STORED_TEXT_MAX_CHARS, LOG_TAG_MAX_CHARS, LOG_TAGS_MAX, LOGS_MAX } from "@/lib/config";
 import {
   addLog,
   addLogs,
@@ -34,8 +34,8 @@ const pears: LogFilm = { filmId: "tmdb-3", tmdbId: 3, title: "Nine Pears" };
 /** A film from our own catalogue that TMDB does not know. */
 const local: LogFilm = { filmId: "paper-boats", title: "Paper Boats", year: 2018 };
 
-/** Long enough to be published. */
-const LONG = "It rains for the whole second act, and I did not mind. ".repeat(REVIEW_MIN_CHARS).slice(0, REVIEW_MIN_CHARS + 15);
+/** A review of a few sentences. */
+const LONG = "It rains for the whole second act, and I did not mind. ".repeat(6).trim();
 
 /** A log made in the log window: it has no import. */
 function log(id: string, film: LogFilm, more: Partial<MyLog> = {}): MyLog {
@@ -498,17 +498,17 @@ describe("tidyTags", () => {
 });
 
 describe("canBePublished", () => {
-  it("is true only for words long enough to publish that are kept unpublished, on a log others can see", () => {
+  it("is true only for words that are kept unpublished, on a log others can see", () => {
     expect(canBePublished({ text: LONG, unpublished: true })).toBe(true);
     expect(canBePublished({ text: LONG })).toBe(false);
-    expect(canBePublished({ text: "Short.", unpublished: true })).toBe(false);
     expect(canBePublished({ text: "", unpublished: true })).toBe(false);
+    expect(canBePublished({ text: "  \n ", unpublished: true })).toBe(false);
     expect(canBePublished({ text: LONG, unpublished: true, onlyMe: true })).toBe(false);
   });
 
-  it("counts the length the way publishing does, at the limit and one under", () => {
-    expect(canBePublished({ text: "a".repeat(REVIEW_MIN_CHARS), unpublished: true })).toBe(true);
-    expect(canBePublished({ text: "a".repeat(REVIEW_MIN_CHARS - 1), unpublished: true })).toBe(false);
+  it("takes words of any length", () => {
+    expect(canBePublished({ text: "Short.", unpublished: true })).toBe(true);
+    expect(canBePublished({ text: "a", unpublished: true })).toBe(true);
   });
 });
 
@@ -538,7 +538,7 @@ describe("setPublished", () => {
 });
 
 describe("publishAll", () => {
-  it("publishes every review that can be, and leaves short notes and private logs as they are", () => {
+  it("publishes every review that can be, long or short, and leaves private logs as they are", () => {
     const logs = [
       log("long", orbit, { text: LONG, unpublished: true }),
       log("short", halogen, { text: "Short.", unpublished: true }),
@@ -548,18 +548,17 @@ describe("publishAll", () => {
     const after = publishAll(logs);
     expect(after.map((one) => [one.id, one.unpublished])).toEqual([
       ["long", undefined],
-      ["short", true],
+      ["short", undefined],
       ["private", true],
       ["already", undefined],
     ]);
-    expect(after[1]).toBe(logs[1]);
     expect(after[2]).toBe(logs[2]);
     expect(after[3]).toBe(logs[3]);
     expect(after.some(canBePublished)).toBe(false);
   });
 
   it("hands back the same list when there is nothing to publish", () => {
-    const logs = [log("short", halogen, { text: "Short.", unpublished: true }), log("b", orbit)];
+    const logs = [log("private", halogen, { text: "Short.", unpublished: true, onlyMe: true }), log("b", orbit)];
     expect(publishAll(logs)).toBe(logs);
     expect(publishAll(NO_LOGS)).toBe(NO_LOGS);
   });

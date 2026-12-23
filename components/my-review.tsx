@@ -14,14 +14,13 @@ import { setPublished, type MyLog } from "@/lib/logs/mine";
 import type { LogSurroundings } from "@/lib/logs/source";
 import { useLogsAround } from "@/lib/logs/use-logs-around";
 import { shownFilm } from "@/lib/logs/view";
-import { canPublish, charsToPublish } from "@/lib/reviews";
 
 const columnClass = "mx-auto w-full max-w-[720px] px-4";
 
 /**
  * What the person wrote on one of their own logs, on the review screen. It is drawn in the
  * browser because that is where their logs live (lib/logs/store.ts). Under the words it says
- * what readers said about them and who can read them, and lets the person publish a full review or make it private again.
+ * what readers said about them and who can read them, and lets the person publish the review or make it private again.
  *
  * The words are always drawn as text. A review brought from another place can hold markup,
  * and it is shown as the characters it is, never run.
@@ -67,7 +66,7 @@ export function MyReview({ id, around, said }: { id: string; around: LogSurround
         </div>
 
         <h1 className="mt-9 text-[clamp(26px,4.4vw,38px)] leading-tight font-bold tracking-tight">
-          {canPublish(log.text) ? "Your review" : "Your note"}
+          Your review
         </h1>
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
           {log.rating !== undefined && (
@@ -111,24 +110,15 @@ export function MyReview({ id, around, said }: { id: string; around: LogSurround
  * stand-in log, which is nobody's own) it only says.
  */
 function WhoCanRead({ log, onChange }: { log: MyLog; onChange?: (publish: boolean) => void }) {
-  const full = canPublish(log.text);
-  const left = charsToPublish(log.text);
-
   // The same words a row in the log uses for this log (logStatus in lib/logs/log.ts).
-  const line = log.onlyMe
-    ? "Private"
-    : !full
-      ? `Private note. ${left} ${left === 1 ? "character" : "characters"} short of a review.`
-      : log.unpublished
-        ? "Private review"
-        : "Published";
+  const line = log.onlyMe ? "Private" : log.unpublished ? "Private review" : "Published";
 
   return (
     <div className="mt-6 max-w-[65ch] text-sm text-soft">
       <p role="status" className="tabular-nums">
         {line}
       </p>
-      {onChange && full && !log.onlyMe && (
+      {onChange && !log.onlyMe && (
         <Button variant="quiet" className="mt-3" onClick={() => onChange(Boolean(log.unpublished))}>
           {log.unpublished ? "Publish this review" : "Make this review private"}
         </Button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIST_FILMS_MAX, LISTS_MAX, REVIEW_MIN_CHARS, SAVED_FILMS_MAX } from "@/lib/config";
+import { LIST_FILMS_MAX, LISTS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { addFilm, createList, findList, type FilmList } from "@/lib/lists/model";
 import type { MyLog } from "@/lib/logs/mine";
 import { addSaved, type FilmToSave, type SavedFilm } from "@/lib/saved/model";
@@ -83,10 +83,10 @@ const ownLog: MyLog = {
   loggedAt: "2026-12-01T20:00:00.000Z",
 };
 
-/** Long enough to be published. */
-const LONG = "The harbour at night, again and again. ".repeat(REVIEW_MIN_CHARS).slice(0, REVIEW_MIN_CHARS + 20);
+/** A review of a few sentences. */
+const LONG = "The harbour at night, again and again. ".repeat(6).trim();
 
-const NO_FILMS = { added: 0, logs: 0, published: 0, keptPrivate: 0, notes: 0, updated: 0, alreadyKept: 0, noRoom: 0, ratingsLeftOut: 0, skipped: 0 };
+const NO_FILMS = { added: 0, logs: 0, published: 0, keptPrivate: 0, updated: 0, alreadyKept: 0, noRoom: 0, ratingsLeftOut: 0, skipped: 0 };
 
 /** An export with nothing but logged films and their diary. */
 const onlyFilms = (films: WholeExport["films"], diary: WholeExport["diary"] = []): WholeExport => ({ films, diary, warnings: [], wanted: [], lists: [] });
@@ -96,7 +96,7 @@ describe("keepWhole", () => {
     const { after, summary } = first();
 
     expect(summary).toEqual({
-      films: { ...NO_FILMS, added: 2, logs: 2, notes: 1 },
+      films: { ...NO_FILMS, added: 2, logs: 2, keptPrivate: 1 },
       want: { added: 1, alreadySaved: 0, alreadyLogged: 1, noRoom: 0 },
       lists: { added: 1, alreadyHere: 0, noRoom: 0, filmsNoRoom: 0 },
       aside: { added: 2, noRoom: 0 },
@@ -142,7 +142,7 @@ describe("keepWhole", () => {
     );
     const { after, summary } = keepWhole(NOTHING, choiceFor(whole), "first", NOW, ids());
 
-    expect(summary.films).toEqual({ ...NO_FILMS, added: 1, logs: 3, notes: 2 });
+    expect(summary.films).toEqual({ ...NO_FILMS, added: 1, logs: 3, keptPrivate: 2 });
     expect(after.logs.map(({ id, watchedOn, rating, text, rewatch, tags }) => ({ id, watchedOn, rating, text, rewatch, tags }))).toEqual([
       { id: "id-1", watchedOn: "2026-03-01", rating: 4, text: "Louder still.", rewatch: true, tags: ["at home", "with Sam"] },
       { id: "id-2", watchedOn: "2025-03-01", rating: undefined, text: "", rewatch: true, tags: undefined },
@@ -229,17 +229,17 @@ describe("keepWhole", () => {
         ["Halogen", true],
         ["Salt Road", true],
       ]);
-      expect(kept.films).toMatchObject({ published: 0, keptPrivate: 1, notes: 1 });
+      expect(kept.films).toMatchObject({ published: 0, keptPrivate: 2 });
     });
 
-    it('"publish" marks none, so the long review is published and the short one is a private note', () => {
+    it('"publish" marks none, so the long review and the short one are both published', () => {
       const kept = marks("publish");
       expect(kept.marks).toEqual([
         ["A Quiet Orbit", undefined],
         ["Halogen", undefined],
         ["Salt Road", undefined],
       ]);
-      expect(kept.films).toMatchObject({ published: 1, keptPrivate: 0, notes: 1 });
+      expect(kept.films).toMatchObject({ published: 2, keptPrivate: 0 });
     });
 
     it("keeps reviews private when no choice was made", () => {

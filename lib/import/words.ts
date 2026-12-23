@@ -61,11 +61,6 @@ export function summaryInWords(summary: KeepSummary): { headline: string; detail
       `${count(films.keptPrivate, "review")} ${are(films.keptPrivate)} private. You can publish ${films.keptPrivate === 1 ? "it" : "them"} from your log.`,
     );
   }
-  if (films.notes > 0) {
-    details.push(
-      `${count(films.notes, "shorter piece")} of writing ${are(films.notes)} kept as ${films.notes === 1 ? "a private note" : "private notes"}.`,
-    );
-  }
   details.push(...did.slice(1));
   if (films.logs > 0 && films.updated > 0) {
     details.push(`${count(films.updated, "log")} that had no watch date ${have(films.updated)} one now.`);
@@ -111,19 +106,6 @@ export function nothingLeftOut(summary: KeepSummary, warnings: number): string {
   const { films, want, lists, aside } = summary;
   const left = films.ratingsLeftOut + films.skipped + films.noRoom + want.noRoom + lists.noRoom + lists.filmsNoRoom + aside.added + aside.noRoom + warnings;
   return left === 0 && films.logs > 0 ? "Every rating, watch date, rewatch, tag and review read from the file is on its log." : "";
-}
-
-/** What a file's reviews are, before anything is kept: how many can be published, and how many are too short. */
-export function reviewsInWords(publishable: number, short: number): string {
-  const long =
-    publishable === 0
-      ? ""
-      : `${count(publishable, "review")} ${publishable === 1 ? "is" : "are"} long enough to publish.`;
-  const shorter =
-    short === 0
-      ? ""
-      : `${count(short, "shorter one")} ${short === 1 ? "stays a private note" : "stay private notes"} either way.`;
-  return [long, shorter].filter(Boolean).join(" ");
 }
 
 /** "3 films still to find". */

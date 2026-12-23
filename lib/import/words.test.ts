@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { KeepSummary } from "./whole";
 import { IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
-import { countsInWords, nothingLeftOut, reviewsInWords, stillToFind, summaryInWords } from "./words";
+import { countsInWords, nothingLeftOut, stillToFind, summaryInWords } from "./words";
 
 const nothing: KeepSummary = {
-  films: { added: 0, logs: 0, published: 0, keptPrivate: 0, notes: 0, updated: 0, alreadyKept: 0, noRoom: 0, ratingsLeftOut: 0, skipped: 0 },
+  films: { added: 0, logs: 0, published: 0, keptPrivate: 0, updated: 0, alreadyKept: 0, noRoom: 0, ratingsLeftOut: 0, skipped: 0 },
   want: { added: 0, alreadySaved: 0, alreadyLogged: 0, noRoom: 0 },
   lists: { added: 0, alreadyHere: 0, noRoom: 0, filmsNoRoom: 0 },
   aside: { added: 0, noRoom: 0 },
@@ -33,12 +33,11 @@ describe("summaryInWords", () => {
     expect(details).toEqual(["25 logs were in your log already and haven’t changed."]);
   });
 
-  it("says what happened to the writing: published, kept private, and the shorter notes", () => {
-    const { details } = summaryInWords({ ...nothing, films: { ...nothing.films, added: 9, logs: 9, published: 4, keptPrivate: 1, notes: 2 } });
+  it("says what happened to the reviews: published, or kept private", () => {
+    const { details } = summaryInWords({ ...nothing, films: { ...nothing.films, added: 9, logs: 9, published: 4, keptPrivate: 1 } });
     expect(details).toEqual([
       "4 reviews are published.",
       "1 review is private. You can publish it from your log.",
-      "2 shorter pieces of writing are kept as private notes.",
     ]);
   });
 
@@ -92,7 +91,7 @@ describe("summaryInWords", () => {
   });
 
   const everything: KeepSummary = {
-    films: { added: 2, logs: 3, published: 2, keptPrivate: 2, notes: 2, updated: 2, alreadyKept: 2, noRoom: 2, ratingsLeftOut: 2, skipped: 2 },
+    films: { added: 2, logs: 3, published: 2, keptPrivate: 2, updated: 2, alreadyKept: 2, noRoom: 2, ratingsLeftOut: 2, skipped: 2 },
     want: { added: 2, alreadySaved: 2, alreadyLogged: 2, noRoom: 2 },
     lists: { added: 2, alreadyHere: 2, noRoom: 2, filmsNoRoom: 2 },
     aside: { added: 2, noRoom: 2 },
@@ -122,17 +121,6 @@ describe("nothingLeftOut", () => {
     expect(nothingLeftOut({ ...added, films: { ...added.films, skipped: 1 } }, 0)).toBe("");
     expect(nothingLeftOut({ ...added, aside: { added: 1, noRoom: 0 } }, 0)).toBe("");
     expect(nothingLeftOut(nothing, 0)).toBe("");
-  });
-});
-
-describe("reviewsInWords", () => {
-  it("says how many reviews are long enough to publish, and how many are not", () => {
-    expect(reviewsInWords(3, 1)).toBe(
-      "3 reviews are long enough to publish. 1 shorter one stays a private note either way.",
-    );
-    expect(reviewsInWords(1, 0)).toBe("1 review is long enough to publish.");
-    expect(reviewsInWords(0, 2)).toBe("2 shorter ones stay private notes either way.");
-    expect(reviewsInWords(0, 0)).toBe("");
   });
 });
 

@@ -1,5 +1,4 @@
 import type { ParsedExport } from "@/lib/letterboxd/parse";
-import { canPublish } from "@/lib/reviews";
 import { diaryByFilm, entriesOf, viewingsOf } from "./model";
 
 // What an export says about a person's watching, worked out from the export alone.
@@ -18,8 +17,6 @@ export type ImportStats = {
   ratings: number;
   /** Pieces of writing: one for each viewing the person wrote about. */
   reviews: number;
-  /** Reviews long enough to be published here. See canPublish. */
-  publishableReviews: number;
   /** The mean of the ratings, or null when nothing is rated. */
   averageRating: number | null;
   /** The first and last year the person recorded watching something, or null when the export has no watch dates. */
@@ -47,7 +44,6 @@ export function importStats(parsed: Pick<ParsedExport, "films" | "diary">): Impo
     films: films.length,
     ratings: ratings.length,
     reviews: reviews.length,
-    publishableReviews: reviews.filter(canPublish).length,
     averageRating: ratings.length === 0 ? null : ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length,
     watchedYears: years.length === 0 ? null : { first: Math.min(...years), last: Math.max(...years) },
     decades: countByDecade(films.map((film) => film.year)),
