@@ -65,6 +65,8 @@ export type ExportData = {
   exportedAt: string;
   /** Where the logs were read from. Left out, it is this browser. The readme says which. */
   logsKeptIn?: "account" | "browser";
+  /** Where Want to watch was read from. Left out, it is this browser. */
+  wantToWatchKeptIn?: "account" | "browser";
 };
 
 /**
@@ -255,13 +257,20 @@ export function exportJson(data: ExportData): string {
 }
 
 /** The short note that says what each file is. */
-export function readmeText(exportedAt: string, logsKeptIn: "account" | "browser" = "browser"): string {
-  // Where things are kept, as true of the code: see createMyLogs in lib/logs/store.ts.
+export function readmeText(
+  exportedAt: string,
+  logsKeptIn: "account" | "browser" = "browser",
+  wantToWatchKeptIn: "account" | "browser" = "browser",
+): string {
+  // Where things are kept, as true of the code: see createMyLogs in lib/logs/store.ts and createMySaved in lib/saved/store.ts.
   const whereKept =
-    logsKeptIn === "account"
-      ? `- Your log comes from your account. Want to watch and your lists come from
+    logsKeptIn === "account" && wantToWatchKeptIn === "account"
+      ? `- Your log and Want to watch come from your account. Your lists come from
   the browser you downloaded this in, the only place they're kept.`
-      : `- Your log, Want to watch and your lists come from the browser you downloaded
+      : logsKeptIn === "account"
+        ? `- Your log comes from your account. Want to watch and your lists come from
+  the browser you downloaded this in, the only place they're kept.`
+        : `- Your log, Want to watch and your lists come from the browser you downloaded
   this in, the only place they're kept.`;
 
   return `${APP_NAME}: your data
@@ -315,7 +324,7 @@ export function exportZipName(now: Date): string {
  */
 export function buildExportFiles(data: ExportData): Record<string, string> {
   return {
-    "README.txt": readmeText(data.exportedAt, data.logsKeptIn),
+    "README.txt": readmeText(data.exportedAt, data.logsKeptIn, data.wantToWatchKeptIn),
     "logs.csv": logsCsv(data.logs),
     "want-to-watch.csv": wantToWatchCsv(data.wantToWatch),
     "lists.csv": listsCsv(data.lists),

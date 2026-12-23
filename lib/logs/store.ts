@@ -8,6 +8,9 @@ import { changesBetween, countChanges, NO_CHANGES, nothingChanged, stillToMake, 
 import { addLog, isLogFull, NO_LOGS, parseLogs, toCheckedLog, type LogFilm, type MyLog } from "./mine";
 import { signedInReader, type Reader } from "./reader";
 import { newLogSchema } from "./wire";
+import { otherTabs as tabsNamed, type OtherTabs } from "@/lib/other-tabs";
+
+export type { OtherTabs };
 
 /**
  * Where a person's own logs are kept.
@@ -317,37 +320,9 @@ async function run<Result>(mode: IDBTransactionMode, work: (store: IDBObjectStor
   }
 }
 
-/** The other tabs of this site, which tell each other when one of them saved. */
-export type OtherTabs = {
-  /** Calls `onSaved` when another tab saved. Returns a function that stops the calls. */
-  watch: (onSaved: () => void) => () => void;
-  /** Tells the other tabs that this one saved. */
-  announce: () => void;
-};
-
+/** The other tabs of this site, told on the logs' own name. See lib/other-tabs.ts. */
 export function otherTabs(): OtherTabs {
-  // Made on first use, so nothing here runs on the server.
-  let channel: BroadcastChannel | null = null;
-  const tabs = () => (channel ??= new BroadcastChannel(CHANNEL));
-
-  return {
-    watch(onSaved) {
-      try {
-        const listening = tabs();
-        listening.addEventListener("message", onSaved);
-        return () => listening.removeEventListener("message", onSaved);
-      } catch {
-        return () => {};
-      }
-    },
-    announce() {
-      try {
-        tabs().postMessage("saved");
-      } catch {
-        // A browser without this only misses the other tabs catching up at once.
-      }
-    },
-  };
+  return tabsNamed(CHANNEL);
 }
 
 /** The keeper that uses this browser's IndexedDB. */

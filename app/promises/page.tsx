@@ -28,7 +28,7 @@ const LETTERBOXD_FILE: Commitment = {
 /** The same promise where the account keeps the log: the logs a person keeps are sent to it (lib/logs/account.ts). */
 const LETTERBOXD_FILE_IN_ACCOUNT: Commitment = {
   statement: FROM_A_FILE,
-  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included.`,
+  meaning: `${FILE_READ_HERE} To find each film, only titles, years and IMDb ids are sent. When you keep the films, each one’s rating, watch date, review and tags are saved to your account, private ones included. Films for Want to watch are saved there too.`,
 };
 
 const STAYS_PRIVATE = "A private log stays private.";
@@ -91,8 +91,8 @@ const PROMISES: Commitment[] = [
 // Where a person's log is kept depends on the copy of the site: see logsKeptInAccount in lib/logs/source.ts and
 // createMyLogs in lib/logs/store.ts. Each set of lines below is true of one of the two.
 
-/** On a copy with accounts and a database. A statement that says it all. */
-const LOG_IN_ACCOUNT: Commitment = { statement: "Your log is kept in your account." };
+/** On a copy with accounts and a database. A statement that says it all. Want to watch is kept where the log is: createMySaved in lib/saved/store.ts. */
+const LOG_IN_ACCOUNT: Commitment = { statement: "Your log and Want to watch are kept in your account." };
 
 /**
  * On that copy, what happens to the log a browser kept before. True of lib/logs/left-here.ts and lib/logs/mover.ts:
@@ -108,7 +108,7 @@ const LOG_LEFT_IN_BROWSER: Commitment = {
 /** On that copy, what is still only in the browser. */
 const NOT_IN_ACCOUNT_YET: Commitment[] = [
   {
-    statement: "Want to watch and lists on a server.",
+    statement: "Lists on a server.",
     meaning:
       "Planned. Today they’re kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
   },

@@ -139,7 +139,7 @@ function logsInThisBrowser(): Promise<unknown> {
 /** The card about logs this browser holds from before. */
 const leftHere = (page: Page) => page.getByRole("region", { name: "Logs in this browser" });
 /** The line that shows once the server has said where the log is kept. The card, when there is one, is drawn by then. */
-const logIsRead = (page: Page) => expect(page.getByText("Your log and profile are kept in your account.")).toBeVisible();
+const logIsRead = (page: Page) => expect(page.getByText("Your log, profile and Want to watch are kept in your account.")).toBeVisible();
 /** The requests that write logs to the account in one go: what a move sends. */
 function watchBatches(page: Page): string[] {
   const sent: string[] = [];
@@ -165,7 +165,7 @@ test("a logged film is there after a reload, and in a second browser", async ({ 
   await expect(yourLog(page).getByRole("heading", { name: "A Quiet Orbit" })).toBeVisible();
   await page.reload();
   await expect(yourLog(page).getByRole("heading", { name: "A Quiet Orbit" })).toBeVisible();
-  await expect(page.getByText("Your log and profile are kept in your account.")).toBeVisible();
+  await expect(page.getByText("Your log, profile and Want to watch are kept in your account.")).toBeVisible();
 
   // The review is the text that was typed, on its own screen.
   await yourLog(page).getByRole("link", { name: /Reviewed/ }).click();
