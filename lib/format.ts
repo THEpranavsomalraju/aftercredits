@@ -3,6 +3,11 @@ export function formatScore(score: number): string {
   return score.toFixed(1);
 }
 
+/** A rating a person gave or called, as they would say it: 4 stays "4" and 3.5 stays "3.5". */
+export function formatRating(rating: number): string {
+  return String(rating);
+}
+
 /** A count with thousands separators: 21906 becomes "21,906". */
 export function formatCount(count: number): string {
   return count.toLocaleString("en-US");

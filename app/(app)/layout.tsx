@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
 import { buttonClass } from "@/components/button";
 import { HideScoresProvider } from "@/components/hide-scores";
+import { KeepRecord } from "@/components/keep-record";
 import { readHideScores } from "@/lib/preferences/source";
 
 // The shell around every signed-in page: the header on top, and on phones the
@@ -24,6 +25,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <div id="content" tabIndex={-1} className="flex flex-1 flex-col max-sm:pb-[84px]">
         {children}
       </div>
+      <KeepRecord />
     </HideScoresProvider>
   );
 }

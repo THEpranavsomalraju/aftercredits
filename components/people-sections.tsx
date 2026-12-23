@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { Route } from "next";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Avatar } from "@/components/avatar";
 import { FollowButton } from "@/components/follow-button";
 import { Poster } from "@/components/poster";
@@ -30,15 +30,13 @@ export function PeopleSections({ people, following: startsFollowing }: PeopleSec
   const lists = peopleSections(people, following);
 
   // The person whose button was just pressed. Their row is drawn again in the other list, so the keyboard is put back on it.
-  const moved = useRef<string | null>(null);
+  const [moved, setMoved] = useState<string | null>(null);
   useEffect(() => {
-    if (moved.current === null) return;
-    document.querySelector<HTMLElement>(`[data-follow="${CSS.escape(moved.current)}"]`)?.focus();
-    moved.current = null;
-  });
+    if (moved !== null) document.querySelector<HTMLElement>(`[data-follow="${CSS.escape(moved)}"]`)?.focus();
+  }, [moved, following]);
 
   function follow(name: string, on: boolean) {
-    moved.current = name;
+    setMoved(name);
     setFollowing(on ? [...following, name] : following.filter((one) => one !== name));
   }
 

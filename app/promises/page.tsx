@@ -29,7 +29,7 @@ const PROMISES: Commitment[] = [
   {
     statement: "A private log stays private.",
     meaning:
-      "Mark a log “Only you can see this” and its rating and review are never shown to anyone else, and never count toward the Everyone score.",
+      "Mark a log “Only you can see this” and its rating and review are never shown to anyone else, and never count toward the Everyone score. It counts toward your own Your taste score and nobody else’s.",
   },
   {
     statement: "Your Letterboxd history only comes from a file you choose.",
@@ -58,10 +58,6 @@ const NOT_BUILT_YET: Commitment[] = [
     statement: "Your log on a server.",
     meaning:
       "Planned. Today your log, Want to watch and lists are kept in the browser you use and nowhere else. Clear its data and they’re gone, unless you’ve downloaded them.",
-  },
-  {
-    statement: "The Your taste score.",
-    meaning: "Planned. When it exists, a private log will count toward your own score and nobody else’s.",
   },
   {
     statement: "Delete your account.",

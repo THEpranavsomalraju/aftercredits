@@ -18,6 +18,8 @@ import { PairedWithLine, PairThisFilmButton } from "@/components/pair-this-film"
 import { Poster } from "@/components/poster";
 import { WantToWatchButton } from "@/components/want-to-watch-button";
 import { Runtime } from "@/components/runtime";
+import { YourTaste } from "@/components/your-taste";
+import { usualRatingOf } from "@/lib/calls/guess";
 import { ScoreBreakdownButton } from "@/components/score-breakdown";
 import { EVERYONE_MIN_RATINGS } from "@/lib/config";
 import { creditRows } from "@/lib/films/credits";
@@ -301,7 +303,7 @@ const scoreButtonClass =
   "transition-colors duration-150 ease-out hover:decoration-ink";
 
 /**
- * The two scores, side by side. Everyone is always gray. Your taste takes the film's color once it exists.
+ * The two scores, side by side. Everyone is always gray. Your taste takes the film's color.
  * Where the ratings behind the Everyone score are known, the score is a button that opens a closer look at them.
  */
 async function Scores({ film }: { film: Film }) {
@@ -357,10 +359,8 @@ async function Scores({ film }: { film: Film }) {
           </dd>
         )}
       </div>
-      <div>
-        <dt className="text-sm text-soft">Your taste</dt>
-        <dd className="mt-1.5 max-w-[16ch] text-xl leading-tight text-soft">Not built yet</dd>
-      </div>
+      {/* The site's guess of this person's rating, and their own call. Nothing once they have rated the film. */}
+      <YourTaste film={toPickedFilm(film)} usual={usualRatingOf(film)} standIn={await getStandInLogs()} />
     </dl>
   );
 }

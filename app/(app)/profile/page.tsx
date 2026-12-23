@@ -6,6 +6,7 @@ import { DoubleBillsSection } from "@/components/double-bills-section";
 import { FavouritesSection } from "@/components/favourites-section";
 import { DownloadData } from "@/components/download-data";
 import { ListsSection } from "@/components/lists-section";
+import { OnTheRecord } from "@/components/on-the-record";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { ImportLine } from "@/components/import-line";
 import { ProfileCounts } from "@/components/profile-counts";
@@ -81,6 +82,7 @@ async function ProfileBody() {
       <RecentLogs around={around} />
       <FavouritesSection />
       <DoubleBillsSection />
+      <OnTheRecord around={around} />
       <WantToWatchSection />
       <ListsSection />
       <YourLog around={around} />
