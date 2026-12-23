@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { buttonClass } from "@/components/button";
 import { ImportDropTarget } from "@/components/import-drop-target";
 import { ImportStatsView } from "@/components/import-stats";
-import { APP_NAME, IMPORT_HELD_MAX_AGE_MS } from "@/lib/config";
+import { APP_NAME, IMPORT_HELD_MAX_AGE_MS, TASTE_READ_LOOKUP_MAX } from "@/lib/config";
 import { clearHeld, clearStaleHeld, holdFile, type HoldResult } from "@/lib/import/held-store";
 import { readPicked } from "@/lib/import/sources/detect";
 import type { ChosenFile } from "@/lib/import/sources/types";
@@ -42,10 +42,12 @@ function holdLine(hold: HoldResult): string {
  * The public screen. A visitor with no account chooses or drops the same kinds of file the
  * import screen takes, read the same way (readPicked), and sees their history at once.
  *
- * NOTHING HERE MAY TALK TO OUR SERVER. The file is read in the browser, the figures are worked
- * out in the browser, and what was read is held in the browser (lib/import/held-store.ts) so the
- * import screen can take it up after sign-in. Finding the films is a server function that needs
- * sign-in, and it must stay off this screen: do not import anything from a file marked "use server".
+ * ONE THING HERE TALKS TO OUR SERVER, AND NOTHING ELSE MAY. The file is read in the browser, the
+ * figures are worked out in the browser, and what was read is held in the browser
+ * (lib/import/held-store.ts) so the import screen can take it up after sign-in. The one thing
+ * is the taste read's lookup (lib/import/taste-actions.ts): the titles and years of at most
+ * TASTE_READ_LOOKUP_MAX films, to find their posters and public averages. The page says so
+ * before a file is chosen. Finding every film needs sign-in and stays off this screen.
  */
 export function TryScreen() {
   const [reading, setReading] = useState(false);
@@ -125,7 +127,10 @@ export function TryScreen() {
             </p>
           </>
         )}
-        <p>Your file is read on this device, and nothing in it is sent to us. You do not need an account.</p>
+        <p>
+          Your file is read on this device. Only the titles and years of up to {TASTE_READ_LOOKUP_MAX} of your films are sent, to
+          find their posters and public ratings. You do not need an account.
+        </p>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -169,34 +174,38 @@ export function TryScreen() {
           </div>
 
           <ImportStatsView
+            whole={loaded.source.whole}
             stats={loaded.stats}
             asTheyWere={loaded.source.kind === "halation"}
             wanted={loaded.source.whole.wanted.length + (extras?.wantToWatch.length ?? 0)}
             lists={loaded.source.whole.lists.length + (extras?.lists.length ?? 0)}
-          />
+          >
+            {loaded.source.whole.warnings.length > 0 && (
+              <ul className="mt-4 grid max-w-[60ch] gap-1 text-sm text-soft">
+                {loaded.source.whole.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            )}
 
-          {loaded.source.whole.warnings.length > 0 && (
-            <ul className="mt-4 grid max-w-[60ch] gap-1 text-sm text-soft">
-              {loaded.source.whole.warnings.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-          )}
-
-          <section aria-label="Keep these films" className="mt-10 max-w-[60ch]">
-            <p>These figures come from your file alone. Sign in and we find each film and put it in your log, with your ratings, dates and reviews.</p>
-            <Link href={SIGN_IN} prefetch={false} className={`${buttonClass("white")} mt-4`}>
-              Sign in to keep these films
-            </Link>
-            <p role="status" className="mt-3 text-sm text-soft empty:hidden">
-              {loaded.hold ? holdLine(loaded.hold) : ""}
-            </p>
-            <p className="mt-2 text-sm text-soft">
-              <Link href="/promises" prefetch={false} className={`${quietLink} inline-flex min-h-11 items-center`}>
-                What you can count on
+            <section aria-label="Keep these films" className="mt-10 max-w-[60ch]">
+              <p>
+                Keep these films as your log, with your ratings, dates and reviews, and get a Your taste score on films you
+                have not seen.
+              </p>
+              <Link href={SIGN_IN} prefetch={false} className={`${buttonClass("white")} mt-4`}>
+                Sign in to keep these films
               </Link>
-            </p>
-          </section>
+              <p role="status" className="mt-3 text-sm text-soft empty:hidden">
+                {loaded.hold ? holdLine(loaded.hold) : ""}
+              </p>
+              <p className="mt-2 text-sm text-soft">
+                <Link href="/promises" prefetch={false} className={`${quietLink} inline-flex min-h-11 items-center`}>
+                  What you can count on
+                </Link>
+              </p>
+            </section>
+          </ImportStatsView>
         </>
       )}
 

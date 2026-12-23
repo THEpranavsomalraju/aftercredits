@@ -91,6 +91,40 @@ export const IMPORT_TITLE_MAX_CHARS = 300;
 export const IMPORT_FIX_RESULTS = 6;
 
 /**
+ * The short read of a person's taste on the film history page, shown before they sign in.
+ * Its posters and public averages come from TMDB, so every number here also limits what a
+ * person without an account can make the server look up.
+ */
+
+/** How many posters the row of a person's highest rated films holds. Eight is one row on a laptop and two on a phone. */
+export const TASTE_READ_POSTERS = 8;
+
+/**
+ * How many of a person's highest rated films, and as many of their lowest, are looked up to find
+ * the two films where they are furthest from the public average. Twelve a side is enough to find
+ * a real gap in most histories and keeps the whole lookup small.
+ */
+export const TASTE_READ_SPLIT_POOL = 12;
+
+/** The most films one lookup takes: the highest rated side, which the poster row is part of, and the lowest rated side. */
+export const TASTE_READ_LOOKUP_MAX = Math.max(TASTE_READ_POSTERS, TASTE_READ_SPLIT_POOL) + TASTE_READ_SPLIT_POOL;
+
+/** Below this many rated films there is too little to say how a person rates, so the read is only their posters. */
+export const TASTE_READ_MIN_RATED = 5;
+
+/** A film's public average counts only with at least this many votes on TMDB. With fewer, a handful of people move it. */
+export const TASTE_READ_MIN_VOTES = 200;
+
+/** A person splits from the public average only when they are at least this many stars from it: one whole star. */
+export const TASTE_READ_MIN_GAP = 1;
+
+/** How long the page waits for the lookup before showing the read without posters, in milliseconds. */
+export const TASTE_READ_WAIT_MS = 8_000;
+
+/** TMDB's votes are out of this. Ours are out of RATING_MAX. */
+export const TMDB_VOTE_MAX = 10;
+
+/**
  * The most logs one person's log holds in the browser, whatever made them: the log window or a file.
  * Checked with 10,000 (see the pull request for #151). The database (#4) lifts it.
  */
