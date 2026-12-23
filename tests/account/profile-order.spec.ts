@@ -111,7 +111,7 @@ test("a new person's profile starts with the invitation to import, and has no he
 });
 
 test("a person with films who has never imported still gets the invitation first", async ({ page }) => {
-  const [film] = await addFilms(970_001, 1, "Logged by hand");
+  const [film] = await addFilms(976_001, 1, "Logged by hand");
   await join(page, "calla@example.com", `/films/tmdb-${film.tmdbId}`);
   await logThisFilm(page);
   await page.goto("/profile");
@@ -122,8 +122,8 @@ test("a person with films who has never imported still gets the invitation first
 
 test("after an import the sections are in the owner's order, importing is only at the bottom, and deleting the account is last", async ({ page, browser }) => {
   test.setTimeout(120_000);
-  const [own, wanted, called] = await addFilms(970_010, 3, "Her own film");
-  const films = await addFilms(970_020, 6, "Imported film");
+  const [own, wanted, called] = await addFilms(976_010, 3, "Her own film");
+  const films = await addFilms(976_020, 6, "Imported film");
   await join(page, "dmitri@example.com", `/films/tmdb-${own.tmdbId}`);
   await logThisFilm(page);
   // A film to watch and a call, so every section has something in it.
@@ -155,7 +155,7 @@ test("after an import the sections are in the owner's order, importing is only a
 
 test("the next person on the same browser sees nothing of the import before them, here or on People", async ({ page }) => {
   test.setTimeout(120_000);
-  const films = await addFilms(970_040, 4, "Someone else’s film");
+  const films = await addFilms(976_040, 4, "Someone else’s film");
   await join(page, "esme@example.com", "/import");
   await importFilms(page, films);
   await page.goto("/profile");
