@@ -106,7 +106,8 @@ function toListedFilm(film: Film): ListedFilm {
   return { id, title, year, director, accent, poster, tmdbId };
 }
 
-function fromTmdb(film: TmdbListedFilm): ListedFilm {
+/** A film from a TMDB list as a page shows it, under "tmdb-" and its TMDB id. */
+export function fromTmdb(film: TmdbListedFilm): ListedFilm {
   return {
     id: `tmdb-${film.tmdbId}`,
     tmdbId: film.tmdbId,
@@ -119,7 +120,7 @@ function fromTmdb(film: TmdbListedFilm): ListedFilm {
 }
 
 /** The development films by their TMDB ids. None on the live site, where every film goes by its TMDB id. */
-async function ourFilmsByTmdbId(): Promise<Map<number, ListedFilm>> {
+export async function ourFilmsByTmdbId(): Promise<Map<number, ListedFilm>> {
   const ours = new Map<number, ListedFilm>();
   if (isLiveSite()) return ours;
   for (const film of await getDevFilms()) {
