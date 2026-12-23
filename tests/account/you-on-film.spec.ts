@@ -74,6 +74,8 @@ const drawn = (page: Page) => page.locator("canvas.yof-print").evaluate((canvas:
 /** Opens the profile and waits until the card has been printed and its words are showing. */
 async function openCard(page: Page) {
   await page.goto("/profile");
+  // The sections above the card arrive one by one and push it down. A test that measures the strip needs them all in.
+  await page.waitForLoadState("networkidle");
   await printed(page);
   await expect(readout(page)).toHaveText(IDLE);
 }
@@ -201,7 +203,16 @@ test("a log of 3,000 films is printed, and stays smooth while dragging along it"
   await openCard(page);
   await expect(page.getByText("A print struck from 3,000 films.")).toBeVisible();
 
-  const box = (await strip(page).boundingBox())!;
+  // Measured again until pointing at the strip reads a film, in case the page moved after the card was printed.
+  let box = (await strip(page).boundingBox())!;
+  let along = 0.2;
+  await expect(async () => {
+    await card(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    box = (await strip(page).boundingBox())!;
+    along += 0.01;
+    await page.mouse.move(box.x + box.width * along, box.y + box.height / 2);
+    await expect(readout(page)).not.toHaveText(IDLE, { timeout: 500 });
+  }).toPass();
   await page.mouse.move(box.x + 4, box.y + box.height / 2);
   await page.mouse.down();
   // How long each frame takes while the pointer is dragged from one end of the strip to the other.
