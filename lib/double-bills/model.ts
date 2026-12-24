@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DOUBLE_BILL_LINE_MAX_CHARS, DOUBLE_BILLS_MAX } from "@/lib/config";
+import { DOUBLE_BILL_DIRECTOR_MAX_CHARS, DOUBLE_BILL_LINE_MAX_CHARS, DOUBLE_BILLS_MAX } from "@/lib/config";
 import { filmToSaveSchema, isSameFilm, type FilmRef, type FilmToSave } from "@/lib/saved/model";
 
 // Double bills: two films a person programmes together, and one line on why.
@@ -10,13 +10,32 @@ import { filmToSaveSchema, isSameFilm, type FilmRef, type FilmToSave } from "@/l
 /** A bill's id. Only letters, digits and dashes. */
 export const billIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 
+/**
+ * One film of a bill: a film as a list keeps it, and its director, which a bill names. A film found by search
+ * comes with no director and no running time. The profile asks for both once (lib/double-bills/details.ts).
+ */
+export const pairedFilmSchema = filmToSaveSchema.extend({
+  /** The director's line: "Ana Reyes", or "Ana Reyes and Jun Sato". Left out when not known. */
+  director: z.string().min(1).max(DOUBLE_BILL_DIRECTOR_MAX_CHARS).optional(),
+  /** True once the film's details have been asked for and answered, so a film that has none is not asked for again. */
+  detailsChecked: z.boolean().optional(),
+});
+
+export type PairedFilm = z.infer<typeof pairedFilmSchema>;
+
+/** A film as a bill keeps it, with its director when one is known. "" is no director. */
+export function toPairedFilm(film: FilmToSave, director: string): PairedFilm {
+  const line = director.trim().slice(0, DOUBLE_BILL_DIRECTOR_MAX_CHARS).trim();
+  return line === "" ? film : { ...film, director: line };
+}
+
 /** One double bill. It carries each film's details, like a saved film, so a film with no page here still shows. */
 export const doubleBillSchema = z.object({
   id: billIdSchema,
   /** The film that plays first. */
-  first: filmToSaveSchema,
+  first: pairedFilmSchema,
   /** The film that plays second. */
-  second: filmToSaveSchema,
+  second: pairedFilmSchema,
   /** Why the two belong together, in the person's words. Never empty. */
   line: z.string().min(1).max(DOUBLE_BILL_LINE_MAX_CHARS),
   /** When it was programmed, as a full date and time: "2026-12-22T19:30:00.000Z". */

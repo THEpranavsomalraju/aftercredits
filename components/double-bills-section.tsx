@@ -7,12 +7,14 @@ import { DoubleBillLayout, type BillFilmShown } from "@/components/double-bill";
 import { EditBillWindow, ProgrammeWindow } from "@/components/double-bill-window";
 import { quietAction, quietLink, SectionHead, sectionClass } from "@/components/profile-parts";
 import { DOUBLE_BILLS_MAX, DOUBLE_BILLS_SHOWN, DOUBLE_BILLS_SHOWN_PHONE } from "@/lib/config";
-import { hasEveryBill, type DoubleBill } from "@/lib/double-bills/model";
+import { runtimePending } from "@/lib/double-bills/details";
+import { hasEveryBill, type DoubleBill, type PairedFilm } from "@/lib/double-bills/model";
+import { useBillDetails } from "@/lib/double-bills/use-bill-details";
 import { useDoubleBills } from "@/lib/double-bills/use-double-bills";
 import { formatCount } from "@/lib/format";
 import type { LogSurroundings } from "@/lib/logs/source";
 import { useLogsAround } from "@/lib/logs/use-logs-around";
-import { isSameFilm, type FilmToSave } from "@/lib/saved/model";
+import { isSameFilm } from "@/lib/saved/model";
 import { useDragOrder } from "@/lib/use-drag-order";
 
 /** The controls on a bill that focus can be sent to. */
@@ -40,16 +42,18 @@ function minutesOf(bill: DoubleBill): number {
  * with its "Move earlier" and "Move later" buttons, or dragged by its handle with a mouse or a finger. Every
  * change is read out to a screen reader.
  *
- * A bill keeps no director, so one is named when the film is in the catalogue or in the person's own log.
+ * A film found by search comes with no director and no running time. Both are asked for once, for the bills on
+ * show, and then kept with the bill (lib/double-bills/use-bill-details.ts). Until then a director is named when
+ * the film is in the catalogue or in the person's own log.
  */
 export function DoubleBillsSection({ around }: { around: LogSurroundings }) {
-  const { bills, ready, move, moveBy, remove } = useDoubleBills();
+  const { bills, ready, move, moveBy, remove, fillDetails } = useDoubleBills();
   const { logs, catalogue } = useLogsAround(around);
   // The bill "Delete" was pressed on, while it asks whether to.
   const [asking, setAsking] = useState<string | null>(null);
 
-  function shownFilm(film: FilmToSave): BillFilmShown {
-    const director = catalogue.find(film)?.director || logs.find((log) => isSameFilm(log.film, film))?.film.director;
+  function shownFilm(film: PairedFilm): BillFilmShown {
+    const director = film.director || catalogue.find(film)?.director || logs.find((log) => isSameFilm(log.film, film))?.film.director;
     return {
       id: film.filmId,
       title: film.title,
@@ -79,6 +83,7 @@ export function DoubleBillsSection({ around }: { around: LogSurroundings }) {
   // A phone shows the fewest, so a bill past that many is what opens the rest.
   const showingAll = askedForAll || bills.findIndex((bill) => bill.id === mustShow) >= DOUBLE_BILLS_SHOWN_PHONE;
   const shown = showingAll ? bills : bills.slice(0, DOUBLE_BILLS_SHOWN);
+  useBillDetails(shown, fillDetails);
 
   const sectionRef = useRef<HTMLElement>(null);
   // The control to put focus on once the bills have been drawn again, after a move or a removal.
@@ -156,7 +161,7 @@ export function DoubleBillsSection({ around }: { around: LogSurroundings }) {
                 }`}
               >
                 {/* The same layout as the double bill of the day on the Films page. The line is the person's own words, drawn as text. */}
-                <DoubleBillLayout films={[shownFilm(bill.first), shownFilm(bill.second)]} line={bill.line} minutes={minutesOf(bill)} align="top">
+                <DoubleBillLayout films={[shownFilm(bill.first), shownFilm(bill.second)]} line={bill.line} minutes={minutesOf(bill)} minutesPending={runtimePending(bill)} align="top">
                   <div className="mt-2 flex flex-wrap items-center gap-x-4">
                     <button
                       type="button"

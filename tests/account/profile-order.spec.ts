@@ -226,6 +226,8 @@ test("the next person on the same browser sees nothing of the import before them
 
 test("double bills are laid out like the double bill of the day, with edit and delete on each, and a phone shows one until asked", async ({ page }) => {
   const [first, second, third, fourth] = await addFilms(976_060, 4, "Paired film");
+  // The fourth film has no running time in our copy, so the profile finds none when it asks.
+  await sql`update films set runtime = null where tmdb_id = ${fourth.tmdbId}`;
   await join(page, "greer@example.com", `/films/tmdb-${first.tmdbId}`);
   // The first film is in her log, so its director could be named. This copy has no credits, so only the year is.
   await logThisFilm(page);
@@ -250,10 +252,11 @@ test("double bills are laid out like the double bill of the day, with edit and d
   const line = await bill.getByText("Same director, same summer.").evaluate((el) => ({ size: getComputedStyle(el).fontSize, face: getComputedStyle(el).fontFamily }));
   expect(line.size).toBe("30px");
   expect(line.face).not.toBe(await section.getByRole("heading", { name: "Double bills" }).evaluate((el) => getComputedStyle(el).fontFamily));
-  // A running time is only said when both are known.
+  // A running time is only said when both are known, and it is never "0m". The profile asked, and was told there is none.
   const other = section.getByRole("listitem", { name: "Paired film 3 and Paired film 4" });
   await expect(other.getByText("Two endings at one station.")).toBeVisible();
-  await expect(other.getByText(/\dh \d+m/)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("double-bills:v1")!)[1].second.detailsChecked)).toBe(true);
+  await expect(other.getByText(/\d+m/)).toHaveCount(0);
 
   // Each has its controls, and the section has the way to programme another.
   await expect(section.getByRole("button", { name: "Programme a double bill" })).toBeVisible();
@@ -280,4 +283,56 @@ test("double bills are laid out like the double bill of the day, with edit and d
   await expect(other).toHaveCount(0);
   await expect(bill).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("double-bills:v1")!).map((one: { id: string }) => one.id))).toEqual(["bill-one"]);
+});
+
+test("a double bill made from films found by search names each director and adds up the running times, asks once, and keeps them", async ({ page }) => {
+  // Films our database has, as if somebody had opened each before: this copy of the site cannot reach TMDB.
+  const [sunset, mulholland] = await addFilms(976_080, 2, "Searched film");
+  await sql`update films set runtime = 110 where tmdb_id = ${sunset.tmdbId}`;
+  await sql`update films set runtime = 147 where tmdb_id = ${mulholland.tmdbId}`;
+  const directors = [[sunset, 0, "Billy Wilder"], [mulholland, 0, "Ana Reyes"], [mulholland, 1, "Jun Sato"]] as const;
+  for (const [film, position, name] of directors) {
+    await sql`insert into people_credits (film_id, role, position, name) select id, 'director', ${position}, ${name} from films where tmdb_id = ${film.tmdbId}`;
+  }
+  // The search is answered here, as a search of TMDB answers: an id of "tmdb-" and a number, no director, no running time.
+  await page.route("**/api/v1/films?**", (route) =>
+    route.fulfill({ json: { films: [sunset, mulholland].map((film) => ({ id: `tmdb-${film.tmdbId}`, title: film.title, year: film.year, director: "", tmdbId: film.tmdbId })), more: false } }),
+  );
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/v1/films/details")) asked.push(new URL(request.url()).searchParams.get("ids") ?? "");
+  });
+
+  await join(page, "hollis@example.com", "/profile");
+  const section = page.getByRole("region", { name: "Double bills" });
+  await section.getByRole("button", { name: "Programme a double bill" }).click();
+  const window = page.getByRole("dialog", { name: "Programme a double bill" });
+  await window.getByRole("button", { name: "Searched film 1, 1960" }).click();
+  await window.getByRole("button", { name: "Searched film 2, 1961" }).click();
+  await window.getByRole("textbox", { name: "What links them?" }).fill("Two roads into the same town.");
+  await window.getByRole("button", { name: "Add double bill" }).click();
+
+  // Each director with the year, two directors as a film's page names them, and the two running times added up.
+  const bill = section.getByRole("listitem", { name: "Searched film 1 and Searched film 2" });
+  await expect(bill.getByRole("definition")).toHaveText(["Billy Wilder, 1960", "Ana Reyes and Jun Sato, 1961"]);
+  await expect(bill.getByText("4h 17m")).toBeVisible();
+  // One request, for both films.
+  expect(asked).toEqual([`${sunset.tmdbId},${mulholland.tmdbId}`]);
+
+  // They are kept with the bill, so the next visit shows them and asks for nothing.
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("double-bills:v1")!)[0]);
+  expect([kept.first.director, kept.first.runtime, kept.second.director, kept.second.runtime]).toEqual(["Billy Wilder", 110, "Ana Reyes and Jun Sato", 147]);
+  await page.reload();
+  await expect(bill.getByRole("definition")).toHaveText(["Billy Wilder, 1960", "Ana Reyes and Jun Sato, 1961"]);
+  await expect(bill.getByText("4h 17m")).toBeVisible();
+  // The edit window keeps them too: turning the bill around moves each film with its details.
+  await bill.getByRole("button", { name: /^Edit the double bill/ }).click();
+  const edit = page.getByRole("dialog", { name: "Edit double bill" });
+  await edit.getByRole("button", { name: "Swap the order" }).click();
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  const turned = section.getByRole("listitem", { name: "Searched film 2 and Searched film 1" });
+  await expect(turned.getByRole("definition")).toHaveText(["Ana Reyes and Jun Sato, 1961", "Billy Wilder, 1960"]);
+  await expect(turned.getByText("4h 17m")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(asked).toHaveLength(1);
 });

@@ -22,6 +22,8 @@ type DoubleBillProps = {
   line: string;
   /** The two running times added up, in minutes. Nothing is said when it is 0. */
   minutes: number;
+  /** True while a running time may still arrive. Its line is then held empty, so what stands under it does not move when it does. */
+  minutesPending?: boolean;
   /** What stands over the line: the Films page names its double bill of the day here. */
   lead?: ReactNode;
   /**
@@ -41,7 +43,7 @@ type DoubleBillProps = {
  * It sits on the grid the walls of posters use (columns of 136 pixels with 14 between), so its posters line up
  * with a row of films above or below it. What it stands in gives it its rules and its space.
  */
-export function DoubleBillLayout({ films, line, minutes, lead, align = "centre", children }: DoubleBillProps) {
+export function DoubleBillLayout({ films, line, minutes, minutesPending = false, lead, align = "centre", children }: DoubleBillProps) {
   // The line of the day is a few words. A person's own may run to a sentence, which is set a size smaller.
   const long = line.length > DOUBLE_BILL_LINE_LARGE_MAX_CHARS;
   return (
@@ -66,11 +68,12 @@ export function DoubleBillLayout({ films, line, minutes, lead, align = "centre",
           {films.map((film) => (
             <div key={film.id}>
               <dt className="font-read text-[17px] leading-[1.45] italic wrap-anywhere">{film.title}</dt>
-              <dd className="text-[15px] leading-[1.45] text-soft tabular-nums">{[film.director, film.year].filter(Boolean).join(", ")}</dd>
+              {/* The line keeps its height with nothing on it, so a director who arrives later moves nothing. */}
+              <dd className="min-h-[1.45em] text-[15px] leading-[1.45] text-soft tabular-nums">{[film.director, film.year].filter(Boolean).join(", ")}</dd>
             </div>
           ))}
         </dl>
-        {minutes > 0 && <p className="mt-4 text-sm text-soft tabular-nums">{formatRuntime(minutes)}</p>}
+        {(minutes > 0 || minutesPending) && <p className="mt-4 min-h-5 text-sm text-soft tabular-nums">{minutes > 0 && formatRuntime(minutes)}</p>}
         {children}
       </div>
     </div>

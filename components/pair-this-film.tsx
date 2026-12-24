@@ -5,13 +5,12 @@ import Link from "next/link";
 import { Fragment, useState } from "react";
 import { Button } from "@/components/button";
 import { ProgrammeWindow } from "@/components/double-bill-window";
-import { pairedWith } from "@/lib/double-bills/model";
+import { pairedWith, type PairedFilm } from "@/lib/double-bills/model";
 import { useDoubleBills } from "@/lib/double-bills/use-double-bills";
-import type { FilmToSave } from "@/lib/saved/model";
 
 type PairThisFilmProps = {
   /** The film, with the few details a double bill keeps to draw it later. */
-  film: FilmToSave;
+  film: PairedFilm;
 };
 
 /** Opens the window that programmes a double bill, with this film already in place as the one that plays first. */

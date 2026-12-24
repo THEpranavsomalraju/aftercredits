@@ -51,7 +51,8 @@ type FilmPickerProps = {
    * a switch, ticked while this is true for its film, and pressing a ticked one calls onPick again.
    */
   isPicked?: (film: FilmToSave) => boolean;
-  onPick: (film: FilmToSave) => void;
+  /** `found` is the film as the search gave it, which names a director when the search knows one. */
+  onPick: (film: FilmToSave, found: ListedFilm) => void;
   /** False when the window puts the keyboard somewhere else to start with. */
   takesFocus?: boolean;
 };
@@ -178,7 +179,7 @@ export function FilmPicker({ label, intro, whyNot, isPicked, onPick, takesFocus 
             aria-pressed={isPicked ? picked : undefined}
             title={reason ? `${film.title}: ${reason}` : undefined}
             disabled={reason !== null}
-            onClick={() => onPick(film)}
+            onClick={() => onPick(film, found)}
             className="relative block w-full cursor-pointer rounded-poster text-left transition-[scale] duration-150 ease-out active:scale-[0.97] disabled:cursor-default disabled:opacity-30"
           >
             <Poster title={film.title} src={film.poster} color={film.accent} sizes="120px" decorative />
