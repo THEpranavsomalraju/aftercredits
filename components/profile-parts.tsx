@@ -95,23 +95,38 @@ export type ProfileIdentityDetails = {
  * The top of a profile, a person's own or someone else's: their mark, name and @username, their pronouns, about
  * line and link when they gave them. Whatever comes under it (the counts and the controls) is the caller's.
  * On a wide screen it leads the side column, set down it. On a phone it is compact, the mark beside the name.
+ *
+ * With `person` null it is the person's own header while their name is on its way: gray lines as tall as the
+ * name and the @username. Whatever comes under it stays exactly where it is when the name arrives, because it is
+ * the same header drawn again, and nothing under it is taken out and put back (#304).
  */
-export function ProfileIdentity({ person, children }: { person: ProfileIdentityDetails; children?: ReactNode }) {
+export function ProfileIdentity({ person, children }: { person: ProfileIdentityDetails | null; children?: ReactNode }) {
   return (
     <header>
-      <div className="flex items-start gap-3.5 lg:flex-col lg:gap-4">
-        <Avatar name={person.displayName} size="mark" />
-        <div className="min-w-0">
-          <h1 className="text-3xl leading-[1.15] font-bold tracking-tight wrap-anywhere">{person.displayName}</h1>
-          {/* Everything the person typed is drawn as text. */}
-          <p className="text-soft wrap-anywhere">
-            @{person.username}
-            {person.pronouns && <span> · {person.pronouns}</span>}
-          </p>
+      {person === null ? (
+        // data-header-loading: the side column holds the favourites back until the name is there (app/globals.css).
+        <div aria-busy="true" aria-label="Loading your name" data-header-loading className="flex items-start gap-3.5 lg:flex-col lg:gap-4">
+          <div className="size-[46px] shrink-0 rounded-full bg-raised" />
+          <div aria-hidden="true" className="min-w-0">
+            <p className={`w-44 text-3xl leading-[1.15] ${lineLoading}`}>&nbsp;</p>
+            <p className={`w-28 ${lineLoading}`}>&nbsp;</p>
+          </div>
         </div>
-      </div>
-      {person.about && <p className="mt-2.5 max-w-[52ch] wrap-anywhere">{person.about}</p>}
-      {person.link && (
+      ) : (
+        <div className="flex items-start gap-3.5 lg:flex-col lg:gap-4">
+          <Avatar name={person.displayName} size="mark" />
+          <div className="min-w-0">
+            <h1 className="text-3xl leading-[1.15] font-bold tracking-tight wrap-anywhere">{person.displayName}</h1>
+            {/* Everything the person typed is drawn as text. */}
+            <p className="text-soft wrap-anywhere">
+              @{person.username}
+              {person.pronouns && <span> · {person.pronouns}</span>}
+            </p>
+          </div>
+        </div>
+      )}
+      {person?.about && <p className="mt-2.5 max-w-[52ch] wrap-anywhere">{person.about}</p>}
+      {person?.link && (
         <p className="mt-1 max-w-[52ch] text-sm">
           {/* Kept links are always https (lib/profile/link.ts). The page it opens learns nothing about this one. */}
           <a

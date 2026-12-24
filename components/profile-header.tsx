@@ -33,40 +33,14 @@ export function ProfileHeader({ counts, meOnFilm }: ProfileHeaderProps) {
   // Counts how many times the edit window has been opened. Each opening starts from the profile as it is.
   const [editOpening, setEditOpening] = useState(0);
 
-  if (status === "loading") {
-    // The lines of the header that follows, each at its own height, with the counts and "Me on film" already in
-    // their places. So nothing under the header moves when the name arrives (#304). An about line and a link are
-    // not known yet: the side column holds the favourites back until they are (app/globals.css).
-    return (
-      <div aria-busy="true" aria-label="Loading your name" data-header-loading>
-        <div className="flex items-start gap-3.5 lg:flex-col lg:gap-4">
-          <div className="size-[46px] shrink-0 rounded-full bg-raised" />
-          <div aria-hidden="true" className="min-w-0">
-            <p className={`w-44 text-3xl leading-[1.15] ${lineLoading}`}>&nbsp;</p>
-            <p className={`w-28 ${lineLoading}`}>&nbsp;</p>
-          </div>
-        </div>
-        {counts}
-        <div className={actionsRow}>
-          <div className="empty:hidden lg:w-full">{meOnFilm}</div>
-          <span aria-hidden="true" className={`w-20 text-sm ${lineLoading}`}>
-            &nbsp;
-          </span>
-          <span aria-hidden="true" className={`w-14 text-sm ${lineLoading}`}>
-            &nbsp;
-          </span>
-        </div>
-      </div>
-    );
-  }
-
   const account = (
     <Link href="/profile/account" className={quietLink}>
       Account
     </Link>
   );
 
-  if (!details) {
+  const loading = status === "loading";
+  if (!details && !loading) {
     return (
       <header>
         <h1 className="text-3xl leading-tight font-bold tracking-tight">Your profile</h1>
@@ -86,6 +60,10 @@ export function ProfileHeader({ counts, meOnFilm }: ProfileHeaderProps) {
     );
   }
 
+  // While the name is on its way this is the same header, with gray lines for the name and the two links. The
+  // counts and "Me on film" are in their places from the start and are never taken out and put back, so nothing
+  // under the header moves when the name arrives (#304). An about line and a link are not known yet: the side
+  // column holds the favourites back until they are (app/globals.css).
   return (
     <ProfileIdentity person={details}>
       {counts}
@@ -93,20 +71,32 @@ export function ProfileHeader({ counts, meOnFilm }: ProfileHeaderProps) {
       {/* On a phone the two links sit beside the button. Down the side column they go under it. */}
       <div className={actionsRow}>
         <div className="empty:hidden lg:w-full">{meOnFilm}</div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditOpening(editOpening + 1);
-            setEditing(true);
-          }}
-          className={quietLink}
-        >
-          Edit profile
-        </button>
-        {account}
+        {details ? (
+          <button
+            type="button"
+            onClick={() => {
+              setEditOpening(editOpening + 1);
+              setEditing(true);
+            }}
+            className={quietLink}
+          >
+            Edit profile
+          </button>
+        ) : (
+          <span aria-hidden="true" className={`w-20 text-sm ${lineLoading}`}>
+            &nbsp;
+          </span>
+        )}
+        {details ? (
+          account
+        ) : (
+          <span aria-hidden="true" className={`w-14 text-sm ${lineLoading}`}>
+            &nbsp;
+          </span>
+        )}
       </div>
 
-      {editOpening > 0 && (
+      {details && editOpening > 0 && (
         <Dialog open={editing} onClose={() => setEditing(false)} title="Edit profile">
           <div className="mt-2">
             <ProfileForm key={editOpening} start={details} action="Save" extras onSubmit={save} onSaved={() => setEditing(false)}>

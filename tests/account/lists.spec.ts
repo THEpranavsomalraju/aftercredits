@@ -202,7 +202,7 @@ test("making a list, adding films, a new order, a note and deleting are each sti
 });
 
 test("a change to a list is saved when the person opens another page before it has left the browser", async ({ page }) => {
-  const [tide, glass] = await Promise.all([addFilm(970_021, "Slow Tide"), addFilm(970_022, "Glass Hour")]);
+  const [tide, glass] = await Promise.all([addFilm(970_051, "Slow Tide"), addFilm(970_052, "Glass Hour")]);
   await join(page, "dara_lists@example.com", "/profile");
   await listsSection(page).getByRole("button", { name: "New list" }).click();
   await page.getByRole("dialog", { name: "New list" }).getByLabel("Name", { exact: true }).fill("Leaving");
