@@ -74,17 +74,17 @@ function retryAfterMs(header: string | null): number | null {
  */
 async function ask(method: Method, route: string, sent: { person?: string; body?: unknown } = {}): Promise<Answer> {
   try {
-    const body = sent.body === undefined ? undefined : JSON.stringify(sent.body);
+    const text = sent.body === undefined ? undefined : JSON.stringify(sent.body);
     const response = await fetch(route, {
       method,
       headers: {
-        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(text !== undefined && { "Content-Type": "application/json" }),
         ...(sent.person !== undefined && { [SIGNED_IN_AS_HEADER]: sent.person }),
       },
-      ...(body !== undefined && { body }),
+      ...(text !== undefined && { body: text }),
       // A list is drawn as changed before the account has answered. A person who opens another page in that
       // moment must not lose the change, so the browser is told to finish sending it after the page has gone (#304).
-      ...(outlivesThePage(method, body) && { keepalive: true }),
+      ...(outlivesThePage(method, text) && { keepalive: true }),
     });
     // A refusal to slow down or a timeout may come from in front of our routes, with a body that is not JSON.
     const body = response.status === 429 || response.status === 408 ? await response.json().catch(() => null) : await response.json();
