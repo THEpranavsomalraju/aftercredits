@@ -1,5 +1,4 @@
 import type { Metadata, Route } from "next";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddToListButton } from "@/components/add-to-list";
@@ -79,6 +78,7 @@ async function FilmDetail({ params, searchParams }: PageProps<"/films/[id]">) {
   const forReviews = { film: filmRef, people, reader, account: await getMyAccount(), standIn: logsOfFilm(await getStandInLogs(), filmRef), thanks: await getThanksForMine() };
   // Null for a film with no still worth showing. Its page then has a plain top: the poster and the words.
   const still = await getFilmStill(film);
+  const fromWikidata = wikidataSentence(film.details);
 
   return (
     <main className="pb-16">
@@ -175,14 +175,8 @@ async function FilmDetail({ params, searchParams }: PageProps<"/films/[id]">) {
         </Suspense>
       </div>
 
-      {/* TMDB's terms ask for their logo next to this notice. */}
-      <p className="mx-auto mt-14 flex w-full max-w-[1120px] flex-wrap items-center gap-x-3 gap-y-2 px-4 text-sm text-soft">
-        <Image src="/tmdb.svg" alt="TMDB" width={77} height={10} className="shrink-0" />
-        <span>
-          Film details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by
-          TMDB. {wikidataSentence(film.details)}
-        </span>
-      </p>
+      {/* The TMDB credit is in the footer of every page (components/site-footer.tsx). What came from Wikidata is said here, beside it. */}
+      {fromWikidata && <p className="mx-auto mt-14 w-full max-w-[1120px] px-4 text-sm text-soft">{fromWikidata}</p>}
     </main>
   );
 }

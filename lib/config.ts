@@ -137,6 +137,9 @@ export const HAS_USERNAME_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 /** Fallback accent when a poster has no usable color. */
 export const DEFAULT_ACCENT = "#f78fb3";
 
+/** How old a person must be to join. Said on the join page, in Privacy and in Terms. Nothing asks for a birthday. */
+export const MINIMUM_AGE = 13;
+
 /** The shortest password a person can sign up with. */
 export const PASSWORD_MIN_CHARS = 8;
 
