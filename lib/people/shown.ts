@@ -1,5 +1,6 @@
 import type { Route } from "next";
 import { z } from "zod";
+import { PEOPLE_SEARCH_MAX_CHARS, PEOPLE_SEARCH_MAX_PAGES, PEOPLE_SEARCH_MIN_CHARS } from "@/lib/config";
 import { cursorSchema } from "@/lib/reviews/wire";
 import { usernameSchema } from "@/lib/profile/username";
 
@@ -99,3 +100,71 @@ export const personLogsAskedSchema = z.object({ after: cursorSchema.optional(), 
 
 /** What GET /people/:username/reviews is sent beside the address. */
 export const personReviewsAskedSchema = z.object({ after: cursorSchema.optional() });
+
+// The People page (#297): what the people a reader follows watched lately, people reached through a film, and
+// the search for a person (#290). The same promise holds: nothing a person keeps to themselves has a place here.
+
+/** A person as a row names them. */
+export const personNamedSchema = z.object({ username: z.string(), displayName: z.string() });
+export type PersonNamed = z.infer<typeof personNamedSchema>;
+
+/**
+ * One watch as "Lately" shows it: a log someone else may be shown, and whose it is. `opening` is the first line
+ * of their review, there only when the reader may read the review and it is not marked as a spoiler.
+ */
+export const watchSchema = publicLogSchema.extend({ by: personNamedSchema, opening: z.string().optional() });
+export type Watch = z.infer<typeof watchSchema>;
+
+/** What GET /people/lately answers: one page, newest watch day first, and what to ask for the next page with. Null on the last. */
+export const latelyAnswerSchema = z.object({ watches: z.array(watchSchema), next: z.string().nullable() });
+export type LatelyAnswer = z.infer<typeof latelyAnswerSchema>;
+
+/** What GET /people/lately is sent: one followed person to narrow to, and where the page before ended. */
+export const latelyAskedSchema = z.object({ by: usernameSchema.optional(), after: cursorSchema.optional() });
+
+/** A film the reader loved, and a few people they do not follow who rated it highly too. */
+export type ThroughFilm = {
+  film: PublicLog["film"];
+  people: (PersonNamed & {
+    rating: number;
+    /** The first line of their review of it, when they published one that is not marked as a spoiler. */
+    opening?: string;
+    /** Their review of it, at /reviews/<id>, when the reader may read one. */
+    reviewId?: string;
+  })[];
+};
+
+/** A person a search found, and whether the reader follows them. Only the reader is ever told that. */
+export const foundPersonSchema = personNamedSchema.extend({ following: z.boolean() });
+export type FoundPerson = z.infer<typeof foundPersonSchema>;
+
+/** What GET /people/search answers: one page of people, in alphabetical order, and whether there is another. */
+export const peopleSearchAnswerSchema = z.object({ people: z.array(foundPersonSchema), more: z.boolean() });
+export type PeopleSearchAnswer = z.infer<typeof peopleSearchAnswerSchema>;
+
+/** What was typed, as the search reads it. An "@" in front means usernames only, and is not part of the text. */
+export type PeopleSearch = { text: string; usernamesOnly: boolean };
+
+/** The text of a search as it was typed, or null when it is too short or too long to ask with. The page and the route both read it with this. */
+export function readPeopleSearch(typed: string): PeopleSearch | null {
+  const trimmed = typed.trim();
+  const usernamesOnly = trimmed.startsWith("@");
+  const text = usernamesOnly ? trimmed.slice(1).trim() : trimmed;
+  if (text.length < PEOPLE_SEARCH_MIN_CHARS || text.length > PEOPLE_SEARCH_MAX_CHARS) return null;
+  return { text, usernamesOnly };
+}
+
+/** What GET /people/search is sent: `?q=` and, past the first page, `?page=`. */
+export const peopleSearchAskedSchema = z.object({
+  q: z
+    .string()
+    // Room for the "@" and the spaces around what was typed. The text itself is measured below.
+    .max(PEOPLE_SEARCH_MAX_CHARS * 2)
+    .transform((typed, context): PeopleSearch => {
+      const asked = readPeopleSearch(typed);
+      if (asked) return asked;
+      context.issues.push({ code: "custom", input: typed });
+      return z.NEVER;
+    }),
+  page: z.coerce.number().int().min(1).max(PEOPLE_SEARCH_MAX_PAGES).default(1),
+});

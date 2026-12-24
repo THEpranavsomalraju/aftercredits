@@ -924,6 +924,39 @@ body {
 }
 
 /*
+ * The People page's side column (app/(app)/people/page.tsx). It stays put like the profile's, but it is not what
+ * scrolls: the people a search finds open in a panel wider than the column, which a scrolling box would cut off.
+ * So the column is as tall as the window at most, and the names in it scroll by themselves when there are many.
+ */
+@media (width >= 64rem) {
+  .people-side {
+    position: sticky;
+    top: 24px;
+    /* Above the other column, which the panel of people found reaches over. */
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh / var(--page-scale) - 48px);
+  }
+
+  .people-names {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
+/* On a phone the names are a row the thumb moves, with no bar under it. */
+@media (width < 64rem) {
+  .people-names {
+    scrollbar-width: none;
+  }
+
+  .people-names::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
  * The years of a person's log on their profile (components/log-years.tsx): a grid of equal cells, three across
  * on a phone and four on a wider screen, with a rule between neighbours and under every row.
  *

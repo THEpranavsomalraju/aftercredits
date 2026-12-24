@@ -461,12 +461,6 @@ export const HOME_REVIEWS_SHOWN = 4;
 /** The most reviews one person can have on the home page, so no single account fills it. */
 export const HOME_REVIEWS_PER_PERSON = 2;
 
-/** How many of a person's recent films the People page shows beside their name. */
-export const PEOPLE_RECENT_FILMS = 4;
-
-/** The most people "Close to your taste" lists on the People page. */
-export const PEOPLE_CLOSE_SHOWN = 20;
-
 /** Two people need this many films they both rated before they have a match at all (docs/PROJECT.md, section 5). */
 export const MATCH_MIN_SHARED_FILMS = 10;
 
@@ -985,6 +979,34 @@ export const PERSON_REVIEWS_SHOWN = 3;
 /** How many logs one page of another person's log holds, on the screen and from GET /people/:username/logs. */
 export const PERSON_LOGS_PAGE_SIZE = 50;
 
+// The People page (#297) and the search for a person (#290).
+/** A search for a person starts at this many characters, not counting an "@" in front. */
+export const PEOPLE_SEARCH_MIN_CHARS = 2;
+/** The most characters a search for a person takes. Nothing longer could start a name. */
+export const PEOPLE_SEARCH_MAX_CHARS = DISPLAY_NAME_MAX_CHARS;
+/** How many people one page of a search holds, and the most pages one search gives. */
+export const PEOPLE_SEARCH_PAGE_SIZE = 8;
+export const PEOPLE_SEARCH_MAX_PAGES = 5;
+/** How many of the people a person follows the People page names beside "Lately", before "Show all". */
+export const PEOPLE_NAMES_SHOWN = 30;
+/** How many watches one page of "Lately" holds, on the screen and from GET /people/lately. */
+export const LATELY_PAGE_SIZE = 12;
+/** How many of those watches the home page shows: one line of posters on a wide screen. */
+export const HOME_FRIENDS_SHOWN = 7;
+/** "Because you loved": the rating a person gave a film for it to lead a group, and the least another person gave it to be in one. */
+export const THROUGH_FILM_YOUR_MIN_RATING = 5;
+export const THROUGH_FILM_THEIR_MIN_RATING = 4.5;
+/** How many of a person's loved films are tried, newest first, for how many groups at most, of how many people each. */
+export const THROUGH_FILM_FILMS_TRIED = 4;
+export const THROUGH_FILM_GROUPS_SHOWN = 2;
+export const THROUGH_FILM_PEOPLE_SHOWN = 3;
+/** The newest logs of one film that are read to find those people. Nothing past them is looked at. */
+export const THROUGH_FILM_LOGS_READ = 40;
+/** "Written this week": how many days back a film was watched, how many reviews are shown, one a person, out of how many read. */
+export const WRITTEN_THIS_WEEK_DAYS = 7;
+export const WRITTEN_THIS_WEEK_SHOWN = 4;
+export const WRITTEN_THIS_WEEK_READ = 40;
+
 /** When a random username such as "grainy_projector" is taken, it gets a number between these two at the end. */
 export const RANDOM_USERNAME_NUMBER_MIN = 10;
 export const RANDOM_USERNAME_NUMBER_MAX = 99;
@@ -1078,6 +1100,12 @@ export const RATE_LIMITS = {
    * time, and this keeps a script from following and unfollowing the whole site to see what the route answers.
    */
   "follows-write": { max: 60, seconds: 60 },
+  /**
+   * Searching for a person by name or username. A person typing pauses SEARCH_TYPING_PAUSE_MS before each one, so
+   * this is the same number as the film search. It is one read of our own database, and at PEOPLE_SEARCH_PAGE_SIZE
+   * people a page it keeps one account from listing everyone on the site quickly.
+   */
+  "people-search": { max: 100, seconds: 60 },
   /**
    * Making, changing and deleting a list, and setting a list's films. Every move of a film in a list is one
    * request that carries the whole list, so this is two a second, kept up for a minute: more than a person

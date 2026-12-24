@@ -37,21 +37,14 @@ describe("buildHomeFeed", () => {
     const reviews = [review("1", "orbit", "ann", 5), review("2", "motel", "stranger", 5)];
     const feed = buildHomeFeed(demoFilms, reviews, ["ann"]);
     expect(feed.loved.map((entry) => entry.film.id)).toEqual(["orbit"]);
-    expect(feed.justWatched.map((entry) => entry.review.author)).toEqual(["ann"]);
+    expect(feed.reviews.map((entry) => entry.review.author)).toEqual(["ann"]);
   });
 
   it("uses everyone's reviews for the carousel when the viewer follows nobody", () => {
     const feed = buildHomeFeed(demoFilms, [review("1", "motel", "stranger", 5)], []);
     expect(feed.followsAnyone).toBe(false);
     expect(feed.loved.map((entry) => entry.film.id)).toEqual(["motel"]);
-    expect(feed.justWatched).toEqual([]);
     expect(feed.reviews).toEqual([]);
-  });
-
-  it("shows each film once in just watched, newest first", () => {
-    const reviews = [review("1", "orbit", "ann", 3), review("2", "motel", "ann", 4), review("3", "orbit", "bo", 5)];
-    const feed = buildHomeFeed(demoFilms, reviews, ["ann", "bo"]);
-    expect(feed.justWatched.map((entry) => entry.review.id)).toEqual(["3", "2"]);
   });
 
   it("shows the newest reviews first", () => {
@@ -71,7 +64,8 @@ describe("buildHomeFeed", () => {
 
   it("skips reviews of films we do not have", () => {
     const feed = buildHomeFeed(demoFilms, [review("1", "missing", "ann", 5)], ["ann"]);
-    expect(feed.justWatched).toEqual([]);
+    expect(feed.loved).toEqual([]);
+    expect(feed.reviews).toEqual([]);
   });
 
   it("keeps to the configured sizes with the demo data", () => {

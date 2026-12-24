@@ -1,6 +1,5 @@
 import { databaseConfigured } from "@/lib/db";
 import { demoLogs } from "@/lib/demo/logs";
-import { demoFollowing } from "@/lib/demo/people";
 import { isLiveSite } from "@/lib/env";
 import { getDevFilms } from "@/lib/films/dev";
 import { supabaseConfigured } from "@/lib/supabase/env";
@@ -72,9 +71,4 @@ export type LogSurroundings = {
 export async function getLogSurroundings(): Promise<LogSurroundings> {
   const films = isLiveSite() ? [] : (await getDevFilms()).map(toCatalogueFilm);
   return { standIn: await getStandInLogs(), films, everyFilmHasPage: tmdbToken() !== "" };
-}
-
-/** How many people the signed-in person follows. The demo's number for now, and none on the live site. */
-export async function getMyFollowingCount(): Promise<number> {
-  return isLiveSite() ? 0 : demoFollowing.length;
 }

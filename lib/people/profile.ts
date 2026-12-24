@@ -35,7 +35,7 @@ function thisPerson(readerId: string, username: string): SQL | undefined {
  * THE ONE PLACE THAT DECIDES WHICH OF A PERSON'S LOGS ANYONE ELSE IS SHOWN: one that is not "only me", of a
  * film TMDB knows, so it has a page to open. Whether its words can be read is REVIEW_IS_PUBLIC's to say.
  */
-const LOG_IS_SHOWN = sql<boolean>`(not ${logs.onlyMe} and ${films.tmdbId} is not null)`;
+export const LOG_IS_SHOWN = sql<boolean>`(not ${logs.onlyMe} and ${films.tmdbId} is not null)`;
 
 /** How many films the person has logged where others can see. A film logged more than once counts once. */
 const FILMS_LOGGED = sql<number>`(
@@ -95,7 +95,7 @@ export async function personFor(readerId: string, username: string): Promise<Per
 }
 
 /** The little of a film that a row or a poster draws. */
-const FILM_SHOWN_COLUMNS = {
+export const FILM_SHOWN_COLUMNS = {
   tmdbId: films.tmdbId,
   title: films.title,
   filmYear: films.year,
@@ -105,7 +105,7 @@ const FILM_SHOWN_COLUMNS = {
 
 type FilmShownRow = { tmdbId: number | null; title: string; filmYear: number | null; posterPath: string | null; accentHex: string | null; director?: string | null };
 
-function toShownFilm(row: FilmShownRow): PublicLog["film"] {
+export function toShownFilm(row: FilmShownRow): PublicLog["film"] {
   return {
     // LOG_IS_SHOWN leaves out a film with no TMDB id, so there is always one.
     filmId: filmIdForTmdb(row.tmdbId ?? 0),
@@ -121,7 +121,7 @@ function toShownFilm(row: FilmShownRow): PublicLog["film"] {
 const MADE_AT = sql<string>`to_char(${logs.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 /** Newest watch day first, then the newest made. Logs with no watch day come last. The order `after` pages by. */
-const NEWEST_FIRST = [sql`${logs.watchedOn} desc nulls last`, sql`${logs.createdAt} desc`, sql`${logs.id} desc`];
+export const NEWEST_FIRST = [sql`${logs.watchedOn} desc nulls last`, sql`${logs.createdAt} desc`, sql`${logs.id} desc`];
 
 /**
  * THE ONLY COLUMNS OF A LOG THAT A PERSON'S PROFILE GIVES ANYONE ELSE. No review words (those are
@@ -140,6 +140,29 @@ export const PUBLIC_LOG_COLUMNS = {
   reviewed: REVIEW_IS_PUBLIC,
   madeAt: MADE_AT,
 };
+
+type PublicLogRow = FilmShownRow & {
+  id: string;
+  watchedOn: string | null;
+  rating: string | null;
+  didNotFinish: boolean;
+  rewatch: boolean;
+  reviewed: boolean;
+};
+
+/** A row of PUBLIC_LOG_COLUMNS as the log someone else is shown. The one function that builds it, here and for "Lately" (lib/people/lately.ts). */
+export function toPublicLog(row: PublicLogRow): PublicLog {
+  return {
+    id: row.id,
+    film: toShownFilm(row),
+    ...(row.watchedOn !== null && { watchedOn: row.watchedOn }),
+    // The numeric column comes back as text.
+    ...(row.rating !== null && { rating: Number(row.rating) }),
+    didNotFinish: row.didNotFinish,
+    rewatch: row.rewatch,
+    reviewed: row.reviewed,
+  };
+}
 
 export type PublicLogsPage = { logs: PublicLog[]; next: string | null };
 
@@ -181,16 +204,7 @@ export async function publicLogsOf(readerId: string, username: string, asked: Lo
   const page = rows.slice(0, size);
   const last = page[page.length - 1];
   return {
-    logs: page.map((row) => ({
-      id: row.id,
-      film: toShownFilm(row),
-      ...(row.watchedOn !== null && { watchedOn: row.watchedOn }),
-      // The numeric column comes back as text.
-      ...(row.rating !== null && { rating: Number(row.rating) }),
-      didNotFinish: row.didNotFinish,
-      rewatch: row.rewatch,
-      reviewed: row.reviewed,
-    })),
+    logs: page.map(toPublicLog),
     next: rows.length > page.length ? writeCursor({ watchedOn: last.watchedOn, madeAt: last.madeAt, id: last.id }) : null,
   };
 }
