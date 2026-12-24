@@ -1,9 +1,12 @@
-import { REVEAL_GIVE_UP_AFTER_SECONDS, REVEAL_SLIT_MIN_WIDTH, REVEAL_SLIT_SMALLEST_SHARE, REVEAL_SLOW_FRAME_MS } from "@/lib/config";
+import { REVEAL_GIVE_UP_AFTER_SECONDS, REVEAL_ON_WIDE_SCREENS, REVEAL_SLIT_MIN_WIDTH, REVEAL_SLIT_SMALLEST_SHARE, REVEAL_SLOW_FRAME_MS } from "@/lib/config";
 
 // Which reveal plays before the "You on film" card, if any (#287). Plain functions: what the screen can do is
 // read in one place (readScreen) and handed in, so the choice can be tested without a browser.
 
-/** The slit-scan is drawn by the graphics card, for laptops and desktops. The contact sheet is for phones, and for wherever the slit-scan cannot run well. */
+/**
+ * The contact sheet is for phones, and for wherever the slit-scan cannot run well. Laptops and desktops get the
+ * one REVEAL_ON_WIDE_SCREENS names. The slit-scan is drawn by the graphics card.
+ */
 export type RevealKind = "slit" | "sheet";
 
 /** What is known about the screen the reveal would play on. */
@@ -29,7 +32,7 @@ export function chooseReveal(when: { seen: boolean; again: boolean }, screen: Sc
   if (when.seen && !when.again) return null;
   const phone = screen.coarsePointer || screen.width < REVEAL_SLIT_MIN_WIDTH;
   if (phone || !screen.webgl2 || screen.softwareRendering) return "sheet";
-  return "slit";
+  return REVEAL_ON_WIDE_SCREENS;
 }
 
 /** True when the name a browser gives its WebGL renderer is one that draws on the processor. */

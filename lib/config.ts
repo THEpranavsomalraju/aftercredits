@@ -1419,10 +1419,15 @@ export const CARD_OPEN_PHONE_SLOT_PX = 27;
 export const CARD_OPEN_PHONE_GAP_PX = 2;
 
 /**
- * The first-time reveal before the card (#287). A laptop gets the slit-scan, a phone the contact sheet. A screen
- * narrower than this, in pixels, counts as a phone.
+ * The first-time reveal before the card (#287). A phone gets the contact sheet. A screen narrower than this, in
+ * pixels, counts as a phone.
  */
 export const REVEAL_SLIT_MIN_WIDTH = 700;
+/**
+ * The reveal a laptop or a wider screen gets (#319): "sheet" is the contact sheet, the same one phones get, and
+ * "slit" is the slit-scan. Nothing plays the slit-scan while this says "sheet".
+ */
+export const REVEAL_ON_WIDE_SCREENS: "slit" | "sheet" = "sheet";
 
 /** How long each reveal runs, in seconds, and how long its last part takes to settle into the card. */
 export const REVEAL_SLIT_SECONDS = 12;
