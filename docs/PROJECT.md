@@ -164,6 +164,12 @@ Match `design/demo.html` for layout and motion.
 4. "Being talked about" (version two)
 5. Reviews from people the user follows, newest first, cut to four lines with a link to the full review. One person gets at most `HOME_REVIEWS_PER_PERSON` of them
 
+### Home, for a visitor who is not signed in
+- **The page at `/` for someone with no session** (#261; `app/visitor/home/page.tsx`, `lib/home/first-visit.ts`). The sign-in gate (`proxy.ts`) hands a signed-out `GET` of `/` to it, the way it hands over a person's public page, and the address stays `/`. Anything sent to `/` still goes to `/join`. A signed-in person's `/` is the Home above, which is a different page. It cannot be opened by name (`/visitor/home` is a 404), it reads nothing about who is asking, and search engines may list it
+- **What is on it:** "You’re early" with what the site is, that it is in beta, and two ways on ("Create account" to `/join`, "See your film history first" to `/try`); the carousel; "What’s different", five parts with a piece of the site beside each (double bills with the Films page's double bill of the day, Reviews and Thoughts, the Everyone score with one film's TMDB average worded as its film page words it, "You on film", and the Letterboxd import with the files it reads); and one closing line with the link to the promises
+- **Its films are TMDB's and nothing is made up.** The carousel is the best rated films in cinemas: the first `FIRST_VISIT_CINEMA_PAGES` pages of the list the Films page reads, the films with at least `FIRST_VISIT_MIN_VOTES` votes, highest average first, `HOME_CAROUSEL_SIZE` of them (`bestInCinemas` in `lib/films/layers.ts`), each with its director and its poster's colour. No person, review or score of ours is on the page. A film's own page needs an account, so the poster in the middle leads to sign-in and back to that film. When TMDB cannot be asked the live site shows no carousel, no double bill and no score, and the words stand alone. Only a copy that is not live and has no TMDB token shows the demo's made-up films in the carousel, as films alone, under "Made-up films"
+- **Every sentence on it is a promise** in the sense of `docs/VOICE.md`: the page's own comment names the code each one is true of. It says reviews are checked as a plain fact, which is true only where the check runs (`reviewCheckConfigured`): the owner decided the site does not launch without it (#261)
+
 ### Films
 - Poster grid with both scores under each poster. Until scores are in the grid (#192) each poster has its title and year under it
 - Every film on TMDB can be found, on the live site too. Search by title or director, as the person types. Sort by Your taste, Everyone, Most debated, Newest. Filter by genre, country, original language and runtime. TMDB answers every search, sort and filter (`findFilms` in `lib/films/search.ts`), so a search cannot be sorted or filtered: the other fields wait while there is one
@@ -580,6 +586,7 @@ Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contra
 | Database | Postgres on Supabase |
 | Auth | Supabase Auth: Google and email link |
 | Schema | SQL migrations in `db/migrations/`, run by a small Go program |
+| Database check | `npm run db:check`, a Go program in `db/check/` that only reads. It says whether a database is ready for the code: every file in `db/migrations/` has run, every table and column in `lib/db/schema.ts` is there, the role the app signs in as can read and write them and delete an account, and row security is on everywhere with no policies. The Deploy workflow runs it on the live database before the live site changes, and stops when it is not ready |
 | Queries | Drizzle ORM. `lib/db/schema.ts` describes the tables to it, and a test compares that file with the migrations. It never makes migrations |
 | Validation | Zod on every input |
 | Jobs | Start with a jobs table and a scheduled worker |

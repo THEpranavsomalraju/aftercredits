@@ -52,6 +52,24 @@ Vercel does not build on every push. The free plan allows a set number of builds
 - **A preview link for your branch:** on GitHub open Actions, pick Deploy, press "Run workflow", choose your branch and "preview". The link is in the run's summary. Or run `gh workflow run deploy.yml --ref <your branch>`.
 - **The live site:** Pranav publishes a GitHub release, and that release goes live. Running the workflow on `main` with "live" does the same without a release.
 
+### Migrations and the live database
+
+There are two databases: `halation-dev`, which all four of us share, and the live site's. A migration reaches them in this order.
+
+1. **In the pull request** it is only a file. `npm run db:test` runs it on a temporary Postgres, on your laptop and on GitHub. Nothing shared changes.
+2. **After the merge, whoever wrote it** tells the group chat, then runs `npm run db:migrate` on `halation-dev` ([Change the database](README.md#change-the-database)). Then `npm run db:check` should say "Ready."
+3. **Before a release, Pranav** runs `npm run db:migrate` on the live database. Nobody else has its address. Migrations run before the code that needs them goes live, so write each one so that the code already live still works after it: add a column first, and remove one only in a later release.
+4. **The Deploy workflow checks.** Before the live site changes it runs `npm run db:check` on the live database and stops when the database is not ready. The run's log lists what is missing, such as a migration that has not run. Run step 3, then run the workflow again.
+
+`npm run db:check` only reads: it asks everything inside a read-only transaction, and never prints the address or the password. It looks at four things:
+
+- every file in `db/migrations/` has run,
+- every table and column in `lib/db/schema.ts` is there,
+- the role the app signs in as can read and write those tables, is not held back by row security, and can delete an account,
+- row security is on for every table with no policies, so the public key reaches nothing.
+
+To check a database other than the one in `.env.local`, set `DATABASE_URL` for that one command. The workflow reads the live address from the settings Vercel hands it. If `DATABASE_URL` is marked Sensitive in Vercel, the workflow cannot read it: it says so in the run's summary and deploys without the check.
+
 ## Where things go
 
 | Folder | What lives there |

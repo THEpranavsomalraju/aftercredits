@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, Newsreader } from "next/font/google";
 import { APP_NAME } from "@/lib/config";
+import { googleSiteProof } from "@/lib/site-proof";
 import "./globals.css";
 
 const hanken = Hanken_Grotesk({
@@ -22,9 +23,13 @@ const newsreader = Newsreader({
   style: ["normal", "italic"],
 });
 
+// Google's code for proving the site is ours, on every page, when one is set (lib/site-proof.ts).
+const proof = googleSiteProof();
+
 export const metadata: Metadata = {
   title: APP_NAME,
   description: "Log, rate and review films. No popularity contest, no ads.",
+  ...(proof && { verification: { google: proof } }),
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

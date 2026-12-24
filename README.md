@@ -38,13 +38,14 @@ To look a key up yourself: Supabase dashboard, pick the project, then Project Se
 | `npm run test:watch` | Re-run tests as you edit |
 | `npm run test:e2e` | Open a real browser and click through the app. The first time, run `npx playwright install chromium` |
 | `npm run db:migrate` | Bring the database up to date. See [Change the database](#change-the-database) |
+| `npm run db:check` | Say whether a database is ready for the code: every migration has run, and the tables and rights the app needs are there. It only reads |
 | `npm run db:test` | Test the database rules, the programs that change it, and the driver the app uses, on a temporary Postgres |
 | `npm run test:account` | Click through signing in, choosing a name and logging a film, on a temporary Postgres and a made-up sign-in. It builds the app first |
 | `npm run seed` | Fill a development database with the demo's made-up films, people and reviews. See [Fill the database](#fill-the-database) |
 
 ## Change the database
 
-You only need this when your ticket adds or changes a table. The tables are written in SQL, in numbered files in `db/migrations/`. A small [Go](https://go.dev/dl/) program runs the ones a database does not have yet. Go is needed for `db:migrate`, `db:test`, `test:account` and `seed`, and nothing else.
+You only need this when your ticket adds or changes a table. The tables are written in SQL, in numbered files in `db/migrations/`. A small [Go](https://go.dev/dl/) program runs the ones a database does not have yet. Go is needed for `db:migrate`, `db:check`, `db:test`, `test:account` and `seed`, and nothing else.
 
 To add a migration:
 
@@ -53,6 +54,8 @@ To add a migration:
 3. Run `npm run db:test`. It starts its own Postgres, runs every migration, and removes it all again. It does not need Docker or a Supabase login. The first run downloads Postgres and takes a little longer.
 4. Make the same change in `lib/db/schema.ts`, the tables as the app's queries see them. `npm run check` compares it with the migrations, and names each line that differs.
 5. Once the tests pass, put `DATABASE_URL` in your `.env.local` (`.env.example` says where to find it) and run `npm run db:migrate`. It names the database it is about to change, then the migrations it ran.
+
+6. Run `npm run db:check`. It reads the same `DATABASE_URL`, changes nothing, and says "Ready." or lists what is missing.
 
 **All four of us share `halation-dev`.** Step 5 changes it for everyone, and there is no undo command. Always do step 3 first, and tell the group chat before you do step 5.
 
