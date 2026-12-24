@@ -133,6 +133,54 @@ describe("a person who is not signed in, at the gate", () => {
     expect(test.asked).toBe(0);
   });
 
+  it("is handed the public version of a person's page and of one of their lists, at the address they asked for", async () => {
+    const handed: [string, string][] = [
+      ["/@mara", "/visitor/people/mara"],
+      ["/people/mara", "/visitor/people/mara"],
+      ["/@mara/lists/00000000-0000-4000-8000-000000000001", "/visitor/people/mara/lists/00000000-0000-4000-8000-000000000001"],
+      ["/people/mara/lists/00000000-0000-4000-8000-000000000001", "/visitor/people/mara/lists/00000000-0000-4000-8000-000000000001"],
+      // A username nobody has is handed over too: the page says so, the same way for every one.
+      ["/@nobody_has_this", "/visitor/people/nobody_has_this"],
+      ["/@mara?utm=x", "/visitor/people/mara?utm=x"],
+    ];
+    for (const [address, page] of handed) {
+      for (const method of ["GET", "HEAD"]) {
+        const response = await ask(address, method);
+        expect(redirectedTo(response), address).toBeNull();
+        expect(sentTo(response), address).toBe(`http://localhost${page}`);
+        // Search engines are asked not to list it.
+        expect(response.headers.get("x-robots-tag")).toBe("noindex");
+      }
+    }
+    expect(test.asked).toBe(0);
+  });
+
+  it("is still sent to sign in from everything else under a person, and comes back to it", async () => {
+    expect(redirectedTo(await ask("/@mara/log"))).toBe("/join?next=%2F%40mara%2Flog");
+    expect(redirectedTo(await ask("/@mara/log?year=2025"))).toBe("/join?next=%2F%40mara%2Flog%3Fyear%3D2025");
+    expect(redirectedTo(await ask("/@mara/shared"))).toBe("/join?next=%2F%40mara%2Fshared");
+    expect(redirectedTo(await ask("/people/mara/log"))).toBe("/join?next=%2Fpeople%2Fmara%2Flog");
+    expect(redirectedTo(await ask("/people/mara/shared?page=2"))).toBe("/join?next=%2Fpeople%2Fmara%2Fshared%3Fpage%3D2");
+    expect(redirectedTo(await ask("/@mara/lists"))).toBe("/join?next=%2F%40mara%2Flists");
+    expect(redirectedTo(await ask("/@mara/lists/1/films"))).toBe("/join?next=%2F%40mara%2Flists%2F1%2Ffilms");
+    expect(redirectedTo(await ask("/people"))).toBe("/join?next=%2Fpeople");
+    expect(redirectedTo(await ask("/profile/following"))).toBe("/join?next=%2Fprofile%2Ffollowing");
+    expect(redirectedTo(await ask("/reviews/00000000-0000-4000-8000-000000000001"))).toBe("/join?next=%2Freviews%2F00000000-0000-4000-8000-000000000001");
+    expect(redirectedTo(await ask("/films/tmdb-1398"))).toBe("/join?next=%2Ffilms%2Ftmdb-1398");
+  });
+
+  it("can only read a person's page: anything sent to that address is refused, and so is every route about a person", async () => {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const response = await ask("/@mara", method);
+      expect(sentTo(response), method).toBeNull();
+      expect(redirectedTo(response), method).toBe("/join?next=%2F%40mara");
+    }
+    for (const address of ["/api/v1/people/mara", "/api/v1/people/mara/logs", "/api/v1/people/mara/reviews", "/api/v1/people/mara/lists", "/api/v1/people/mara/shared", "/api/v1/people/mara/follow"]) {
+      const response = await ask(address);
+      expect(response.status, address).toBe(401);
+    }
+  });
+
   it("opens the pages anyone may open", async () => {
     for (const address of ["/join", "/try", "/promises", "/auth/callback", "/auth/sign-out"]) {
       const response = await ask(address);
@@ -210,6 +258,32 @@ describe("the welcome step, at the gate", () => {
         expect(response.status, `${named} ${address}`).toBe(200);
         expect(redirectedTo(response), `${named} ${address}`).toBeNull();
         expect(cookieOf(response), `${named} ${address}`).toBe("");
+      }
+    }
+  });
+});
+
+describe("a person's page, at the gate", () => {
+  it("is left alone for a signed-in person, who gets the whole page as before", async () => {
+    for (const address of ["/@mara", "/people/mara", "/@mara/lists/00000000-0000-4000-8000-000000000001", "/@mara/log", "/@mara/shared"]) {
+      const response = await ask(address);
+      expect(response.status, address).toBe(200);
+      expect(sentTo(response), address).toBeNull();
+      expect(redirectedTo(response), address).toBeNull();
+      expect(response.headers.get("x-robots-tag"), address).toBeNull();
+    }
+  });
+
+  it("still sends a signed-in person with no username to the welcome step first", async () => {
+    test.named = false;
+    expect(redirectedTo(await ask("/@mara"))).toBe("/welcome?next=%2F%40mara");
+  });
+
+  it("answers anyone who asks for the visitors' pages by name as if nothing were there", async () => {
+    for (const signedInAs of [null, MARA, ADA]) {
+      test.signedInAs = signedInAs;
+      for (const address of ["/visitor", "/visitor/people/mara", "/visitor/people/mara/lists/00000000-0000-4000-8000-000000000001"]) {
+        for (const method of ["GET", "POST"]) expect(sentTo(await ask(address, method)), address).toBe(NOWHERE);
       }
     }
   });

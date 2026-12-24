@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Route } from "next";
 import { Poster } from "@/components/poster";
+import { ReviewInPlace } from "@/components/review-in-place";
 import { ReviewSeen } from "@/components/review-seen";
+import { readReview, words } from "@/components/review-words";
 import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
 import { PersonName } from "@/components/person-name";
@@ -14,14 +16,19 @@ type ReviewPreviewProps = {
   film: { id: string; title: string; year?: number; poster?: string; accent?: string };
   /** False on the writer's own profile, where every review is theirs and their name leads the page. */
   byline?: boolean;
+  /**
+   * True on a page a signed-out visitor gets (#297). The film's page and the review's own page need an account,
+   * so nothing links to them: the title is text, and "Read review" opens the rest of the words where they stand.
+   */
+  inPlace?: boolean;
 };
 
 /**
  * A review shown away from its film page: the poster, who wrote it, and the
  * first four lines, with when and how it was seen and a link to read the rest.
  */
-export function ReviewPreview({ review, film, byline = true }: ReviewPreviewProps) {
-  const filmPage = `/films/${film.id}` as Route;
+export function ReviewPreview({ review, film, byline = true, inPlace = false }: ReviewPreviewProps) {
+  const filmPage = inPlace ? undefined : (`/films/${film.id}` as Route);
 
   return (
     <article
@@ -32,24 +39,31 @@ export function ReviewPreview({ review, film, byline = true }: ReviewPreviewProp
       <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} sizes="120px" href={filmPage} />
       <div>
         <h3 className="font-semibold">
-          <Link href={filmPage} className="hover:underline">
-            {film.title}
-          </Link> <span className="font-normal text-soft">{film.year}</span>
+          {filmPage ? (
+            <Link href={filmPage} className="hover:underline">
+              {film.title}
+            </Link>
+          ) : (
+            film.title
+          )} <span className="font-normal text-soft">{film.year}</span>
         </h3>
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           {byline && <PersonName name={review.author} hasPage={review.authorHasPage} className="font-bold" />}
           {review.rating !== undefined && <Stars rating={review.rating} />}
         </p>
         <ReviewSeen review={review} className="mt-0.5" />
-        <ReviewText
-          review={review}
-          className="mt-1.5 mb-1.5 line-clamp-4 max-w-[65ch] font-read text-[17px] leading-[1.6] text-pretty [overflow-wrap:anywhere]"
-        />
-        <p className="flex flex-wrap items-center gap-x-[18px] text-sm">
-          <Link href={`/reviews/${review.id}` as Route} className="flex min-h-11 items-center underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink">
-            Read review
-          </Link>
-        </p>
+        {inPlace ? (
+          <ReviewInPlace review={review} />
+        ) : (
+          <>
+            <ReviewText review={review} className={`${words} line-clamp-4`} />
+            <p className="flex flex-wrap items-center gap-x-[18px] text-sm">
+              <Link href={`/reviews/${review.id}` as Route} className={readReview}>
+                Read review
+              </Link>
+            </p>
+          </>
+        )}
       </div>
     </article>
   );

@@ -13,9 +13,9 @@ test.afterAll(() => sql.end());
 
 /** Signs a new person in and gives them a username, which is the first part of their email. Gives their account id. */
 async function join(page: Page, email: string, path: string, name = "Someone"): Promise<string> {
-  // A signed-out person who opens a page is sent to /join, which remembers it.
-  await page.goto(path);
-  await expect(page).toHaveURL(`/join?next=${encodeURIComponent(path)}`);
+  // The join page remembers where the person was going. A person's page (/@username) no longer sends a signed-out
+  // visitor there by itself: it has public parts (tests/account/public-profile.spec.ts). Its "Follow" leads here.
+  await page.goto(`/join?next=${encodeURIComponent(path)}`);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("made-up-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -92,7 +92,7 @@ for (const width of [390, 1440, 2560]) {
     await fill(mara, 930000 + width * 10);
     const address = `/@pp_mara_${width}`;
 
-    // Signed out, the address leads to sign-in and back. The address bar keeps the "@".
+    // Sign-in comes back to the address. The address bar keeps the "@".
     await join(page, `pp_tess_${width}@example.com`, address);
     await expect(page).toHaveTitle(new RegExp(`Mara Lindqvist \\(@pp_mara_${width}\\)`));
     await expect(page.getByRole("heading", { level: 1, name: "Mara Lindqvist" })).toBeVisible();

@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
    * A person's profile is at /@username, and its pages are in app/(app)/people/[username]: a folder whose name
    * starts with "@" means something else to Next.js (a slot), so the "@" address is handed to the plain one.
    * The address bar keeps the "@". The sign-in gate (proxy.ts) runs before this, on the address as it was typed.
+   * A signed-out visitor never reaches this: the gate hands them the public version of the page (app/visitor).
    */
   async rewrites() {
     return [

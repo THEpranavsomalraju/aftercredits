@@ -246,6 +246,31 @@ export const PERSON_REVIEW_COLUMNS = {
   madeAt: MADE_AT,
 };
 
+type PersonReviewRow = FilmShownRow & {
+  id: string;
+  rating: string | null;
+  review: string;
+  spoilers: boolean;
+  watchedOn: string | null;
+  rewatch: boolean;
+  didNotFinish: boolean;
+};
+
+/** A row of PERSON_REVIEW_COLUMNS as the review someone else is shown. The one function that builds it, here and for a visitor (lib/people/public.ts). */
+export function toPersonReview(row: PersonReviewRow): PersonReview {
+  return {
+    id: row.id,
+    film: toShownFilm(row),
+    // The numeric column comes back as text.
+    ...(row.rating !== null && { rating: Number(row.rating) }),
+    text: row.review,
+    spoilers: row.spoilers,
+    ...(row.watchedOn !== null && { watchedOn: row.watchedOn }),
+    rewatch: row.rewatch,
+    didNotFinish: row.didNotFinish,
+  };
+}
+
 export type PersonReviewsPage = { reviews: PersonReview[]; next: string | null };
 
 /**
@@ -276,16 +301,7 @@ export async function publicReviewsBy(
   const page = rows.slice(0, size);
   const last = page[page.length - 1];
   return {
-    reviews: page.map((row) => ({
-      id: row.id,
-      film: toShownFilm(row),
-      ...(row.rating !== null && { rating: Number(row.rating) }),
-      text: row.review,
-      spoilers: row.spoilers,
-      ...(row.watchedOn !== null && { watchedOn: row.watchedOn }),
-      rewatch: row.rewatch,
-      didNotFinish: row.didNotFinish,
-    })),
+    reviews: page.map(toPersonReview),
     next: rows.length > page.length ? writeCursor({ watchedOn: last.watchedOn, madeAt: last.madeAt, id: last.id }) : null,
   };
 }

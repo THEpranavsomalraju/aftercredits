@@ -24,3 +24,17 @@ export function personCanBeReadBy(readerId: string): SQL<boolean> {
 export function canPersonBeRead(person: { username: string | null; blocked: boolean }): boolean {
   return person.username !== null && !person.blocked;
 }
+
+/**
+ * THE ONE PLACE THAT DECIDES WHETHER A PERSON MAY BE SHOWN TO A VISITOR WHO IS NOT SIGNED IN (#297): they have
+ * chosen a username. The profiles row in the query is theirs. It takes nobody's id, because there is nobody.
+ *
+ * A BLOCK CANNOT APPLY HERE. A block joins two accounts, and a visitor has none: a person someone blocked can
+ * sign out and read the same public parts anyone can. What a block does keep from them is everything that needs
+ * an account: the whole log, "You and them", their card and following.
+ *
+ * No column yet lets a person keep their page from visitors, so until one does every person with a username has
+ * a public page. When the private-log switch lands (`profiles.log_private`), it does not belong here: published
+ * reviews, favourites and public lists stay. It belongs in LOG_IS_OPEN_TO_VISITORS (lib/people/public.ts).
+ */
+export const PERSON_IS_PUBLIC = sql<boolean>`(${profiles.username} is not null)`;
