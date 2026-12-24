@@ -48,9 +48,10 @@ function FavouriteName({ film }: { film: Pick<Favourite, "title" | "year"> }) {
 
 /**
  * Someone else's favourites, on their profile (/@username): the same posters in the same two places, in the
- * order they chose, and nothing to press but the films. With none it draws nothing.
+ * order they chose, and nothing to press but the films. With none it draws nothing. `linked` is false on the
+ * public page a signed-out visitor gets, where a film's page cannot be opened: the posters are then pictures.
  */
-export function FavouritesOf({ favourites, place }: { favourites: Favourite[]; place: FavouritesPlace }) {
+export function FavouritesOf({ favourites, place, linked = true }: { favourites: Favourite[]; place: FavouritesPlace; linked?: boolean }) {
   // Drawn in one place only: the side column where there is one, and among the sections where there is not.
   const sideColumn = useSideColumn();
   const side = place === "side";
@@ -67,7 +68,7 @@ export function FavouritesOf({ favourites, place }: { favourites: Favourite[]; p
               year={film.year}
               src={film.poster}
               color={film.accent}
-              href={film.inCatalogue ? (`/films/${film.filmId}` as Route) : undefined}
+              href={linked && film.inCatalogue ? (`/films/${film.filmId}` as Route) : undefined}
               sizes={favouriteSizes(!side)}
             />
             {!side && <FavouriteName film={film} />}

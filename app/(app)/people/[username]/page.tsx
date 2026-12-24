@@ -28,6 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/people/[username]
 }
 
 // Someone else's profile, at /@username (this folder is where that address is rewritten to: next.config.ts).
+// For a signed-in person. A signed-out visitor at the same address is handed app/visitor/people/[username] (proxy.ts).
 export default function PersonPage({ params }: PageProps<"/people/[username]">) {
   return (
     // Who this is, and whether this reader may be shown them, is only known per request.

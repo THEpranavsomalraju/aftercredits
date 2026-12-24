@@ -641,10 +641,11 @@ function Part({ part, open, onToggle, onClose, onCorrect, line, fix }: PartProps
 
 /**
  * Step one: search for the film and pick it. By keyboard: type, the arrow keys move through what was found,
- * and Enter picks.
+ * and Enter picks. After a keystroke the arrows and Enter wait for the films that answer it: the ones still
+ * on screen are for what was typed before.
  */
 function PickStep({ onPick }: { onPick: (film: PickedFilm) => void }) {
-  const { films, more, failed, loading, typed, showMore, tryAgain } = useFilmSearch();
+  const { films, more, failed, loading, stale, typed, showMore, tryAgain } = useFilmSearch();
   const listId = useId();
   const list = useRef<HTMLUListElement>(null);
   const [chosen, setChosen] = useState(0);
@@ -677,6 +678,7 @@ function PickStep({ onPick }: { onPick: (film: PickedFilm) => void }) {
           typed(event.target.value);
         }}
         onKeyDown={(event) => {
+          if (stale) return;
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             move(event.key === "ArrowDown" ? 1 : -1);
@@ -702,7 +704,7 @@ function PickStep({ onPick }: { onPick: (film: PickedFilm) => void }) {
             Try again
           </Button>
         )}
-        <ul ref={list} id={listId} role="listbox" aria-label="Films" aria-busy={loading} hidden={failed || found.length === 0}>
+        <ul ref={list} id={listId} role="listbox" aria-label="Films" aria-busy={loading || stale} hidden={failed || found.length === 0}>
           {found.map((film, index) => (
             <li
               key={film.id}

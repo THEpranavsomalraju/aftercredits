@@ -8,7 +8,7 @@ import { idSchema } from "@/lib/logs/wire";
 import { tmdbImageUrl } from "@/lib/tmdb/client";
 import { countPublicReviews, moreReviewsBy, myThoughtsOf, publicReviewsOf, reviewFor } from "./saved";
 import { toShownReview } from "./shown";
-import type { ReviewTab } from "./wire";
+import type { ReviewOrder, ReviewTab } from "./wire";
 
 // What the film page and the review page show of other people's reviews, where they come from the database.
 //
@@ -32,12 +32,17 @@ async function readerId(): Promise<string | null> {
   return reader instanceof Response ? null : reader.id;
 }
 
-/** The first page of one tab, newest first, and what to ask /api/v1/films/:filmId/reviews for the next page with. Null when there is none. */
+/** The first page of one tab, and what to ask /api/v1/films/:filmId/reviews for the next page with. Null when there is none. */
 export type SavedReviewsPage = { reviews: ShownReview[]; next: string | null };
 
 export type SavedFilmReviews = {
-  /** The first page of Reviews. */
+  /** The first page of Reviews, in the reader's order: writers they follow first, then everyone else, each newest first. */
   reviews: SavedReviewsPage;
+  /**
+   * The first page of Reviews newest first, when that is another order than the reader's. Missing when the two
+   * are the same, as they are for a reader who follows nobody that wrote about the film.
+   */
+  newest?: SavedReviewsPage;
   /**
    * The first page of Thoughts, with how many of each the reader may read, and which of the reader's own reviews
    * of the film sit there. Missing when the film has no Thoughts: its page then has no second tab.
@@ -52,15 +57,28 @@ export async function getSavedFilmReviews(film: { tmdbId: number }): Promise<Sav
   const reader = await readerId();
   if (reader === null) return { reviews: NO_REVIEWS };
 
-  const firstPage = async (tab: ReviewTab): Promise<SavedReviewsPage> => {
-    const page = await publicReviewsOf(film.tmdbId, reader, tab);
+  const firstPage = async (tab: ReviewTab, order?: ReviewOrder): Promise<SavedReviewsPage> => {
+    const page = await publicReviewsOf(film.tmdbId, reader, tab, { order });
     return { reviews: page.reviews.map(toShownReview), next: page.next };
   };
   const [reviews, counts] = await Promise.all([firstPage("reviews"), countPublicReviews(film.tmdbId, reader)]);
-  if (counts.thoughts === 0) return { reviews };
+  // The followed come first, so a first page with none of them means the film has none, and the orders are one.
+  const newest = reviews.reviews.some((review) => review.followed) ? await firstPage("reviews", "newest") : undefined;
+  const inOrder = { reviews, ...(newest && ordersDiffer(reviews, newest) && { newest }) };
+  if (counts.thoughts === 0) return inOrder;
 
   const [thoughts, mine] = await Promise.all([firstPage("thoughts"), myThoughtsOf(film.tmdbId, reader)]);
-  return { reviews, thoughts: { ...thoughts, counts, mine } };
+  return { ...inOrder, thoughts: { ...thoughts, counts, mine } };
+}
+
+/**
+ * True when the reader's order of a film's reviews is another order than newest first, going by the first page
+ * of each. When the first pages are the same and hold someone who is not followed, every followed writer is on
+ * them, so the rest is the same too. A whole first page of followed writers with more to come may differ later.
+ */
+function ordersDiffer(forReader: SavedReviewsPage, newest: SavedReviewsPage): boolean {
+  if (forReader.reviews.some((review, at) => review.id !== newest.reviews[at]?.id)) return true;
+  return forReader.next !== null && forReader.reviews.every((review) => review.followed);
 }
 
 export type SavedReview = {
@@ -71,7 +89,7 @@ export type SavedReview = {
   tab: ReviewTab;
   /** How many reviews in that tab of that film the person reading may read, this one included. */
   filmReviewCount: number;
-  /** The first page of that tab as the person reading may read it, newest first. The review page's previous and next come from it. */
+  /** The first page of that tab as the person reading may read it, in the order the film page starts in. The review page's previous and next come from it. */
   filmReviews: ShownReview[];
   /** A few more reviews by the same writer that the person reading may read, each with the little of its film a row draws. */
   moreFromWriter: { review: ShownReview; film: ReviewedFilm }[];

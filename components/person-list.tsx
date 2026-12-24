@@ -8,9 +8,10 @@ import type { PublicList } from "@/lib/lists/wire";
 /**
  * One of another person's lists, as they let others read it: its name, what they wrote about it, and its films
  * in their order, numbered when the list is ranked. Each film opens its page, and a note they wrote beside a
- * film is drawn as text. Nothing here can be changed: it is theirs.
+ * film is drawn as text. Nothing here can be changed: it is theirs. `linked` is false on the public page a
+ * signed-out visitor gets, where a film's page cannot be opened: the titles are then text.
  */
-export function PersonList({ list }: { list: PublicList }) {
+export function PersonList({ list, linked = true }: { list: PublicList; linked?: boolean }) {
   const count = list.entries.length;
   const Films = list.ranked ? "ol" : "ul";
 
@@ -40,7 +41,7 @@ export function PersonList({ list }: { list: PublicList }) {
               <Poster title={film.title} src={film.poster} color={film.accent} sizes="44px" decorative />
               <div className="min-w-0">
                 <p className="leading-snug font-semibold wrap-anywhere">
-                  {film.inCatalogue ? (
+                  {linked && film.inCatalogue ? (
                     <Link href={`/films/${film.filmId}` as Route} className="rounded-xs hover:underline">
                       {film.title}
                     </Link>

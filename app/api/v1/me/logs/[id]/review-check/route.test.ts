@@ -85,19 +85,30 @@ afterEach(() => {
 });
 
 describe("what the writer is shown", () => {
-  it("is the tab and their own words for each yes, for a review that has all three", async () => {
+  it("is the tab alone, for a review that has all three", async () => {
     const log = await addLog(1);
     await saveOutcome(log, REVIEW, answered({ film: "Stalker", reaction: "bored me", specific: "the trolley ride" }));
-    expect(await shown(send("read", log))).toEqual({
-      check: { sits: "reviews", found: { film: "Stalker", reaction: "bored me", specific: "the trolley ride" }, appeal: null, notWatched: null },
-      waiting: false,
-    });
+    expect(await shown(send("read", log))).toEqual({ check: { sits: "reviews", why: null, appeal: null, notWatched: null }, waiting: false });
   });
 
-  it("is Thoughts, with the question that had no answer left empty", async () => {
+  it.each([
+    { found: { film: null, reaction: "bored me", specific: "the trolley ride" }, why: "no-film" },
+    { found: { film: null, reaction: null, specific: null }, why: "no-film" },
+    { found: { film: "Stalker", reaction: null, specific: "the trolley ride" }, why: "no-reaction" },
+    { found: { film: "Stalker", reaction: "bored me", specific: null }, why: "no-specific" },
+    { found: { film: "Stalker", reaction: null, specific: null }, why: "no-reaction-or-specific" },
+  ])("is Thoughts and why, for $found: $why", async ({ found, why }) => {
     const log = await addLog(1);
-    await saveOutcome(log, REVIEW, answered(IN_THOUGHTS));
-    expect(await shown(send("read", log))).toEqual({ check: { sits: "thoughts", found: IN_THOUGHTS, appeal: null, notWatched: null }, waiting: false });
+    await saveOutcome(log, REVIEW, answered(found));
+    expect(await shown(send("read", log))).toEqual({ check: { sits: "thoughts", why, appeal: null, notWatched: null }, waiting: false });
+  });
+
+  it("sends none of the words the check quoted for its three questions", async () => {
+    const log = await addLog(1);
+    await saveOutcome(log, REVIEW, answered({ ...IN_THOUGHTS, notWatched: "Turned it off" }));
+    const sent = await (await send("read", log)).text();
+    expect(JSON.parse(sent)).toEqual({ check: { sits: "thoughts", why: "no-specific", appeal: null, notWatched: "Turned it off" }, waiting: false });
+    expect(sent).not.toMatch(/bored me|"Stalker"|found/);
   });
 
   it("is nothing while the check has not answered, and says answers are coming only where the check runs", async () => {
@@ -177,7 +188,7 @@ describe("“This is a review”", () => {
   it("records an appeal for a person to decide, and moves nothing by itself", async () => {
     const log = await addLog(1);
     await saveOutcome(log, REVIEW, answered(IN_THOUGHTS));
-    expect(await shown(send("appeal", log))).toEqual({ check: { sits: "thoughts", found: IN_THOUGHTS, appeal: "asked", notWatched: null }, waiting: false });
+    expect(await shown(send("appeal", log))).toEqual({ check: { sits: "thoughts", why: "no-specific", appeal: "asked", notWatched: null }, waiting: false });
     expect(await appeals()).toEqual([{ log_id: log, status: "open" }]);
     expect(await shown(send("read", log))).toMatchObject({ check: { sits: "thoughts", appeal: "asked" } });
   });
@@ -225,7 +236,7 @@ describe("“This is a review”", () => {
     await saveOutcome(log, REVIEW, answered(IN_THOUGHTS));
     await send("appeal", log);
     await sql("update review_appeals set status = 'moved', decided_at = now()");
-    expect(await shown(send("read", log))).toEqual({ check: { sits: "reviews", found: IN_THOUGHTS, appeal: "moved", notWatched: null }, waiting: false });
+    expect(await shown(send("read", log))).toEqual({ check: { sits: "reviews", why: null, appeal: "moved", notWatched: null }, waiting: false });
   });
 
   it("stops at the limit for writes", async () => {

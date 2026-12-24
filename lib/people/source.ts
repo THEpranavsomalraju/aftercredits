@@ -13,6 +13,7 @@ import { openingLine } from "@/lib/reviews";
 import { listFollowing } from "./follows";
 import { latelyFor, writtenThisWeek, type LatelyPage } from "./lately";
 import { personFor, type PersonFound } from "./profile";
+import { personForVisitors, type PersonForVisitors } from "./public";
 import type { Reader } from "./reader";
 import { personSchema, type PersonNamed, type ThroughFilm, type Watch } from "./shown";
 import { throughFilmsFor } from "./through-film";
@@ -236,4 +237,38 @@ export const getPersonFor = cache(async (username: string): Promise<PersonRead> 
 
   const found = await personFor(reader.id, asked.data.username);
   return found && { ...found, readerId: reader.id };
+});
+
+/** What a person's public page was given to draw. */
+export type PersonForVisitorsRead =
+  | { person: PersonForVisitors }
+  /** This network address opened more public pages in a short time than one may (the "people-read-signed-out" limit). */
+  | { waitSeconds: number }
+  /** Nobody to show. */
+  | null;
+
+/**
+ * The person at /@username, for a visitor who is not signed in (#297). It is asked once for a page, however many
+ * parts of the page ask. NOBODY'S SESSION IS READ HERE, and nothing here knows whether one exists: the answer
+ * is the same for everyone who asks.
+ *
+ * Null is one answer for all of these, so the page can only draw one not-found: a username nobody has, text
+ * that could never be a username, a person who has not chosen one, and a copy of the site with no database,
+ * which has nobody. This throws when the database does not answer.
+ */
+export const getPersonForVisitors = cache(async (username: string): Promise<PersonForVisitorsRead> => {
+  // Next.js can draw a page before anybody opens it. It never goes past this line then, so nothing is read, and
+  // nothing is counted, until a visitor opens the page.
+  await connection();
+  if (!databaseConfigured()) return null;
+  const asked = personSchema.safeParse({ username });
+  if (!asked.success) return null;
+
+  // Counted against the network address, because nobody is signed in: an address cannot try usernames quickly
+  // to see which exist, or copy the public pages out.
+  const waitSeconds = await overLimit("people-read-signed-out", null);
+  if (waitSeconds !== null) return { waitSeconds };
+
+  const person = await personForVisitors(asked.data.username);
+  return person && { person };
 });

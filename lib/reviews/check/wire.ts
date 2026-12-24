@@ -66,12 +66,22 @@ export type ReviewChecksRunAnswer = z.infer<typeof reviewChecksRunAnswerSchema>;
 // The writer's own
 // ---------------------------------------------------------------------------------------------------------------
 
-/** What the check found in a person's own review, as they alone are shown it. */
+/**
+ * Why a text sits in Thoughts, as its writer is told in one sentence: it does not mention the film, or it does
+ * and lacks what the writer thought of it, something in the film to point to, or both.
+ */
+export const WHY_IN_THOUGHTS = ["no-film", "no-reaction", "no-specific", "no-reaction-or-specific"] as const;
+export type WhyInThoughts = (typeof WHY_IN_THOUGHTS)[number];
+
+/**
+ * What a person is shown about the check of their own review, and they alone. It holds none of the words the
+ * check quoted for its three questions: the writer's screen does not show them. Admins read those on an appeal.
+ */
 export const myReviewCheckSchema = z.object({
   /** The tab it sits in on the film's page. */
   sits: z.enum(["reviews", "thoughts"]),
-  /** For each of the three questions, the writer's own words the check found, or null when it found none. */
-  found: z.object({ film: z.string().nullable(), reaction: z.string().nullable(), specific: z.string().nullable() }),
+  /** Why it sits in Thoughts. Null in Reviews. */
+  why: z.enum(WHY_IN_THOUGHTS).nullable(),
   /** Their "This is a review": asked and waiting for a person, or what the person decided. Null when they have not asked. */
   appeal: z.enum(["asked", "kept", "moved"]).nullable(),
   /**
@@ -100,7 +110,8 @@ export const adminReviewAppealSchema = z.object({
   film: z.object({ id: z.string().nullable(), title: z.string(), year: z.number().nullable() }),
   writer: z.object({ username: z.string().nullable() }),
   text: z.string(),
-  found: myReviewCheckSchema.shape.found,
+  /** For each of the three questions, the writer's own words the check found, or null when it found none. */
+  found: z.object({ film: z.string().nullable(), reaction: z.string().nullable(), specific: z.string().nullable() }),
 });
 export type AdminReviewAppeal = z.infer<typeof adminReviewAppealSchema>;
 

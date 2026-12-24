@@ -3,16 +3,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { DoubleBillLayout } from "@/components/double-bill";
 import { FilmCard } from "@/components/film-card";
-import { FILMS_ROW_SIZE } from "@/lib/config";
 import { crewAddress } from "@/lib/films/crew";
 import type { AnniversaryLayer, BillLayer, DirectorLayer, FilmLayers, PlaceLayer } from "@/lib/films/layers";
 import { filmsAddress } from "@/lib/films/query";
 import type { ListedFilm } from "@/lib/films/types";
-import { formatFilmCount } from "@/lib/format";
-import type { SavedFilm } from "@/lib/saved/model";
 
-// The layers of the Films page, above every film: what the person saved, what is in cinemas, and the day's
-// programme. Each one is drawn only when it has films. lib/films/layers.ts says where they come from.
+// The layers of the Films page, above every film: what is in cinemas, and the day's programme. Each one
+// is drawn only when it has films. lib/films/layers.ts says where they come from.
 
 const headingClass = "text-xl leading-[1.3] font-semibold tracking-[-0.01em]";
 const eyebrowClass = "mb-0.5 text-sm font-medium text-soft";
@@ -159,23 +156,5 @@ function BillOfTheDay({ bill }: { bill: BillLayer }) {
         }
       />
     </section>
-  );
-}
-
-/** The films the signed-in person saved to watch, newest first. Only they are ever shown their own. */
-export function WantToWatchLayer({ films }: { films: SavedFilm[] }) {
-  const shown = films.slice(0, FILMS_ROW_SIZE);
-  return (
-    <Layer id="want-to-watch" heading="Want to watch" why={films.length > shown.length ? formatFilmCount(films.length) : undefined}>
-      <ul className="film-strip film-strip-one-line">
-        {shown.map((film) => (
-          <FilmCard
-            key={film.filmId}
-            film={{ ...film, id: film.filmId, href: film.inCatalogue ? (`/films/${film.filmId}` as Route) : undefined }}
-            sizes={stripSizes}
-          />
-        ))}
-      </ul>
-    </Layer>
   );
 }

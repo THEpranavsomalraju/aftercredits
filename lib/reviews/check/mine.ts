@@ -5,7 +5,7 @@ import { logs, reviewAppeals, reviewChecks, reviewWatched } from "@/lib/db/schem
 import { REVIEW_IS_PUBLIC } from "@/lib/logs/saved";
 import { reviewCheckConfigured } from "./ask";
 import { HASH_NOW } from "./standing";
-import type { MyReviewCheck, MyReviewCheckAnswer } from "./wire";
+import type { MyReviewCheck, MyReviewCheckAnswer, WhyInThoughts } from "./wire";
 
 // What the review check found in a person's own review, as they alone are shown it, and the two things they can
 // say back: "This is a review" and "I watched it" (#44).
@@ -34,9 +34,9 @@ export async function myReviewCheck(writerId: string, logId: string): Promise<My
       rated: sql<boolean>`${logs.rating} is not null and not ${logs.didNotFinish}`,
       status: reviewChecks.status,
       passes: reviewChecks.passes,
-      aboutFilmQuote: reviewChecks.aboutFilmQuote,
-      reactionQuote: reviewChecks.reactionQuote,
-      specificQuote: reviewChecks.specificQuote,
+      aboutFilm: reviewChecks.aboutFilm,
+      reaction: reviewChecks.reaction,
+      specific: reviewChecks.specific,
       notWatchedQuote: reviewChecks.notWatchedQuote,
       appeal: reviewAppeals.status,
       saidWatched: sql<boolean>`${reviewWatched.logId} is not null`,
@@ -54,14 +54,22 @@ export async function myReviewCheck(writerId: string, logId: string): Promise<My
   if (row.status !== "checked") return { check: null, waiting: row.status === null && reviewCheckConfigured() };
 
   const moved = row.appeal === "moved";
+  const inReviews = row.passes || moved;
   const check: MyReviewCheck = {
-    sits: row.passes || moved ? "reviews" : "thoughts",
-    found: { film: row.aboutFilmQuote, reaction: row.reactionQuote, specific: row.specificQuote },
+    sits: inReviews ? "reviews" : "thoughts",
+    why: inReviews ? null : whyInThoughts(row),
     appeal: row.appeal === "open" ? "asked" : row.appeal === "kept" ? "kept" : moved ? "moved" : null,
     // Said only where it changes something: a rated, finished viewing whose rating is being left out.
     notWatched: row.notWatchedQuote !== null && !row.saidWatched && row.rated ? row.notWatchedQuote : null,
   };
   return { check, waiting: false };
+}
+
+/** Which of the three had no answer. With no mention of the film, the other two cannot count either. */
+function whyInThoughts(answers: { aboutFilm: boolean | null; reaction: boolean | null; specific: boolean | null }): WhyInThoughts {
+  if (!answers.aboutFilm) return "no-film";
+  if (!answers.reaction && !answers.specific) return "no-reaction-or-specific";
+  return answers.reaction ? "no-specific" : "no-reaction";
 }
 
 /**

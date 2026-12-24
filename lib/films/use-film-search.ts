@@ -13,7 +13,8 @@ type Asked = { q: string; page: number };
  *
  * It opens with a first set of films before anything is typed. Typing asks again after a short pause,
  * and a question still on its way is dropped, so an old answer never replaces a newer one. The films
- * already shown stay until the next ones arrive.
+ * already shown stay until the next ones arrive. From a keystroke until those arrive, `stale` is true:
+ * the films on screen answer what was typed before, and the keyboard must not pick one of them.
  */
 export function useFilmSearch() {
   // null means the first films have not arrived yet.
@@ -21,6 +22,8 @@ export function useFilmSearch() {
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
+  // True from a keystroke until the films for it arrive, the pause before asking included.
+  const [stale, setStale] = useState(false);
   const asked = useRef<Asked>({ q: "", page: 1 });
   const request = useRef<AbortController>(undefined);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -53,11 +56,13 @@ export function useFilmSearch() {
     setMore(answer.more);
     setFailed(false);
     setLoading(false);
+    setStale(false);
   }
 
   function didNotArrive() {
     setFailed(true);
     setLoading(false);
+    setStale(false);
   }
 
   function ask(next: Asked) {
@@ -79,9 +84,13 @@ export function useFilmSearch() {
     more,
     failed,
     loading,
+    stale,
     /** Call this with the field's text on every keystroke. */
     typed(q: string) {
       clearTimeout(typingTimer.current);
+      // An answer still on its way is for other text, so it is dropped now and not when the pause ends.
+      request.current?.abort();
+      setStale(true);
       typingTimer.current = setTimeout(() => ask({ q: q.trim(), page: 1 }), SEARCH_TYPING_PAUSE_MS);
     },
     showMore() {

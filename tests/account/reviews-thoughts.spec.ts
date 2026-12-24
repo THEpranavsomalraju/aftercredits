@@ -111,8 +111,8 @@ test("a film's texts sit in two tabs: Reviews, with whatever is not checked yet,
   await panel(page, "Thoughts").getByRole("link", { name: "Read review" }).click();
   await expect(page).toHaveURL(`/reviews/${thought}`);
   await expect(page.getByRole("article").getByText("boats lol")).toBeVisible();
-  await expect(page.getByText(/In Thoughts|In Reviews|The check found|This is a review/)).toHaveCount(0);
-  expect(await page.content()).not.toMatch(/The check found|Refers to the film/);
+  await expect(page.getByText(/In Thoughts|In Reviews|It doesn’t|This is a review/)).toHaveCount(0);
+  expect(await page.content()).not.toMatch(/It doesn’t|Refers to the film/);
 });
 
 test("a film with nothing in Thoughts has one section called Reviews, and no empty tab", async ({ page }) => {
@@ -144,15 +144,19 @@ test("only the writer sees what the check found; they appeal once, a person move
   await expect(page.getByText("Published", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "The review check" })).toHaveCount(0);
 
-  // The check lands: no reaction found. She sees where it sits, why, and her own words for the two it found.
+  // The check lands: no reaction found. She sees where it sits and one sentence on why, and none of the
+  // check's questions or the words it quoted for them, on the screen or from the route.
   await check(review, { film: "Lantern Tide", specific: "The lighthouse keeper" });
   await page.reload();
   const hers = page.getByRole("region", { name: "The review check" });
   await expect(hers.getByRole("heading", { name: "In Thoughts" })).toBeVisible();
-  await expect(hers.getByText("The check found nothing on what you thought or felt.")).toBeVisible();
-  await expect(hers.getByText("“Lantern Tide”")).toBeVisible();
-  await expect(hers.getByText("“The lighthouse keeper”")).toBeVisible();
-  await expect(hers.getByText("Not found")).toHaveCount(1);
+  await expect(hers.getByText("It doesn’t say what you thought or felt.")).toBeVisible();
+  await expect(hers.getByText(/“|Not found|Refers to the film|Points to something/)).toHaveCount(0);
+  await expect(hers.getByRole("link", { name: "How this is checked" })).toHaveAttribute("href", "/promises#review-check");
+  expect(await (await page.request.get(`/api/v1/me/logs/${review}/review-check`)).json()).toEqual({
+    check: { sits: "thoughts", why: "no-reaction", appeal: null, notWatched: null },
+    waiting: false,
+  });
 
   // On the film's page her text is in Thoughts, and not in Reviews. (This copy has no film source, so her own
   // screen has no link to a film that is not in the made-up catalogue: the address is opened instead.)
@@ -165,7 +169,7 @@ test("only the writer sees what the check found; they appeal once, a person move
   await join(joss, "rt_joss@example.com", `/reviews/${review}`);
   await expect(joss.getByRole("article").getByText(words)).toBeVisible();
   await expect(joss.getByRole("region", { name: "The review check" })).toHaveCount(0);
-  await expect(joss.getByText(/In Thoughts|The check found|This is a review|Not found/)).toHaveCount(0);
+  await expect(joss.getByText(/In Thoughts|It doesn’t|This is a review|Not found/)).toHaveCount(0);
   const never = "00000000-0000-4000-8000-000000000404";
   for (const [method, path] of [["get", ""], ["post", "/appeal"], ["post", "/watched"]] as const) {
     const [his, missing] = await Promise.all([review, never].map((id) => joss.request[method](`/api/v1/me/logs/${id}/review-check${path}`)));
@@ -196,7 +200,9 @@ test("only the writer sees what the check found; they appeal once, a person move
   const appeal = admin.getByRole("listitem").filter({ hasText: words });
   await expect(appeal.getByRole("link", { name: "Lantern Tide" })).toBeVisible();
   await expect(appeal.getByText("@rt_ines")).toBeVisible();
+  await expect(appeal.getByText("“Lantern Tide”")).toBeVisible();
   await expect(appeal.getByText("“The lighthouse keeper”")).toBeVisible();
+  await expect(appeal.getByText("Says what they thought or felt")).toBeVisible();
   await expect(appeal.getByText("Not found")).toHaveCount(1);
   await appeal.getByRole("button", { name: "Move to Reviews" }).click();
   await expect(admin.getByText("No open appeals")).toBeVisible();
@@ -228,6 +234,8 @@ test("a writer whose text reads as not watched is shown their own words and “I
   const hers = page.getByRole("region", { name: "The review check" });
   await expect(hers.getByText("“Fell asleep ten minutes in” reads as not watching it, so your rating isn’t in the Everyone score.")).toBeVisible();
   await expect(hers.getByRole("heading", { name: "In Reviews" })).toBeVisible();
+  // The one phrase read that way is the only one of hers the check repeats.
+  await expect(hers.getByText(/Loved the hum|the engine room hum|Not found/)).toHaveCount(0);
 
   await hers.getByRole("button", { name: "I watched it" }).click();
   await expect(hers.getByText(/reads as not watching it/)).toHaveCount(0);

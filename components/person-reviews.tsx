@@ -12,6 +12,11 @@ type PersonReviewsProps = {
   username: string;
   /** The first of them, as the server read them for this reader, and what to ask for the rest with. */
   start: { reviews: PersonReview[]; next: string | null };
+  /**
+   * True on the public page a signed-out visitor gets. A film's page and a review's own page need an account,
+   * so nothing links to them, and each review is read where it stands.
+   */
+  visitor?: boolean;
 };
 
 const NOT_LOADED = "More reviews didn’t load. Try again.";
@@ -23,7 +28,7 @@ const NOT_LOADED = "More reviews didn’t load. Try again.";
  *
  * How many they have written is never said: nobody here is measured by how much they wrote.
  */
-export function PersonReviews({ username, start }: PersonReviewsProps) {
+export function PersonReviews({ username, start, visitor = false }: PersonReviewsProps) {
   const [reviews, setReviews] = useState(start.reviews);
   const [next, setNext] = useState(start.next);
   const [loading, setLoading] = useState(false);
@@ -52,6 +57,7 @@ export function PersonReviews({ username, start }: PersonReviewsProps) {
           <ReviewPreview
             key={review.id}
             byline={false}
+            inPlace={visitor}
             film={{ ...review.film, id: review.film.filmId }}
             review={{ ...review, filmId: review.film.filmId, author: username }}
           />

@@ -1,16 +1,21 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { buttonClass } from "@/components/button";
 import { FavouritesOf } from "@/components/favourites-section";
 import { PersonActions } from "@/components/person-actions";
 import { PersonOnFilm } from "@/components/person-on-film";
-import { ProfileIdentity } from "@/components/profile-parts";
+import { ProfileIdentity, type ProfileIdentityDetails } from "@/components/profile-parts";
 import { tooManyLine } from "@/lib/api/answers";
+import { joinAddress } from "@/lib/auth/paths";
 import { cardForVisitor } from "@/lib/card/visitor";
-import { favouritesOf } from "@/lib/favourites/database";
+import { favouritesForVisitors, favouritesOf } from "@/lib/favourites/database";
 import type { Favourite } from "@/lib/favourites/model";
 import { formatFilmCount } from "@/lib/format";
 import type { PersonFound } from "@/lib/people/profile";
-import { getPersonFor } from "@/lib/people/source";
+import type { PersonForVisitors } from "@/lib/people/public";
+import { personAddress } from "@/lib/people/shown";
+import { getPersonFor, getPersonForVisitors } from "@/lib/people/source";
 
 /** What a screen of someone's profile is handed: who they are, who is reading, and their favourites. */
 export type PersonOnPage = PersonFound & { readerId: string; favourites: Favourite[] };
@@ -44,19 +49,91 @@ export async function PersonProfile({ username, children }: PersonProfileProps) 
   if (favourites === null) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start lg:gap-x-14">
-      <div className="profile-side">
-        <ProfileIdentity person={person}>
+    <PersonColumns
+      person={person}
+      favourites={favourites}
+      under={
+        <>
           {person.filmsLogged !== null && person.filmsLogged > 0 && (
             <p className="mt-2.5 text-soft tabular-nums">{formatFilmCount(person.filmsLogged)} logged</p>
           )}
           <PersonActions account={readerId} username={person.username} following={following} />
           {card && <PersonOnFilm card={card} />}
-        </ProfileIdentity>
-        <FavouritesOf favourites={favourites} place="side" />
+        </>
+      }
+    >
+      {children({ ...read, favourites })}
+    </PersonColumns>
+  );
+}
+
+/** What a screen of someone's public page is handed: who they are and their favourites. There is no reader. */
+export type PersonForVisitorsOnPage = { person: PersonForVisitors; favourites: Favourite[] };
+
+type PersonForVisitorsProfileProps = {
+  /** The username in the address. It can be anything. */
+  username: string;
+  /** The screen beside the side column: the sections, or one of their public lists. */
+  children: (person: PersonForVisitorsOnPage) => ReactNode;
+};
+
+/**
+ * The public parts of someone's profile, for a visitor who is not signed in (#297): the same two columns, with
+ * who they are, "Follow" and their favourites in the side column. There is no count of films, no menu and no
+ * card. "Follow" is a link: it leads to sign-in and back to this page, where the real button is.
+ *
+ * Nothing here reads who is asking: there is nobody. Everyone gets the same page, and a username nobody has
+ * gets the same not-found as a person who has not chosen one.
+ */
+export async function PersonForVisitorsProfile({ username, children }: PersonForVisitorsProfileProps) {
+  const read = await getPersonForVisitors(username);
+  if (read === null) notFound();
+  if ("waitSeconds" in read) return <TooMany waitSeconds={read.waitSeconds} />;
+
+  const { person } = read;
+  const favourites = await favouritesForVisitors(person.username);
+  if (favourites === null) notFound();
+
+  return (
+    <PersonColumns
+      person={person}
+      favourites={favourites}
+      visitor
+      under={
+        <div className="mt-4 flex">
+          <Link href={joinAddress(personAddress(person.username))} prefetch={false} className={`${buttonClass("white")} min-w-[118px] lg:flex-1`}>
+            Follow
+            {/* The name is read out but not shown, as on the button a signed-in reader has. */}
+            <span className="sr-only">&nbsp;{person.username}</span>
+          </Link>
+        </div>
+      }
+    >
+      {children({ person, favourites })}
+    </PersonColumns>
+  );
+}
+
+type PersonColumnsProps = {
+  person: ProfileIdentityDetails;
+  favourites: Favourite[];
+  /** What comes under who they are in the side column: the count and the controls. */
+  under: ReactNode;
+  /** True on the public page, where a film's page cannot be opened, so no poster is a link. */
+  visitor?: boolean;
+  children: ReactNode;
+};
+
+/** The two columns of someone else's profile, for a signed-in reader and for a visitor alike. */
+function PersonColumns({ person, favourites, under, visitor = false, children }: PersonColumnsProps) {
+  return (
+    <main className="mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start lg:gap-x-14">
+      <div className="profile-side">
+        <ProfileIdentity person={person}>{under}</ProfileIdentity>
+        <FavouritesOf favourites={favourites} place="side" linked={!visitor} />
       </div>
       {/* The first thing in the column starts level with the person's mark. */}
-      <div className="min-w-0 max-lg:mt-9 lg:*:first:mt-0 max-lg:*:first:mt-0">{children({ ...read, favourites })}</div>
+      <div className="min-w-0 max-lg:mt-9 lg:*:first:mt-0 max-lg:*:first:mt-0">{children}</div>
     </main>
   );
 }

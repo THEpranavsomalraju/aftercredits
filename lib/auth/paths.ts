@@ -1,8 +1,40 @@
+import type { Route } from "next";
+
 /** Pages a signed-out visitor may open. Everything else needs sign-in. */
 const PUBLIC_PATHS = ["/join", "/promises", "/try", "/auth/callback", "/auth/sign-out"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.includes(pathname);
+}
+
+/**
+ * Where the pages drawn for a visitor who is not signed in live (app/visitor): the public parts of a person's
+ * profile (#297). Nobody opens an address under it by typing it. The sign-in gate (proxy.ts) hands a signed-out
+ * visitor's request for /@username to it, and answers anyone who asks for it by name as if nothing were there.
+ */
+export const VISITOR_PAGES = "/visitor";
+
+/** True for an address under VISITOR_PAGES, asked for by name. */
+export function isVisitorPagesPath(pathname: string): boolean {
+  return pathname === VISITOR_PAGES || pathname.startsWith(`${VISITOR_PAGES}/`);
+}
+
+// A person's page, and one of their lists. One part of the address each, and nothing after.
+const PERSON_PAGE = /^\/(?:@|people\/)([^/]+)$/;
+const PERSON_LIST_PAGE = /^\/(?:@|people\/)([^/]+)\/lists\/([^/]+)$/;
+
+/**
+ * THE ONLY ADDRESSES OF A PERSON THAT A SIGNED-OUT VISITOR MAY OPEN (#297), each as the page under VISITOR_PAGES
+ * that answers it: /@username and /@username/lists/<id>, and the same two under /people/. Null for everything
+ * else, which still needs sign-in: the whole log (/@username/log), "You and them" (/@username/shared), /people
+ * itself, and anything not written here. Whether there is such a person or list is the page's to say.
+ */
+export function visitorPagePath(pathname: string): string | null {
+  const person = PERSON_PAGE.exec(pathname);
+  if (person) return `${VISITOR_PAGES}/people/${person[1]}`;
+  const list = PERSON_LIST_PAGE.exec(pathname);
+  if (list) return `${VISITOR_PAGES}/people/${list[1]}/lists/${list[2]}`;
+  return null;
 }
 
 /** Stands in for our own address, which this file does not know. */
@@ -19,6 +51,12 @@ export function safeNextPath(next: string | null | undefined): string {
   if (url.origin !== ANY_SITE) return "/";
   if (url.pathname === "/join" || url.pathname.startsWith("/auth/")) return "/";
   return next;
+}
+
+/** The address of the sign-in page that comes back to `next` afterwards: "/join?next=%2F%40mara". */
+export function joinAddress(next: string): Route {
+  const safe = safeNextPath(next);
+  return (safe === "/" ? "/join" : `/join?next=${encodeURIComponent(safe)}`) as Route;
 }
 
 /** The welcome step, where a new person chooses a username and a name. */

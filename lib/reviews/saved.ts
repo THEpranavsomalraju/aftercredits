@@ -2,13 +2,13 @@ import "server-only";
 import { and, eq, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { MORE_FROM_WRITER_COUNT, REVIEWS_PAGE_SIZE } from "@/lib/config";
 import { getDatabase } from "@/lib/db";
-import { blocks, films, logs, profiles } from "@/lib/db/schema";
+import { blocks, films, follows, logs, profiles } from "@/lib/db/schema";
 import { cutSchema, howWatchedSchema } from "@/lib/logs/log";
 import { filmIdForTmdb } from "@/lib/logs/mine";
 import { REVIEW_IS_PUBLIC } from "@/lib/logs/saved";
 import { displayNameFrom } from "@/lib/profile/random-username";
 import { SITS_IN_THOUGHTS } from "./check/standing";
-import { writeCursor, type PublicReview, type ReviewsCursor, type ReviewTab } from "./wire";
+import { writeCursor, type PublicReview, type ReaderOrderCursor, type ReviewOrder, type ReviewsCursor, type ReviewTab } from "./wire";
 
 // Other people's reviews, read from the database. A review is the words on a log, and its id is the log's id.
 //
@@ -65,7 +65,7 @@ export const PUBLIC_REVIEW_COLUMNS = {
 type PublicReviewRow = Pick<
   typeof logs.$inferSelect,
   "id" | "rating" | "review" | "spoilers" | "watchedOn" | "howWatched" | "cut" | "versionNote" | "place" | "didNotFinish"
-> & { tmdbId: number | null; username: string | null; displayName: string | null; rewatch: boolean; madeAt: string };
+> & { tmdbId: number | null; username: string | null; displayName: string | null; rewatch: boolean; madeAt: string; followed?: boolean };
 
 /** A row as the review another person reads. The one function that builds it, for both routes and both pages. */
 export function toPublicReview(row: PublicReviewRow): PublicReview {
@@ -88,6 +88,8 @@ export function toPublicReview(row: PublicReviewRow): PublicReview {
     ...(row.place && { where: row.place }),
     rewatch: row.rewatch,
     didNotFinish: row.didNotFinish,
+    // Only ever about the reader's own follows (followedBy below), and only said when it is true.
+    ...(row.followed && { followed: true as const }),
   };
 }
 
@@ -126,6 +128,49 @@ export function after(cursor: ReviewsCursor): SQL {
   )`;
 }
 
+/**
+ * True when this reader follows the review's writer. It is asked of the reader's own follows only, by the id
+ * requireUser() gave: nothing here reads who follows the reader, or what anyone else follows. A person cannot
+ * follow themselves, so a reader's own review is never among the followed.
+ */
+function followedBy(readerId: string): SQL<boolean> {
+  return sql<boolean>`exists (
+    select 1 from ${follows}
+    where ${follows.followerId} = ${readerId} and ${follows.followeeId} = ${logs.userId}
+  )`;
+}
+
+/** Newest first: the newest watch day, then the newest made. Reviews with no watch day come last. */
+const NEWEST_FIRST = [sql`${logs.watchedOn} desc nulls last`, sql`${logs.createdAt} desc`, sql`${logs.id} desc`];
+
+/**
+ * THE ORDER OF THE REVIEWS TAB FOR ONE READER (docs/PROJECT.md): writers the reader follows, then everyone
+ * else, each newest first. It is worked out here, in the query, so that it holds across every page and not
+ * only inside the one a browser has.
+ *
+ * CLOSEST TASTE GOES HERE AND IS NOT BUILT (#51). The decided order has a middle group, writers whose taste is
+ * closest to the reader's, between the followed and everyone else. Matches are not stored yet, so there is no
+ * such group and nothing stands in for it. When they are, it becomes a second key in `order`, a second part of
+ * `after`, and one more thing the cursor carries (ReaderOrderCursor in lib/reviews/wire.ts).
+ *
+ * NOTHING ELSE MAY ORDER REVIEWS: not thanks, not how many people follow the writer.
+ */
+function readerOrder(readerId: string) {
+  const followed = followedBy(readerId);
+  return {
+    order: [sql`${followed} desc`, ...NEWEST_FIRST],
+    /**
+     * The reviews that come after the one a page ended on. A page that ended among the followed is followed by
+     * the rest of them and then by everyone else. One that ended after them is followed only by everyone else.
+     *
+     * Who is followed is asked again for every page, as it stands at that moment. See publicReviewsOf for what
+     * that means when the reader follows or unfollows someone between two pages.
+     */
+    after: (cursor: ReaderOrderCursor): SQL =>
+      cursor.followed ? sql`(not ${followed} or ${after(cursor)})` : sql`(not ${followed} and ${after(cursor)})`,
+  };
+}
+
 export type PublicReviewsPage = {
   reviews: PublicReview[];
   /** What to ask for the next page with. Null when this page is the last. */
@@ -133,19 +178,40 @@ export type PublicReviewsPage = {
 };
 
 /**
- * One page of one tab of a film's reviews as this reader may read them: the newest watch day first, then the
- * newest made, REVIEWS_PAGE_SIZE at a time. The film is named by its TMDB id. A film we have no row for has none.
+ * One page of one tab of a film's reviews as this reader may read them, REVIEWS_PAGE_SIZE at a time. The film is
+ * named by its TMDB id. A film we have no row for has none.
+ *
+ * Reviews come in the reader's order (readerOrder above) unless `order` is "newest". Thoughts are always newest
+ * first. A page after the first is in the order its cursor was made in. Every review says whether the reader
+ * follows its writer, in either order and either tab.
+ *
+ * WHEN THE READER FOLLOWS OR UNFOLLOWS SOMEONE BETWEEN TWO PAGES, the next page is what comes after the cursor
+ * in the order as it now stands. No page fails and none comes back empty for that reason. A review whose writer
+ * changed group may be met a second time (unfollowed after their review was shown among the followed) or not at
+ * all (followed after the followed were already passed) until the film is opened again, which gives the new
+ * order from the top. The film page drops one it already shows (components/film-reviews.tsx).
  *
  * The reader's own public reviews are among them. Their private ones never are: those come from /me/logs.
  */
-export async function publicReviewsOf(tmdbId: number, readerId: string, tab: ReviewTab, cursor?: ReviewsCursor): Promise<PublicReviewsPage> {
+export async function publicReviewsOf(
+  tmdbId: number,
+  readerId: string,
+  tab: ReviewTab,
+  asked: { order?: ReviewOrder; after?: ReviewsCursor | ReaderOrderCursor } = {},
+): Promise<PublicReviewsPage> {
+  const cursor = asked.after;
+  // A cursor says which order its pages are in. With none, it is the reader's order unless newest was asked for.
+  const forReader = tab === "reviews" && (cursor ? "followed" in cursor : asked.order !== "newest");
+  const inReaderOrder = readerOrder(readerId);
+  const afterCursor = cursor && ("followed" in cursor ? inReaderOrder.after(cursor) : after(cursor));
+
   const rows = await getDatabase()
-    .select(PUBLIC_REVIEW_COLUMNS)
+    .select({ ...PUBLIC_REVIEW_COLUMNS, followed: followedBy(readerId) })
     .from(logs)
     .innerJoin(films, eq(films.id, logs.filmId))
     .innerJoin(profiles, eq(profiles.id, logs.userId))
-    .where(and(readableReviewsOf(tmdbId, readerId, tab), cursor && after(cursor)))
-    .orderBy(sql`${logs.watchedOn} desc nulls last`, sql`${logs.createdAt} desc`, sql`${logs.id} desc`)
+    .where(and(readableReviewsOf(tmdbId, readerId, tab), afterCursor))
+    .orderBy(...(forReader ? inReaderOrder.order : NEWEST_FIRST))
     // One more than a page holds. It says whether there is a next page, and is not given out.
     .limit(REVIEWS_PAGE_SIZE + 1);
 
@@ -153,7 +219,10 @@ export async function publicReviewsOf(tmdbId: number, readerId: string, tab: Rev
   const last = page[page.length - 1];
   return {
     reviews: page.map(toPublicReview),
-    next: rows.length > page.length ? writeCursor({ watchedOn: last.watchedOn, madeAt: last.madeAt, id: last.id }) : null,
+    next:
+      rows.length > page.length
+        ? writeCursor({ watchedOn: last.watchedOn, madeAt: last.madeAt, id: last.id, ...(forReader && { followed: last.followed }) })
+        : null,
   };
 }
 
@@ -212,7 +281,7 @@ export async function moreReviewsBy(username: string, exceptId: string, readerId
     .innerJoin(films, eq(films.id, logs.filmId))
     .innerJoin(profiles, eq(profiles.id, logs.userId))
     .where(and(eq(profiles.username, username), ne(logs.id, exceptId), isNotNull(films.tmdbId), mayRead(readerId)))
-    .orderBy(sql`${logs.watchedOn} desc nulls last`, sql`${logs.createdAt} desc`, sql`${logs.id} desc`)
+    .orderBy(...NEWEST_FIRST)
     .limit(MORE_FROM_WRITER_COUNT);
 
   return rows.map(({ filmTitle, filmYear, filmPosterPath, filmAccentHex, ...review }) => ({

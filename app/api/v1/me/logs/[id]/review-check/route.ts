@@ -11,8 +11,8 @@ const paramsSchema = z.object({ id: idSchema });
 type Context = { params: Promise<{ id: string }> };
 
 /**
- * What the review check found in one of the signed-in person's own reviews (#44): the tab it sits in, their own
- * words for each of the three questions, their appeal, and whether it reads as not watched. Only the writer
+ * What the review check found in one of the signed-in person's own reviews (#44): the tab it sits in, why
+ * when that is Thoughts, their appeal, and the words it read as not watched. None of the other words it quoted. Only the writer
  * gets this. A log that is someone else's is not found, like one that does not exist.
  */
 export async function GET(_request: Request, { params }: Context) {

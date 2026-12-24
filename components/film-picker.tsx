@@ -73,10 +73,11 @@ type FilmSearchProps = {
  * are both this. The films shown stay, dimmed, while the next ones load, so nothing jumps.
  *
  * From the field, the down and up arrows go through the films found and Enter presses the one marked, so a film
- * can be picked without the keyboard leaving the field.
+ * can be picked without the keyboard leaving the field. After a keystroke the arrows and Enter wait for the films
+ * that answer it: the ones still on screen are for what was typed before.
  */
 export function FilmSearch({ label, intro, children, takesFocus = true }: FilmSearchProps) {
-  const { films, more, failed, loading, typed, showMore, tryAgain } = useFilmSearch();
+  const { films, more, failed, loading, stale, typed, showMore, tryAgain } = useFilmSearch();
   // The place of the film the arrow keys have marked, or null when none is.
   const [marked, setMarked] = useState<number | null>(null);
   const found = useRef<HTMLUListElement>(null);
@@ -85,7 +86,7 @@ export function FilmSearch({ label, intro, children, takesFocus = true }: FilmSe
   const isMarked = marked !== null && films !== null && marked < films.length;
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (!films || films.length === 0 || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!films || films.length === 0 || stale || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
@@ -118,7 +119,7 @@ export function FilmSearch({ label, intro, children, takesFocus = true }: FilmSe
       />
       <div
         aria-live="polite"
-        aria-busy={loading}
+        aria-busy={loading || stale}
         className={`mt-3.5 min-h-40 transition-opacity duration-150 ease-out ${loading && films !== null ? "opacity-50" : ""}`}
       >
         {failed ? (

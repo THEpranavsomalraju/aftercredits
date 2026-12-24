@@ -103,6 +103,20 @@ const REVIEW_CHECK: Commitment = {
     "A model made by Anthropic reads each public review when it’s published or edited, with the film’s title and year. It answers three questions: does the text refer to the film, does it say what the writer thought or felt, does it point to something in the film. Three yeses is a review. Anything else is in Thoughts, and nothing is hidden or removed. It never sees the rating, who wrote it or a private review, and it never judges how good the writing is. If yours is in Thoughts you can say it’s a review, and a person decides. A rating whose review says the film wasn’t watched is left out of the Everyone score, unless its writer says they watched it.",
 };
 
+/**
+ * On a copy with accounts and a database: what a visitor with no account is shown of a person (#297). True of
+ * visitorPagePath in lib/auth/paths.ts, which names the only two addresses of a person the sign-in gate opens,
+ * and of lib/people/public.ts, favouritesForVisitors in lib/favourites/database.ts and listsForVisitors in
+ * lib/lists/public.ts, which are everything those pages read. "The latest films" are PROFILE_RECENT_LOGS logs
+ * with a watch day, each with its rating. Lists are all "only me" until a screen lets a person change that.
+ */
+const PUBLIC_PARTS: Commitment = {
+  id: "public-parts",
+  statement: "Part of your profile can be seen without an account.",
+  meaning:
+    "Anyone with the link to your page sees your name, username and what you wrote about yourself, your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. Nothing marked “Only you can see this” and no private review is among them. The rest of your log needs an account to open.",
+};
+
 // Where a person's log is kept depends on the copy of the site: see logsKeptInAccount in lib/logs/source.ts and
 // createMyLogs in lib/logs/store.ts. Each set of lines below is true of one of the two.
 
@@ -150,7 +164,7 @@ const DELETE_ACCOUNT: Commitment = {
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
   const promises = inAccount
-    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), ...(reviewCheckConfigured() ? [REVIEW_CHECK] : []), LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
+    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), ...(reviewCheckConfigured() ? [REVIEW_CHECK] : []), PUBLIC_PARTS, LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
     : PROMISES;
   // With accounts and a database, everything this page once called planned is built, so that part is left out.
   const notBuiltYet = inAccount ? [] : [LOG_IN_BROWSER, DELETE_ACCOUNT];

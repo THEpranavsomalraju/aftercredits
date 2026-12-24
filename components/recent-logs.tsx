@@ -41,18 +41,21 @@ export function RecentLogs({ around }: { around: LogSurroundings }) {
 
 /**
  * The row itself, for a person's own profile and for someone else's (/@username): the logs it is given, newest
- * first, and the link to the whole log they came from. With no logs it draws nothing.
+ * first, and the link to the whole log they came from. With no logs it draws nothing. `logHref` is left out on
+ * the public page a signed-out visitor gets, where the whole log cannot be opened: there is then no link.
  */
-export function RecentLogsRow({ logs, logHref }: { logs: RecentLog[]; logHref: Route }) {
+export function RecentLogsRow({ logs, logHref }: { logs: RecentLog[]; logHref?: Route }) {
   if (logs.length === 0) return null;
 
   return (
     // film-layer and film-strip are the Films page's row of posters, so the posters are the same size here.
     <section aria-labelledby="recent-logs" className={`film-layer ${sectionClass}`}>
       <SectionHead id="recent-logs" title="Recently watched">
-        <Link href={logHref} className={quietAction}>
-          Whole log
-        </Link>
+        {logHref && (
+          <Link href={logHref} className={quietAction}>
+            Whole log
+          </Link>
+        )}
       </SectionHead>
       <ul className="film-strip film-strip-small film-strip-one-line">
         {logs.map(({ film, ...log }) => {
