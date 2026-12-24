@@ -69,11 +69,11 @@ const LIMITS: LegalLine = {
   meaning: "The count is kept against a scrambled form of your account id, or of your network address when you aren’t signed in. Neither is stored as it is.",
 };
 
-/** visitorPagePath in lib/auth/paths.ts, lib/people/public.ts, favouritesForVisitors, listsForVisitors. "The latest films" are PROFILE_RECENT_LOGS logs. The request for search engines: proxy.ts and app/visitor/layout.tsx. */
+/** visitorPagePath in lib/auth/paths.ts, lib/people/public.ts, favouritesForVisitors, listsForVisitors. "The latest films" are PROFILE_RECENT_LOGS logs. The request for search engines: proxy.ts and app/visitor/layout.tsx. The switch: PERSON_IS_PUBLIC in lib/people/readable.ts (#321). */
 const ANYONE: LegalLine = {
   statement: "Anyone with the link to your page, signed in or not.",
   meaning:
-    "Your name, username, pronouns, what you wrote about yourself and your link. Your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. People’s pages ask search engines not to list them.",
+    "Your name, username, pronouns, what you wrote about yourself and your link. Your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. People’s pages ask search engines not to list them. “Hide my profile from people without an account”, in Account, takes all of it away from anyone who isn’t signed in.",
 };
 
 /** PUBLIC_LOG_COLUMNS in lib/people/profile.ts, and lib/people/shared.ts for "You and them". */
