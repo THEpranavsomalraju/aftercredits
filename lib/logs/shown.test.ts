@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LOG_PAGE_SIZE } from "@/lib/config";
 import type { LogFilm, MyLog } from "./mine";
-import { byMonth, LOG_ORDERS, logDecades, newestLogs, orderLogs, shownLogs } from "./shown";
+import { byMonth, LOG_ORDERS, logDecades, logYears, newestLogs, orderLogs, shownLogs } from "./shown";
 
 // Every film and log here is made up.
 const NOW = "2026-12-22T10:00:00.000Z";
@@ -102,6 +102,23 @@ describe("shownLogs", () => {
 
   it("shows nothing for no logs", () => {
     expect(shownLogs([], { order: "rating", decade: null, pages: 1 })).toEqual({ logs: [], total: 0 });
+  });
+});
+
+describe("logYears", () => {
+  it("lists the years films were watched in, newest first, and counts a film watched twice in a year once", () => {
+    const some = [
+      log("a", film(1, 1990), { watchedOn: "2025-03-01" }),
+      log("a-again", film(1, 1990), { watchedOn: "2025-06-01" }),
+      log("b", film(2, 2001), { watchedOn: "2025-12-31" }),
+      log("c", film(1, 1990), { watchedOn: "2023-01-01" }),
+      log("d", film(4, 1990), { watchedOn: undefined }),
+    ];
+    expect(logYears(some)).toEqual([
+      { year: 2025, films: 2 },
+      { year: 2023, films: 1 },
+    ]);
+    expect(logYears([])).toEqual([]);
   });
 });
 

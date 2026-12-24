@@ -177,8 +177,8 @@ test("a made-up file of 1,000 logs is saved to the account with its progress sho
   expect(sentAgain).toHaveLength(0);
   expect(await sql`select to_jsonb(logs)::text as row from logs where user_id = (select id from profiles where username = 'sana') order by id`).toEqual(before);
 
-  // Undo, from the profile: it is called undone only once the server has answered, and then only that import is gone.
-  await page.goto("/profile");
+  // Undo, from the Account screen: it is called undone only once the server has answered, and then only that import is gone.
+  await page.goto("/profile/account");
   // Each request takes a moment longer here, so the line can be read while the undo is on its way.
   await page.route(BATCH_ROUTE, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -193,7 +193,7 @@ test("a made-up file of 1,000 logs is saved to the account with its progress sho
   await expect(page.getByText("Undoing that import.")).toHaveCount(0);
   await expect(page.getByText("1 film logged")).toBeVisible();
   expect(await logsOf("sana")).toBe(1);
-  await page.reload();
+  await page.goto("/profile/log");
   await expect(page.getByRole("region", { name: "Your log" }).getByRole("heading", { name: "Her own film 1" })).toBeVisible();
 
   // The log this browser may hold from before was never opened: not by the import, the reload or the undo.

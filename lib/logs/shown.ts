@@ -1,6 +1,6 @@
 import { LOG_PAGE_SIZE } from "@/lib/config";
 import { countByDecade, decadeOf } from "@/lib/import/stats";
-import { newestFirst, type MyLog } from "./mine";
+import { countFilms, newestFirst, type MyLog } from "./mine";
 
 // Which logs "Your log" shows, and in what order. A long history is shown a page at a time.
 // Plain functions of the logs, so they work the same when the logs come from the database (#21).
@@ -46,6 +46,28 @@ export type LogView = {
   /** How many pages to show. Each "Show more" adds one. */
   pages: number;
 };
+
+/** The year a log was watched in, or null when it has no watch date. */
+function watchYear(log: MyLog): number | null {
+  return log.watchedOn === undefined ? null : Number(log.watchedOn.slice(0, 4));
+}
+
+/** One year of a log: the year, and how many different films were watched in it. */
+export type LogYear = { year: number; films: number };
+
+/**
+ * The years a person watched films in, newest first, each with how many different films.
+ * A log with no watch date is in no year.
+ */
+export function logYears(logs: MyLog[]): LogYear[] {
+  const byYear = new Map<number, MyLog[]>();
+  for (const log of logs) {
+    const year = watchYear(log);
+    if (year === null) continue;
+    byYear.set(year, [...(byYear.get(year) ?? []), log]);
+  }
+  return [...byYear.entries()].sort(([a], [b]) => b - a).map(([year, inYear]) => ({ year, films: countFilms(inYear) }));
+}
 
 /**
  * The logs to draw, and how many there are in all once narrowed.

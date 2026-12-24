@@ -1,0 +1,84 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Button } from "@/components/button";
+import { DeleteAccount } from "@/components/delete-account";
+import { DownloadData } from "@/components/download-data";
+import { HideScoresSwitch } from "@/components/hide-scores-switch";
+import { ImportLast } from "@/components/import-place";
+import { LogsLeftHere } from "@/components/logs-left-here";
+import { BackToProfile, quietLink, ScreenTitle } from "@/components/profile-parts";
+import { WhereKept } from "@/components/where-kept";
+import { getMyImportRecorded } from "@/lib/import/recorded";
+import { getLogSurroundings } from "@/lib/logs/source";
+
+export const metadata: Metadata = { title: "Account" };
+
+// The settings and the ways out, beside the profile's side column: "Scores", "Your data" with the download,
+// "Import" once there is one on record, "Sign out" and, last of all, "Delete account".
+export default function ProfileAccountPage() {
+  return (
+    <>
+      <BackToProfile />
+      <div className="mt-3">
+        <ScreenTitle id="account">Account</ScreenTitle>
+      </div>
+
+      <section aria-labelledby="scores" className="mt-7 max-w-[560px]">
+        <h3 id="scores" className="text-xl leading-tight font-semibold">
+          Scores
+        </h3>
+        <HideScoresSwitch />
+      </section>
+
+      <section aria-labelledby="your-data" className="mt-10">
+        <h3 id="your-data" className="text-xl leading-tight font-semibold">
+          Your data
+        </h3>
+        {/* The line waits until it is known whether the card comes with it, so the two arrive in one pass. */}
+        <WhereKept />
+        <LogsLeftHere className="mt-4 mb-4" />
+        <p className="mt-2 max-w-[52ch] text-soft">
+          The download is one zip of your log and reviews, Want to watch and your lists, in files other tools can
+          read. Private logs and private reviews are in it.
+        </p>
+        {/* The button waits for the logs, so a press always gets all of them. */}
+        <Suspense
+          fallback={
+            <Button variant="quiet" disabled className="mt-4">
+              Download everything
+            </Button>
+          }
+        >
+          <DownloadMyData />
+        </Suspense>
+      </section>
+
+      {/* Here once the person has imported. Until then the way in is first among the profile's sections. */}
+      <Suspense>
+        <ImportOnRecord />
+      </Suspense>
+
+      <form action="/auth/sign-out" method="post" className="mt-12">
+        <Button type="submit" variant="quiet">
+          Sign out
+        </Button>
+      </form>
+      {/* The very last control, under Sign out: never beside a person's films, and never beside the download. */}
+      <DeleteAccount />
+      <p className="mt-5 text-sm">
+        <Link href="/promises" className={quietLink}>
+          What you can count on
+        </Link>
+      </p>
+    </>
+  );
+}
+
+async function ImportOnRecord() {
+  return <ImportLast recorded={await getMyImportRecorded()} />;
+}
+
+async function DownloadMyData() {
+  return <DownloadData around={await getLogSurroundings()} />;
+}

@@ -2,16 +2,19 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState, type CSSProperties } from "react";
 import { Button } from "@/components/button";
 import { Select } from "@/components/field";
 import { LogFilmButton } from "@/components/log-film";
+import { logAddress } from "@/components/log-years";
 import { Poster } from "@/components/poster";
+import { ScreenTitle } from "@/components/profile-parts";
 import { Stars } from "@/components/star-rating";
 import { formatCount, formatDay, formatDayAndYear, formatFilmCount, formatMonth } from "@/lib/format";
 import { logStatus, watchDetailsLine } from "@/lib/logs/log";
 import { canBePublished, countFilms, publishAll, rewatchIds, type MyLog } from "@/lib/logs/mine";
-import { byMonth, LOG_ORDERS, logDecades, shownLogs, type LogOrder } from "@/lib/logs/shown";
+import { byMonth, LOG_ORDERS, logDecades, logYears, shownLogs, type LogOrder } from "@/lib/logs/shown";
 import type { LogSurroundings } from "@/lib/logs/source";
 import { useLogsAround } from "@/lib/logs/use-logs-around";
 import { creditLine, shownFilm, type Catalogue } from "@/lib/logs/view";
@@ -26,15 +29,28 @@ function logCount(count: number): string {
 }
 
 /**
- * "Your log" on the profile: every film the person logged, whatever made the log, newest
- * first and grouped by month. A long history is shown a page at a time, and can be put in
- * order by rating or narrowed to one release decade.
+ * The whole log, on its own screen beside the profile's side column (/profile/log): every film the person
+ * logged, whatever made the log, newest first and grouped by month. A long history is shown a page at a time,
+ * and can be put in order by rating, narrowed to one release decade, or to the year it was watched in. The year
+ * is part of the address (`?year=2025`), so the years on the profile link straight to it and Back works.
  *
  * The logs are read in the browser (lib/logs/store.ts), so the server draws gray boxes and the
  * rows arrive once the logs have been read. When they could not be read it says so, and never shows an empty log.
  */
 export function YourLog({ around }: { around: LogSurroundings }) {
-  const { logs, own, ready, failed, retry, catalogue, change } = useLogsAround(around);
+  // Starting again for each year puts the order, the decade and the pages back to how they begin.
+  const year = useChosenYear();
+  return <LogOfYear key={year ?? "every"} around={around} year={year} />;
+}
+
+/** The year in the address, or null for every year. Anything that is not a year means every year. */
+function useChosenYear(): number | null {
+  const asked = useSearchParams().get("year") ?? "";
+  return /^\d{4}$/.test(asked) ? Number(asked) : null;
+}
+
+function LogOfYear({ around, year }: { around: LogSurroundings; year: number | null }) {
+  const { logs: every, own, ready, failed, retry, catalogue, change } = useLogsAround(around);
   const [order, setOrder] = useState<LogOrder>("watched");
   const [chosenDecade, setChosenDecade] = useState<number | null>(null);
   const [pages, setPages] = useState(1);
@@ -43,29 +59,49 @@ export function YourLog({ around }: { around: LogSurroundings }) {
   const profile = useMyProfile();
   const showCounts = profile.status === "ready" && profile.details?.showCounts !== false;
 
+  const years = useMemo(() => logYears(every), [every]);
+  // Everything below is about the logs of the chosen year, or about every log.
+  const logs = useMemo(() => (year === null ? every : every.filter((log) => log.watchedOn?.startsWith(`${year}-`))), [every, year]);
   const decades = useMemo(() => logDecades(logs), [logs]);
-  const rewatches = useMemo(() => rewatchIds(logs), [logs]);
+  const rewatches = useMemo(() => rewatchIds(every), [every]);
   const films = useMemo(() => countFilms(logs), [logs]);
   // A log can leave while a decade is chosen. A decade with no films left means every film again.
   const decade = chosenDecade !== null && decades.includes(chosenDecade) ? chosenDecade : null;
   const shown = useMemo(() => shownLogs(logs, { order, decade, pages }), [logs, order, decade, pages]);
+  const inYear = year === null ? "" : ` watched in ${year}`;
 
   return (
-    <section aria-labelledby="your-log" className="mt-10 max-w-[760px]">
+    <section aria-labelledby="whole-log" className="mt-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <h2 id="your-log" className="text-xl leading-tight font-semibold">
-          Your log
-        </h2>
+        {/* Its own id: the profile's sections, which have "Your log" too, are kept hidden in the page while this screen is open. */}
+        <ScreenTitle id="whole-log">Your log</ScreenTitle>
         {ready && logs.length > 0 && showCounts && (
           <p className="text-sm text-soft tabular-nums">
             {decade === null
               ? films === logs.length
-                ? formatFilmCount(films)
-                : `${formatFilmCount(films)}, ${logCount(logs.length)}`
-              : `${logCount(shown.total)} of films from the ${decade}s`}
+                ? `${formatFilmCount(films)}${inYear}`
+                : `${formatFilmCount(films)}, ${logCount(logs.length)}${inYear}`
+              : `${logCount(shown.total)} of films from the ${decade}s${inYear}`}
           </p>
         )}
       </div>
+
+      {ready && years.length > 0 && (
+        <nav aria-label="Year watched" className="mt-1 flex flex-wrap items-center gap-x-4 text-sm">
+          {[null, ...years.map((each) => each.year)].map((each) => (
+            <Link
+              key={each ?? "every"}
+              href={logAddress(each ?? undefined)}
+              aria-current={each === year ? "page" : undefined}
+              // Going from year to year keeps the place on the page.
+              scroll={false}
+              className={`inline-flex min-h-11 min-w-11 items-center rounded-xs tabular-nums sm:min-h-9 sm:min-w-0 ${each === year ? "font-semibold" : "text-soft hover:underline"}`}
+            >
+              {each ?? "Every year"}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {failed ? (
         <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -80,16 +116,19 @@ export function YourLog({ around }: { around: LogSurroundings }) {
             <div key={row} className="mt-2.5 h-[60px] rounded-button bg-raised" />
           ))}
         </div>
-      ) : logs.length === 0 ? (
+      ) : every.length === 0 ? (
         <>
           <p className="mt-2 max-w-[46ch] text-soft">Nothing logged yet</p>
           <div className="mt-4">
             <LogFilmButton>Log a film</LogFilmButton>
           </div>
         </>
+      ) : logs.length === 0 ? (
+        // An address with a year nothing was watched in.
+        <p className="mt-2 max-w-[46ch] text-soft">No films watched in {year}.</p>
       ) : (
         <>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
             <div role="group" aria-label="Order" className="flex flex-wrap items-center gap-x-4 text-sm">
               <span aria-hidden="true" className="text-soft">
                 Order

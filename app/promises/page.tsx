@@ -79,7 +79,7 @@ const PROMISES: Commitment[] = [
   {
     statement: "You can download everything you’ve put in.",
     meaning:
-      "One zip from your profile: your log and reviews, Want to watch and your lists, as plain files other tools can read. Private logs and private reviews are in it.",
+      "One zip from Account, on your profile: your log and reviews, Want to watch and your lists, as plain files other tools can read. Private logs and private reviews are in it.",
   },
   {
     statement: "You can put your download back.",
@@ -98,7 +98,7 @@ const LOG_IN_ACCOUNT: Commitment = { statement: "Your log and Want to watch are 
 const ACCOUNT_CAN_BE_DELETED: Commitment = {
   statement: "You can delete your account.",
   meaning:
-    "Do it from your profile, once you have a username. Your profile, log, reviews, imports, follows and blocks are deleted, with any Want to watch, lists and favourites your account holds. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
+    "Do it from Account, on your profile, once you have a username. Your profile, log, reviews, imports, follows and blocks are deleted, with any Want to watch, lists and favourites your account holds. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
 };
 
 /**
@@ -115,7 +115,7 @@ const LISTS_IN_ACCOUNT: Commitment = { statement: "Your lists are kept in your a
 const LOG_LEFT_IN_BROWSER: Commitment = {
   statement: "A log a browser kept is moved only when you say so.",
   meaning:
-    "Films logged before accounts kept them are still in the browser that logged them. Your profile and the import page count them and read the newest watch date, and show nothing else. They’re added to your account only if you say they’re yours. The browser’s copy is deleted only if you then say so, and only what your account holds.",
+    "Films logged before accounts kept them are still in the browser that logged them. Account, on your profile, and the import page count them and read the newest watch date, and show nothing else. They’re added to your account only if you say they’re yours. The browser’s copy is deleted only if you then say so, and only what your account holds.",
 };
 
 /** On a copy with no database, where the browser keeps everything. */

@@ -2,8 +2,9 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Poster } from "@/components/poster";
+import { quietLink, SectionHead, sectionClass } from "@/components/profile-parts";
 import {
   accuracyLine,
   accuracyOf,
@@ -18,7 +19,7 @@ import {
   type Call,
 } from "@/lib/calls/model";
 import { useRecord } from "@/lib/calls/use-record";
-import { APP_NAME, RECORD_CALLS_SHOWN, RECORD_MIN_GUESSES, RECORD_SURPRISES_SHOWN, TASTE_SCORE_SHOWN } from "@/lib/config";
+import { APP_NAME, RECORD_CALLS_SHOWN, RECORD_CALLS_SHOWN_PHONE, RECORD_MIN_GUESSES, RECORD_SURPRISES_SHOWN, TASTE_SCORE_SHOWN } from "@/lib/config";
 import { formatCount, formatDay, formatDayAndYear, formatRating, formatScore } from "@/lib/format";
 import { filmKeyOf } from "@/lib/logs/mine";
 import type { LogSurroundings } from "@/lib/logs/source";
@@ -41,20 +42,19 @@ export function OnTheRecord({ around, withSite = TASTE_SCORE_SHOWN }: { around: 
   const accuracy = useMemo(() => accuracyOf(entries), [entries]);
   const surprises = useMemo(() => surprisesOf(entries, RECORD_SURPRISES_SHOWN), [entries]);
   const mine = useMemo(() => callsOf(entries), [entries]);
-  const shownCalls = mine.calls.slice(0, RECORD_CALLS_SHOWN);
-  const earlierCalls = mine.calls.length - shownCalls.length;
+  // The newest few calls show. The rest wait behind "Show all".
+  const [showingAll, setShowingAll] = useState(false);
+  const shownCalls = showingAll ? mine.calls : mine.calls.slice(0, RECORD_CALLS_SHOWN);
   const closerCount = withSite ? closerCountLine(mine) : "";
   // Without the site's side, a record of kept guesses and no calls has nothing to show.
   const empty = withSite ? entries.length === 0 : mine.calls.length === 0;
 
   return (
-    <section aria-labelledby="on-the-record" className="mt-10">
-      <h2 id="on-the-record" className="text-xl leading-tight font-semibold">
-        On the record
-      </h2>
+    <section aria-labelledby="on-the-record" className={sectionClass}>
+      <SectionHead id="on-the-record" title="On the record" />
 
       {/* The record opens by saying what it holds. It is the same for a full record and an empty one, so nothing moves when the record is read. */}
-      <p className="mt-2 max-w-[52ch] text-soft">{recordOpening(withSite)}</p>
+      <p className="-mt-1.5 max-w-[52ch] text-soft">{recordOpening(withSite)}</p>
 
       {ready && !empty && (
         <>
@@ -83,20 +83,28 @@ export function OnTheRecord({ around, withSite = TASTE_SCORE_SHOWN }: { around: 
           )}
 
           {mine.calls.length > 0 && (
-            <section aria-labelledby="your-calls" className={`${withSite ? "mt-8" : "mt-4"} max-w-[760px] text-sm`}>
+            <section aria-labelledby="your-calls" className={`${withSite ? "mt-8" : "mt-4"} text-sm`}>
               <h3 id="your-calls" className="flex flex-wrap items-baseline gap-x-3 border-b border-line pb-2 text-soft">
                 <span>Your calls</span>
                 {closerCount && <span className="tabular-nums">{closerCount}</span>}
               </h3>
-              <ul>
-                {shownCalls.map((call) => (
-                  <CallRow key={filmKeyOf(call.film)} call={call} catalogue={catalogue} withSite={withSite} />
+              <ul id="your-calls-list">
+                {shownCalls.map((call, at) => (
+                  // A phone shows fewer until the rest are asked for.
+                  <CallRow key={filmKeyOf(call.film)} call={call} catalogue={catalogue} withSite={withSite} className={showingAll || at < RECORD_CALLS_SHOWN_PHONE ? "" : "max-sm:hidden"} />
                 ))}
               </ul>
-              {earlierCalls > 0 && (
-                <p className="mt-2 text-soft tabular-nums">
-                  and {formatCount(earlierCalls)} earlier {earlierCalls === 1 ? "call" : "calls"}
-                </p>
+              {mine.calls.length > RECORD_CALLS_SHOWN_PHONE && (
+                <button
+                  type="button"
+                  aria-expanded={showingAll}
+                  aria-controls="your-calls-list"
+                  onClick={() => setShowingAll(!showingAll)}
+                  // A wide screen shows more to begin with, so it needs the button only past that many.
+                  className={`${quietLink} mt-4 ${mine.calls.length > RECORD_CALLS_SHOWN ? "" : "sm:hidden"}`}
+                >
+                  {showingAll ? "Show fewer" : `Show all ${formatCount(mine.calls.length)}`}
+                </button>
               )}
             </section>
           )}
@@ -140,7 +148,7 @@ function shortDay(day: string): string {
 }
 
 /** One of the person's calls: the film, the numbers, and the day it was made or who was closer. */
-function CallRow({ call, catalogue, withSite }: { call: Call; catalogue: Catalogue; withSite: boolean }) {
+function CallRow({ call, catalogue, withSite, className }: { call: Call; catalogue: Catalogue; withSite: boolean; className: string }) {
   const film = shownFilm(call.film, catalogue);
   const day = localDay(new Date(call.madeAt));
   const title = film.year === undefined ? film.title : `${film.title} (${film.year})`;
@@ -148,7 +156,7 @@ function CallRow({ call, catalogue, withSite }: { call: Call; catalogue: Catalog
   const closer = withSite && isSettled(call) ? closerOf(call) : null;
 
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-line py-2">
+    <li className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-line py-2 ${className}`}>
       {film.href ? (
         <Link href={film.href as Route} className="tap-room rounded-xs text-ink hover:underline">
           {title}

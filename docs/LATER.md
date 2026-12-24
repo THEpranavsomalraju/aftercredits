@@ -199,7 +199,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Carry the details line in the download, in the import of our own download, and when a browser's logs move to an account. For now those keep the sorted details and leave the line empty (#262)
 - The sorter reads English only, and a place needs "at" before it to be taken for a place. Teach it more phrases as real lines show what people write (#262)
 - A year filter on the Films page, so the anniversary row can open "All of 1976". For now the row has no link (#265)
-- A screen for the Want to watch list an account holds, so the Films page's row can open all of it. For now the row says how many there are and shows the newest (#265)
+- Open all of Want to watch from the Films page's row. The screen is there now, at `/profile/want-to-watch` (#291). For now the row says how many there are and shows the newest (#265)
 - "In cinemas" for the country the visitor is in. For now it is one country for everyone, `FILMS_IN_CINEMAS_REGION` (#265)
 - Tell an old film that is really back in cinemas from a mistake in TMDB's dates, by asking for each film's release day in the country. For now every film older than `FILMS_IN_CINEMAS_MAX_AGE_DAYS` is left out (#265)
 - The "Filters" button on a phone works without JavaScript. For now a phone with JavaScript off has the search and no filters (#265)
@@ -225,3 +225,9 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - One `ask()` in `lib/api/ask.ts` and one account-or-browser switch in `lib/account-store.ts` for logs, Want to watch, lists and favourites. Want to watch uses them. Lists were built beside it and carry their own copy in `lib/lists/account.ts` and `lib/lists/store.ts`: move them over (#232, #235)
 - Reorder the picked films inside the list window, and a sheet from the bottom of a phone screen for it and the log window. For now the order is changed on the list's own page, and both windows are the same centered one (#235)
 - In a list kept in a browser, a film an import matched is marked as having no page, so its poster and title are not links. Its "tmdb-" address opens where the site can ask TMDB: link those too (#235)
+- The first-time reveal before the "You on film" card: a short piece of motion the first time "Me on film" is pressed, then the card. For now the button opens the card at once. Draw it inside `MeOnFilmWindow` in `components/me-on-film.tsx` (#287)
+- A year in review, played as slides. "Play my taste" and its player left the profile with #291. `lib/taste/story.ts` and `lib/taste/mine.ts` still build the story from a person's logs, and nothing on the site uses them
+- Another person's profile, in the same two columns without the owner's controls. For now there is no page for another person at all: People lists them, and their favourites have a route (#291)
+- Double bills, On the record and Lists each at their own address beside the profile's side column, like the log and Want to watch. For now "Show all" opens the rest in place (#291)
+- A double bill keeps each film's director. For now the profile names one only when the film is in the catalogue or in the person's own log (#289)
+- A cell for the logs with no watch date in the profile's row of years. For now they are only in the whole log (#291)

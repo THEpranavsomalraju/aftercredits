@@ -6,10 +6,13 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/button";
+import { FilmCard } from "@/components/film-card";
 import { Poster } from "@/components/poster";
 import { PosterCorner } from "@/components/poster-corner";
+import { quietAction, ScreenTitle, SectionHead, sectionClass } from "@/components/profile-parts";
 import { TonightPick } from "@/components/tonight-pick";
-import { formatCount } from "@/lib/format";
+import { PROFILE_SAVED_SHOWN } from "@/lib/config";
+import { formatCount, formatFilmCount } from "@/lib/format";
 import {
   formatReleaseDate,
   orderSaved,
@@ -25,7 +28,50 @@ const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
 /**
- * The films a person saved to watch later, on their profile. The films that are
+ * "Want to watch" on the profile: the films saved last as one row of posters, and a link to the whole list on
+ * its own screen. A phone moves the row sideways. Films are taken off on that screen, or by logging them.
+ */
+export function WantToWatchRow() {
+  const { films, ready, failed, retry } = useSavedFilms();
+  const shown = orderSaved(films, "saved").slice(0, PROFILE_SAVED_SHOWN);
+
+  return (
+    <section aria-labelledby="want-to-watch" className={`film-layer ${sectionClass}`}>
+      <SectionHead id="want-to-watch" title="Want to watch" note={ready && films.length > shown.length ? formatFilmCount(films.length) : undefined}>
+        {ready && films.length > 0 && (
+          <Link href="/profile/want-to-watch" aria-label={`All of Want to watch, ${formatFilmCount(films.length)}`} className={quietAction}>
+            All {formatCount(films.length)}
+          </Link>
+        )}
+      </SectionHead>
+
+      {/* Never drawn as an empty list: the person may have hundreds of films saved. */}
+      {failed && (
+        <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-soft">Want to watch didn’t load.</p>
+          <Button variant="quiet" onClick={retry}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {ready && shown.length > 0 && (
+        <ul className="film-strip film-strip-small film-strip-one-line">
+          {shown.map((film) => (
+            <FilmCard
+              key={film.filmId}
+              film={{ ...film, id: film.filmId, href: film.inCatalogue ? (`/films/${film.filmId}` as Route) : undefined }}
+              sizes="(min-width: 640px) 180px, 32vw"
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The whole of "Want to watch", on its own screen beside the profile's side column. The films that are
  * out come first, in the order they choose. The ones still to come sit apart
  * underneath, by release date, and move up on their own once that day arrives.
  */
@@ -49,11 +95,10 @@ export function WantToWatchSection() {
   const { released, upcoming } = splitByRelease(orderSaved(films, order), today ?? "");
 
   return (
-    <section aria-labelledby="want-to-watch" className="mt-10">
+    <section aria-labelledby="all-want-to-watch" className="mt-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <h2 id="want-to-watch" className="text-xl leading-tight font-semibold">
-          Want to watch
-        </h2>
+        {/* Its own id: the profile's row, which is "Want to watch" too, is kept hidden in the page while this screen is open. */}
+        <ScreenTitle id="all-want-to-watch">Want to watch</ScreenTitle>
         {known && released.length > 0 && (
           <p className="text-sm text-soft tabular-nums">
             {formatCount(released.length)}&nbsp;{released.length === 1 ? "film" : "films"}

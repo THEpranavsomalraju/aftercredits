@@ -759,8 +759,11 @@ export const FAVOURITES_MAX = 12;
  */
 /** The most double bills one profile holds. */
 export const DOUBLE_BILLS_MAX = 12;
-/** How many double bills the profile shows before "Show all". */
-export const DOUBLE_BILLS_SHOWN = 6;
+/** How many double bills the profile shows before "Show all": on a wide screen, and on a phone. */
+export const DOUBLE_BILLS_SHOWN = 2;
+export const DOUBLE_BILLS_SHOWN_PHONE = 1;
+/** A linking line longer than this many characters is set a size smaller, so a long one does not fill the page. */
+export const DOUBLE_BILL_LINE_LARGE_MAX_CHARS = 64;
 /** The longest line on why two films belong together. One sentence, not a review. */
 export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
 
@@ -863,9 +866,11 @@ export const RECORD_LAST_FILMS = 60;
 /** A rating this many stars or more from the guess is a surprise. Under it the guess was roughly right. */
 export const RECORD_SURPRISE_MIN_STARS = 1;
 
-/** How many surprises the record on the profile shows, and how many of the person's own calls. The rest are counted. */
+/** How many surprises the record on the profile shows. */
 export const RECORD_SURPRISES_SHOWN = 8;
-export const RECORD_CALLS_SHOWN = 10;
+/** How many of the person's own calls the profile shows before "Show all": on a wide screen, and on a phone. */
+export const RECORD_CALLS_SHOWN = 5;
+export const RECORD_CALLS_SHOWN_PHONE = 2;
 
 /**
  * How a call landed, by its distance in stars from the rating given. Up to the first it was close,
@@ -877,11 +882,6 @@ export const CALL_FAR_STARS = 2;
 /** How long the log window waits to learn what the site had guessed before it shows the saved log anyway, in milliseconds. */
 export const RECORD_WAIT_MS = 2000;
 
-/** How long a taste story slide stays before the next one, in milliseconds. */
-export const TASTE_SLIDE_MS = 6000;
-
-/** A press held this long, in milliseconds, is a pause and not a tap, so letting go does not change the slide. */
-export const TASTE_HOLD_MS = 300;
 /** How long to wait for Wikidata before giving up on a request, in milliseconds. */
 export const WIKIDATA_TIMEOUT_MS = 10_000;
 
@@ -961,8 +961,13 @@ export const PROFILE_ABOUT_MAX_CHARS = 120;
 export const PROFILE_LINK_MAX_CHARS = 200;
 export const PROFILE_PRONOUNS_MAX_CHARS = 30;
 
-/** How many of a person's newest logs sit near the top of their profile, above the long lists. */
-export const PROFILE_RECENT_LOGS = 4;
+/** How many of a person's newest logs lead their profile, as one row of posters. */
+export const PROFILE_RECENT_LOGS = 5;
+/** How many films of Want to watch the profile shows as one row. The rest are on the list's own screen. */
+export const PROFILE_SAVED_SHOWN = 5;
+/** How many lists the profile shows before "Show all": on a wide screen, and on a phone. */
+export const PROFILE_LISTS_SHOWN = 4;
+export const PROFILE_LISTS_SHOWN_PHONE = 3;
 
 /** When a random username such as "grainy_projector" is taken, it gets a number between these two at the end. */
 export const RANDOM_USERNAME_NUMBER_MIN = 10;
