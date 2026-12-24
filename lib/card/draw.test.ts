@@ -6,8 +6,6 @@ const tokens: Record<string, string> = {
   black: "#040404",
   light: "#f3ead6",
   burn: "#fff3dc",
-  glow: "#ff461c",
-  "glow-core": "#ff8a3c",
   paper: "#e8dfcb",
   "paper-ink": "#1b1814",
   "paper-soft": "#6a6052",
@@ -21,8 +19,6 @@ describe("paletteFrom", () => {
       black: "#040404",
       light: "#f3ead6",
       burn: "#fff3dc",
-      glow: "#ff461c",
-      glowCore: "#ff8a3c",
       paper: "#e8dfcb",
       paperInk: "#1b1814",
       paperSoft: "#6a6052",
@@ -35,7 +31,7 @@ describe("paletteFrom", () => {
   });
 
   it("gives nothing when one token is missing or is not a six-figure colour", () => {
-    expect(paletteFrom((name) => (name === "glow" ? "" : tokens[name]))).toBeNull();
+    expect(paletteFrom((name) => (name === "burn" ? "" : tokens[name]))).toBeNull();
     expect(paletteFrom((name) => (name === "black" ? "#000" : tokens[name]))).toBeNull();
     expect(paletteFrom((name) => (name === "paper" ? "rgb(232, 223, 203)" : tokens[name]))).toBeNull();
   });

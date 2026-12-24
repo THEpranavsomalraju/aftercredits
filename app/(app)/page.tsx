@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
-import { JustWatched } from "@/components/just-watched";
+import { FriendsStrip } from "@/components/friends-strip";
 import { LovedCarousel } from "@/components/loved-carousel";
 import { HomeReviews } from "@/components/home-reviews";
+import { quietAction } from "@/components/profile-parts";
 import { ReviewPreview } from "@/components/review-preview";
 import { SetUpProfileLine } from "@/components/set-up-profile-line";
 import { getHomeFeed } from "@/lib/home/source";
@@ -24,34 +25,33 @@ export default function Home() {
 async function HomeFeed() {
   const feed = await getHomeFeed();
 
-  if (feed.loved.length === 0) return <HomeEmpty />;
+  if (feed.loved.length === 0 && feed.friends.length === 0) return <HomeEmpty />;
 
   return (
     <main className="pb-16">
-      <LovedCarousel
-        heading={feed.followsAnyone ? "Loved by people you follow" : "Loved this week"}
-        items={feed.loved}
-        people={feed.people}
-      />
+      {feed.loved.length > 0 && (
+        <LovedCarousel
+          heading={feed.followsAnyone ? "Loved by people you follow" : "Loved this week"}
+          items={feed.loved}
+          people={feed.people}
+        />
+      )}
 
       <div className="mx-auto w-full max-w-[1120px] px-4">
-        <section className="mt-[52px]">
-          <div className="mb-3.5 flex items-center justify-between gap-3">
-            <h2 className="text-xl leading-tight font-semibold">Friends just watched</h2>
-            <Link
-              href="/people"
-              className="flex min-h-11 items-center text-sm text-soft transition-colors duration-150 ease-out hover:text-ink"
-            >
-              Find people
-            </Link>
-          </div>
-
-          {feed.justWatched.length > 0 ? (
-            <JustWatched entries={feed.justWatched} people={feed.people} />
-          ) : (
-            <p className="text-soft">Nobody you follow has logged a film yet.</p>
-          )}
-        </section>
+        {/* Left out for a person who follows nobody. The whole of it, by day, is on People. */}
+        {feed.friends.length > 0 && (
+          <section aria-labelledby="friends-watched" className={feed.loved.length > 0 ? "mt-[52px]" : "mt-7"}>
+            <div className="mb-3.5 flex items-center justify-between gap-3">
+              <h2 id="friends-watched" className="text-xl leading-tight font-semibold">
+                Friends just watched
+              </h2>
+              <Link href="/people" className={quietAction}>
+                People
+              </Link>
+            </div>
+            <FriendsStrip watches={feed.friends} real={feed.friendsReal} />
+          </section>
+        )}
 
         {feed.reviews.length > 0 && (
           <section className="mt-[52px]">

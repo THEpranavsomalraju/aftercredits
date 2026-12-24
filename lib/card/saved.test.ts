@@ -64,6 +64,7 @@ describe("reading what a card is printed from", () => {
         title: "Stalker",
         year: 1979,
         accent: "#e6ddb7",
+        posterPath: null,
         colour: "Colour and black and white",
         countries: ["Soviet Union"],
         directors: ["Andrei Tarkovsky"],

@@ -1,5 +1,6 @@
 import {
   CARD_FAR_CAPTION_MIN_YEARS,
+  CARD_FILL_POSTERS_PER_VIEW,
   CARD_FRONT_FINDINGS,
   CARD_LOW_CAPTION_MAX_RATING,
   CARD_MIN_FILMS,
@@ -26,6 +27,11 @@ export type CardFilm = {
   colour: string;
   /** Which pass the line is printed in when the card is first drawn: 0 silver, 1 warm, 2 green, 3 cool. */
   pass: 0 | 1 | 2 | 3;
+  /**
+   * Where the film's poster is on TMDB's image server, for the first-time reveal: "/abc.jpg". Only the highest
+   * rated CARD_FILL_POSTERS_PER_VIEW films of a card carry one, and no film of the saved picture's card does.
+   */
+  poster?: string;
 };
 
 /** A film that may be named above the strip, by its place in `films`, with the words that name it. */
@@ -63,8 +69,9 @@ export type CardPerson = { displayName: string | null };
 /**
  * The card for these films, or null when there are fewer than CARD_MIN_FILMS.
  * The films come from filmsFromLogs (lib/card/films.ts), which is where a private log is left out of the picture.
+ * With `posters`, the highest rated films also say where their poster is, for the reveal before the card.
  */
-export function buildCard(logged: LoggedFilm[], person: CardPerson): Card | null {
+export function buildCard(logged: LoggedFilm[], person: CardPerson, posters = false): Card | null {
   if (logged.length < CARD_MIN_FILMS) return null;
 
   // Oldest film first. Films of one year go by when they were first watched, then by title, so the order is always the same.
@@ -72,6 +79,11 @@ export function buildCard(logged: LoggedFilm[], person: CardPerson): Card | null
     (a, b) => a.year - b.year || (a.firstWatched ?? "").localeCompare(b.firstWatched ?? "") || a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
   );
   const films = inOrder.map(toLine);
+  if (posters) {
+    const best = inOrder.map((film, index) => ({ film, index })).filter(({ film }) => film.posterPath !== null);
+    best.sort((a, b) => byBest(a.film, b.film));
+    for (const { film, index } of best.slice(0, CARD_FILL_POSTERS_PER_VIEW)) films[index].poster = film.posterPath ?? undefined;
+  }
   const findings = findingsOf(inOrder);
 
   const days = inOrder.flatMap((film) => (film.firstWatched && film.lastWatched ? [film.firstWatched, film.lastWatched] : [])).sort();

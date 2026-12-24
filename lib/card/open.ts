@@ -1,28 +1,56 @@
-import { CARD_TITLE_MIN_CONTRAST, RATING_MAX, RATING_MIN } from "@/lib/config";
+import {
+  CARD_OPEN_GAP_PX,
+  CARD_OPEN_PHONE_GAP_PX,
+  CARD_OPEN_PHONE_SLOT_PX,
+  CARD_OPEN_PHONE_UNDER_PX,
+  CARD_OPEN_SLOT_MAX_PX,
+  CARD_OPEN_SLOT_MIN_PX,
+  CARD_OPEN_SLOT_SHARE,
+  CARD_SMALL_TEXT_MIN_PX,
+  CARD_TITLE_MIN_CONTRAST,
+} from "@/lib/config";
 import type { Card } from "./card";
 import { contrast, fromHex, type Triple } from "./colour";
 import { lightOf, type Layout } from "./layout";
-import { decadeOf } from "./words";
+import { decadeOf, figure } from "./words";
 
-// A decade opened to fill the strip: each film is a line wide enough to carry its title, with its stars at
-// its foot. A plain function of the card and its layout. Sizes are in hundredths of the card's width.
+// A decade opened to fill the strip: every film is a line of one width with one gap, its title along it on one
+// line and its rating as a figure at its foot, the same whether the decade holds three films or thirty. Only how
+// brightly a line is lit tells its rating. A plain function of the card and its layout. Sizes are in hundredths
+// of the card's width.
 
-/** The narrowest line holds a title in 11px type on a phone. Five stars is about 2.3 times that. */
-const MIN_WIDTH = 4.2;
-const MORE_WIDTH = 5.5;
-export const OPEN_GAP = 0.5;
-/** The wider gap where the year changes, or the decade in a group of decades. */
-const BREAK = 1.8;
-/** From this width a title may run to two lines. */
-const TWO_LINES = 7.8;
-/** How tall one star is at the foot of a line. */
-const STAR = 3;
 /** No line is lit more faintly than this, so none is too dark for its title. */
 const FLOOR = 0.34;
 /** The open strip: it takes the room above the strip as well. */
 const TOP = 13;
 const LEFT = 5;
 const WIDTH = 90;
+/** Between two decades opened together, the gap is wider by this share of a line's width. */
+const BETWEEN = 0.45;
+
+/** The sizes of an opened decade on a card of one width. */
+export type OpenMetrics = {
+  /** How wide every line is, and the gap between two lines. */
+  slot: number;
+  gap: number;
+  /** The wider gap between two decades that open together. */
+  between: number;
+};
+
+/** The card's small type on a card this many pixels wide, in hundredths of its width: 3.1, or more on a narrow card so it is never under the least size. */
+export function smallType(cardWidth: number): number {
+  return Math.max(3.1, (100 * CARD_SMALL_TEXT_MIN_PX) / Math.max(cardWidth, 1));
+}
+
+/** How wide the lines of an opened decade are, and the gaps between them, on a card this many pixels wide. */
+export function openMetrics(cardWidth: number): OpenMetrics {
+  const strip = (cardWidth * WIDTH) / 100;
+  const phone = strip < CARD_OPEN_PHONE_UNDER_PX;
+  const slot = phone ? CARD_OPEN_PHONE_SLOT_PX : Math.min(CARD_OPEN_SLOT_MAX_PX, Math.max(CARD_OPEN_SLOT_MIN_PX, Math.round(strip * CARD_OPEN_SLOT_SHARE)));
+  const gap = phone ? CARD_OPEN_PHONE_GAP_PX : CARD_OPEN_GAP_PX;
+  const inCard = (pixels: number) => (100 * pixels) / Math.max(cardWidth, 1);
+  return { slot: inCard(slot), gap: inCard(gap), between: inCard(gap + slot * BETWEEN) };
+}
 
 /** The two inks a title can be set in, and the black a line is lit over. Keep them the same as --print-ink-dark, --print-ink-light and --print-black in app/globals.css. */
 const INK_DARK = "#0b0a09";
@@ -35,24 +63,25 @@ export type OpenLine = {
   n: number;
   /** Which year mark, or decade mark, the line stands under. */
   jump: number;
-  /** Where the line starts, and how wide it is. */
+  /** Where the line starts. Every line is `slot` wide. */
   left: number;
-  w: number;
-  /** True for the first line after a wider gap. */
+  /** True for the first line of the next decade, when several open together. It stands after the wider gap. */
   first: boolean;
   /** How strongly the line is lit, from 0 to 1, and whether its title is in the dark ink or the light one. */
   light: number;
   ink: "dark" | "light";
   /** The contrast of the title on the line. */
   contrast: number;
-  /** True when the title may run to two lines. */
-  two: boolean;
-  /** The room kept at the foot of the line for its stars. */
-  foot: number;
+  /** The rating as a figure at the foot of the line: "4½", or a dash for a film with none. */
+  figure: string;
 };
 
 export type OpenDecade = {
   lines: OpenLine[];
+  /** How wide every line is, the gap between two, and the wider gap between two decades. */
+  slot: number;
+  gap: number;
+  between: number;
   /** The years inside a decade, or the decades inside a group: each can be jumped to. */
   jumps: { mark: string; left: number }[];
   /** How wide all the lines are together. Wider than `box.w` means the strip scrolls. */
@@ -60,11 +89,6 @@ export type OpenDecade = {
   /** Where the open strip sits on the card. */
   box: { x: number; y: number; w: number; h: number };
 };
-
-/** How wide a line is when its decade is open. */
-export function openWidth(rating: number | null): number {
-  return MIN_WIDTH + (rating === null ? 0 : MORE_WIDTH * Math.pow((rating - RATING_MIN) / (RATING_MAX - RATING_MIN), 1.2));
-}
 
 /**
  * How strongly a line is lit when its decade is open, and the ink its title is set in.
@@ -90,35 +114,30 @@ export function openBox(frame: Layout["frame"]): OpenDecade["box"] {
   return { x: LEFT, y, w: WIDTH, h: frame.y + frame.h - y };
 }
 
-/** The lines of one unit of the layout: one decade, or a group of narrow ones. */
-export function openDecade(card: Card, layout: Layout, unit: number): OpenDecade {
+/**
+ * The lines of one unit of the layout: one decade, or a group of narrow ones. Decades that open together stay
+ * apart, each its own block after a wider gap.
+ */
+export function openDecade(card: Card, layout: Layout, unit: number, metrics: OpenMetrics): OpenDecade {
   const films = card.films.map((film, index) => ({ film, index })).filter(({ index }) => layout.boxes[index].unit === unit);
   const grouped = new Set(films.map(({ film }) => decadeOf(film.year))).size > 1;
   const markOf = (year: number) => (grouped ? `${decadeOf(year)}s` : String(year));
+  const { slot, gap, between } = metrics;
 
   let left = 0;
   let last: string | null = null;
+  let decade: number | null = null;
   const jumps: OpenDecade["jumps"] = [];
   const lines = films.map(({ film, index }, n): OpenLine => {
     const mark = markOf(film.year);
-    const first = mark !== last && last !== null;
-    if (first) left += BREAK;
+    const first = decade !== null && decadeOf(film.year) !== decade;
+    if (first) left += between - gap;
     if (mark !== last) jumps.push({ mark, left });
     last = mark;
-    const w = openWidth(film.rating);
-    const line = {
-      film: index,
-      n,
-      jump: jumps.length - 1,
-      left,
-      w,
-      first,
-      ...openInk(film.colour, film.rating),
-      two: w >= TWO_LINES,
-      foot: film.rating === null ? 1 : 1 + Math.ceil(film.rating) * STAR + 0.8,
-    };
-    left += w + OPEN_GAP;
+    decade = decadeOf(film.year);
+    const line = { film: index, n, jump: jumps.length - 1, left, first, ...openInk(film.colour, film.rating), figure: film.rating === null ? "–" : figure(film.rating) };
+    left += slot + gap;
     return line;
   });
-  return { lines, jumps, width: left - OPEN_GAP, box: openBox(layout.frame) };
+  return { lines, slot, gap, between, jumps, width: left - gap, box: openBox(layout.frame) };
 }

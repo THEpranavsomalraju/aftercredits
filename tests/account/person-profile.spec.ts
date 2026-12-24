@@ -268,11 +268,13 @@ test("following and unfollowing from the profile is kept, asks nothing, and the 
   await expect(button).toHaveText(/^Following\s/);
   expect(await follows()).toBe(1);
 
-  // Still so after a reload, and on the People page, where her name leads back here.
+  // Still so after a reload, and on the People page, where her name narrows the page to her and "Their page" leads back here.
   await page.reload();
   await expect(button).toHaveAttribute("aria-pressed", "true");
   await page.goto("/people");
-  await page.getByRole("region", { name: "Following" }).getByRole("link", { name: "pp_followed" }).click();
+  await page.getByRole("navigation", { name: "Following" }).getByRole("link", { name: /Ida Marsh/ }).click();
+  await expect(page).toHaveURL("/people?by=pp_followed");
+  await page.getByRole("link", { name: "Their page" }).click();
   await expect(page).toHaveURL("/@pp_followed");
   await expect(page.getByRole("heading", { level: 1, name: "Ida Marsh" })).toBeVisible();
 

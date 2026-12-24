@@ -23,6 +23,11 @@ export type MyCard = {
   stillIsCard: boolean;
   /** True when this is the made-up log a laptop or a preview link shows, and not a person's own. */
   standIn: boolean;
+  /**
+   * Whose card it is, for what this browser remembers about it (whether the reveal has been seen). The person's id,
+   * or "stand-in" for the made-up log.
+   */
+  owner: string;
 };
 
 /**
@@ -34,7 +39,7 @@ export type MyCard = {
 export async function getMyCard(): Promise<MyCard | null> {
   if (!logsKeptInAccount()) {
     const rows = await standInRows();
-    return rows && { ...cardsOf(rows.logs, rows.films, null), standIn: true };
+    return rows && { ...cardsOf(rows.logs, rows.films, null), standIn: true, owner: "stand-in" };
   }
 
   // Whose card it is comes from the sign-in, never from anything the browser sent.
@@ -44,15 +49,16 @@ export async function getMyCard(): Promise<MyCard | null> {
     const rows = await readCardRows(id);
     // Their films that still have no colour get one after the page has gone out. The next view prints with them.
     after(() => fillCardFilms(id));
-    return { ...cardsOf(rows.logs, rows.films, rows.displayName), standIn: false };
+    return { ...cardsOf(rows.logs, rows.films, rows.displayName), standIn: false, owner: id };
   } catch (error) {
     logDatabaseFailure(error);
     return null;
   }
 }
 
-function cardsOf(logs: CardLog[], films: CardFilmFacts[], displayName: string | null): Omit<MyCard, "standIn"> {
-  const card = buildCard(filmsFromLogs(logs, films, "owner"), { displayName });
+function cardsOf(logs: CardLog[], films: CardFilmFacts[], displayName: string | null): Omit<MyCard, "standIn" | "owner"> {
+  // Only the person's own card carries posters: the reveal plays before it, and never before the saved picture.
+  const card = buildCard(filmsFromLogs(logs, films, "owner"), { displayName }, true);
   const stillIsCard = !logs.some((log) => log.onlyMe && !log.didNotFinish);
   return { card, still: stillIsCard ? null : buildCard(filmsFromLogs(logs, films, "still"), { displayName }), stillIsCard };
 }
@@ -70,6 +76,7 @@ async function standInRows(): Promise<{ logs: CardLog[]; films: CardFilmFacts[] 
       title: log.film.title,
       year: log.film.year ?? null,
       accent: log.film.accent ?? null,
+      posterPath: log.film.poster?.match(/\/t\/p\/[a-z0-9]+(\/[^/]+)$/)?.[1] ?? null,
       colour: film?.details?.colour ?? null,
       directors: film?.directors?.map((person) => person.name) ?? (log.film.director ? [log.film.director] : []),
       cinematographers: film?.details?.cinematography.map((person) => person.name) ?? [],

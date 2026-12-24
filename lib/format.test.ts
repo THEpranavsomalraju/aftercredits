@@ -5,6 +5,7 @@ import {
   formatRating,
   formatRuntime,
   formatWait,
+  formatWeekday,
   runtimeInWords,
 } from "@/lib/format";
 
@@ -49,6 +50,15 @@ describe("formatFullDate", () => {
   it("writes the day, the month by name, and the year", () => {
     expect(formatFullDate("1954-08-25")).toBe("25 August 1954");
     expect(formatFullDate("2014-01-06")).toBe("6 January 2014");
+  });
+});
+
+describe("formatWeekday", () => {
+  it("writes the weekday, the day and the month, and the year only when it is another one", () => {
+    expect(formatWeekday("2026-12-21", 2026)).toBe("Monday 21 December");
+    expect(formatWeekday("2026-01-03", 2026)).toBe("Saturday 3 January");
+    expect(formatWeekday("2025-12-31", 2026)).toBe("Wednesday 31 December 2025");
+    expect(formatWeekday("2026-12-21")).toBe("Monday 21 December 2026");
   });
 });
 
