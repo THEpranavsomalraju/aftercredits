@@ -1,0 +1,205 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { countAgain } from "@/lib/limits";
+import { SIGNED_IN_AS_HEADER } from "@/lib/logs/wire";
+import { askModel, type Asked } from "@/lib/reviews/check/ask";
+import { PATCH } from "./[id]/route";
+import { POST as batch } from "./batch/route";
+import { POST } from "./route";
+
+// The review check as the routes that save a log start it (#44): after the save, never in its way.
+// A real Postgres with our real migrations in it. The sign-in and the model are made up: no test calls the API.
+
+const test = vi.hoisted(() => ({ signedInAs: null as string | null, after: [] as (() => unknown)[] }) as { database: TestDatabase | null; signedInAs: string | null; after: (() => unknown)[] });
+
+vi.mock("@/lib/db", async (original) => ({
+  ...(await original<typeof import("@/lib/db")>()),
+  databaseConfigured: () => true,
+  getDatabase: () => {
+    if (!test.database) throw new Error("connect ECONNREFUSED 10.0.0.7:5432");
+    return test.database;
+  },
+}));
+vi.mock("@/lib/supabase/env", () => ({ supabaseConfigured: true }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => {
+    const user = test.signedInAs && { id: test.signedInAs };
+    return { auth: { getUser: async () => ({ data: { user }, error: null }) } };
+  },
+}));
+// Work for after the answer is kept here. A test runs it when it wants to, as Next does once the answer has gone.
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (work: () => unknown) => void test.after.push(work) }));
+vi.mock("@/lib/reviews/check/ask", async (original) => ({ ...(await original<typeof import("@/lib/reviews/check/ask")>()), askModel: vi.fn() }));
+
+const TESS = "11111111-1111-4111-8111-111111111111";
+const LOGS = "http://localhost/api/v1/me/logs";
+const REVIEW = "The trolley ride into the Zone put me in a trance.";
+const no = { quote: "", present: false };
+const ALL_THREE: Asked = {
+  answered: true,
+  answer: { film: { quote: "the Zone", present: true }, reaction: { quote: "put me in a trance", present: true }, specific: { quote: "The trolley ride", present: true }, not_watched: no },
+  tokens: { input: 1700, output: 90 },
+};
+const asked = vi.mocked(askModel);
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const log = (n: number, more: Record<string, unknown> = {}) => ({ id: id(n), tmdbId: 1398, watchedOn: "2026-12-20", rating: 4, text: REVIEW, ...more });
+const write = (method: string, body: unknown): RequestInit => ({ method, headers: { [SIGNED_IN_AS_HEADER]: TESS }, body: JSON.stringify(body) });
+const add = (body: unknown) => POST(new Request(LOGS, write("POST", body)));
+const change = (logId: string, body: unknown) => PATCH(new Request(`${LOGS}/${logId}`, write("PATCH", body)), { params: Promise.resolve({ id: logId }) });
+
+let database: TestDatabase;
+const sql = async <Row = Record<string, unknown>>(query: string, values: unknown[] = []) => (await database.$client.query<Row>(query, values)).rows;
+const checks = () => sql("select log_id, status, passes, not_checked_reason from review_checks order by log_id");
+/** Runs what the routes left for after their answers, as Next does. */
+async function afterTheAnswer(): Promise<void> {
+  for (const work of test.after.splice(0)) await work();
+}
+
+beforeAll(async () => {
+  database = await testDatabase();
+  await addAccount(database, TESS);
+  await addFilm(database, 1398, { title: "Stalker", year: 1979 });
+});
+
+beforeEach(async () => {
+  Object.assign(test, { database, signedInAs: TESS, after: [] });
+  countAgain();
+  vi.stubEnv("ANTHROPIC_API_KEY", "a-made-up-key");
+  asked.mockReset().mockResolvedValue(ALL_THREE);
+  await sql("delete from profiles");
+  await sql("delete from rate_limits");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("publishing a review", () => {
+  it("answers with the saved log before the model is asked anything, and the check runs afterwards", async () => {
+    const answer = await add(log(1));
+    expect(answer.status).toBe(201);
+    expect((await answer.json()).log.text).toBe(REVIEW);
+    expect(asked).not.toHaveBeenCalled();
+    expect(await checks()).toEqual([]);
+
+    await afterTheAnswer();
+    expect(asked.mock.calls).toEqual([[{ text: REVIEW, filmTitle: "Stalker", filmYear: 1979 }]]);
+    expect(await checks()).toEqual([{ log_id: id(1), status: "checked", passes: true, not_checked_reason: null }]);
+  });
+
+  it("answers the same whatever the check found: nothing about it is in the answer", async () => {
+    const passed = await (await add(log(1))).json();
+    await afterTheAnswer();
+    asked.mockResolvedValue({ answered: true, answer: { film: no, reaction: no, specific: no, not_watched: no }, tokens: { input: 1, output: 1 } });
+    const failed = await (await add(log(2))).json();
+    await afterTheAnswer();
+    expect(await checks()).toEqual([expect.objectContaining({ passes: true }), expect.objectContaining({ passes: false })]);
+    expect(Object.keys(failed.log)).toEqual(Object.keys(passed.log));
+    expect(JSON.stringify([passed, failed])).not.toMatch(/passes|check|trolley ride"|quote/i);
+  });
+
+  it("saves the review when the model never answers", async () => {
+    asked.mockReturnValue(new Promise(() => {}));
+    const answer = await add(log(1));
+    expect(answer.status).toBe(201);
+    // The check is left running, as it would be on a server. The log is in the database either way.
+    void test.after[0]();
+    expect(await sql("select review from logs")).toEqual([{ review: REVIEW }]);
+  });
+
+  it.each(["timeout", "api-error", "refusal", "max-tokens"] as const)("saves the review and marks it not checked when the check gives no answers: %s", async (reason) => {
+    asked.mockResolvedValue({ answered: false, reason, tokens: null });
+    expect((await add(log(1))).status).toBe(201);
+    await afterTheAnswer();
+    expect(await sql("select review from logs")).toEqual([{ review: REVIEW }]);
+    expect(await checks()).toEqual([{ log_id: id(1), status: "not-checked", passes: null, not_checked_reason: reason }]);
+  });
+
+  it("saves the review when the check itself breaks", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    asked.mockRejectedValue(new Error("something nobody expected"));
+    expect((await add(log(1))).status).toBe(201);
+    await expect(afterTheAnswer()).resolves.toBeUndefined();
+    expect(await sql("select review from logs")).toEqual([{ review: REVIEW }]);
+  });
+
+  it.each([
+    ["a log that is only for its writer", { onlyMe: true }],
+    ["a review kept private", { unpublished: true }],
+    ["a log with no review", { text: "" }],
+  ])("never sends %s", async (_, more) => {
+    expect((await add(log(1, more))).status).toBe(201);
+    await afterTheAnswer();
+    expect(asked).not.toHaveBeenCalled();
+    expect(await checks()).toEqual([]);
+  });
+
+  it("starts no check for a log that was not saved", async () => {
+    expect((await add(log(1, { rating: 99 }))).status).toBe(400);
+    expect((await add(log(1, { tmdbId: 999_999 }))).status).not.toBe(201);
+    expect(test.after).toEqual([]);
+  });
+
+  it("starts no check on a copy of the server with no key", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    expect((await add(log(1))).status).toBe(201);
+    expect(test.after).toEqual([]);
+  });
+});
+
+describe("editing a review", () => {
+  it("asks again when the words change, and not when only something else does", async () => {
+    await add(log(1));
+    await afterTheAnswer();
+
+    expect((await change(id(1), { rating: 2 })).status).toBe(200);
+    await afterTheAnswer();
+    expect(asked).toHaveBeenCalledTimes(1);
+
+    expect((await change(id(1), { text: "Dull." })).status).toBe(200);
+    expect(asked).toHaveBeenCalledTimes(1);
+    await afterTheAnswer();
+    expect(asked).toHaveBeenCalledTimes(2);
+    expect(asked.mock.calls[1][0]).toEqual({ text: "Dull.", filmTitle: "Stalker", filmYear: 1979 });
+  });
+
+  it("sends nothing once the review is made private, and deletes what the earlier check stored", async () => {
+    await add(log(1));
+    await afterTheAnswer();
+    expect(await checks()).toHaveLength(1);
+
+    expect((await change(id(1), { unpublished: true })).status).toBe(200);
+    await afterTheAnswer();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(await checks()).toEqual([]);
+  });
+
+  it("checks a private review when it is published", async () => {
+    await add(log(1, { unpublished: true }));
+    await afterTheAnswer();
+    expect(asked).not.toHaveBeenCalled();
+
+    await change(id(1), { unpublished: false });
+    await afterTheAnswer();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(await checks()).toHaveLength(1);
+  });
+
+  it("starts no check for a change that was refused", async () => {
+    await add(log(1));
+    test.after = [];
+    expect((await change(id(2), { text: "Not my log." })).status).toBe(404);
+    expect(test.after).toEqual([]);
+  });
+});
+
+describe("logs that come in a batch", () => {
+  it("are saved and not checked here: a file can hold thousands, so the admins' catch-up asks about them", async () => {
+    const answer = await batch(new Request(`${LOGS}/batch`, write("POST", { add: [{ id: id(1), tmdbId: 1398, text: REVIEW }] })));
+    expect(answer.status).toBe(200);
+    expect(test.after).toEqual([]);
+    expect(asked).not.toHaveBeenCalled();
+  });
+});
