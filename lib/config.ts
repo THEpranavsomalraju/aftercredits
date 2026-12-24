@@ -1292,6 +1292,11 @@ export const REVEAL_SLIT_MIN_WIDTH = 700;
 
 /** How long each reveal runs, in seconds, and how long its last part takes to settle into the card. */
 export const REVEAL_SLIT_SECONDS = 12;
+/**
+ * How uneven the slit-scan's poster may be from top to bottom, as a share of full brightness, before it is shown
+ * dimmer. Its streaks run past the eye, and a poster that is part white and part black would otherwise pulse.
+ */
+export const REVEAL_SLIT_POSTER_UNEVEN_MAX = 0.34;
 export const REVEAL_SHEET_SECONDS = 10.2;
 export const REVEAL_SETTLE_SECONDS = 1.3;
 

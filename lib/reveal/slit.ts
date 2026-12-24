@@ -1,7 +1,7 @@
 import { fromHex, GREY, SILVER, toHsl } from "@/lib/card/colour";
 import { glowColour, glowOf } from "@/lib/card/glow";
 import { stars } from "@/lib/card/words";
-import { RATING_MAX, REVEAL_SLIT_SECONDS, REVEAL_SLIT_SMALLEST_SHARE, REVEAL_SLIT_TRIAL_MAX_MS } from "@/lib/config";
+import { RATING_MAX, REVEAL_SLIT_POSTER_UNEVEN_MAX, REVEAL_SLIT_SECONDS, REVEAL_SLIT_SMALLEST_SHARE, REVEAL_SLIT_TRIAL_MAX_MS } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import { paceAfter, type Pace } from "./choose";
 import { clamp, drawPoster, drawPrintAt, faded, fontOf, inOut, lerp, outCubic, posterWidth, seg, smooth, words, type Outline, type Scene } from "./scene";
@@ -33,7 +33,7 @@ const AT = {
   /** The view opens from the one film to every film. */
   open: [3.3, 5.0],
   /** The planes fold flat onto the strip, and then the card's own strip takes their place. */
-  fold: [8.4, 10.5],
+  fold: [8.15, 10.5],
   swap: [10.45, 10.7],
 };
 
@@ -42,7 +42,7 @@ const SAID = (films: number): [number, number, string][] => [
   [1.15, 2.9, "One film, behind a slit."],
   [3.0, 4.6, "Pull it toward you and its colours streak."],
   [4.9, 6.7, `Now all ${formatCount(films)} you’ve logged.`],
-  [6.9, 8.5, "The higher rated burn brighter."],
+  [6.8, 8.3, "The higher rated burn brighter."],
 ];
 
 const VERTEX = `#version 300 es
@@ -220,6 +220,7 @@ export function makeSlit(scene: Scene, canvases: SlitCanvases, onGiveUp: () => v
   // One film: its poster, then the same poster turned over.
   const [art, artCtx] = sheetOf(POSTER_W, POSTER_H * 2);
   let posterTex: Texture, posterFar: Texture;
+  let uneven = 0;
   try {
     drawPoster(artCtx, { ...scene, scale: 1 }, hero, 0, 0, POSTER_W, POSTER_H, { title: true });
     artCtx.save();
@@ -229,6 +230,18 @@ export function makeSlit(scene: Scene, canvases: SlitCanvases, onGiveUp: () => v
     artCtx.restore();
     posterTex = upload(smear(art, 3), true, art.height);
     posterFar = upload(smear(art, 48), true, art.height);
+    // How unevenly lit the poster is from top to bottom, from 0 to 1. Its streaks run past the eye, so a poster that
+    // is part white and part black would pulse; one like that is shown dimmer, further down.
+    const bandsCtx = sheetOf(24, 48)[1];
+    bandsCtx.imageSmoothingQuality = "high";
+    bandsCtx.drawImage(art, 0, 0, POSTER_W, POSTER_H, 0, 0, 24, 48);
+    const data = bandsCtx.getImageData(0, 0, 24, 48).data;
+    const light = Array.from({ length: 6 }, (_, band) => {
+      let sum = 0;
+      for (let k = band * 8 * 24 * 4; k < (band + 1) * 8 * 24 * 4; k += 4) sum += 0.2126 * data[k] + 0.7152 * data[k + 1] + 0.0722 * data[k + 2];
+      return sum / (8 * 24 * 255);
+    });
+    uneven = Math.max(...light) - Math.min(...light);
   } catch {
     // A poster the graphics card may not read. The contact sheet draws posters without it.
     return null;
@@ -476,11 +489,13 @@ export function makeSlit(scene: Scene, canvases: SlitCanvases, onGiveUp: () => v
     const list: Plane[] = [];
     // Every film. It spreads outward from the one film's own lane as the view opens, so nothing is laid over
     // anything else: the one poster's streaks narrow to their lane while its neighbours arrive on both sides.
-    const all = seg(t, AT.open[0], AT.open[0] + 0.25);
+    // They come up over most of a second: a film rated five has a bright lane, and it must not arrive all at once.
+    const all = smooth(seg(t, AT.open[0] - 0.1, AT.open[0] + 0.7));
     const toPrint = smooth(seg(fold, 0.5, 0.97));
     if (all > 0) {
-      // How far the other films reach from the one film's lane, measured on the screen so that it grows evenly.
-      const spread = lerp(PW * 0.5, W * 1.3, inOut(seg(t, AT.open[0], AT.open[1] - 0.35))) / s0c;
+      // How far the other films reach from the one film's lane, measured on the screen and growing at one steady
+      // rate, so the screen fills with their light evenly and never in a rush. By the end it is past every edge.
+      const spread = lerp(PW * 0.5, W * 0.85, seg(t, AT.open[0], AT.open[1] - 0.3)) / s0c;
       list.push({
         tex: lanesTex,
         far: lanesFar,
@@ -506,10 +521,10 @@ export function makeSlit(scene: Scene, canvases: SlitCanvases, onGiveUp: () => v
     const one = seg(t, AT.grow[0], AT.grow[0] + 0.35) * (1 - smooth(seg(open, 0.72, 1)));
     if (one > 0) {
       const scale = (PW / POSTER_W) * (s0c / sHero);
-      const grown = inOut(seg(t, AT.grow[0], AT.grow[1]));
+      const grown = smooth(seg(t, AT.grow[0], AT.grow[1]));
       // Where the one film's lane is on the screen now. As the view opens the lane moves to its place among the rest, and the poster goes with it.
       const over = cx0 + aside;
-      list.push({ tex: posterTex, far: posterFar, cx: over, cy: cy0, g0: slit, yN: Math.max(cy0, H - cy0) + 2, s0: scale, sN: scale * deep, travel: travel + POSTER_H / 2, alpha: one * 0.95, vMax: grown, soft: lerp(PW * 0.05, 1.5, open), softFar: lerp(H * 0.16, 3, grown) });
+      list.push({ tex: posterTex, far: posterFar, cx: over, cy: cy0, g0: slit, yN: Math.max(cy0, H - cy0) + 2, s0: scale, sN: scale * deep, travel: travel + POSTER_H / 2, alpha: one * 0.95 * Math.min(1, REVEAL_SLIT_POSTER_UNEVEN_MAX / Math.max(uneven, 0.01)), vMax: grown, soft: lerp(PW * 0.05, 1.5, open), softFar: lerp(H * 0.16, 3, grown) });
     }
     planes(list);
 
@@ -529,7 +544,7 @@ export function makeSlit(scene: Scene, canvases: SlitCanvases, onGiveUp: () => v
     }
 
     // The decades, named along the seam where each one's first lane leaves the slit. They stand still and read.
-    const naming = 1 - seg(t, 7.95, 8.4);
+    const naming = 1 - seg(t, 7.7, 8.15);
     if (t > AT.open[1] - 0.2 && naming > 0) {
       const px = 15 * scene.scale;
       let lastRight = -Infinity;
