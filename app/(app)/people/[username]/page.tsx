@@ -9,12 +9,15 @@ import { PersonLoading, PersonProfile, type PersonOnPage } from "@/components/pe
 import { PersonReviews } from "@/components/person-reviews";
 import { quietAction, SectionHead, sectionClass } from "@/components/profile-parts";
 import { RecentLogsRow } from "@/components/recent-logs";
-import { PERSON_REVIEWS_SHOWN, PROFILE_RECENT_LOGS } from "@/lib/config";
+import { YouAndThem } from "@/components/you-and-them";
+import { PERSON_REVIEWS_SHOWN, PROFILE_RECENT_LOGS, SHARED_FEW_FILMS } from "@/lib/config";
 import { formatCount, formatFilmCount } from "@/lib/format";
+import { overLimit } from "@/lib/limits";
 import { publicListsOf } from "@/lib/lists/public";
 import type { PublicList } from "@/lib/lists/wire";
 import { logYearsOf, publicLogsOf, publicReviewsBy } from "@/lib/people/profile";
-import { personAddress } from "@/lib/people/shown";
+import { sharedPageWith, sharedWith } from "@/lib/people/shared";
+import { personAddress, type SharedAnswer, type SharedFilm } from "@/lib/people/shown";
 import { getPersonFor } from "@/lib/people/source";
 import { firstName } from "@/lib/responses/model";
 
@@ -53,21 +56,37 @@ async function everyPublicList(username: string, readerId: string): Promise<Publ
 }
 
 /**
- * The sections of someone else's profile, in the order of a person's own: "Recently watched", their favourites
+ * "You and them" for this reader: what the two both rated, and every such film when they are few enough to list.
+ * Null when the reader may not be shown the person. "left out" is a reader who asked for it more often than one
+ * account may ("people-shared"): the profile is complete without it.
+ */
+async function youAndThem(readerId: string, username: string): Promise<{ shared: SharedAnswer; few: SharedFilm[] | null } | "left out" | null> {
+  if ((await overLimit("people-shared", readerId)) !== null) return "left out";
+  const shared = await sharedWith(readerId, username);
+  if (shared === null) return null;
+  if (shared.total === 0 || shared.total > SHARED_FEW_FILMS) return { shared, few: null };
+  const all = await sharedPageWith(readerId, username, 1);
+  return all && { shared, few: all.films };
+}
+
+/**
+ * The sections of someone else's profile: "You and them" first, drawn for this reader alone, then in the order
+ * of a person's own: "Recently watched", their favourites
  * (here on a phone), the reviews they published, the lists they let others read, then their log as a row of
  * years. A section with nothing in it is left out. Their Want to watch, "On the record" and the owner's controls
  * are never here, and double bills are not yet: they are still kept in their owner's browser.
  */
 async function PersonSections({ person, readerId, favourites }: PersonOnPage) {
   const { username } = person;
-  const [recent, reviews, lists, years] = await Promise.all([
+  const [between, recent, reviews, lists, years] = await Promise.all([
+    youAndThem(readerId, username),
     publicLogsOf(readerId, username, { atMost: PROFILE_RECENT_LOGS }),
     publicReviewsBy(readerId, username, { atMost: PERSON_REVIEWS_SHOWN }),
     everyPublicList(username, readerId),
     logYearsOf(readerId, username),
   ]);
   // Each read asks again whether this reader may be shown the person. Null is a block made since the page began.
-  if (recent === null || reviews === null || lists === null || years === null) notFound();
+  if (between === null || recent === null || reviews === null || lists === null || years === null) notFound();
 
   const name = firstName(person.displayName);
   const logHref = personAddress(username, "log");
@@ -75,6 +94,7 @@ async function PersonSections({ person, readerId, favourites }: PersonOnPage) {
 
   return (
     <>
+      {between !== "left out" && <YouAndThem username={username} name={name} {...between} />}
       {/* Newest first, and the logs with no watch day come last, so these are the newest that have one. */}
       <RecentLogsRow
         logs={recent.logs.filter((log) => log.watchedOn !== undefined).map((log) => ({ ...log, film: { ...log.film, href: `/films/${log.film.filmId}` } }))}
@@ -87,8 +107,7 @@ async function PersonSections({ person, readerId, favourites }: PersonOnPage) {
       {lists.length > 0 && (
         <section aria-labelledby="lists" className={sectionClass}>
           <SectionHead id="lists" title="Lists" note={lists.length > 1 ? formatCount(lists.length) : undefined} />
-          {/* A list has no screen yet that someone else can open, so a row is not a link. */}
-          <ListRows lists={lists} opens={false} />
+          <ListRows lists={lists} by={username} />
         </section>
       )}
 

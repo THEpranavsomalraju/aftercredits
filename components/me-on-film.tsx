@@ -150,11 +150,13 @@ type WindowProps = {
   onSkip?: () => void;
   /** What plays over the window: drawn above everything in it. */
   over?: React.ReactNode;
+  /** The window's name. Another person's card is named for them. */
+  label?: string;
   children: React.ReactNode;
 };
 
 /** The whole screen, dark, with Close in its corner and whatever it is given in the middle. */
-export function MeOnFilmWindow({ open, onClose, covered = false, onSkip, over, children }: WindowProps) {
+export function MeOnFilmWindow({ open, onClose, covered = false, onSkip, over, label = "Me on film", children }: WindowProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
 
@@ -190,7 +192,7 @@ export function MeOnFilmWindow({ open, onClose, covered = false, onSkip, over, c
         event.preventDefault();
         onSkip?.();
       }}
-      aria-label="Me on film"
+      aria-label={label}
       tabIndex={-1}
       // The browser gives a dialog its own most width and height, so both are taken off for it to fill the screen.
       className="m-0 size-full max-h-none max-w-none overflow-auto bg-bg text-ink outline-none"

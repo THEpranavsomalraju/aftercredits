@@ -57,6 +57,9 @@ export function findingsOf(films: LoggedFilm[]): Finding[] {
  * home", a named cinema), and this finding will name the ones that come up most, each with its count and its
  * films. It needs those ways on LoggedFilm first (lib/card/films.ts), and a minimum in lib/config.ts.
  * Until then it finds nothing. See docs/LATER.md.
+ *
+ * NEVER ON ANOTHER PERSON'S CARD. How a film was watched is on the details line, which nobody else is shown, so
+ * the rows a visitor's card is printed from (lib/card/visitor.ts) must never carry it.
  */
 function mostCommonWaysWatched(films: LoggedFilm[]): Finding | null {
   void films;

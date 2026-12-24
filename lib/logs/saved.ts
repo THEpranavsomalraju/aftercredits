@@ -554,6 +554,14 @@ export function isReviewPublic(log: Pick<typeof logs.$inferSelect, "onlyMe" | "r
   return !log.onlyMe && !log.reviewPrivate && log.reviewRemovedAt === null && log.review !== "";
 }
 
+/** The order that puts the viewing whose rating counts first among one person's rated, finished viewings of one film. See countedRatings. */
+export const COUNTED_RATING_FIRST = [
+  sql`(${logs.importId} is null) desc`,
+  sql`${logs.watchedOn} desc nulls last`,
+  desc(logs.createdAt),
+  desc(logs.id),
+];
+
 /**
  * True for a log whose public review says, in its own words as the review check quoted them, that the writer did
  * not watch or did not finish the film, unless the writer answered "I watched it" (#44). Such a viewing is left
@@ -584,13 +592,7 @@ export async function countedRatings(filmRowId: string): Promise<{ userId: strin
     })
     .from(logs)
     .where(and(eq(logs.filmId, filmRowId), isNotNull(logs.rating), not(logs.didNotFinish), not(REVIEW_SAYS_NOT_WATCHED)))
-    .orderBy(
-      logs.userId,
-      sql`(${logs.importId} is null) desc`,
-      sql`${logs.watchedOn} desc nulls last`,
-      desc(logs.createdAt),
-      desc(logs.id),
-    );
+    .orderBy(logs.userId, ...COUNTED_RATING_FIRST);
   return rows.map((row) => ({ userId: row.userId, rating: Number(row.rating), receivedAt: row.receivedAt }));
 }
 

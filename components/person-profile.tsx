@@ -2,8 +2,10 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { FavouritesOf } from "@/components/favourites-section";
 import { PersonActions } from "@/components/person-actions";
+import { PersonOnFilm } from "@/components/person-on-film";
 import { ProfileIdentity } from "@/components/profile-parts";
 import { tooManyLine } from "@/lib/api/answers";
+import { cardForVisitor } from "@/lib/card/visitor";
 import { favouritesOf } from "@/lib/favourites/database";
 import type { Favourite } from "@/lib/favourites/model";
 import { formatFilmCount } from "@/lib/format";
@@ -23,7 +25,8 @@ type PersonProfileProps = {
 /**
  * Someone else's profile: the same two columns as a person's own (app/(app)/profile/layout.tsx), without the
  * owner's controls. The side column has who they are, how many films they logged when they show their counts,
- * "Follow" and the menu, and their favourites. Beside it is one screen: the sections, or the whole log.
+ * "Follow" and the menu, "<Name> on film" when they have a card others may open, and their favourites. Beside it
+ * is one screen: the sections, the whole log, everything the reader and they both rated, or one of their lists.
  *
  * Whether the reader may be shown this person is decided on the server, by getPersonFor. Everyone who may not
  * gets the same not-found page. A person who opens their own username goes to their own profile.
@@ -36,7 +39,8 @@ export async function PersonProfile({ username, children }: PersonProfileProps) 
 
   const { person, following, readerId } = read;
   // The rule is asked again with the favourites. Null is a block made since the line above.
-  const favourites = await favouritesOf(person.username, readerId);
+  // Their card is read with them, so the button under "Follow" is there from the start or not at all.
+  const [favourites, card] = await Promise.all([favouritesOf(person.username, readerId), cardForVisitor(readerId, person.username)]);
   if (favourites === null) notFound();
 
   return (
@@ -47,6 +51,7 @@ export async function PersonProfile({ username, children }: PersonProfileProps) 
             <p className="mt-2.5 text-soft tabular-nums">{formatFilmCount(person.filmsLogged)} logged</p>
           )}
           <PersonActions account={readerId} username={person.username} following={following} />
+          {card && <PersonOnFilm card={card} />}
         </ProfileIdentity>
         <FavouritesOf favourites={favourites} place="side" />
       </div>

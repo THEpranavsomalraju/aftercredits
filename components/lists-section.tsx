@@ -12,6 +12,7 @@ import { LIST_STACK_POSTERS, LISTS_MAX, PROFILE_LISTS_SHOWN, PROFILE_LISTS_SHOWN
 import { formatCount, formatFilmCount } from "@/lib/format";
 import { hasEveryList, type FilmList } from "@/lib/lists/model";
 import { useLists } from "@/lib/lists/use-lists";
+import { personListAddress } from "@/lib/people/shown";
 
 /**
  * The person's own lists, on their profile. Each is one row: a small stack of
@@ -79,9 +80,10 @@ export type ListShown = Pick<FilmList, "id" | "name" | "ranked"> & {
 
 /**
  * The rows of lists, for a person's own profile and for someone else's (/@username). The first few show, and
- * "Show all" opens the rest. `opens` is false where a list has no screen of its own to open: then a row is not a link.
+ * "Show all" opens the rest. `by` is the username of the person whose lists these are, when they are not the
+ * reader's own: a row then opens the list's screen under their profile (/@username/lists/<id>).
  */
-export function ListRows({ lists, opens = true }: { lists: ListShown[]; opens?: boolean }) {
+export function ListRows({ lists, by }: { lists: ListShown[]; by?: string }) {
   // A profile shows the first few lists. The rest wait behind "Show all".
   const [showingAll, setShowingAll] = useState(false);
   if (lists.length === 0) return null;
@@ -94,7 +96,7 @@ export function ListRows({ lists, opens = true }: { lists: ListShown[]; opens?: 
           <ListRow
             key={list.id}
             list={list}
-            opens={opens}
+            href={by === undefined ? (`/lists/${list.id}` as Route) : personListAddress(by, list.id)}
             className={showingAll || at < PROFILE_LISTS_SHOWN_PHONE ? "" : at < PROFILE_LISTS_SHOWN ? "max-sm:hidden" : "hidden"}
           />
         ))}
@@ -116,32 +118,22 @@ export function ListRows({ lists, opens = true }: { lists: ListShown[]; opens?: 
   );
 }
 
-/** One list. The whole row is the link, where the list has a screen to open. */
-function ListRow({ list, className, opens }: { list: ListShown; className: string; opens: boolean }) {
+/** One list. The whole row is the link. */
+function ListRow({ list, className, href }: { list: ListShown; className: string; href: Route }) {
   const first = list.entries.slice(0, LIST_STACK_POSTERS);
-  const rowClass = "group flex min-h-[84px] items-center gap-4 rounded-xs py-3";
-  const row = (
-    <>
-      <PosterStack list={list} />
-      <span className="min-w-0">
-        <span className={`block leading-snug font-semibold [overflow-wrap:anywhere] ${opens ? "group-hover:underline" : ""}`}>{list.name}</span>
-        <span className="block text-sm text-soft tabular-nums">
-          {first.length === 0 ? "No films yet" : formatFilmCount(list.entries.length)}
-          {list.ranked && ", ranked"}
-        </span>
-      </span>
-    </>
-  );
 
   return (
     <li className={`border-b border-line ${className}`}>
-      {opens ? (
-        <Link href={`/lists/${list.id}` as Route} className={rowClass}>
-          {row}
-        </Link>
-      ) : (
-        <div className={rowClass}>{row}</div>
-      )}
+      <Link href={href} className="group flex min-h-[84px] items-center gap-4 rounded-xs py-3">
+        <PosterStack list={list} />
+        <span className="min-w-0">
+          <span className="block leading-snug font-semibold [overflow-wrap:anywhere] group-hover:underline">{list.name}</span>
+          <span className="block text-sm text-soft tabular-nums">
+            {first.length === 0 ? "No films yet" : formatFilmCount(list.entries.length)}
+            {list.ranked && ", ranked"}
+          </span>
+        </span>
+      </Link>
     </li>
   );
 }

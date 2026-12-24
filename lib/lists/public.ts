@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
 import { LISTS_API_PAGE_SIZE } from "@/lib/config";
 import { getDatabase } from "@/lib/db";
 import { films, listFilms, lists, profiles } from "@/lib/db/schema";
@@ -94,6 +95,19 @@ async function readPublicLists(readerId: string, which: SQL | undefined, atMost:
 export async function listFor(listId: string, readerId: string): Promise<PublicList | null> {
   const [list] = await readPublicLists(readerId, eq(lists.id, listId), 1);
   return list ?? null;
+}
+
+/**
+ * One list on the profile of the person a username names (/@username/lists/<id>), for a reader who is not that
+ * person. Null for everything else, and nothing tells these apart: an id no list has, text that could never be
+ * an id, a list that is "only me", a list whose owner the reader may not be shown, the reader's own list, and a
+ * list that belongs to somebody other than the person named.
+ */
+export async function listOfPerson(username: string, listId: string, readerId: string): Promise<PublicList | null> {
+  // A list in the account is kept by a uuid. Anything else is no list, and is never sent to the database.
+  if (!z.uuid().safeParse(listId).success) return null;
+  const list = await listFor(listId, readerId);
+  return list && !list.yours && list.by?.username === username.toLowerCase() ? list : null;
 }
 
 /**
