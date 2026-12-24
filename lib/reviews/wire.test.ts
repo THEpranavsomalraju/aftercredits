@@ -21,6 +21,35 @@ describe("the cursor of a page of reviews", () => {
   });
 });
 
+describe("the cursor of a page in the reader's order", () => {
+  const place = { watchedOn: "2026-12-20", madeAt: "2026-12-22T19:30:00.123456Z", id: ID };
+  const after = (text: string) => reviewsRequestSchema.parse({ filmId: "tmdb-27205", after: text }).after;
+
+  it("reads back exactly what was written, among the followed and after them, and apart from a newest-first one", () => {
+    for (const cursor of [{ ...place, followed: true }, { ...place, followed: false }, { ...place, watchedOn: null, followed: true }, place]) {
+      expect(after(writeCursor(cursor))).toEqual(cursor);
+    }
+    expect(new Set([place, { ...place, followed: true }, { ...place, followed: false }].map(writeCursor)).size).toBe(3);
+  });
+
+  it("is refused wherever only newest first is paged", () => {
+    expect(cursorSchema.safeParse(writeCursor({ ...place, followed: true })).success).toBe(false);
+    expect(cursorSchema.safeParse(writeCursor({ ...place, followed: false })).success).toBe(false);
+  });
+
+  it("is refused with order=newest and with Thoughts, which a newest-first cursor is not", () => {
+    const [forReader, newest] = [writeCursor({ ...place, followed: false }), writeCursor(place)];
+    const asks = (more: object) => reviewsRequestSchema.safeParse({ filmId: "tmdb-27205", ...more }).success;
+    expect(asks({ after: forReader })).toBe(true);
+    expect(asks({ after: forReader, order: "newest" })).toBe(false);
+    expect(asks({ after: forReader, tab: "thoughts" })).toBe(false);
+    expect(asks({ after: newest })).toBe(true);
+    expect(asks({ after: newest, order: "newest" })).toBe(true);
+    expect(asks({ after: newest, tab: "thoughts" })).toBe(true);
+    expect(asks({ order: "reader" })).toBe(false);
+  });
+});
+
 describe("the film in the address of the reviews route", () => {
   it("is tmdb- and a TMDB id, and nothing else", () => {
     expect(reviewsRequestSchema.parse({ filmId: "tmdb-27205" })).toEqual({ filmId: 27205, tab: "reviews" });
@@ -43,6 +72,11 @@ describe("toShownReview", () => {
 
   it("draws the writer by their username, and leaves out what the review does not have", () => {
     expect(toShownReview(review)).toEqual({ id: ID, filmId: "tmdb-27205", author: "tess", authorHasPage: true, text: "Left at the hour mark.", didNotFinish: true });
+  });
+
+  it("says the reader follows the writer only when they do", () => {
+    expect(toShownReview({ ...review, followed: true })).toMatchObject({ followed: true });
+    expect(toShownReview(review)).not.toHaveProperty("followed");
   });
 
   it("keeps everything a review has", () => {

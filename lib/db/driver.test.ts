@@ -39,7 +39,7 @@ import { appealMyReview, myReviewCheck, sayIWatched } from "@/lib/reviews/check/
 import { saveOutcome } from "@/lib/reviews/check/saved";
 import { answered } from "@/lib/reviews/check/test-checks";
 import { countPublicReviews, moreReviewsBy, myThoughtsOf, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
-import { cursorSchema } from "@/lib/reviews/wire";
+import { cursorSchema, reviewsRequestSchema } from "@/lib/reviews/wire";
 import { addSavedFilm, listSavedFilms, removeSavedFilm, saveSavedBatch } from "@/lib/saved/database";
 import { savedFilmSchema } from "@/lib/saved/model";
 import { savedBatchSchema } from "@/lib/saved/wire";
@@ -708,13 +708,48 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         const sizes: number[] = [];
         let cursor: string | null = null;
         do {
-          const page = await publicReviewsOf(4243, mara, "reviews", cursor === null ? undefined : cursorSchema.parse(cursor));
+          const page = await publicReviewsOf(4243, mara, "reviews", { order: "newest", after: cursor === null ? undefined : cursorSchema.parse(cursor) });
           sizes.push(page.reviews.length);
           ids.push(...page.reviews.map((one) => one.id));
           cursor = page.next;
         } while (cursor !== null);
         expect(sizes).toEqual([REVIEWS_PAGE_SIZE, REVIEWS_PAGE_SIZE, 3]);
         expect(new Set(ids).size).toBe(count);
+      });
+
+      it("puts the writers a reader follows first over three pages, and leaves another reader's order alone", async () => {
+        const [tess, olga, mara, ines] = [await writer(), await writer(), await writer(), await writer()];
+        const [{ id: film }] = await getDatabase().$client`insert into films (tmdb_id, title) values (4299, 'The Sacrifice') returning id`;
+        const count = 2 * REVIEWS_PAGE_SIZE + 3;
+        // One insert, so every row has the very same created_at. Every third review is Tess's.
+        await getDatabase().$client`
+          insert into logs (user_id, film_id, watched_on, rating, review)
+          select case when n % 3 = 0 then ${tess}::uuid else ${olga}::uuid end, ${film},
+            case when n % 4 = 0 then null else date '2026-12-10' + (n % 3) end, 4, 'Review ' || n
+          from generate_series(1, ${count}) as n`;
+        await getDatabase().$client`insert into follows (follower_id, followee_id) values (${mara}, ${tess})`;
+
+        const read = async (reader: string, order?: "newest") => {
+          const reviews: { id: string; author: string; followed: boolean }[] = [];
+          let cursor: string | null = null;
+          do {
+            const after = cursor === null ? undefined : reviewsRequestSchema.parse({ filmId: "tmdb-4299", after: cursor }).after;
+            const page = await publicReviewsOf(4299, reader, "reviews", { order, after });
+            reviews.push(...page.reviews.map((one) => ({ id: one.id, author: one.author.username, followed: one.followed === true })));
+            cursor = page.next;
+          } while (cursor !== null);
+          return reviews;
+        };
+
+        const [forMara, newest, forInes] = [await read(mara), await read(mara, "newest"), await read(ines)];
+        const tessCount = Math.floor(count / 3);
+        expect(new Set(forMara.map((one) => one.id)).size).toBe(count);
+        // Tess's come first and are the only ones marked. Inside each group the order is the newest-first one.
+        expect(forMara.map((one) => one.followed)).toEqual(Array.from({ length: count }, (_, at) => at < tessCount));
+        expect(forMara).toEqual([...newest.filter((one) => one.followed), ...newest.filter((one) => !one.followed)]);
+        expect(forMara).not.toEqual(newest);
+        // Ines follows nobody: her order is newest first, and nothing in it says Mara follows Tess.
+        expect(forInes).toEqual(newest.map((one) => ({ ...one, followed: false })));
       });
     });
   });

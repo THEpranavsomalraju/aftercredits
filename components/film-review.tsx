@@ -14,8 +14,15 @@ const wordsClass = "mt-1.5 max-w-[65ch] font-read text-[17px] leading-[1.6] text
 const readLinkClass =
   "flex min-h-11 items-center text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink hover:decoration-ink";
 
+type FilmReviewProps = {
+  review: ShownReview;
+  authorColor?: string;
+  /** True when the reader follows the writer. Only that reader is ever shown it. */
+  followed?: boolean;
+};
+
 /** One full review on a film page: who wrote it, their rating, when and how they saw it, and every word. */
-export function FilmReview({ review, authorColor }: { review: ShownReview; authorColor?: string }) {
+export function FilmReview({ review, authorColor, followed = false }: FilmReviewProps) {
   const read = (
     <Link href={`/reviews/${review.id}` as Route} className={`${readLinkClass} text-sm`}>
       Read review
@@ -29,6 +36,8 @@ export function FilmReview({ review, authorColor }: { review: ShownReview; autho
         <p className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
           <PersonName name={review.author} hasPage={review.authorHasPage} className="font-bold" />
           {review.rating !== undefined && <Stars rating={review.rating} />}
+          {/* The word the Follow button holds once it is pressed. It says why this review comes before newer ones. */}
+          {followed && <span className="text-sm text-soft">Following</span>}
         </p>
         <ReviewSeen review={review} />
         {/* A covered review keeps what a reader can say back hidden with its words. */}

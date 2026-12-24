@@ -72,7 +72,7 @@ async function FilmDetail({ params, searchParams }: PageProps<"/films/[id]">) {
   const page = await getFilmPage(id);
   if (!page) notFound();
 
-  const { film, reviews, moreReviews, thoughts, people, reader } = page;
+  const { film, reviews, moreReviews, newestReviews, thoughts, people, reader } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
   // What both tabs of the film's reviews are given.
   const forReviews = { film: filmRef, people, reader, standIn: logsOfFilm(await getStandInLogs(), filmRef), thanks: await getThanksForMine() };
@@ -156,7 +156,7 @@ async function FilmDetail({ params, searchParams }: PageProps<"/films/[id]">) {
           <FilmSections
             // `?tab=thoughts` opens the film on Thoughts (#44).
             tab={reviewTabFrom((await searchParams).tab)}
-            reviews={<FilmReviews key={film.id} {...forReviews} reviews={reviews} more={moreReviews} mineInThoughts={thoughts?.mine} />}
+            reviews={<FilmReviews key={film.id} {...forReviews} reviews={reviews} more={moreReviews} newest={newestReviews} mineInThoughts={thoughts?.mine} />}
             thoughts={
               thoughts && {
                 counts: thoughts.counts,
