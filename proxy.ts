@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdmin, isAdminPath } from "@/lib/admin/ids";
-import { afterWelcomePath, isPublicPath, WELCOME_PATH, welcomePath } from "@/lib/auth/paths";
+import { afterWelcomePath, isPublicPath, isVisitorPagesPath, visitorPagePath, WELCOME_PATH, welcomePath } from "@/lib/auth/paths";
 import { signInFirst } from "@/lib/auth/sign-in-first";
 import { HAS_USERNAME_COOKIE, HAS_USERNAME_COOKIE_MAX_AGE_SECONDS } from "@/lib/config";
 import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
@@ -11,11 +11,14 @@ import { supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env
 /**
  * The sign-in gate. Runs before every page and API route.
  *
- * It does four jobs:
+ * It does five jobs:
  * 1. Keeps the person's session fresh.
  * 2. Sends signed-out visitors to /join.
  * 3. Answers anyone who is not an admin, at any address under /api/v1/admin or /admin, as if nothing were there.
  * 4. Sends a signed-in person with no username to the welcome step, and one who has a username on from it.
+ * 5. Hands a signed-out visitor who opens a person's page (/@username) the public version of it, which is a
+ *    different page (app/visitor) from the one a signed-in person gets at the same address. The two share no
+ *    code that reads a session, so neither can be drawn for the other.
  *
  * Each of these is decided here, before a page is drawn, so nobody sees a page for a moment and is then moved.
  *
@@ -24,6 +27,9 @@ import { supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env
  */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  // The pages for signed-out visitors are reached only by being handed a request below, never by name.
+  if (isVisitorPagesPath(pathname)) return noSuchRoute(request);
 
   if (!supabaseConfigured) {
     // A teammate without Supabase keys can still run the app locally.
@@ -57,6 +63,17 @@ export async function proxy(request: NextRequest) {
   // the session and refreshes it when needed.
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
+
+  // The public parts of a person's profile (#297). Only reading: anything else at these addresses needs sign-in.
+  const forVisitors = !signedIn && (request.method === "GET" || request.method === "HEAD") ? visitorPagePath(pathname) : null;
+  if (forVisitors !== null) {
+    const page = new URL(request.url);
+    page.pathname = forVisitors;
+    const handed = withCookies(NextResponse.rewrite(page), response);
+    // Whether search engines may list people's pages is not decided, so for now they are asked not to.
+    handed.headers.set("X-Robots-Tag", "noindex");
+    return handed;
+  }
 
   if (!signedIn && !isPublicPath(pathname)) {
     return blocked(request, response, pathname + search);

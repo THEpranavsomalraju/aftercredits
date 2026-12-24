@@ -3,7 +3,7 @@ import { and, eq, notInArray, sql, type SQL } from "drizzle-orm";
 import { getDatabase, type DatabaseOrTransaction } from "@/lib/db";
 import { favourites, films, profiles } from "@/lib/db/schema";
 import { filmRowsFor } from "@/lib/logs/films";
-import { personCanBeReadBy } from "@/lib/people/readable";
+import { PERSON_IS_PUBLIC, personCanBeReadBy } from "@/lib/people/readable";
 import { ensureProfileRow, holdPerson } from "@/lib/profile/saved";
 import { FILM_COLUMNS, toFilmToSave } from "@/lib/saved/film-row";
 import type { Favourite } from "./model";
@@ -89,4 +89,19 @@ export async function favouritesOf(username: string, readerId: string): Promise<
   if (!person) return null;
   // The rule is asked again with the favourites, so a block made between the two reads gives none of them.
   return readFavourites(database, person.id, readable);
+}
+
+/**
+ * The favourites a person shows on their profile, for a visitor who is not signed in (#297). It takes no reader,
+ * because there is none: favourites are part of the profile's public parts (PERSON_IS_PUBLIC). Null when nobody
+ * has the username. No account id is in the answer.
+ */
+export async function favouritesForVisitors(username: string): Promise<Favourite[] | null> {
+  const database = getDatabase();
+  const [person] = await database
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(and(eq(sql`lower(${profiles.username})`, username.toLowerCase()), PERSON_IS_PUBLIC));
+  if (!person) return null;
+  return readFavourites(database, person.id, PERSON_IS_PUBLIC);
 }

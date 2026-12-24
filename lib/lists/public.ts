@@ -1,10 +1,10 @@
 import "server-only";
 import { and, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { LISTS_API_PAGE_SIZE } from "@/lib/config";
+import { LISTS_API_PAGE_SIZE, LISTS_MAX } from "@/lib/config";
 import { getDatabase } from "@/lib/db";
 import { films, listFilms, lists, profiles } from "@/lib/db/schema";
-import { canPersonBeRead, personCanBeReadBy } from "@/lib/people/readable";
+import { canPersonBeRead, PERSON_IS_PUBLIC, personCanBeReadBy } from "@/lib/people/readable";
 import { displayNameFrom } from "@/lib/profile/random-username";
 import { FILM_COLUMNS, toFilmToSave } from "@/lib/saved/film-row";
 import type { PublicList } from "./wire";
@@ -55,14 +55,18 @@ const PUBLIC_LIST_COLUMNS = {
   ownerDisplayName: profiles.displayName,
 };
 
-/** The lists that pass `which`, in order of id, each with its films, as the reader may be given them. */
-async function readPublicLists(readerId: string, which: SQL | undefined, atMost: number): Promise<PublicList[]> {
+/**
+ * The lists that pass `which` and `may`, in order of id, each with its films. `may` is the rule for who is
+ * asking: mayRead for a signed-in reader, LIST_IS_PUBLIC_TO_VISITORS for a visitor. `readerId` is null for a
+ * visitor, and no list is theirs.
+ */
+async function readLists(may: SQL | undefined, readerId: string | null, which: SQL | undefined, atMost: number): Promise<PublicList[]> {
   const database = getDatabase();
   const rows = await database
     .select(PUBLIC_LIST_COLUMNS)
     .from(lists)
     .innerJoin(profiles, eq(profiles.id, lists.userId))
-    .where(and(which, mayRead(readerId)))
+    .where(and(which, may))
     .orderBy(lists.id)
     .limit(atMost);
   if (rows.length === 0) return [];
@@ -74,18 +78,23 @@ async function readPublicLists(readerId: string, which: SQL | undefined, atMost:
     .innerJoin(lists, eq(lists.id, listFilms.listId))
     .innerJoin(profiles, eq(profiles.id, lists.userId))
     .innerJoin(films, eq(films.id, listFilms.filmId))
-    .where(and(inArray(listFilms.listId, rows.map((list) => list.id)), mayRead(readerId)))
+    .where(and(inArray(listFilms.listId, rows.map((list) => list.id)), may))
     .orderBy(listFilms.listId, listFilms.position);
 
   return rows.map(({ ownerId, ownerUsername, ownerDisplayName, ...list }) => ({
     ...list,
     // A person with no username can only be the reader, reading their own list.
     by: ownerUsername === null ? null : { username: ownerUsername, displayName: ownerDisplayName ?? displayNameFrom(ownerUsername) },
-    yours: ownerId === readerId,
+    yours: readerId !== null && ownerId === readerId,
     entries: entries
       .filter((entry) => entry.listId === list.id)
       .map((entry) => ({ film: toFilmToSave(entry), note: entry.note, addedAt: entry.addedAt })),
   }));
+}
+
+/** The lists that pass `which`, in order of id, each with its films, as the reader may be given them. */
+function readPublicLists(readerId: string, which: SQL | undefined, atMost: number): Promise<PublicList[]> {
+  return readLists(mayRead(readerId), readerId, which, atMost);
 }
 
 /**
@@ -130,4 +139,39 @@ export async function publicListsOf(username: string, readerId: string, after?: 
   const found = await readPublicLists(readerId, theirs, LISTS_API_PAGE_SIZE + 1);
   const page = found.slice(0, LISTS_API_PAGE_SIZE);
   return { lists: page, next: found.length > page.length ? page[page.length - 1].id : null };
+}
+
+// For a visitor who is not signed in (#297). These take no reader, because there is none.
+
+/**
+ * THE ONE PLACE THAT DECIDES WHICH LISTS A VISITOR WHO IS NOT SIGNED IN MAY READ: its owner said so (not "only
+ * me") and the owner may be shown to visitors (PERSON_IS_PUBLIC). No block can apply: a visitor has no account.
+ * The profiles row in the query is the owner's.
+ */
+const LIST_IS_PUBLIC_TO_VISITORS = sql<boolean>`(not ${lists.onlyMe} and ${PERSON_IS_PUBLIC})`;
+
+/**
+ * Every list a person lets others read, for their public page, each with its films. A person has at most
+ * LISTS_MAX lists, so it is one read. Null when nobody has the username. A person whose lists are all "only me"
+ * gives none, exactly as a person who made none.
+ */
+export async function listsForVisitors(username: string): Promise<PublicList[] | null> {
+  const [person] = await getDatabase()
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(and(eq(sql`lower(${profiles.username})`, username.toLowerCase()), PERSON_IS_PUBLIC));
+  if (!person) return null;
+  return readLists(LIST_IS_PUBLIC_TO_VISITORS, null, eq(lists.userId, person.id), LISTS_MAX);
+}
+
+/**
+ * One public list on the page of the person a username names (/@username/lists/<id>), for a visitor. Null for
+ * everything else, and nothing tells these apart: an id no list has, text that could never be an id, a list
+ * that is "only me", and a list that belongs to somebody other than the person named.
+ */
+export async function listForVisitors(username: string, listId: string): Promise<PublicList | null> {
+  // A list in the account is kept by a uuid. Anything else is no list, and is never sent to the database.
+  if (!z.uuid().safeParse(listId).success) return null;
+  const [list] = await readLists(LIST_IS_PUBLIC_TO_VISITORS, null, eq(lists.id, listId), 1);
+  return list && list.by?.username === username.toLowerCase() ? list : null;
 }

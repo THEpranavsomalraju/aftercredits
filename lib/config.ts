@@ -1138,6 +1138,13 @@ export const RATE_LIMITS = {
    */
   "people-shared": { max: 60, seconds: 60 },
   /**
+   * Opening the public parts of a person's profile, or one of their public lists, without an account (#297), by
+   * network address: the page counts once however much it draws. A count of its own, so a visitor never uses up
+   * what signing in needs. One a second is more than a person follows links, an address can be a whole campus,
+   * and it keeps one address from trying usernames quickly or copying the public pages out.
+   */
+  "people-read-signed-out": { max: 60, seconds: 60 },
+  /**
    * Reporting a review or a person. Reporting is rare, and a person can only have REPORTS_OPEN_MAX reports open,
    * so this is that many and half again in an hour: enough to fill the list and send some of them twice, and
    * few enough that the route cannot be asked over and over to find out what it answers.

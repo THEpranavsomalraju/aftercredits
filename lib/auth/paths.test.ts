@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { welcomePath, afterWelcomePath, isPublicPath, safeNextPath } from "./paths";
+import { welcomePath, afterWelcomePath, isPublicPath, isVisitorPagesPath, joinAddress, safeNextPath, visitorPagePath } from "./paths";
 
 describe("isPublicPath", () => {
   it("lets signed-out visitors reach the join page and the sign-in routes", () => {
@@ -111,5 +111,77 @@ describe("afterWelcomePath", () => {
     expect(afterWelcomePath("//evil.com")).toBe("/");
     expect(afterWelcomePath("https://evil.com/films")).toBe("/");
     expect(afterWelcomePath("/\\evil.com")).toBe("/");
+  });
+});
+
+describe("visitorPagePath", () => {
+  it("opens a person's page and one of their lists to a signed-out visitor, at either address", () => {
+    expect(visitorPagePath("/@mara")).toBe("/visitor/people/mara");
+    expect(visitorPagePath("/people/mara")).toBe("/visitor/people/mara");
+    expect(visitorPagePath("/@mara/lists/0b1f")).toBe("/visitor/people/mara/lists/0b1f");
+    expect(visitorPagePath("/people/mara/lists/0b1f")).toBe("/visitor/people/mara/lists/0b1f");
+    // Whatever is typed for the name is the page's to refuse, with its one not-found.
+    expect(visitorPagePath("/@Mara_K")).toBe("/visitor/people/Mara_K");
+    expect(visitorPagePath("/@%2e%2e")).toBe("/visitor/people/%2e%2e");
+  });
+
+  it("opens nothing else under a person, and nothing that is not a person", () => {
+    const closed = [
+      "/@mara/log",
+      "/@mara/shared",
+      "/people/mara/log",
+      "/people/mara/shared",
+      "/@mara/lists",
+      "/@mara/lists/",
+      "/@mara/lists/0b1f/films",
+      "/@mara/",
+      "/@mara/anything",
+      "/@",
+      "/@/lists/0b1f",
+      "/people",
+      "/people/",
+      "/profile",
+      "/profile/following",
+      "/",
+      "/films/@mara",
+      "/api/v1/people/mara",
+      "/api/v1/people/mara/lists",
+      "/reviews/0b1f",
+      "/lists/0b1f",
+      "/visitor/people/mara",
+    ];
+    for (const path of closed) expect(visitorPagePath(path), path).toBeNull();
+  });
+
+  it("is not a public path: a person's page is handed over by the gate, not let through", () => {
+    for (const path of ["/@mara", "/people/mara", "/visitor/people/mara", "/visitor"]) expect(isPublicPath(path), path).toBe(false);
+  });
+});
+
+describe("isVisitorPagesPath", () => {
+  it("is true for the folder the visitors' pages live in, and for nothing that only starts like it", () => {
+    for (const path of ["/visitor", "/visitor/", "/visitor/people/mara", "/visitor/people/mara/lists/0b1f"]) expect(isVisitorPagesPath(path), path).toBe(true);
+    for (const path of ["/visitors", "/visitor-pages", "/@visitor", "/people/visitor", "/"]) expect(isVisitorPagesPath(path), path).toBe(false);
+  });
+});
+
+describe("joinAddress", () => {
+  it("leads to sign-in and back to the page", () => {
+    expect(joinAddress("/@mara")).toBe("/join?next=%2F%40mara");
+    expect(safeNextPath(new URL(joinAddress("/@mara"), "https://site.invalid").searchParams.get("next"))).toBe("/@mara");
+  });
+
+  it("never carries another website, or the sign-in pages themselves", () => {
+    for (const next of ["https://evil.example", "//evil.example", "/\\evil.example", "/join", "/auth/callback", ""]) expect(joinAddress(next), next).toBe("/join");
+  });
+});
+
+describe("safeNextPath, for a person's page", () => {
+  it("keeps the address of a person's page, so Follow comes back to it", () => {
+    for (const next of ["/@mara", "/@mara/lists/0b1f", "/people/mara"]) expect(safeNextPath(next)).toBe(next);
+  });
+
+  it("refuses an address made to look like one", () => {
+    for (const next of ["//@mara", "/\\@mara", "@mara", "https://evil.example/@mara", "/\t/evil.example/@mara"]) expect(safeNextPath(next), next).toBe("/");
   });
 });
