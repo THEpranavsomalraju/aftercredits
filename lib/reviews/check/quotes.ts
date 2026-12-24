@@ -48,3 +48,22 @@ export function quoteIsIn(review: string, quote: string): boolean {
   const inside = WRAPPED.exec(wanted)?.[1].trim();
   return inside !== undefined && inside !== "" && words.includes(inside);
 }
+
+/** Characters people draw a star with. */
+const STARS = "★☆⭐🌟✩✪✫✬✭✮✯*";
+/** Only numbers, stars, punctuation, spaces and the signs a score is written with (the last is the stroke inside "½" once made plain). No letter, and no other emoji. */
+const SCORE_CHARACTERS = new RegExp(`^[\\p{N}\\p{P}\\p{Z}+=%\u2044${STARS}]+$`, "u");
+const NUMBER_OR_STAR = new RegExp(`[\\p{N}${STARS}]`, "u");
+
+/**
+ * True when a quote is a score and nothing else: "4/5", "10/10", "7.5", "100%", "★★½", "٥/١٠". Such a quote has
+ * no word of opinion in it, so it cannot be what shows a reaction (lib/reviews/check/verdict.ts).
+ *
+ * It only knows scores written in numbers and stars, in any script. A score in words ("four stars", "nota 9")
+ * has letters, and telling it from an opinion is the model's work, not this function's. A face or a heart is
+ * not a score.
+ */
+export function isBareScore(quote: string): boolean {
+  const made = plain(quote);
+  return SCORE_CHARACTERS.test(made) && NUMBER_OR_STAR.test(made);
+}
