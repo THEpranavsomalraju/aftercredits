@@ -553,6 +553,14 @@ export function isReviewPublic(log: Pick<typeof logs.$inferSelect, "onlyMe" | "r
   return !log.onlyMe && !log.reviewPrivate && log.reviewRemovedAt === null && log.review !== "";
 }
 
+/** The order that puts the viewing whose rating counts first among one person's rated, finished viewings of one film. See countedRatings. */
+export const COUNTED_RATING_FIRST = [
+  sql`(${logs.importId} is null) desc`,
+  sql`${logs.watchedOn} desc nulls last`,
+  desc(logs.createdAt),
+  desc(logs.id),
+];
+
 /**
  * The one rating each person has of a film: their most recent finished, rated viewing, where a rating made on
  * the site beats one that came in a file. "Most recent" is by watch date, then by when the log was made, and a
@@ -574,13 +582,7 @@ export async function countedRatings(filmRowId: string): Promise<{ userId: strin
     })
     .from(logs)
     .where(and(eq(logs.filmId, filmRowId), isNotNull(logs.rating), not(logs.didNotFinish)))
-    .orderBy(
-      logs.userId,
-      sql`(${logs.importId} is null) desc`,
-      sql`${logs.watchedOn} desc nulls last`,
-      desc(logs.createdAt),
-      desc(logs.id),
-    );
+    .orderBy(logs.userId, ...COUNTED_RATING_FIRST);
   return rows.map((row) => ({ userId: row.userId, rating: Number(row.rating), receivedAt: row.receivedAt }));
 }
 
