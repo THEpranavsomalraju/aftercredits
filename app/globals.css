@@ -28,8 +28,6 @@
   --print-paper-soft: #6a6052;
   --print-light: #f3ead6; /* words and thin lines over the dark zone */
   --print-burn: #fff3dc; /* the pale core of a five-star line, and the light on the paper */
-  --print-glow: #ff461c; /* the red-orange light a five-star line throws */
-  --print-glow-core: #ff8a3c;
   --print-ink-dark: #0b0a09; /* a title set along a bright line */
   --print-ink-light: #f6efdf; /* a title set along a dim line */
 }
@@ -378,7 +376,8 @@ body {
 /*
  * "You on film": the card on a person's own profile (components/you-on-film.tsx).
  * Every size inside the card is in cqw, a hundredth of its width, so it scales as one object.
- * No text on it is smaller than 3.1cqw, which is 11px on a phone.
+ * Its small text is --yof-small: 3.1cqw, and never under 12px on a narrow card (smallType in lib/card/open.ts
+ * works it out, so the layout measures its words at the size they are drawn).
  */
 .yof-stage {
   /* As wide as the column, never taller than the screen. vh is enlarged on a big screen, so it is divided back. */
@@ -388,6 +387,87 @@ body {
   aspect-ratio: 5 / 7;
   perspective: 1500px;
   touch-action: pan-y;
+}
+
+/* In the window the card fits the screen, so a finger on it moves the light and never the page. */
+.yof-in-window .yof-stage {
+  touch-action: none;
+}
+
+/* Opened without a reveal, the card arrives quietly. */
+.yof-quiet .yof-stage {
+  animation: yof-quiet 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes yof-quiet {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+/*
+ * The end of the first-time reveal (components/me-on-film-reveal.tsx). The reveal lands on the strip and then the
+ * paper unfolds around it: it sets --yof-p on the section, from 0 (only the strip's zone, unseen) to 1 (the card),
+ * and --yof-e, the same eased. Each part comes in a little after the one before: --d is when, --dir which way.
+ */
+.yof-settling .yof-stage {
+  opacity: clamp(0, calc(var(--yof-p) / 0.12), 1);
+  clip-path: inset(calc(13% * (1 - var(--yof-e))) 0 calc(33% * (1 - var(--yof-e))) 0);
+}
+
+.yof-settling :is(.yof-band h2, .yof-made, .yof-swatches, .yof-marks, .yof-readout, .yof-lead, .yof-rows li, .yof-fields) {
+  --q: clamp(0, calc((var(--yof-p) - var(--d)) / 0.38), 1);
+  opacity: var(--q);
+  translate: 0 calc((1 - var(--q)) * var(--dir, 1) * 1.6cqw);
+  transition: none;
+}
+
+.yof-settling .yof-band h2 {
+  --d: 0.22;
+  --dir: -1;
+}
+
+.yof-settling .yof-made {
+  --d: 0.3;
+  --dir: -1;
+}
+
+.yof-settling .yof-swatches {
+  --d: 0.36;
+  --dir: -1;
+}
+
+.yof-settling .yof-marks {
+  --d: 0.3;
+}
+
+.yof-settling .yof-readout {
+  --d: 0.4;
+}
+
+.yof-settling .yof-lead {
+  --d: 0.34;
+}
+
+.yof-settling .yof-rows li {
+  --d: 0.44;
+}
+
+.yof-settling .yof-rows li:nth-child(2) {
+  --d: 0.5;
+}
+
+.yof-settling .yof-rows li:nth-child(3) {
+  --d: 0.56;
+}
+
+.yof-settling .yof-fields {
+  --d: 0.62;
+}
+
+.yof-settling .yof-acts {
+  opacity: clamp(0, calc((var(--yof-p) - 0.7) / 0.3), 1);
 }
 
 /* In the "Me on film" window (components/me-on-film.tsx): as wide as the card, and in the middle. */
@@ -431,6 +511,7 @@ body {
     0 0 0 1px color-mix(in srgb, var(--print-light) 10%, transparent),
     0 40px 90px color-mix(in srgb, var(--print-black) 70%, transparent);
   line-height: 1.3;
+  --yof-text: var(--yof-small, 3.1cqw);
 }
 
 .yof-face :focus-visible {
@@ -464,7 +545,7 @@ body {
 
 .yof-made {
   margin-top: 1.2cqw;
-  font-size: 3.1cqw;
+  font-size: var(--yof-text);
   color: var(--print-paper-soft);
 }
 
@@ -496,20 +577,41 @@ body {
   transition: opacity 0.4s ease-out;
 }
 
-/* The glow of the five-star lines shows where the light falls. */
+/*
+ * Halation: the light the lines throw, each in its own colour (drawHalation in lib/card/draw.ts). It shows only
+ * where the person's light is: strongest at the light, falling away like light does, and gone --yof-reach from it.
+ * --yof-on is how much the light is on the card at all. At rest it is 0, and no line glows.
+ */
 .yof-halo {
   mix-blend-mode: screen;
-  opacity: var(--yof-halo, 1);
-  transition: opacity 0.6s ease-out;
-  -webkit-mask-image: radial-gradient(circle at var(--yof-hx, 30%) var(--yof-hy, 30%), #000 0, rgb(0 0 0 / 0.92) 10%, rgb(0 0 0 / 0.16) 46%);
-  mask-image: radial-gradient(circle at var(--yof-hx, 30%) var(--yof-hy, 30%), #000 0, rgb(0 0 0 / 0.92) 10%, rgb(0 0 0 / 0.16) 46%);
+  pointer-events: none;
+  opacity: var(--yof-on, 0);
+  --halo: radial-gradient(
+    circle var(--yof-reach, 34cqw) at var(--yof-hx, 30%) var(--yof-hy, 30%),
+    #000 0,
+    rgb(0 0 0 / 0.94) 12%,
+    rgb(0 0 0 / 0.74) 27%,
+    rgb(0 0 0 / 0.46) 44%,
+    rgb(0 0 0 / 0.22) 62%,
+    rgb(0 0 0 / 0.07) 81%,
+    transparent 100%
+  );
+  -webkit-mask-image: var(--halo);
+  mask-image: var(--halo);
+}
+
+/* With reduced motion there is no light to move. The card is the still the saved picture is: its five-star lines glow. */
+.yof-still .yof-halo {
+  opacity: 1;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 /* Captions and decade names, set as text over the canvas so they stay sharp. */
 .yof-marks {
   position: absolute;
   inset: 0;
-  font-size: 3.1cqw;
+  font-size: var(--yof-text);
   font-weight: 500;
   line-height: 1;
   color: color-mix(in srgb, var(--print-light) 90%, transparent);
@@ -537,6 +639,29 @@ body {
   padding: 0.9cqw 0.8cqw;
   margin: -0.9cqw -0.8cqw;
   white-space: nowrap;
+}
+
+/*
+ * Small words, a larger place to press. It never reaches over another mark: the rows of marks stand close, so a
+ * mark is widened only, and one in the lowest row is also made taller, downward, where nothing else is pressed.
+ * A year mark keeps its own width, because its neighbours stand close.
+ */
+.yof-marks button::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: max(100%, 44px);
+  height: 100%;
+  translate: -50% 0;
+}
+
+.yof-marks button.yof-low::after {
+  height: 44px;
+}
+
+.yof-marks .yof-year::after {
+  width: 100%;
 }
 
 .yof-marks button:hover {
@@ -618,11 +743,13 @@ body {
   display: none !important;
 }
 
+/* Every line of an opened decade is one width with one gap. Only how brightly it is lit tells its rating. */
 .yof-line {
   position: relative;
   flex: none;
+  width: var(--yof-slot);
   height: 100%;
-  margin-right: 0.5cqw;
+  margin-right: var(--yof-gap);
   transform-origin: left bottom;
   background: var(--print-black);
 }
@@ -631,8 +758,9 @@ body {
   margin-right: 0;
 }
 
+/* The next decade, when several open together, stands a little apart. */
 .yof-line.yof-first {
-  margin-left: 1.8cqw;
+  margin-left: calc(var(--yof-between) - var(--yof-gap));
 }
 
 .yof-line i {
@@ -642,14 +770,15 @@ body {
   opacity: var(--yof-a);
 }
 
+/* The title: one line reading upward, starting from the same height on every line, cut short with an ellipsis. */
 .yof-line span {
   position: absolute;
-  inset: 1.2cqw 0 var(--yof-s);
+  inset: 1.4cqw 0 calc(var(--yof-text) * 2.5);
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 3.1cqw;
+  font-size: var(--yof-text);
   font-weight: 500;
-  line-height: var(--yof-lh);
+  line-height: var(--yof-slot);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -657,33 +786,20 @@ body {
   transition: opacity 0.4s ease-out 0.35s;
 }
 
-.yof-line.yof-two span {
-  white-space: normal;
-  text-overflow: clip;
-}
-
-.yof-line.yof-five span {
-  font-weight: 700;
-}
-
-/* The rating as stars, stacked at the foot of the line. */
+/* The rating as a figure, on one baseline along the foot of the strip. */
 .yof-line em {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 1cqw;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  color: var(--yof-t);
+  bottom: calc(var(--yof-text) * 0.7);
+  text-align: center;
+  font-size: var(--yof-text);
+  font-weight: 600;
   font-style: normal;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--yof-t);
   transition: opacity 0.4s ease-out 0.35s;
-}
-
-.yof-line em svg {
-  display: block;
-  width: 3cqw;
-  height: 3cqw;
 }
 
 .yof-open.yof-from .yof-line span,
@@ -707,7 +823,7 @@ body {
   position: absolute;
   left: 5cqw;
   right: 5cqw;
-  font-size: 3.1cqw;
+  font-size: var(--yof-text);
   line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
@@ -734,7 +850,7 @@ body {
 }
 
 .yof-rows {
-  font-size: 3.3cqw;
+  font-size: max(3.3cqw, var(--yof-text));
   line-height: 1.3;
 }
 
@@ -753,7 +869,7 @@ body {
   bottom: 3cqw;
   display: flex;
   gap: 4cqw;
-  font-size: 3.1cqw;
+  font-size: var(--yof-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -769,25 +885,6 @@ body {
 
 .yof-fields dd {
   font-weight: 600;
-}
-
-/* While the strip is being printed for the first time, the words wait. */
-.yof-lead,
-.yof-rows,
-.yof-fields,
-.yof-swatches,
-.yof-made {
-  transition: opacity 0.5s ease-out;
-}
-
-.yof-setting .yof-marks,
-.yof-setting .yof-readout,
-.yof-setting .yof-lead,
-.yof-setting .yof-rows,
-.yof-setting .yof-fields,
-.yof-setting .yof-swatches,
-.yof-setting .yof-made {
-  opacity: 0;
 }
 
 /* One warm light. It brightens the paper where it falls and lets the rest fall away. */
@@ -816,7 +913,7 @@ body {
   padding: 3.6cqw 5cqw 2.8cqw;
   display: flex;
   flex-direction: column;
-  font-size: 3.1cqw;
+  font-size: var(--yof-text);
   line-height: 1.28;
   overflow-y: auto;
 }
@@ -897,7 +994,57 @@ body {
   color: var(--print-paper-soft);
 }
 
-/* With reduced motion the card is the finished, lit still: nothing leans, and nothing is printed in passes. */
+/*
+ * The reveal before the card (components/me-on-film-reveal.tsx): canvases over the whole screen, and Skip in
+ * thumb reach, clear of a phone's bars. Sized with percentages, because vw and vh are enlarged on a big screen.
+ */
+.mof-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  transition: opacity 0.22s ease-out;
+}
+
+.mof-reveal canvas,
+.mof-room {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.mof-room {
+  background: var(--print-room);
+}
+
+.mof-skip {
+  position: fixed;
+  z-index: 21;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 6px);
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--print-light) 22%, transparent);
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--print-room) 70%, transparent);
+  color: color-mix(in srgb, var(--print-light) 86%, transparent);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease-out,
+    color 0.15s ease-out;
+}
+
+.mof-skip:hover {
+  border-color: color-mix(in srgb, var(--print-light) 50%, transparent);
+  color: var(--print-light);
+}
+
+/* With reduced motion the card is the finished still: nothing leans, and no light moves. */
 @media (prefers-reduced-motion: reduce) {
   .yof-tilt {
     transform: none;

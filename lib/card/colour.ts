@@ -29,7 +29,7 @@ export function toHex(colour: Triple): string {
 }
 
 /** Hue from 0 to 360, saturation and lightness from 0 to 1. */
-function toHsl([r, g, b]: Triple): [number, number, number] {
+export function toHsl([r, g, b]: Triple): [number, number, number] {
   const [red, green, blue] = [r / 255, g / 255, b / 255];
   const max = Math.max(red, green, blue);
   const min = Math.min(red, green, blue);
@@ -40,7 +40,7 @@ function toHsl([r, g, b]: Triple): [number, number, number] {
   return [hue * 60, spread / (1 - Math.abs(2 * lightness - 1)), lightness];
 }
 
-function fromHsl(hue: number, saturation: number, lightness: number): Triple {
+export function fromHsl(hue: number, saturation: number, lightness: number): Triple {
   const place = (n: number) => (n + hue / 30) % 12;
   const reach = saturation * Math.min(lightness, 1 - lightness);
   const part = (n: number) => Math.round(255 * (lightness - reach * Math.max(-1, Math.min(place(n) - 3, Math.min(9 - place(n), 1)))));

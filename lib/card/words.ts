@@ -21,11 +21,14 @@ export function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** A rating as a figure: "½", "1", "1½", "5". */
+export function figure(rating: number): string {
+  return Number.isInteger(rating) ? String(rating) : `${Math.floor(rating) || ""}½`;
+}
+
 /** A rating in words: "½ star", "1 star", "1½ stars", "5 stars". */
 export function stars(rating: number): string {
-  const whole = Math.floor(rating);
-  const figure = Number.isInteger(rating) ? String(rating) : `${whole || ""}½`;
-  return `${figure} ${rating <= 1 ? "star" : "stars"}`;
+  return `${figure(rating)} ${rating <= 1 ? "star" : "stars"}`;
 }
 
 /** A day written out: "2011-02-02" is "2 February 2011". */
