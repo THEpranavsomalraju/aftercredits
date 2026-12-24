@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteFooter } from "@/components/site-footer";
 import { APP_NAME, TASTE_SCORE_SHOWN } from "@/lib/config";
 import { logsKeptInAccount } from "@/lib/logs/source";
 import { reviewCheckConfigured } from "@/lib/reviews/check/ask";
@@ -59,7 +60,7 @@ const PROMISES: Commitment[] = [
   {
     statement: "Reviews aren’t a popularity contest.",
     meaning:
-      "No public like counts, and nothing is ordered by popularity. Reviews of a film come in this order: people you follow, then taste closest to yours, then newest.",
+      "No public like counts, and nothing is ordered by popularity. Reviews of a film come from people you follow first, then from everyone else, the latest watch date first in each.",
   },
   {
     statement: "Logging, scores and discussion stay free.",
@@ -170,33 +171,36 @@ export default function PromisesPage() {
   const notBuiltYet = inAccount ? [] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 
   return (
-    <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 py-11">
-      <p className="text-xl font-bold tracking-tight">
-        <Link href="/" className="tap-room hover:underline">
-          {APP_NAME}
-        </Link>
-      </p>
+    <>
+      <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 pt-11 pb-14">
+        <p className="text-xl font-bold tracking-tight">
+          <Link href="/" className="tap-room hover:underline">
+            {APP_NAME}
+          </Link>
+        </p>
 
-      <h1 className="mt-10 text-4xl leading-tight font-bold tracking-tight text-balance">What you can count on</h1>
-      <p className="mt-4 text-soft">
-        Each line here is true today, or a rule already set.{notBuiltYet.length > 0 && " What isn’t built yet says so."}
-      </p>
+        <h1 className="mt-10 text-4xl leading-tight font-bold tracking-tight text-balance">What you can count on</h1>
+        <p className="mt-4 text-soft">
+          Each line here is true today, or a rule already set.{notBuiltYet.length > 0 && " What isn’t built yet says so."}
+        </p>
 
-      <PromiseList promises={promises} />
+        <PromiseList promises={promises} />
 
-      {notBuiltYet.length > 0 && (
-        <>
-          <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
-          <p className="mt-2 text-soft">None of these exist today.</p>
-          <PromiseList promises={notBuiltYet} />
-        </>
-      )}
+        {notBuiltYet.length > 0 && (
+          <>
+            <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
+            <p className="mt-2 text-soft">None of these exist today.</p>
+            <PromiseList promises={notBuiltYet} />
+          </>
+        )}
 
-      <h2 className="mt-14 text-xl leading-tight font-semibold">Who makes it</h2>
-      <p className="mt-2 text-soft">{APP_NAME} is made by four students.</p>
+        <h2 className="mt-14 text-xl leading-tight font-semibold">Who makes it</h2>
+        <p className="mt-2 text-soft">{APP_NAME} is made by four students.</p>
 
-      <p className="mt-14 border-t border-line pt-4 text-sm text-soft">Last changed: {LAST_CHANGED}</p>
-    </main>
+        <p className="mt-14 text-sm text-soft">Last changed: {LAST_CHANGED}</p>
+      </main>
+      <SiteFooter narrow />
+    </>
   );
 }
 

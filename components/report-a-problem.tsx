@@ -4,7 +4,6 @@ import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { Textarea } from "@/components/field";
-import { quietLink } from "@/components/profile-parts";
 import { ask, NO_ANSWER, refusal } from "@/lib/api/ask";
 import { APP_NAME, FEEDBACK_MAX_CHARS } from "@/lib/config";
 import { feedbackAnswerSchema, FEEDBACK_KIND_LABELS, FEEDBACK_KINDS, pageOf, type FeedbackKind, type MyFeedback } from "@/lib/feedback/wire";
@@ -12,11 +11,11 @@ import { feedbackAnswerSchema, FEEDBACK_KIND_LABELS, FEEDBACK_KINDS, pageOf, typ
 const NOT_SENT = "It didn’t send. Try again.";
 
 /**
- * "Report a problem" at the foot of every signed-in page, and the window it opens: one box for what happened or
+ * "Report a problem" among the links at the foot of every signed-in page (components/site-footer.tsx), and the window it opens: one box for what happened or
  * what the person would change, and which of the two it is, if they care to say. It is sent with the address of
  * the page they are on. The server knows who they are from the sign-in.
  */
-export function ReportAProblem() {
+export function ReportAProblem({ className }: { className: string }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [kind, setKind] = useState<FeedbackKind | null>(null);
@@ -53,7 +52,8 @@ export function ReportAProblem() {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={quietLink}>
+      {/* Among the footer's links, and drawn as one of them. */}
+      <button type="button" onClick={() => setOpen(true)} className={`cursor-pointer ${className}`}>
         Report a problem
       </button>
       <Dialog open={open} onClose={close} title={sent ? "Sent" : "Report a problem"}>
