@@ -9,6 +9,9 @@ import {
   type FilmCut,
   type HowWatched,
 } from "@/lib/config";
+import type { Entry } from "@/lib/calls/model";
+import type { DoubleBill } from "@/lib/double-bills/model";
+import type { Favourite } from "@/lib/favourites/model";
 import type { FilmList } from "@/lib/lists/model";
 import { watchDetailsLine } from "@/lib/logs/log";
 import { newestFirst, type MyLog } from "@/lib/logs/mine";
@@ -61,6 +64,12 @@ export type ExportData = {
   logs: ExportLog[];
   wantToWatch: SavedFilm[];
   lists: FilmList[];
+  /** The films at the top of the profile, in the person's order. Left out, there are none. */
+  favourites?: Favourite[];
+  /** The person's double bills, in their order. Left out, there are none. */
+  doubleBills?: DoubleBill[];
+  /** "On the record": the person's calls, and the site's guesses, beside what they gave. Left out, there are none. */
+  record?: Entry[];
   /** A full date and time: "2026-12-22T19:30:00.000Z". */
   exportedAt: string;
   /** Where the logs were read from. Left out, it is this browser. The readme says which. */
@@ -69,6 +78,8 @@ export type ExportData = {
   wantToWatchKeptIn?: "account" | "browser";
   /** Where the lists were read from. Left out, it is this browser. */
   listsKeptIn?: "account" | "browser";
+  /** Where the favourites, the double bills and the record were read from. Left out, it is this browser. */
+  profilePartsKeptIn?: "account" | "browser";
 };
 
 /**
@@ -254,6 +265,9 @@ export function exportJson(data: ExportData): string {
     logs: data.logs,
     wantToWatch: data.wantToWatch,
     lists: data.lists,
+    favourites: data.favourites ?? [],
+    doubleBills: data.doubleBills ?? [],
+    record: data.record ?? [],
   };
   return `${JSON.stringify(everything, null, 2)}\n`;
 }
@@ -264,6 +278,7 @@ export function readmeText(
   logsKeptIn: "account" | "browser" = "browser",
   wantToWatchKeptIn: "account" | "browser" = "browser",
   listsKeptIn: "account" | "browser" = "browser",
+  profilePartsKeptIn: "account" | "browser" = "browser",
 ): string {
   // Where things are kept, as true of the code: see createMyLogs in lib/logs/store.ts, createMySaved in
   // lib/saved/store.ts and createMyLists in lib/lists/store.ts. Want to watch and the lists are only ever in an
@@ -280,6 +295,13 @@ export function readmeText(
   ${fromThisBrowser} it's kept.`;
   else if (logsKeptIn === "account") whereKept = `- Your log comes from your account. Want to watch and your lists come from
   ${fromThisBrowser} they're kept.`;
+  // Favourites, double bills and calls: createMyFavourites, createMyDoubleBills and createMyRecord, which all
+  // follow whether the copy has a database (lib/kept-for-person.ts).
+  const partsKept =
+    profilePartsKeptIn === "account"
+      ? "- Your favourites, double bills and calls come from your account."
+      : `- Your favourites, double bills and calls come from the browser you
+  downloaded this in, the only place they're kept.`;
 
   return `${APP_NAME}: your data
 Downloaded ${exportedAt}
@@ -306,7 +328,8 @@ lists.csv
 ${EXPORT_JSON_NAME}
   Everything above in one file, plus what the CSV files can't hold: how you
   watched a film, which cut, did not finish, only you can see this, marked
-  as a spoiler, and whether a review is private.
+  as a spoiler, and whether a review is private. Your favourites, your
+  double bills and your calls are in this file and no other.
 
 Things to know
 
@@ -314,6 +337,7 @@ Things to know
   files. Take them out of logs.csv before you give it to another site, or
   they may be shown there.
 ${whereKept}
+${partsKept}
 - In the CSV files, text that starts with =, +, - or @ has a single quote put
   in front. That stops a spreadsheet running it as a formula.
   ${EXPORT_JSON_NAME} and the review files have your words exactly as written.
@@ -332,7 +356,7 @@ export function exportZipName(now: Date): string {
  */
 export function buildExportFiles(data: ExportData): Record<string, string> {
   return {
-    "README.txt": readmeText(data.exportedAt, data.logsKeptIn, data.wantToWatchKeptIn, data.listsKeptIn),
+    "README.txt": readmeText(data.exportedAt, data.logsKeptIn, data.wantToWatchKeptIn, data.listsKeptIn, data.profilePartsKeptIn),
     "logs.csv": logsCsv(data.logs),
     "want-to-watch.csv": wantToWatchCsv(data.wantToWatch),
     "lists.csv": listsCsv(data.lists),

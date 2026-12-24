@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 
-// What a browser keeps for one person is never shown to the next person who signs in on it (#284): their calls
-// ("On the record") and their favourites. See playwright.account.config.ts. Every person and film is made up.
+// What one person keeps is never shown to the next person who signs in on the same browser (#284): their calls
+// ("On the record") and their favourites. With a database both are in the person's account (#229), and what a
+// browser kept under the plain key before that is left where it was. See playwright.account.config.ts. Every
+// person and film is made up.
 
 // Sign-ins are limited by network address (RATE_LIMITS in lib/config.ts). Each file of these tests signs in from a
 // made-up address of its own, so one file cannot use up another's sign-ins.
@@ -43,7 +45,7 @@ const favourite = (page: Page) => page.getByRole("button", { name: /favourites/ 
 test("one person's calls and favourites are not shown to the next person who signs in on the same browser", async ({ page }) => {
   test.setTimeout(120_000);
   await sql`insert into films ${sql({ tmdb_id: FILM.tmdbId, title: FILM.title, year: FILM.year, release_date: "1971-05-25", runtime: 95 })} on conflict (tmdb_id) do nothing`;
-  // Something a browser kept before values were kept by person. Nobody can say whose it is.
+  // Something a browser kept before the account kept calls. Nobody can say whose it is.
   const before = JSON.stringify([{ film: { filmId: "tmdb-984002", tmdbId: 984_002, title: "Kept Before Anyone" }, mine: 2, madeAt: "2026-12-01T10:00:00.000Z" }]);
 
   await join(page, "agnes_shares@example.com", FILM_PAGE);

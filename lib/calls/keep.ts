@@ -4,11 +4,13 @@ import { findUsualRatings } from "./actions";
 import { gradingFor, gradingStore, ratedSignature, type GradingStore } from "./grading-store";
 import { gradingOf, ratedFilms, siteGuess, type Grading, type RatedLogFilm } from "./guess";
 import { findEntry, newlyRatedHere, recordGuess, settleFromLogs } from "./model";
-import { recordStore, type RecordStore } from "./store";
+import type { Store } from "@/lib/browser-store";
+import type { Entry } from "./model";
+import { recordStore } from "./store";
 import type { FoundUsual } from "./usual";
 
 // Keeping the record in step with the person's log. This is the one part of the record that
-// is not a plain function: it reads and writes the browser's stores and asks the server what
+// is not a plain function: it reads and writes the stores and asks the server what
 // films usually get. The rules it follows are plain functions in ./model.ts and ./guess.ts.
 
 /** Asks the server what films usually get. Passed in by tests. */
@@ -31,7 +33,15 @@ export async function workOutGrading(rated: RatedLogFilm[], ask: AskUsual = find
   return gradingOf(counted, rated.length - counted.length);
 }
 
-export type KeepStores = { record: RecordStore; grading: GradingStore; ask: AskUsual };
+/** As much of the record's store as keeping it in step needs. The store every screen uses has more (lib/calls/store.ts). */
+export type RecordToKeep = Store<Entry[]> & {
+  ready: () => Promise<void>;
+  /** Only where the record may be in an account: "failed" is a record the server could not give, and `retry` asks again. */
+  status?: () => "loading" | "failed" | "ready";
+  retry?: () => void;
+};
+
+export type KeepStores = { record: RecordToKeep; grading: GradingStore; ask: AskUsual };
 
 const browserStores: KeepStores = { record: recordStore, grading: gradingStore, ask: findUsualRatings };
 
@@ -57,7 +67,11 @@ export async function bringRecordUpToDate(
   withGuesses: boolean = TASTE_SCORE_SHOWN,
 ): Promise<void> {
   const { record, grading: gradings, ask } = stores;
-  // Both are kept under the id of whoever is signed in, which the browser's sign-in has to say first.
+  // A record that could not be read a moment ago is asked for once more. When it still cannot be, nothing is
+  // settled now: the next change to the log tries again.
+  if (record.status?.() === "failed") record.retry?.();
+  // The record is read from the account, or from this browser once its sign-in has said who is signed in. How
+  // tough a grader the person is stays in the browser, under their id.
   await Promise.all([record.ready(), gradings.ready()]);
   const entries = record.read();
   const settled = settleFromLogs(entries, after, now);

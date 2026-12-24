@@ -30,11 +30,11 @@ const PROFILE: LegalLine = {
   meaning: "A username, and if you add them a name, pronouns, a few lines about yourself and a link.",
 };
 
-/** The columns of `logs`, and the tables saved_films, lists, list_films, favourites, follows and blocks (lib/db/schema.ts). */
+/** The columns of `logs`, and the tables saved_films, lists, list_films, favourites, double_bills, record_entries, follows and blocks (lib/db/schema.ts). A call is read under /api/v1/me/record only, by its own account. */
 const LOGS: LegalLine = {
   statement: "What you log.",
   meaning:
-    "Each film with its watch date, rating, review and tags, and what you say about how and where you watched it and who with. Want to watch, your lists and their notes, your favourites, who you follow and who you’ve blocked are kept too.",
+    "Each film with its watch date, rating, review and tags, and what you say about how and where you watched it and who with. Want to watch, your lists and their notes, your favourites, your double bills, who you follow and who you’ve blocked are kept too. So are your calls, the ratings you expect to give before you watch. Nobody else can see those.",
 };
 
 /** The `reports` table, written by saveReport in lib/reports/saved.ts and read by openReports in lib/admin/saved.ts. Nothing else reads it. */
@@ -56,11 +56,11 @@ const REPORTED: LegalLine = {
   meaning: "Your words, with your username and the address of the page you sent them from. Only the people who run the site read them.",
 };
 
-/** The Supabase session cookies (lib/supabase/server.ts), HAS_USERNAME_COOKIE and HIDE_SCORES_COOKIE (lib/config.ts). The draft: lib/logs/draft.ts. The rest: components/where-kept.tsx. */
+/** The Supabase session cookies (lib/supabase/server.ts), HAS_USERNAME_COOKIE and HIDE_SCORES_COOKIE (lib/config.ts). The draft: lib/logs/draft.ts. The thanks: lib/responses/store.ts. */
 const IN_BROWSER: LegalLine = {
   statement: "A few things stay in the browser you use.",
   meaning:
-    "Cookies keep you signed in, and remember that you have a username and whether you asked to hide scores. A log you’ve started and not saved, and the parts of your profile your account doesn’t hold yet, are kept in this browser and nowhere else.",
+    "Cookies keep you signed in, and remember that you have a username and whether you asked to hide scores. A log you’ve started and not saved, and whether you thanked a review or said “Not for me”, are kept in this browser and nowhere else.",
 };
 
 /** No analytics or advertising package is installed (package.json), and no page loads a script from another site. */
@@ -158,17 +158,17 @@ const FILM_LOOKUPS: LegalLine = {
     "What you type into film search, and the titles, years and IMDb ids from an import, are sent to TMDB by the site’s server, with nothing that says who you are. Some posters are loaded by your browser straight from TMDB, which sees your network address as any site does. Wikipedia and Wikidata are asked about films, never about you.",
 };
 
-/** components/download-data.tsx and lib/export/build.ts: built in the browser from the log, Want to watch and the lists. */
+/** components/download-data.tsx and lib/export/build.ts: built in the browser from the log, Want to watch, the lists, the favourites, the double bills and the calls. */
 const DOWNLOAD: LegalLine = {
   statement: "Download everything you’ve put in.",
-  meaning: "One zip from Account, on your profile: your log and reviews, Want to watch and your lists, private ones included. It’s made in your browser.",
+  meaning: "One zip from Account, on your profile: your log and reviews, Want to watch, your lists, your favourites, your double bills and your calls, private ones included. It’s made in your browser.",
 };
 
 /** lib/auth/delete-account.ts and the "on delete" rules in db/migrations. The same thing as ACCOUNT_CAN_BE_DELETED on the promises page. */
 const DELETE: LegalLine = {
   statement: "Delete your account.",
   meaning:
-    "From Account, on your profile, once you have a username. Your sign-in, profile, log, reviews, imports, follows and blocks are deleted together, with Want to watch, your lists and your favourites, and anything you sent with “Report a problem”. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
+    "From Account, on your profile, once you have a username. Your sign-in, profile, log, reviews, imports, follows and blocks are deleted together, with Want to watch, your lists, your favourites, your double bills and your calls, and anything you sent with “Report a problem”. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
 };
 
 const AGE: LegalLine = { statement: `You need to be ${MINIMUM_AGE} or older to join.` };
