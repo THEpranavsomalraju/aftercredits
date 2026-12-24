@@ -1,29 +1,24 @@
 import type { Metadata, Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
 import { FilmCard } from "@/components/film-card";
 import { ClearFilters, FilmFilters, TryAgain } from "@/components/film-filters";
-import { ProgrammeLayers, WantToWatchLayer } from "@/components/film-layers";
-import { whoIsAsking } from "@/lib/auth/session";
+import { ProgrammeLayers } from "@/components/film-layers";
 import { FILMS_PAGE_SIZE } from "@/lib/config";
-import { databaseConfigured } from "@/lib/db";
 import { getFilmLayers, thisMoment } from "@/lib/films/layers";
 import { filmQuerySchema, filmsAddress, isFiltered, showsLayers } from "@/lib/films/query";
 import { findFilms, getFilmChoices } from "@/lib/films/search";
 import { formatCount } from "@/lib/format";
-import { listSavedFilms } from "@/lib/saved/database";
-import type { SavedFilm } from "@/lib/saved/model";
 
 export const metadata: Metadata = { title: "Films" };
 
 const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-3.5 gap-y-[22px]";
 
-// The Films page. Before anything is typed or chosen it is a programme in layers: what the person saved, what is
-// in cinemas, the director and the double bill of the day, a year and a place, and under them every film there is
-// as a wall of posters. A search, a filter or a sort swaps the layers for the films that fit, at the same address.
+// The Films page. Before anything is typed or chosen it is a programme in layers: what is in cinemas, the
+// director and the double bill of the day, a year and a place, and under them every film there is as a wall of
+// posters. A search, a filter or a sort swaps the layers for the films that fit, at the same address.
 export default function FilmsPage({ searchParams }: PageProps<"/films">) {
   return (
     <main className="mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16">
@@ -40,31 +35,19 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
   const query = filmQuerySchema.parse(await searchParams);
   // The layers are for the page as it opens. "Show more" keeps them, so the wall grows without the page jumping.
   const layered = showsLayers(query);
-  const [found, choices, layers, saved] = await Promise.all([
+  const [found, choices, layers] = await Promise.all([
     findFilms(query, FILMS_PAGE_SIZE),
     getFilmChoices(),
     // The programme goes by the day in UTC, the same for everyone.
     layered ? thisMoment().then(getFilmLayers) : null,
-    layered ? savedByWhoeverAsks() : [],
   ]);
 
-  // What the person saved is in our database, so it is shown whether or not TMDB answers.
-  const wantToWatch = layered && saved.length > 0 && <WantToWatchLayer films={saved} />;
-
-  // Without the filters there is no page to draw, so the line stands alone under what the person saved.
-  if (!choices) {
-    return (
-      <>
-        {wantToWatch}
-        <FilmsDidNotLoad />
-      </>
-    );
-  }
+  // Without the filters there is no page to draw, so the line stands alone.
+  if (!choices) return <FilmsDidNotLoad />;
 
   if (!found.ok) {
     return (
       <FilmFilters query={query} choices={choices}>
-        {wantToWatch}
         <FilmsDidNotLoad />
       </FilmFilters>
     );
@@ -75,11 +58,10 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
 
   return (
     <FilmFilters query={query} choices={choices}>
-      {layered && (
+      {layered && layers && (
         // The first layer sits a little closer to the search than the layers sit to each other.
         <div className="-mt-1.5">
-          {wantToWatch}
-          {layers && <ProgrammeLayers layers={layers} />}
+          <ProgrammeLayers layers={layers} />
         </div>
       )}
 
@@ -144,26 +126,6 @@ function countLine(total: number, filtered: boolean): string {
 /** For a screen reader, when how many films match in all is not known. */
 function shownLine(shown: number): string {
   return shown === 1 ? "1 film shown" : `${formatCount(shown)} films shown`;
-}
-
-/**
- * What the signed-in person saved under "Want to watch", newest first. Nothing for a visitor, on a copy of the
- * site with no database, and when the database cannot be reached: the layer is then left out.
- *
- * The id is the one the sign-in gave, never one from the address, so nobody is shown another person's films.
- */
-async function savedByWhoeverAsks(): Promise<SavedFilm[]> {
-  if (!databaseConfigured()) return [];
-  // Next.js can draw a page before anybody opens it. It never goes past this line then, so who is asking is
-  // only ever asked for a person who opened the page.
-  await connection();
-  try {
-    const { id } = await whoIsAsking();
-    return id === null ? [] : await listSavedFilms(id);
-  } catch (error) {
-    console.warn("Could not load Want to watch for the Films page.", error);
-    return [];
-  }
 }
 
 /** TMDB cannot be asked. Nothing stands in for its films. */

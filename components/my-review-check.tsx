@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/button";
-import { ReviewCheckFound } from "@/components/review-check-found";
 import { reviewPartClass } from "@/components/review-layout";
 import { ask } from "@/lib/api/ask";
 import { REVIEW_CHECK_VIEW_TRIES, REVIEW_CHECK_VIEW_WAIT_MS } from "@/lib/config";
-import { myReviewCheckAnswerSchema, type MyReviewCheck as Check } from "@/lib/reviews/check/wire";
+import { myReviewCheckAnswerSchema, type MyReviewCheck as Check, type WhyInThoughts } from "@/lib/reviews/check/wire";
 
 type MyReviewCheckProps = {
   /** One of the person's own logs, whose review anyone may read. */
@@ -20,9 +19,9 @@ type MyReviewCheckProps = {
 
 /**
  * What the review check found in the person's own review (#44), which nobody else is shown: where it sits on
- * the film's page, their own words for each of the three questions, and the two things they can say back. A
- * text in Thoughts has "This is a review", which asks a person to decide. A text that reads as not watched has
- * "I watched it", which wins at once.
+ * the film's page, one sentence on why when that is Thoughts, and the two things they can say back. A text in
+ * Thoughts has "This is a review", which asks a person to decide. A text that reads as not watched has "I watched
+ * it", which wins at once, under the words that were read that way.
  *
  * Nothing at all is drawn while there are no answers: before the check has landed, where it does not run, and
  * when it could not read the review.
@@ -53,8 +52,7 @@ export function MyReviewCheck({ logId, settled, onSits }: MyReviewCheckProps) {
       )}
 
       <h2 className="text-[15px] font-semibold">{inThoughts ? "In Thoughts" : "In Reviews"}</h2>
-      {inThoughts && <p className="mt-1 max-w-[58ch] text-soft">{whyInThoughts(check.found)}</p>}
-      <ReviewCheckFound found={check.found} className="mt-3.5" />
+      {check.why && <p className="mt-1 max-w-[58ch] text-soft">{WHY[check.why]}</p>}
 
       <div role="status">
         {check.appeal === "asked" && <p className="mt-4 text-soft">Asked. A person will read it.</p>}
@@ -84,15 +82,13 @@ export function MyReviewCheck({ logId, settled, onSits }: MyReviewCheckProps) {
   );
 }
 
-/** Which of the three had no answer, in one line. With no mention of the film, the other two cannot count either. */
-function whyInThoughts(found: Check["found"]): string {
-  if (found.film === null) return "The check found no mention of the film.";
-  if (found.reaction === null && found.specific === null) {
-    return "The check found nothing on what you thought or felt, and nothing that points to something in the film.";
-  }
-  if (found.reaction === null) return "The check found nothing on what you thought or felt.";
-  return "The check found nothing that points to something in the film.";
-}
+/** Why a text is in Thoughts, in one sentence. */
+const WHY: Record<WhyInThoughts, string> = {
+  "no-film": "It doesn’t mention the film.",
+  "no-reaction": "It doesn’t say what you thought or felt.",
+  "no-specific": "It doesn’t point to anything in the film.",
+  "no-reaction-or-specific": "It doesn’t say what you thought or felt, or point to anything in the film.",
+};
 
 /**
  * Reads what the check found from /api/v1/me/logs/:id/review-check, and sends the person's two answers. While

@@ -51,7 +51,7 @@ async function Appeals() {
               </p>
               {/* The words are text and nothing else. Line breaks the writer typed are kept. */}
               <p className="mt-3 max-w-[65ch] font-read text-[17px] leading-[1.6] whitespace-pre-line [overflow-wrap:anywhere]">{appeal.text}</p>
-              <ReviewCheckFound found={appeal.found} ofAnother className="mt-5" />
+              <ReviewCheckFound found={appeal.found} className="mt-5" />
               <AppealRuling logId={appeal.logId} />
             </li>
           ))}

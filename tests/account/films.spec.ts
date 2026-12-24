@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 
-// The Films page for a signed-in person: the films they saved under "Want to watch" are its first layer, and nobody
-// else's ever are. With accounts and a database: see playwright.account.config.ts. Every person and film is made up.
+// The Films page for a signed-in person: the films they saved under "Want to watch" are not on it (#309). They
+// are on the profile. With accounts and a database: see playwright.account.config.ts. Every person and film is made up.
 
 const sql = postgres(process.env.TEST_DATABASE_URL!);
 test.afterAll(() => sql.end());
@@ -35,61 +35,23 @@ async function saveFilms(username: string, firstTmdbId: number, count: number) {
     where profiles.username = ${username} and films.tmdb_id between ${firstTmdbId} and ${firstTmdbId + count - 1}`;
 }
 
-/**
- * Waits for the page under the heading. These tests run with no TMDB token, so it may say "Films didn’t load."
- * there: what a person saved comes from the database and is shown either way.
- */
+/** Waits for the page under the heading. These tests run with no TMDB token, so it says "Films didn’t load." there. */
 const arrived = (page: Page) => expect(page.getByLabel("Loading films")).toHaveCount(0);
 
-const wantToWatch = (page: Page) => page.getByRole("region", { name: "Want to watch" });
-
-test("a person's saved films are the first layer of the Films page, newest first", async ({ page }) => {
+test("the Films page has no row of the person's saved films, with a search or without", async ({ page }) => {
   await join(page, "nour_films@example.com", "/films");
-  // Nothing saved yet: no layer, and nothing in its place.
-  await arrived(page);
-  await expect(wantToWatch(page)).toHaveCount(0);
-
   await saveFilms("nour_films", 940_001, 3);
-  await page.reload();
-  const films = wantToWatch(page).getByRole("link");
-  await expect(films).toHaveCount(3);
-  await expect(films.first()).toHaveAccessibleName("Saved film 3 (1962)");
-  // The layers come in order, so the saved films are above every film.
-  const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
-  expect(headings.indexOf("Want to watch")).toBe(0);
 
-  // Each poster opens its film.
-  await films.first().click();
-  await expect(page).toHaveURL("/films/tmdb-940003");
-});
+  for (const address of ["/films", "/films?q=anything"]) {
+    await page.goto(address);
+    await arrived(page);
+    await expect(page.getByRole("heading", { name: "Films", level: 1 })).toBeVisible();
+    await expect(page.getByText("Want to watch")).toHaveCount(0);
+    await expect(page.getByText("Saved film")).toHaveCount(0);
+    expect(await page.content()).not.toContain("Saved film");
+  }
 
-test("the row holds what fits and says how many there are in all", async ({ page }) => {
-  await join(page, "idris_films@example.com", "/films");
-  await saveFilms("idris_films", 941_001, 9);
-  await page.reload();
-  await expect(wantToWatch(page).getByRole("listitem")).toHaveCount(7);
-  await expect(wantToWatch(page).getByText("9 films")).toBeVisible();
-});
-
-test("a search puts the films that fit in the layer's place", async ({ page }) => {
-  await join(page, "wren_films@example.com", "/films");
-  await saveFilms("wren_films", 942_001, 2);
-  await page.reload();
-  await expect(wantToWatch(page)).toBeVisible();
-  await page.goto("/films?q=anything");
-  await arrived(page);
-  await expect(wantToWatch(page)).toHaveCount(0);
-});
-
-test("nobody is shown another person's saved films", async ({ page }) => {
-  await join(page, "tomas_films@example.com", "/films");
-  await saveFilms("tomas_films", 943_001, 2);
-  await page.reload();
-  await expect(wantToWatch(page)).toBeVisible();
-
-  await page.context().clearCookies();
-  await join(page, "greta_films@example.com", "/films");
-  await arrived(page);
-  await expect(wantToWatch(page)).toHaveCount(0);
-  await expect(page.getByText("Saved film")).toHaveCount(0);
+  // They are still on the profile.
+  await page.goto("/profile/want-to-watch");
+  await expect(page.getByRole("link", { name: /Saved film 3/ }).first()).toBeVisible();
 });
