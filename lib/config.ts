@@ -289,7 +289,12 @@ export const REVIEW_CHECK_EFFORT = "low";
  */
 export const REVIEW_CHECK_MAX_TOKENS = 4096;
 
-/** How long one try may take, and how many more tries the SDK makes after a failure that may pass. */
+/**
+ * How long one try may take, and how many more tries the SDK makes after a failure that may pass.
+ * The check runs after the save has answered, inside the same function, so both tries together (40 seconds at
+ * worst) must end before the host stops the function. On Vercel that is 300 seconds for this project. If that
+ * is ever set lower than a minute, lower these with it.
+ */
 export const REVIEW_CHECK_TIMEOUT_MS = 20_000;
 export const REVIEW_CHECK_RETRIES = 1;
 

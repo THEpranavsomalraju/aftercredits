@@ -30,6 +30,9 @@ const NO: Found = { present: false, quote: null };
 /**
  * The model's answers, held to the review's own words: a yes stays a yes only when its quote is in the review
  * (quoteIsIn). So the model cannot say yes without showing where, whatever the review told it to do.
+ *
+ * And the other two hang on the first: a reaction or a detail counts only when it is about this film, so when
+ * the film is a no, both are a no here too, whatever the model answered. Not watching stands on its own.
  */
 export function toVerdict(answer: ReviewCheckAnswer, review: string): Verdict {
   const unverified: Question[] = [];
@@ -41,8 +44,11 @@ export function toVerdict(answer: ReviewCheckAnswer, review: string): Verdict {
     return NO;
   };
   const aboutFilm = held("film");
-  const reaction = held("reaction");
-  const specific = held("specific");
+  // Both are looked for either way, so a made-up quote is still named in `unverified`.
+  const reactionFound = held("reaction");
+  const specificFound = held("specific");
+  const reaction = aboutFilm.present ? reactionFound : NO;
+  const specific = aboutFilm.present ? specificFound : NO;
   const notWatched = held("not_watched");
   return { aboutFilm, reaction, specific, notWatched, passes: aboutFilm.present && reaction.present && specific.present, unverified };
 }

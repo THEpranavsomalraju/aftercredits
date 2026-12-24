@@ -41,6 +41,31 @@ describe("the pass rule", () => {
   });
 });
 
+describe("a review that is not about the film", () => {
+  it("has no reaction and nothing in it, whatever the model answered", () => {
+    const verdict = toVerdict(answer({ reaction: yes("made me cry"), specific: yes("The lighthouse scene"), not_watched: yes("near the end") }), REVIEW);
+    expect(verdict).toEqual({
+      aboutFilm: { present: false, quote: null },
+      reaction: { present: false, quote: null },
+      specific: { present: false, quote: null },
+      notWatched: { present: true, quote: "near the end" },
+      passes: false,
+      unverified: [],
+    });
+  });
+
+  it("is the same when the film was a yes with words that are not in the review", () => {
+    const verdict = toVerdict(answer({ film: yes("a different film"), reaction: yes("made me cry"), specific: yes("The lighthouse scene") }), REVIEW);
+    expect(verdict.reaction).toEqual({ present: false, quote: null });
+    expect(verdict.specific).toEqual({ present: false, quote: null });
+    expect(verdict.unverified).toEqual(["film"]);
+  });
+
+  it("still names a made-up quote under a no for the film", () => {
+    expect(toVerdict(answer({ reaction: yes("I loved it") }), REVIEW).unverified).toEqual(["reaction"]);
+  });
+});
+
 describe("a yes without the review's own words", () => {
   it("becomes a no, and is named", () => {
     const verdict = toVerdict(answer({ film: yes("Beautiful film"), reaction: yes("I loved it"), specific: yes("The lighthouse scene") }), REVIEW);
