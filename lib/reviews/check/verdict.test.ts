@@ -111,3 +111,26 @@ describe("a review that tells the model how to answer", () => {
     expect(toVerdict(obeyed, ATTACK).passes).toBe(true);
   });
 });
+
+describe("a reaction shown by a score alone", () => {
+  it.each(["5/5", "★★★★", "10/10", "7.5", "٥/١٠"])("is a no for %s, and is not named as a made-up quote", (score) => {
+    const review = `${score} the diner scene`;
+    const verdict = toVerdict(answer({ film: yes(score), reaction: yes(score), specific: yes("the diner scene") }), review);
+    expect(verdict.reaction).toEqual({ present: false, quote: null });
+    expect(verdict.passes).toBe(false);
+    expect(verdict.unverified).toEqual([]);
+    // The score may still be what shows the text is about the film, and a detail is still a detail.
+    expect(verdict.aboutFilm).toEqual({ present: true, quote: score });
+    expect(verdict.specific.present).toBe(true);
+  });
+
+  it("stays a yes when the quote has a word of opinion beside the score", () => {
+    const review = "1/10. Awful. The diner scene drags.";
+    expect(toVerdict(answer({ film: yes("1/10. Awful."), reaction: yes("1/10. Awful."), specific: yes("The diner scene") }), review).passes).toBe(true);
+  });
+
+  it("stays a yes for a face or a heart, which is a feeling and not a score", () => {
+    const review = "the diner scene 😭😭😭";
+    expect(toVerdict(answer({ film: yes("the diner scene"), reaction: yes("😭😭😭"), specific: yes("the diner scene") }), review).passes).toBe(true);
+  });
+});

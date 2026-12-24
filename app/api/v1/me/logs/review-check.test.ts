@@ -159,6 +159,8 @@ describe("editing a review", () => {
     await afterTheAnswer();
     expect(asked).toHaveBeenCalledTimes(1);
 
+    // "Dull." holds none of the quotes the first answer gave, and such an answer would be asked a second time.
+    asked.mockResolvedValue({ answered: true, answer: { film: no, reaction: no, specific: no, not_watched: no }, tokens: { input: 1, output: 1 } });
     expect((await change(id(1), { text: "Dull." })).status).toBe(200);
     expect(asked).toHaveBeenCalledTimes(1);
     await afterTheAnswer();
@@ -217,6 +219,8 @@ describe("logs that come in a batch", () => {
     expect(await sql("select count(*)::int as logs from logs")).toEqual([{ logs: 4 }]);
     expect(await checks()).toEqual([]);
 
+    // Each of these is asked once: an answer whose quotes are not in the review would be asked a second time.
+    asked.mockResolvedValue({ answered: true, answer: { film: no, reaction: no, specific: no, not_watched: no }, tokens: { input: 1, output: 1 } });
     expect(await catchUp()).toEqual({ checked: 2, notChecked: 0, skipped: 0, atCap: false });
     expect(asked.mock.calls.map(([review]) => review.text).sort()).toEqual([add[0].text, add[1].text].sort());
     expect((await checks()).map((row) => row.log_id)).toEqual([id(1), id(2)]);

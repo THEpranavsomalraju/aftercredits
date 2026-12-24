@@ -35,6 +35,8 @@ const ALL_THREE: Asked = {
   answer: { film: { quote: "the Zone", present: true }, reaction: { quote: "put me in a trance", present: true }, specific: { quote: "The trolley ride", present: true }, not_watched: no },
   tokens: { input: 1700, output: 90 },
 };
+/** A model that finds nothing, for the tests about which reviews are asked about: with no yes there is no quote to be wrong, so each review is asked about once. */
+const NOTHING: Asked = { answered: true, answer: { film: no, reaction: no, specific: no, not_watched: no }, tokens: { input: 1700, output: 40 } };
 const asked = vi.mocked(askModel);
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -115,6 +117,38 @@ describe("a public review", () => {
     asked.mockResolvedValue({ ...ALL_THREE, answer: { ...ALL_THREE.answer, reaction: { quote: "I loved every minute", present: true } } } as Asked);
     await checkReviewOf(await addLog(1));
     expect(await checks()).toEqual([expect.objectContaining({ status: "checked", reaction: false, reaction_quote: null, passes: false })]);
+  });
+
+  it("is asked once more when a yes came with words that are not in it, and the answers with real quotes are the ones stored", async () => {
+    // The model tidied the spelling of what it copied the first time, and copied it as written the second.
+    const review = "teh trolley ride put me in a trance";
+    const answers = (specific: string): Asked => ({
+      answered: true,
+      answer: { film: { quote: "put me in a trance", present: true }, reaction: { quote: "put me in a trance", present: true }, specific: { quote: specific, present: true }, not_watched: no },
+      tokens: { input: 1700, output: 90 },
+    });
+    asked.mockResolvedValueOnce(answers("the trolley ride")).mockResolvedValueOnce(answers("teh trolley ride"));
+    await checkReviewOf(await addLog(1, { review }));
+    expect(asked).toHaveBeenCalledTimes(2);
+    expect(await checks()).toEqual([expect.objectContaining({ status: "checked", specific: true, specific_quote: "teh trolley ride", passes: true, input_tokens: 3400, output_tokens: 180 })]);
+  });
+
+  it("is asked once more at most, and keeps the first answers when the second are no better or do not come", async () => {
+    const madeUp = { ...ALL_THREE, answer: { ...ALL_THREE.answer, reaction: { quote: "I loved every minute", present: true } } } as Asked;
+    asked.mockResolvedValue(madeUp);
+    await checkReviewOf(await addLog(1));
+    expect(asked).toHaveBeenCalledTimes(2);
+    expect(await checks()).toEqual([expect.objectContaining({ status: "checked", about_film: true, reaction: false, specific: true, passes: false })]);
+
+    asked.mockReset().mockResolvedValueOnce(madeUp).mockResolvedValueOnce({ answered: false, reason: "timeout", tokens: null });
+    await checkReviewOf(await addLog(2));
+    expect(asked).toHaveBeenCalledTimes(2);
+    expect((await checks())[1]).toEqual(expect.objectContaining({ status: "checked", reaction: false, specific: true, passes: false, input_tokens: 1700 }));
+  });
+
+  it("is asked once when every quote is in it", async () => {
+    await checkReviewOf(await addLog(1));
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the flag when it says the film was not watched, and changes nothing about the log or its rating", async () => {
@@ -369,6 +403,7 @@ describe("the admins' catch-up", () => {
   });
 
   it("asks again about a review answered under an older prompt, one edited since, and one that failed in a way that may pass", async () => {
+    asked.mockResolvedValue(NOTHING);
     await addLog(1);
     await addLog(2);
     await addLog(3);
@@ -413,6 +448,7 @@ describe("the admins' catch-up", () => {
   });
 
   it("asks about the oldest first, and when the day's cap runs out it is the newest that wait", async () => {
+    asked.mockResolvedValue(NOTHING);
     // Five public reviews that no save checked, as an import leaves them, put in out of order.
     const made = { 1: "2026-03-01", 2: "2026-01-01", 3: "2026-05-01", 4: "2026-02-01", 5: "2026-04-01" };
     for (const [n, day] of Object.entries(made)) await addLog(Number(n), { review: `Review number ${n}.`, created_at: `${day}T12:00:00Z` });
@@ -443,6 +479,7 @@ describe("the admins' catch-up", () => {
   });
 
   it("asks about a set number at most in one go", async () => {
+    asked.mockResolvedValue(NOTHING);
     for (let n = 1; n <= REVIEW_CHECK_CATCH_UP_MAX + 3; n += 1) await addLog(n, { review: `Review number ${n}.` });
     await catchUp();
     expect(asked).toHaveBeenCalledTimes(REVIEW_CHECK_CATCH_UP_MAX);

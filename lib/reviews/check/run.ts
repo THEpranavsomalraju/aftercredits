@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import { REVIEW_CHECK_CATCH_UP_AT_ONCE, REVIEW_CHECK_CATCH_UP_MAX } from "@/lib/config";
+import { REVIEW_CHECK_ASKS_AGAIN_AFTER_BAD_QUOTE, REVIEW_CHECK_CATCH_UP_AT_ONCE, REVIEW_CHECK_CATCH_UP_MAX } from "@/lib/config";
 import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
 import { overLimit } from "@/lib/limits";
 import { askModel, reviewCheckConfigured } from "./ask";
@@ -45,14 +45,32 @@ async function overDailyCap(): Promise<boolean> {
   return (await overLimit("review-check-all", EVERYONE, { whenDown: "refuse" })) !== null;
 }
 
-/** Asks the model about one review and saves what it found, or why it found nothing. */
+/**
+ * Asks the model about one review and saves what it found, or why it found nothing.
+ *
+ * When a yes came with words that are not in the review, the model is asked once more
+ * (REVIEW_CHECK_ASKS_AGAIN_AFTER_BAD_QUOTE), and the first answers whose quotes are all in the review are the
+ * ones kept. If none are, the first answers stand, with each such yes a no. The tokens of every ask are stored.
+ * The extra ask is not counted against the limits: it is rare, and it is the check's own doing, not the writer's.
+ */
 async function askAndSave(logId: string, review: ReviewNow): Promise<CheckResult> {
-  const asked = await askModel({ text: review.text, filmTitle: review.filmTitle, filmYear: review.filmYear });
-  return save(
-    logId,
-    review,
-    asked.answered ? { checked: true, verdict: toVerdict(asked.answer, review.text), tokens: asked.tokens } : { checked: false, reason: asked.reason, tokens: asked.tokens },
-  );
+  const toCheck = { text: review.text, filmTitle: review.filmTitle, filmYear: review.filmYear };
+  const first = await askModel(toCheck);
+  if (!first.answered) return save(logId, review, { checked: false, reason: first.reason, tokens: first.tokens });
+
+  let verdict = toVerdict(first.answer, review.text);
+  const tokens = { ...first.tokens };
+  for (let again = 0; again < REVIEW_CHECK_ASKS_AGAIN_AFTER_BAD_QUOTE && verdict.unverified.length > 0; again += 1) {
+    const next = await askModel(toCheck);
+    if (next.tokens) {
+      tokens.input += next.tokens.input;
+      tokens.output += next.tokens.output;
+    }
+    if (!next.answered) break;
+    const nextVerdict = toVerdict(next.answer, review.text);
+    if (nextVerdict.unverified.length === 0) verdict = nextVerdict;
+  }
+  return save(logId, review, { checked: true, verdict, tokens });
 }
 
 async function save(logId: string, review: ReviewNow, outcome: Outcome): Promise<CheckResult> {

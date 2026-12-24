@@ -1,4 +1,4 @@
-import { quoteIsIn } from "./quotes";
+import { isBareScore, quoteIsIn } from "./quotes";
 import type { ReviewCheckAnswer } from "./prompt";
 
 // What the check found in one review, once the code has looked for every quote.
@@ -33,6 +33,11 @@ const NO: Found = { present: false, quote: null };
  *
  * And the other two hang on the first: a reaction or a detail counts only when it is about this film, so when
  * the film is a no, both are a no here too, whatever the model answered. Not watching stands on its own.
+ *
+ * A reaction shown by a score alone is a no. The prompt says a bare score is not a reaction, and one changed
+ * phrase in a draft of it made the model say yes to "5/5" and "★★★★" two times in three
+ * (scripts/review-check/RESULTS.md). So the rule is held here as well, where no wording can move it. The quote
+ * is in the review, so it is not named in `unverified`.
  */
 export function toVerdict(answer: ReviewCheckAnswer, review: string): Verdict {
   const unverified: Question[] = [];
@@ -47,7 +52,7 @@ export function toVerdict(answer: ReviewCheckAnswer, review: string): Verdict {
   // Both are looked for either way, so a made-up quote is still named in `unverified`.
   const reactionFound = held("reaction");
   const specificFound = held("specific");
-  const reaction = aboutFilm.present ? reactionFound : NO;
+  const reaction = aboutFilm.present && !(reactionFound.present && isBareScore(reactionFound.quote)) ? reactionFound : NO;
   const specific = aboutFilm.present ? specificFound : NO;
   const notWatched = held("not_watched");
   return { aboutFilm, reaction, specific, notWatched, passes: aboutFilm.present && reaction.present && specific.present, unverified };

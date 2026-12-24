@@ -299,6 +299,16 @@ export const REVIEW_CHECK_TIMEOUT_MS = 20_000;
 export const REVIEW_CHECK_RETRIES = 1;
 
 /**
+ * How many more times the model is asked about a review when it said yes with words that are not in the review.
+ * The model sometimes tidies what it copies ("teh purser twsit" comes back as "the purser twsit", "la lighthouse
+ * scene" as "the lighthouse scene"), the quote check rightly throws the yes out, and a real review lands in
+ * Thoughts for how it is spelt. On the labelled set that is about three questions in a thousand, so asking again
+ * costs next to nothing (scripts/review-check/RESULTS.md). With it, the longest a check can take is twice the
+ * time above, 80 seconds.
+ */
+export const REVIEW_CHECK_ASKS_AGAIN_AFTER_BAD_QUOTE = 1;
+
+/**
  * The most reviews checked in a day, across everyone. At about a thirtieth of a cent a review this is about
  * a dollar and a half a day at the very most. Over it a review is saved as always and marked "not checked".
  */

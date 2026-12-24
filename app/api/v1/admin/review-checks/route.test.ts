@@ -220,6 +220,8 @@ describe("catching up", () => {
     await addLog(1);
     await addLog(2, { review: "Second." });
     await addLog(3, { review: "Private.", review_private: true });
+    // Each of these is asked once: an answer whose quotes are not in the review would be asked a second time.
+    asked.mockResolvedValue({ answered: true, answer: { film: no, reaction: no, specific: no, not_watched: no }, tokens: { input: 1, output: 1 } });
 
     const answer = reviewChecksRunAnswerSchema.parse(await (await run()).json());
     expect(answer).toEqual({ run: { checked: 2, notChecked: 0, skipped: 0, atCap: false }, waiting: 0 });

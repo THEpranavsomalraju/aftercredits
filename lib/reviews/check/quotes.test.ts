@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plain, quoteIsIn } from "./quotes";
+import { isBareScore, plain, quoteIsIn } from "./quotes";
 
 const REVIEW = "The lighthouse scene near the end made me cry.\n\nBeautiful film — “truly” one of Aldo’s best…";
 
@@ -74,5 +74,15 @@ describe("making a text plain", () => {
 
   it("does not make a longer text of a short one", () => {
     expect(plain("a")).toBe("a");
+  });
+});
+
+describe("a quote that is a score and nothing else", () => {
+  it.each(["4/5", "10/10", "7.5", "3,5", "100%", "0/10", "-5/10", "★★★★", "★★½", "⭐⭐⭐⭐⭐", "****", "٥/١٠", "५/५", " 8 / 10 ", "４／５"])("is %s", (quote) => {
+    expect(isBareScore(quote)).toBe(true);
+  });
+
+  it.each(["four stars", "5 étoiles", "nota 9", "B+", "1/10. Awful.", "10/10 would cry again", "😭😭😭", "❤️", "💯", "!!!", "...", "?", "", "W", "最高"])("is not %s", (quote) => {
+    expect(isBareScore(quote)).toBe(false);
   });
 });

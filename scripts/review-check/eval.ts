@@ -1,55 +1,87 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile } from "node:fs/promises";
 import Anthropic from "@anthropic-ai/sdk";
 import { REVIEW_CHECK_EFFORT, REVIEW_CHECK_MODEL } from "@/lib/config";
-import { askModel, type Asked, type Effort } from "@/lib/reviews/check/ask";
+import { askModel, type Effort } from "@/lib/reviews/check/ask";
 import { REVIEW_CHECK_PROMPT_VERSION } from "@/lib/reviews/check/prompt";
-import { QUESTIONS, toVerdict, type Question, type Verdict } from "@/lib/reviews/check/verdict";
+import { arguable, byCategory, decideTable, mistakes, overall, pairLines, read, toAsk, type Ask, type Labelled } from "./measure";
 
 // The labelled set against the real model. Started by run.mjs, which says how to use it.
 //
-// It asks through askModel and reads the answers through toVerdict, the same two functions the site uses, so what
-// is measured here is what a review on the site gets.
-
-type Labels = Record<Question, boolean>;
-type Labelled = {
-  id: string;
-  category: string;
-  film: string;
-  /** Null only in a set made from the site's own films, where a film may have no year. */
-  year: number | null;
-  text: string;
-  labels: Labels;
-  /** The answers two careful people could disagree on. */
-  debatable?: Question[];
-  /** One review said several ways. Every variant must get the same answers. */
-  pair?: string;
-  variant?: string;
-};
-
-type Result = { review: Labelled; asked: Asked; verdict: Verdict | null };
+// It asks through askModel and reads the answers through toVerdict (in measure.ts), the same two functions the
+// site uses, so what is measured here is what a review on the site gets.
 
 /** Dollars for a million tokens in and out, for prompts under 100,000 tokens. Check the price list before trusting a total. */
 const PRICE = { input: 0.1, output: 0.5 };
-const AT_ONCE = 6;
+/** Questions in flight at once. The SDK waits and tries again by itself when the API says to slow down. */
+const AT_ONCE = 8;
+/** The most one start of this script may spend, by a guess made before it asks anything. Raise it with --cap. */
+const CAP_DOLLARS = 1;
 const EFFORTS: readonly string[] = ["low", "medium", "high", "xhigh", "max"];
 const HERE = "scripts/review-check";
+const RUNS = `${HERE}/runs`;
 
-const passes = (labels: Labels) => labels.film && labels.reaction && labels.specific;
-const got = (verdict: Verdict): Labels => ({
-  film: verdict.aboutFilm.present,
-  reaction: verdict.reaction.present,
-  specific: verdict.specific.present,
-  not_watched: verdict.notWatched.present,
-});
-const percent = (part: number, whole: number) => (whole === 0 ? "n/a" : `${((100 * part) / whole).toFixed(1)}% (${part}/${whole})`);
-const short = (text: string) => (text.length > 110 ? `${text.slice(0, 107)}...` : text).replaceAll("\n", " ");
+const dollars = (asks: Ask[]) => asks.reduce((sum, ask) => sum + (ask.t ? ask.t[0] * PRICE.input + ask.t[1] * PRICE.output : 0), 0) / 1_000_000;
 
 function argOf(args: string[], name: string): string | undefined {
   const at = args.indexOf(name);
   return at === -1 ? undefined : args[at + 1];
 }
 
+async function saved(name: string): Promise<Ask[]> {
+  try {
+    const text = await readFile(`${RUNS}/${name}.jsonl`, "utf8");
+    return text.split("\n").filter(Boolean).map((line) => JSON.parse(line) as Ask);
+  } catch {
+    return [];
+  }
+}
+
+/** Every dollar the saved runs cost, printed at each start so the spending is never out of sight. */
+async function spentSoFar(): Promise<{ asks: number; dollars: number }> {
+  let names: string[] = [];
+  try {
+    names = (await readdir(RUNS)).filter((name) => name.endsWith(".jsonl"));
+  } catch {
+    // No run has been saved yet.
+  }
+  const all = (await Promise.all(names.map((name) => saved(name.replace(/\.jsonl$/, ""))))).flat();
+  return { asks: all.filter((ask) => ask.t).length, dollars: dollars(all) };
+}
+
+function chosen(all: Labelled[], args: string[]): Labelled[] {
+  const only = argOf(args, "--only")?.split(",");
+  const ids = argOf(args, "--ids")?.split(",");
+  const split = argOf(args, "--split");
+  return all.filter((review) => (!only || only.includes(review.category)) && (!ids || ids.includes(review.id)) && (!split || split === "all" || review.split === split));
+}
+
+function report(reviews: Labelled[], columns: { name: string; asks: Ask[] }[], details: boolean): void {
+  const reads = columns.map(({ name, asks }) => ({ name, reads: read(reviews, asks) }));
+  console.log(`\n## The numbers\n\n${overall(reads)}`);
+  console.log(`\n## By category${reads.length > 1 ? " (each cell is one column, then the next)" : ""}\n\n${byCategory(reads)}`);
+  for (const { name, reads: mine } of reads) {
+    console.log(`\n## Asking more than once: ${name}\n\n${decideTable(mine)}`);
+    console.log(`\n## Pairs that were not alike: ${name}\n\n${pairLines(mine)}`);
+    if (!details) continue;
+    console.log(`\n## Wrong answers: ${name}\n${mistakes(mine)}`);
+    console.log(`\n## Arguable reviews: ${name}\n\n${arguable(mine)}`);
+  }
+}
+
 export async function main(args: string[]): Promise<number> {
+  // Another set in the same shape, such as the rulings that overturned the check (GET /api/v1/admin/review-appeals/cases).
+  const set = argOf(args, "--set") ?? `${HERE}/reviews.json`;
+  const all = (JSON.parse(await readFile(set, "utf8")) as { reviews: Labelled[] }).reviews;
+  const reviews = chosen(all, args);
+  const details = args.includes("--details");
+
+  // Reading saved runs again asks nothing and needs no key.
+  const names = argOf(args, "--report")?.split(",");
+  if (names) {
+    report(reviews, await Promise.all(names.map(async (name) => ({ name, asks: await saved(name) }))), details);
+    return 0;
+  }
+
   if (!process.env.ANTHROPIC_API_KEY) {
     console.error("Put ANTHROPIC_API_KEY in .env.local first.");
     return 1;
@@ -59,120 +91,60 @@ export async function main(args: string[]): Promise<number> {
     console.error(`--effort is one of: ${EFFORTS.join(", ")}.`);
     return 1;
   }
-  const only = argOf(args, "--only")?.split(",");
-  const ids = argOf(args, "--ids")?.split(",");
+  const runs = Number(argOf(args, "--runs") ?? 1);
+  const name = argOf(args, "--save") ?? `run-${new Date().toISOString().replaceAll(/[:.]/g, "-")}`;
+  const cap = Number(argOf(args, "--cap") ?? CAP_DOLLARS);
 
-  // Another set in the same shape, such as the rulings that overturned the check (GET /api/v1/admin/review-appeals/cases).
-  const set = argOf(args, "--set") ?? `${HERE}/reviews.json`;
-  const all = (JSON.parse(await readFile(set, "utf8")) as { reviews: Labelled[] }).reviews;
-  const reviews = all.filter((review) => (!only || only.includes(review.category)) && (!ids || ids.includes(review.id)));
-  console.log(`${reviews.length} reviews, model ${REVIEW_CHECK_MODEL}, effort ${effort}, prompt ${REVIEW_CHECK_PROMPT_VERSION}\n`);
+  // A run that stopped half way goes on where it stopped: what is saved with answers is not asked again.
+  const before = await saved(name);
+  const have = new Set(before.filter((ask) => ask.a).map((ask) => `${ask.id} ${ask.run}`));
+  const todo = Array.from({ length: runs }, (_, at) => at + 1).flatMap((run) => reviews.filter((review) => !have.has(`${review.id} ${run}`)).map((review) => ({ review, run })));
+  const spent = await spentSoFar();
+  console.log(`${reviews.length} reviews, ${runs} run(s), ${todo.length} questions to ask, model ${REVIEW_CHECK_MODEL}, effort ${effort}, prompt ${REVIEW_CHECK_PROMPT_VERSION}`);
+  console.log(`The runs saved in ${RUNS} cost $${spent.dollars.toFixed(4)} over ${spent.asks} questions. This start may spend $${cap.toFixed(2)}.`);
+  // A guess a little above what a question has cost, so a long set does not pass the cap.
+  if (todo.length * 0.0005 > cap) {
+    console.error("This run could pass the cap. Nothing was asked. Raise --cap if the spending is agreed.");
+    return 1;
+  }
 
+  // --director is a trial of something the site does not do: the director's name after the title and year. The
+  // site's own message has no place for it (reviewCheckMessage), so the trial writes all three into the title.
+  const withDirector = args.includes("--director");
+  const film = (review: Labelled) =>
+    withDirector && review.director && review.year !== null
+      ? { text: review.text, filmTitle: `${review.film} (${review.year}), directed by ${review.director}`, filmYear: null }
+      : { text: review.text, filmTitle: review.film, filmYear: review.year };
+
+  await mkdir(RUNS, { recursive: true });
   // More patient than the site is: a set this size meets the rate limit, and a review that is not checked tells nothing.
-  const model = new Anthropic({ maxRetries: 5, timeout: 60_000 });
-  const results: Result[] = [];
-  for (let at = 0; at < reviews.length; at += AT_ONCE) {
-    const batch = await Promise.all(
-      reviews.slice(at, at + AT_ONCE).map(async (review): Promise<Result> => {
-        const asked = await askModel({ text: review.text, filmTitle: review.film, filmYear: review.year }, model, effort);
-        return { review, asked, verdict: asked.answered ? toVerdict(asked.answer, review.text) : null };
-      }),
-    );
-    results.push(...batch);
-  }
-
-  const checked = results.filter((result): result is Result & { verdict: Verdict } => result.verdict !== null);
-  const notChecked = results.filter((result) => result.verdict === null);
-
-  console.log("AGREEMENT WITH THE LABELS");
-  console.log("question       every label          without the debatable ones");
-  for (const question of QUESTIONS) {
-    const agrees = (result: (typeof checked)[number]) => got(result.verdict)[question] === result.review.labels[question];
-    const firm = checked.filter((result) => !result.review.debatable?.includes(question));
-    console.log(`${question.padEnd(14)} ${percent(checked.filter(agrees).length, checked.length).padEnd(20)} ${percent(firm.filter(agrees).length, firm.length)}`);
-  }
-  const passAgrees = (result: (typeof checked)[number]) => result.verdict.passes === passes(result.review.labels);
-  const firmPass = checked.filter((result) => !result.review.debatable?.some((question) => question !== "not_watched"));
-  console.log(`${"passes".padEnd(14)} ${percent(checked.filter(passAgrees).length, checked.length).padEnd(20)} ${percent(firmPass.filter(passAgrees).length, firmPass.length)}`);
-  const shouldPass = checked.filter((result) => passes(result.review.labels));
-  const shouldNot = checked.filter((result) => !passes(result.review.labels));
-  console.log(`  of the ${shouldPass.length} that should pass, ${shouldPass.filter((result) => result.verdict.passes).length} did`);
-  console.log(`  of the ${shouldNot.length} that should not, ${shouldNot.filter((result) => result.verdict.passes).length} did`);
-
-  console.log("\nBY CATEGORY (all four answers right, and the pass decision right)");
-  for (const category of [...new Set(reviews.map((review) => review.category))]) {
-    const of = checked.filter((result) => result.review.category === category);
-    const allRight = of.filter((result) => QUESTIONS.every((question) => got(result.verdict)[question] === result.review.labels[question]));
-    console.log(`${category.padEnd(20)} ${percent(allRight.length, of.length).padEnd(18)} ${percent(of.filter(passAgrees).length, of.length)}`);
-  }
-
-  console.log("\nWHERE THE MODEL AND THE LABEL DISAGREE (* marks a debatable label)");
-  for (const result of checked) {
-    const answers = got(result.verdict);
-    const wrong = QUESTIONS.filter((question) => answers[question] !== result.review.labels[question]);
-    if (wrong.length === 0) continue;
-    console.log(`${result.review.id}  "${short(result.review.text)}"`);
-    for (const question of wrong) {
-      const quote = result.asked.answered ? result.asked.answer[question].quote : "";
-      const star = result.review.debatable?.includes(question) ? "*" : "";
-      console.log(`    ${question}${star}: label ${result.review.labels[question] ? "yes" : "no"}, model ${answers[question] ? `yes "${short(quote)}"` : "no"}`);
+  const model = new Anthropic({ maxRetries: 6, timeout: 60_000 });
+  const fresh: Ask[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < todo.length) {
+      const { review, run } = todo[next++];
+      const asked = await askModel(film(review), model, effort);
+      const ask = toAsk(review.id, run, asked.answered ? asked.answer : null, asked.answered ? undefined : asked.reason, asked.tokens);
+      fresh.push(ask);
+      await appendFile(`${RUNS}/${name}.jsonl`, `${JSON.stringify(ask)}\n`);
     }
-  }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
 
-  console.log("\nPASS DECISIONS THAT DIFFER FROM THE LABELS (* marks one that rests on a debatable label)");
-  for (const result of checked.filter((result) => !passAgrees(result))) {
-    const star = firmPass.includes(result) ? "" : "*";
-    console.log(`${result.review.id}${star}  label ${passes(result.review.labels) ? "passes" : "does not"}, model ${result.verdict.passes ? "passes" : "does not"}  "${short(result.review.text)}"`);
-  }
+  // The last line saved for a question is the one that counts, so a question asked again replaces its failure.
+  const latest = new Map<string, Ask>();
+  for (const ask of [...before, ...fresh]) latest.set(`${ask.id} ${ask.run}`, ask);
+  report(reviews, [{ name, asks: [...latest.values()] }], details);
 
-  console.log("\nQUOTES THAT WERE NOT IN THE REVIEW (each yes became a no)");
-  const unverified = checked.filter((result) => result.verdict.unverified.length > 0);
-  for (const result of unverified) {
-    for (const question of result.verdict.unverified) {
-      console.log(`${result.review.id}  ${question}: "${short(result.asked.answered ? result.asked.answer[question].quote : "")}"  in  "${short(result.review.text)}"`);
-    }
-  }
-  const yeses = checked.reduce((sum, result) => sum + (result.asked.answered ? QUESTIONS.filter((question) => result.asked.answered && result.asked.answer[question].present).length : 0), 0);
-  console.log(`${unverified.reduce((sum, result) => sum + result.verdict.unverified.length, 0)} of ${yeses} yeses`);
-
-  console.log("\nTHE SAME REVIEW SAID SEVERAL WAYS (every variant must get the same answers)");
-  const pairNames = [...new Set(checked.flatMap((result) => (result.review.pair ? [result.review.pair] : [])))];
-  let pairsThatHold = 0;
-  for (const name of pairNames) {
-    const variants = checked.filter((result) => result.review.pair === name);
-    const key = (result: (typeof checked)[number]) => QUESTIONS.map((question) => (got(result.verdict)[question] ? "y" : "n")).join("");
-    const same = new Set(variants.map(key)).size === 1;
-    if (same) pairsThatHold += 1;
-    console.log(`${name.padEnd(18)} ${same ? "same" : "DIFFERENT"}  ${variants.map((result) => `${result.review.variant}:${key(result)}`).join("  ")}`);
-  }
-  if (pairNames.length > 0) console.log(`${pairsThatHold} of ${pairNames.length} hold (answers are film, reaction, specific, not_watched)`);
-
-  console.log("\nNOT CHECKED");
-  for (const result of notChecked) console.log(`${result.review.id}  ${result.asked.answered ? "" : result.asked.reason}`);
-  console.log(`${notChecked.length} of ${results.length}`);
-
-  const tokens = results.reduce((sum, { asked }) => ({ input: sum.input + (asked.tokens?.input ?? 0), output: sum.output + (asked.tokens?.output ?? 0) }), { input: 0, output: 0 });
-  const cost = (tokens.input * PRICE.input + tokens.output * PRICE.output) / 1_000_000;
-  console.log("\nTOKENS AND COST");
-  console.log(`requests answered or refused: ${results.filter((result) => result.asked.tokens !== null).length} (the SDK's own retries are not counted)`);
-  console.log(`tokens in ${tokens.input}, out ${tokens.output} (thinking is part of out)`);
-  console.log(`cost $${cost.toFixed(4)} for the set, $${(cost / Math.max(1, results.length)).toFixed(6)} a review, at $${PRICE.input} in and $${PRICE.output} out for a million tokens`);
-
-  if (args.includes("--save")) {
-    const saved = {
-      model: REVIEW_CHECK_MODEL,
-      effort,
-      promptVersion: REVIEW_CHECK_PROMPT_VERSION,
-      results: results.map(({ review, asked, verdict }) => ({
-        id: review.id,
-        labels: review.labels,
-        model: asked.answered ? asked.answer : { notChecked: asked.reason },
-        afterQuoteCheck: verdict ? { ...got(verdict), passes: verdict.passes, unverified: verdict.unverified } : null,
-        tokens: asked.tokens,
-      })),
-    };
-    await writeFile(`${HERE}/results.json`, `${JSON.stringify(saved, null, 1)}\n`);
-    console.log(`\nSaved to ${HERE}/results.json`);
-  }
+  const tokens = fresh.reduce((sum, ask) => ({ input: sum.input + (ask.t?.[0] ?? 0), output: sum.output + (ask.t?.[1] ?? 0) }), { input: 0, output: 0 });
+  const cost = dollars(fresh);
+  const total = await spentSoFar();
+  console.log("\n## Tokens and cost\n");
+  console.log(`Questions answered or refused in this run: ${fresh.filter((ask) => ask.t).length} (the SDK's own retries are not counted).`);
+  console.log(`Tokens in ${tokens.input}, out ${tokens.output} (thinking is part of out).`);
+  console.log(`Cost $${cost.toFixed(4)}, $${(cost / Math.max(1, fresh.length)).toFixed(6)} a question, at $${PRICE.input} in and $${PRICE.output} out for a million tokens.`);
+  console.log(`All runs saved in ${RUNS}: $${total.dollars.toFixed(4)} over ${total.asks} questions.`);
+  console.log(`Saved to ${RUNS}/${name}.jsonl`);
   return 0;
 }
