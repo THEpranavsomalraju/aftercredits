@@ -7,6 +7,7 @@ import { ReviewResponses } from "@/components/review-responses";
 import { Avatar } from "@/components/avatar";
 import { buttonClass } from "@/components/button";
 import { Dialog } from "@/components/dialog";
+import { PersonName } from "@/components/person-name";
 import { Poster } from "@/components/poster";
 import { ReviewSeen } from "@/components/review-seen";
 import { ReviewText } from "@/components/spoiler-cover";
@@ -46,7 +47,7 @@ export function JustWatched({ entries, people }: JustWatchedProps) {
               <Poster title={film.title} year={film.year} src={film.poster} color={film.accent} sizes="(max-width: 640px) 40vw, 180px" href={`/films/${film.id}` as Route} />
               <p className="mt-2 flex items-center gap-2 overflow-hidden text-sm whitespace-nowrap">
                 <Avatar name={review.author} color={colorOf(review.author)} size="small" />
-                <span className="truncate">{review.author}</span>
+                <PersonName name={review.author} hasPage={review.authorHasPage} className="truncate" />
               </p>
               <p className="mt-1 text-sm">
                 <Stars rating={review.rating} />
@@ -92,7 +93,7 @@ function ReviewWindow({ entry, authorColor }: { entry: FilmReview; authorColor?:
         <div>
           <p className="flex items-center gap-2 font-semibold">
             <Avatar name={review.author} color={authorColor} size="small" />
-            {review.author}
+            <PersonName name={review.author} hasPage={review.authorHasPage} />
           </p>
           <p className="mt-1.5 text-lg">
             <Stars rating={review.rating} />

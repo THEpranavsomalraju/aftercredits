@@ -27,3 +27,15 @@ export function followingFull(): Response {
 export function answerWithFollows(work: () => Promise<Response>): Promise<Response> {
   return answerWith("Follows can’t be saved on this copy yet.", work);
 }
+
+/**
+ * Runs a read of what another person shows and gives its answer. See answerWith in lib/api/answers.ts.
+ *
+ * Who is asking decides what the answer holds (a block, in either direction), so nothing between the server and
+ * the reader may keep it for someone else, or keep it after a log is made private.
+ */
+export async function answerWithPerson(work: () => Promise<Response>): Promise<Response> {
+  const answer = await answerWith("Profiles can’t be read on this copy yet.", work);
+  answer.headers.set("Cache-Control", "private, no-store");
+  return answer;
+}

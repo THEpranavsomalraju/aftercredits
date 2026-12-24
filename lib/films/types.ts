@@ -134,6 +134,8 @@ export type FilmAwards = {
 /** A person as the pages show them. */
 export type Person = {
   name: string;
+  /** True when `name` is the username of a person with a profile to open, at /@name. A made-up person has none. */
+  hasPage?: boolean;
   /** Their avatar color. */
   color: string;
 };
@@ -144,6 +146,8 @@ export type Review = {
   filmId: string;
   /** The reviewer's username. */
   author: string;
+  /** True when the writer is a person with a profile to open, at /@author. A made-up writer on a copy with no database has none. */
+  authorHasPage?: boolean;
   rating: number;
   text: string;
   /** True when the writer marked the review as a spoiler. It stays covered until a reader asks to see it. */

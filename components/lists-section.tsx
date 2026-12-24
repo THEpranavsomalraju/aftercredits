@@ -22,8 +22,6 @@ export function ListsSection() {
   const [making, setMaking] = useState(false);
   // Counts how many times the window has been opened. Each opening starts with empty fields.
   const [opening, setOpening] = useState(0);
-  // A profile shows the first few lists. The rest wait behind "Show all".
-  const [showingAll, setShowingAll] = useState(false);
 
   return (
     <section aria-labelledby="lists" className={sectionClass}>
@@ -63,16 +61,46 @@ export function ListsSection() {
 
       {ready && lists.length === 0 && <p className="max-w-[52ch] text-soft">No lists yet</p>}
 
-      {ready && lists.length > 0 && (
-        <ul id="lists-list" className="grid gap-x-8 border-t border-line min-[720px]:grid-cols-2">
-          {lists.map((list, at) => (
-            // The first few show. A phone shows fewer.
-            <ListRow key={list.id} list={list} className={showingAll || at < PROFILE_LISTS_SHOWN_PHONE ? "" : at < PROFILE_LISTS_SHOWN ? "max-sm:hidden" : "hidden"} />
-          ))}
-        </ul>
+      {ready && <ListRows lists={lists} />}
+
+      {ready && hasEveryList(lists) && (
+        <p className="mt-3 text-sm text-soft">That’s all {formatCount(LISTS_MAX)}. Delete one to start another.</p>
       )}
 
-      {ready && lists.length > PROFILE_LISTS_SHOWN_PHONE && (
+      {opening > 0 && <ListWindow key={opening} open={making} onClose={() => setMaking(false)} />}
+    </section>
+  );
+}
+
+/** What a row needs of a list: a person's own, or one someone else lets others read. */
+export type ListShown = Pick<FilmList, "id" | "name" | "ranked"> & {
+  entries: { film: { filmId: string; title: string; poster?: string; accent?: string } }[];
+};
+
+/**
+ * The rows of lists, for a person's own profile and for someone else's (/@username). The first few show, and
+ * "Show all" opens the rest. `opens` is false where a list has no screen of its own to open: then a row is not a link.
+ */
+export function ListRows({ lists, opens = true }: { lists: ListShown[]; opens?: boolean }) {
+  // A profile shows the first few lists. The rest wait behind "Show all".
+  const [showingAll, setShowingAll] = useState(false);
+  if (lists.length === 0) return null;
+
+  return (
+    <>
+      <ul id="lists-list" className="grid gap-x-8 border-t border-line min-[720px]:grid-cols-2">
+        {lists.map((list, at) => (
+          // The first few show. A phone shows fewer.
+          <ListRow
+            key={list.id}
+            list={list}
+            opens={opens}
+            className={showingAll || at < PROFILE_LISTS_SHOWN_PHONE ? "" : at < PROFILE_LISTS_SHOWN ? "max-sm:hidden" : "hidden"}
+          />
+        ))}
+      </ul>
+
+      {lists.length > PROFILE_LISTS_SHOWN_PHONE && (
         <button
           type="button"
           aria-expanded={showingAll}
@@ -84,37 +112,36 @@ export function ListsSection() {
           {showingAll ? "Show fewer" : `Show all ${formatCount(lists.length)}`}
         </button>
       )}
-
-      {ready && hasEveryList(lists) && (
-        <p className="mt-3 text-sm text-soft">That’s all {formatCount(LISTS_MAX)}. Delete one to start another.</p>
-      )}
-
-      {opening > 0 && <ListWindow key={opening} open={making} onClose={() => setMaking(false)} />}
-    </section>
+    </>
   );
 }
 
-/** One list. The whole row is the link. */
-function ListRow({ list, className }: { list: FilmList; className: string }) {
+/** One list. The whole row is the link, where the list has a screen to open. */
+function ListRow({ list, className, opens }: { list: ListShown; className: string; opens: boolean }) {
   const first = list.entries.slice(0, LIST_STACK_POSTERS);
+  const rowClass = "group flex min-h-[84px] items-center gap-4 rounded-xs py-3";
+  const row = (
+    <>
+      <PosterStack list={list} />
+      <span className="min-w-0">
+        <span className={`block leading-snug font-semibold [overflow-wrap:anywhere] ${opens ? "group-hover:underline" : ""}`}>{list.name}</span>
+        <span className="block text-sm text-soft tabular-nums">
+          {first.length === 0 ? "No films yet" : formatFilmCount(list.entries.length)}
+          {list.ranked && ", ranked"}
+        </span>
+      </span>
+    </>
+  );
 
   return (
     <li className={`border-b border-line ${className}`}>
-      <Link
-        href={`/lists/${list.id}` as Route}
-        className="group flex min-h-[84px] items-center gap-4 rounded-xs py-3"
-      >
-        <PosterStack list={list} />
-        <span className="min-w-0">
-          <span className="block leading-snug font-semibold [overflow-wrap:anywhere] group-hover:underline">
-            {list.name}
-          </span>
-          <span className="block text-sm text-soft tabular-nums">
-            {first.length === 0 ? "No films yet" : formatFilmCount(list.entries.length)}
-            {list.ranked && ", ranked"}
-          </span>
-        </span>
-      </Link>
+      {opens ? (
+        <Link href={`/lists/${list.id}` as Route} className={rowClass}>
+          {row}
+        </Link>
+      ) : (
+        <div className={rowClass}>{row}</div>
+      )}
     </li>
   );
 }
@@ -123,7 +150,7 @@ function ListRow({ list, className }: { list: FilmList; className: string }) {
  * A list's first few posters, each tucked half under the one before it. The
  * stack is always as wide as a full one, so the names beside the stacks line up.
  */
-function PosterStack({ list }: { list: FilmList }) {
+function PosterStack({ list }: { list: ListShown }) {
   const first = list.entries.slice(0, LIST_STACK_POSTERS);
 
   return (

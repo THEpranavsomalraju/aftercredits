@@ -13,6 +13,15 @@ import type { LogSurroundings } from "@/lib/logs/source";
 import { useLogsAround } from "@/lib/logs/use-logs-around";
 import { shownFilm } from "@/lib/logs/view";
 
+/** One log as the row draws it. */
+export type RecentLog = {
+  id: string;
+  film: { title: string; year?: number; poster?: string; accent?: string; href?: string };
+  rating?: number;
+  didNotFinish?: boolean;
+  watchedOn?: string;
+};
+
 /**
  * The newest few logs, first on the profile: what the person has been watching, as one row of posters, each
  * with its title and year, the rating and the day. On a phone the row moves sideways.
@@ -21,21 +30,32 @@ import { shownFilm } from "@/lib/logs/view";
  */
 export function RecentLogs({ around }: { around: LogSurroundings }) {
   const { logs, ready, catalogue } = useLogsAround(around);
-  const newest = useMemo(() => newestLogs(logs, PROFILE_RECENT_LOGS), [logs]);
+  const newest = useMemo(
+    () => newestLogs(logs, PROFILE_RECENT_LOGS).map((log) => ({ ...log, film: shownFilm(log.film, catalogue) })),
+    [logs, catalogue],
+  );
 
-  if (!ready || newest.length === 0) return null;
+  if (!ready) return null;
+  return <RecentLogsRow logs={newest} logHref="/profile/log" />;
+}
+
+/**
+ * The row itself, for a person's own profile and for someone else's (/@username): the logs it is given, newest
+ * first, and the link to the whole log they came from. With no logs it draws nothing.
+ */
+export function RecentLogsRow({ logs, logHref }: { logs: RecentLog[]; logHref: Route }) {
+  if (logs.length === 0) return null;
 
   return (
     // film-layer and film-strip are the Films page's row of posters, so the posters are the same size here.
     <section aria-labelledby="recent-logs" className={`film-layer ${sectionClass}`}>
       <SectionHead id="recent-logs" title="Recently watched">
-        <Link href="/profile/log" className={quietAction}>
+        <Link href={logHref} className={quietAction}>
           Whole log
         </Link>
       </SectionHead>
       <ul className="film-strip film-strip-small film-strip-one-line">
-        {newest.map((log) => {
-          const film = shownFilm(log.film, catalogue);
+        {logs.map(({ film, ...log }) => {
           return (
             <FilmCard key={log.id} film={{ id: log.id, title: film.title, year: film.year, poster: film.poster, accent: film.accent, href: film.href as Route | undefined }} sizes="(min-width: 640px) 180px, 32vw">
               <p

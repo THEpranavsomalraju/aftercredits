@@ -2,13 +2,11 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { ProfileForm } from "@/components/profile-form";
-import { quietLink } from "@/components/profile-parts";
+import { ProfileIdentity, quietLink } from "@/components/profile-parts";
 import { SetUpProfileLine } from "@/components/set-up-profile-line";
-import { shownLink } from "@/lib/profile/link";
 import { useMyProfile } from "@/lib/profile/use-profile";
 
 type ProfileHeaderProps = {
@@ -69,33 +67,7 @@ export function ProfileHeader({ counts, meOnFilm }: ProfileHeaderProps) {
   }
 
   return (
-    <header>
-      <div className="flex items-start gap-3.5 lg:flex-col lg:gap-4">
-        <Avatar name={details.displayName} size="mark" />
-        <div className="min-w-0">
-          <h1 className="text-3xl leading-[1.15] font-bold tracking-tight wrap-anywhere">{details.displayName}</h1>
-          {/* Everything the person typed is drawn as text. */}
-          <p className="text-soft wrap-anywhere">
-            @{details.username}
-            {details.pronouns && <span> · {details.pronouns}</span>}
-          </p>
-        </div>
-      </div>
-      {details.about && <p className="mt-2.5 max-w-[52ch] wrap-anywhere">{details.about}</p>}
-      {details.link && (
-        <p className="mt-1 max-w-[52ch] text-sm">
-          {/* Kept links are always https (lib/profile/link.ts). The page it opens learns nothing about this one. */}
-          <a
-            href={details.link}
-            target="_blank"
-            rel="noopener nofollow"
-            className="rounded-xs text-soft inline-flex min-h-11 items-center pointer-fine:min-h-0 underline decoration-line underline-offset-4 transition-colors duration-150 ease-out wrap-anywhere hover:text-ink"
-          >
-            {shownLink(details.link)}
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        </p>
-      )}
+    <ProfileIdentity person={details}>
       {counts}
 
       {/* On a phone the two links sit beside the button. Down the side column they go under it. */}
@@ -125,6 +97,6 @@ export function ProfileHeader({ counts, meOnFilm }: ProfileHeaderProps) {
           </div>
         </Dialog>
       )}
-    </header>
+    </ProfileIdentity>
   );
 }

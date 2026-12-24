@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { ReviewResponses, ThanksReceived } from "@/components/review-responses";
 import { Avatar } from "@/components/avatar";
+import { PersonName } from "@/components/person-name";
 import { ReviewSeen } from "@/components/review-seen";
 import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
@@ -26,7 +27,7 @@ export function FilmReview({ review, authorColor }: { review: ShownReview; autho
       <Avatar name={review.author} color={authorColor} />
       <div>
         <p className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
-          <b>{review.author}</b>
+          <PersonName name={review.author} hasPage={review.authorHasPage} className="font-bold" />
           {review.rating !== undefined && <Stars rating={review.rating} />}
         </p>
         <ReviewSeen review={review} />
