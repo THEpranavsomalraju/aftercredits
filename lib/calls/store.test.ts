@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Reader } from "@/lib/logs/reader";
 import { NO_ENTRIES, placeCall } from "./model";
 import { createRecordStore, RECORD_KEY } from "./store";
 
@@ -54,5 +55,24 @@ describe("the record store", () => {
     stop();
     store.write(NO_ENTRIES);
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  // Two people who share a browser (#284). Each is a page opened while that person is signed in.
+  it("never shows the next person to sign in on this browser what the person before kept", async () => {
+    const items = browser();
+    const signedIn = (id: string): Reader => ({ now: async () => id, watch: () => () => {} });
+
+    const adas = createRecordStore(true, signedIn("ada"));
+    await adas.ready();
+    adas.write(entries);
+
+    const bens = createRecordStore(true, signedIn("ben"));
+    await bens.ready();
+    expect(bens.read()).toBe(NO_ENTRIES);
+    // Hers is still there for her, under her own id.
+    expect([...items.keys()]).toEqual(["record:v1:ada"]);
+    const again = createRecordStore(true, signedIn("ada"));
+    await again.ready();
+    expect(again.read()).toEqual(entries);
   });
 });

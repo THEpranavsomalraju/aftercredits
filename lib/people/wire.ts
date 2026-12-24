@@ -40,3 +40,36 @@ export type FollowedAnswer = z.infer<typeof followedAnswerSchema>;
 /** What DELETE /people/:username/follow answers: the username of the person no longer followed. */
 export const unfollowedAnswerSchema = z.object({ unfollowed: z.string() });
 export type UnfollowedAnswer = z.infer<typeof unfollowedAnswerSchema>;
+
+// The block routes: GET /api/v1/me/blocks, and PUT and DELETE /api/v1/people/:username/block. The same rules as
+// the follow routes above: a person is named by username, and who blocks is never sent.
+
+/** The person in the address of the block routes. Read exactly as the follow routes read theirs. */
+export const blockAddressSchema = followAddressSchema;
+
+/** A person someone has blocked, as their own Account screen shows them. */
+export const blockedSchema = z.object({
+  username: z.string().min(1).max(USERNAME_MAX_CHARS),
+  displayName: z.string(),
+  /** When the block was made, as a full date and time: "2026-12-22T19:30:00.000Z". */
+  since: z.iso.datetime(),
+});
+export type Blocked = z.infer<typeof blockedSchema>;
+
+/**
+ * What GET /me/blocks answers. "account" comes with who the server took the person to be and everyone they have
+ * blocked, newest block first. "browser" is a copy of the site with no database, which has nobody to block.
+ */
+export const blocksAnswerSchema = z.discriminatedUnion("keptIn", [
+  z.object({ keptIn: z.literal("account"), person: z.uuid(), blocked: z.array(blockedSchema) }),
+  z.object({ keptIn: z.literal("browser") }),
+]);
+export type BlocksAnswer = z.infer<typeof blocksAnswerSchema>;
+
+/** What PUT /people/:username/block answers: the block as the database saved it. */
+export const blockedAnswerSchema = z.object({ blocked: blockedSchema });
+export type BlockedAnswer = z.infer<typeof blockedAnswerSchema>;
+
+/** What DELETE /people/:username/block answers: the username of the person no longer blocked. */
+export const unblockedAnswerSchema = z.object({ unblocked: z.string() });
+export type UnblockedAnswer = z.infer<typeof unblockedAnswerSchema>;

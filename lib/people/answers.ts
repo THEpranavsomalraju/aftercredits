@@ -23,6 +23,26 @@ export function followingFull(): Response {
   return refuse(409, "You follow as many people as an account can. Unfollow someone first.");
 }
 
+/** The person's own username. */
+export function cannotBlockYourself(): Response {
+  return refuse(400, "You can’t block yourself.");
+}
+
+/** The person has blocked as many people as one account may. */
+export function blocksFull(): Response {
+  return refuse(409, "You’ve blocked as many people as an account can. Unblock someone first.");
+}
+
+/**
+ * Runs a read or a write of who a person has blocked and gives its answer. See answerWith in lib/api/answers.ts.
+ * Nothing between the server and the person may keep the answer.
+ */
+export async function answerWithBlocks(work: () => Promise<Response>): Promise<Response> {
+  const answer = await answerWith("Blocks can’t be saved on this copy yet.", work);
+  answer.headers.set("Cache-Control", "private, no-store");
+  return answer;
+}
+
 /** Runs a read or a write of who a person follows and gives its answer. See answerWith in lib/api/answers.ts. */
 export function answerWithFollows(work: () => Promise<Response>): Promise<Response> {
   return answerWith("Follows can’t be saved on this copy yet.", work);

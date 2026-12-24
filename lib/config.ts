@@ -797,6 +797,12 @@ export const SAVED_TITLE_MAX_CHARS = 300;
 export const FOLLOWS_MAX = 2_000;
 
 /**
+ * The most people one person can have blocked at once. Far more than anyone blocks by hand, and it bounds the
+ * list on the Account screen, which is read in one go.
+ */
+export const BLOCKS_MAX = 1_000;
+
+/**
  * A person's own lists. They live in the browser until the database exists (#4),
  * so these also keep its storage small.
  */
@@ -822,6 +828,14 @@ export const LIST_STACK_POSTERS = 4;
  * list's films finds more of them already loaded from TMDB. The waits between tries are the log window's.
  */
 export const LIST_SAVE_TRIES = 3;
+
+/**
+ * A change to a list is sent so that it is still delivered when the person leaves the page at once (`keepalive`,
+ * lib/lists/account.ts). Browsers allow 64 KiB for the bodies of all such requests that are on their way, and
+ * refuse one that would go over. Lists are sent one request after another, so a body up to this many bytes is
+ * sent that way, and a larger one the ordinary way. A list of LIST_FILMS_MAX films with no notes is about 20,000.
+ */
+export const KEEPALIVE_BODY_MAX_BYTES = 60_000;
 
 /**
  * Favourites: the films a person puts at the top of their profile, in their own order.
@@ -1215,6 +1229,11 @@ export const RATE_LIMITS = {
    */
   "follows-write": { max: 60, seconds: 60 },
   /**
+   * Blocking and unblocking. One every two seconds, kept up for a minute. Blocking is done by hand, one person at
+   * a time, and this keeps a script from blocking usernames one after another to see what the route answers.
+   */
+  "blocks-write": { max: 30, seconds: 60 },
+  /**
    * Searching for a person by name or username. A person typing pauses SEARCH_TYPING_PAUSE_MS before each one, so
    * this is the same number as the film search. It is one read of our own database, and at PEOPLE_SEARCH_PAGE_SIZE
    * people a page it keeps one account from listing everyone on the site quickly.
@@ -1390,6 +1409,14 @@ export const CARD_FILL_POSTERS_PER_VIEW = 240;
 export const CARD_FILL_POSTERS_AT_ONCE = 8;
 export const CARD_FILL_FACTS_PER_VIEW = 2 * WIKIDATA_IDS_PER_REQUEST;
 export const CARD_FILL_BUDGET_MS = 8_000;
+
+/**
+ * An import reads the poster colours of the films in each batch of logs, after the batch has been answered, so the
+ * card is in colour the first time it is opened (lib/card/fill.ts). It stops after this many milliseconds. A full
+ * batch of LOG_BATCH_MAX small posters, CARD_FILL_POSTERS_AT_ONCE at the same moment, takes about a second. What is
+ * left is read when a profile is opened.
+ */
+export const IMPORT_COLOURS_BUDGET_MS = 3_000;
 
 /** "Save as a picture" under the card: the PNG a person gets, four wide by five tall like the history picture. */
 export const CARD_PICTURE_FILE_NAME = "halation-you-on-film.png";

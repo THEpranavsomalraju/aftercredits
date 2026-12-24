@@ -29,11 +29,15 @@ export function useSiteGuess(usual: UsualRating | null, logs: MyLog[] | null, st
   useEffect(() => {
     if (!rated || signature === null || gradingFor(store.read(), signature)) return;
     let stale = false;
-    void workOutGrading(rated).then((worked) => {
-      if (stale) return;
-      if (worked) store.write({ signature, ...worked });
-      else setFailed(signature);
-    });
+    // What is kept is not read until it is known whose it is, so the server is not asked before then.
+    void store
+      .ready()
+      .then(() => (stale || gradingFor(store.read(), signature) ? undefined : workOutGrading(rated)))
+      .then((worked) => {
+        if (stale || worked === undefined) return;
+        if (worked) store.write({ signature, ...worked });
+        else setFailed(signature);
+      });
     return () => {
       stale = true;
     };

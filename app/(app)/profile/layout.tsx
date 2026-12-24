@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import { CardOrLine } from "@/components/card-did-not-draw";
 import { FavouritesSection } from "@/components/favourites-section";
 import { ProfileCounts } from "@/components/profile-counts";
 import { ProfileHeader } from "@/components/profile-header";
+import { CountsLoading } from "@/components/profile-parts";
 import { YouOnFilmLoading, YouOnFilmSection } from "@/components/you-on-film-section";
 import { getLogSurroundings } from "@/lib/logs/source";
 import { getMyFollowingCount } from "@/lib/people/source";
@@ -20,15 +22,18 @@ export default function ProfileLayout({ children }: LayoutProps<"/profile">) {
       <div className="profile-side">
         <ProfileHeader
           counts={
-            <Suspense fallback={<div aria-hidden="true" className="mt-2.5 h-5 w-48 rounded-button bg-raised" />}>
+            <Suspense fallback={<CountsLoading />}>
               <Counts />
             </Suspense>
           }
           meOnFilm={
             // Its own wait, because it reads the whole log on the server and the rest of the page does not.
-            <Suspense fallback={<YouOnFilmLoading />}>
-              <YouOnFilmSection />
-            </Suspense>
+            // And its own failure: whatever of the card cannot be read or drawn, the rest of the profile shows (#285).
+            <CardOrLine>
+              <Suspense fallback={<YouOnFilmLoading />}>
+                <YouOnFilmSection />
+              </Suspense>
+            </CardOrLine>
           }
         />
         <FavouritesSection place="side" />

@@ -5,9 +5,14 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { ProfileForm } from "@/components/profile-form";
-import { ProfileIdentity, quietLink } from "@/components/profile-parts";
+import { lineLoading, ProfileIdentity, quietLink } from "@/components/profile-parts";
 import { SetUpProfileLine } from "@/components/set-up-profile-line";
 import { useMyProfile } from "@/lib/profile/use-profile";
+
+// "Me on film" and the two links. On a phone the links sit beside the button, or under the line that stands in
+// for it until there is a card. The row is as tall as that line with the links under it either way, so the
+// header is one height whichever it turns out to be (#304).
+const actionsRow = "mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 max-lg:min-h-13";
 
 type ProfileHeaderProps = {
   /** The line of counts under the name (components/profile-counts.tsx). */
@@ -28,25 +33,14 @@ export function ProfileHeader({ counts, meOnFilm }: ProfileHeaderProps) {
   // Counts how many times the edit window has been opened. Each opening starts from the profile as it is.
   const [editOpening, setEditOpening] = useState(0);
 
-  if (status === "loading") {
-    return (
-      <div aria-busy="true" aria-label="Loading your name" className="flex items-start gap-3.5 lg:flex-col lg:gap-4">
-        <div className="size-[46px] shrink-0 rounded-full bg-raised" />
-        <div className="grid gap-2">
-          <div className="h-9 w-44 rounded-button bg-raised" />
-          <div className="h-5 w-28 rounded-button bg-raised" />
-        </div>
-      </div>
-    );
-  }
-
   const account = (
     <Link href="/profile/account" className={quietLink}>
       Account
     </Link>
   );
 
-  if (!details) {
+  const loading = status === "loading";
+  if (!details && !loading) {
     return (
       <header>
         <h1 className="text-3xl leading-tight font-bold tracking-tight">Your profile</h1>
@@ -66,27 +60,43 @@ export function ProfileHeader({ counts, meOnFilm }: ProfileHeaderProps) {
     );
   }
 
+  // While the name is on its way this is the same header, with gray lines for the name and the two links. The
+  // counts and "Me on film" are in their places from the start and are never taken out and put back, so nothing
+  // under the header moves when the name arrives (#304). An about line and a link are not known yet: the side
+  // column holds the favourites back until they are (app/globals.css).
   return (
     <ProfileIdentity person={details}>
       {counts}
 
       {/* On a phone the two links sit beside the button. Down the side column they go under it. */}
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+      <div className={actionsRow}>
         <div className="empty:hidden lg:w-full">{meOnFilm}</div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditOpening(editOpening + 1);
-            setEditing(true);
-          }}
-          className={quietLink}
-        >
-          Edit profile
-        </button>
-        {account}
+        {details ? (
+          <button
+            type="button"
+            onClick={() => {
+              setEditOpening(editOpening + 1);
+              setEditing(true);
+            }}
+            className={quietLink}
+          >
+            Edit profile
+          </button>
+        ) : (
+          <span aria-hidden="true" className={`w-20 text-sm ${lineLoading}`}>
+            &nbsp;
+          </span>
+        )}
+        {details ? (
+          account
+        ) : (
+          <span aria-hidden="true" className={`w-14 text-sm ${lineLoading}`}>
+            &nbsp;
+          </span>
+        )}
       </div>
 
-      {editOpening > 0 && (
+      {details && editOpening > 0 && (
         <Dialog open={editing} onClose={() => setEditing(false)} title="Edit profile">
           <div className="mt-2">
             <ProfileForm key={editOpening} start={details} action="Save" extras onSubmit={save} onSaved={() => setEditing(false)}>

@@ -162,12 +162,18 @@ const FAVOURITES = ["Ash Wednesday", "Borrowed Light", "Cold Harbour", "Dry Seas
  */
 async function withFavourites(page: Page) {
   await page.addInitScript((favourites) => {
-    if (localStorage.getItem("favourites:v1") === null) localStorage.setItem("favourites:v1", JSON.stringify(favourites));
+    // The browser keeps them under the person's id (lib/person-store.ts), which is not known until they have
+    // signed in. So they are put there the first time the site reads that key and finds nothing.
+    const mine = (key: string) => key.startsWith("favourites:v1:");
     const saves: string[] = [];
     (window as unknown as { saves: string[] }).saves = saves;
-    const setItem = Storage.prototype.setItem;
+    const { getItem, setItem } = Storage.prototype;
+    Storage.prototype.getItem = function (key: string) {
+      if (mine(key) && getItem.call(this, key) === null) setItem.call(this, key, JSON.stringify(favourites));
+      return getItem.call(this, key);
+    };
     Storage.prototype.setItem = function (key: string, value: string) {
-      if (key === "favourites:v1") saves.push(value);
+      if (mine(key)) saves.push(value);
       return setItem.call(this, key, value);
     };
   }, FAVOURITES);
@@ -303,6 +309,93 @@ for (const screen of [
     }).toPass();
   });
 }
+
+/**
+ * Holds the person's name back, as a slow connection does, and writes down on every frame where `selector` is
+ * while it can be seen: its top edge, and its height when `height` is asked for. A new entry is made only when
+ * the number changes, so one entry means it was drawn once and never moved.
+ */
+async function watchWhileTheNameLoads(page: Page, selector: string, measure: "top" | "height") {
+  await page.route("**/api/v1/me/profile", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await route.fallback();
+  });
+  await page.addInitScript(
+    ({ selector, measure }) => {
+      const seen: number[] = [];
+      (window as unknown as { seenWhileLoading: number[] }).seenWhileLoading = seen;
+      const look = () => {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (element && element.checkVisibility({ visibilityProperty: true })) {
+          const box = element.getBoundingClientRect();
+          const now = Math.round((measure === "top" ? box.top : box.height) * 10) / 10;
+          if (seen.at(-1) !== now) seen.push(now);
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    },
+    { selector, measure },
+  );
+  return () => page.evaluate(() => (window as unknown as { seenWhileLoading: number[] }).seenWhileLoading);
+}
+
+// The favourites are read from the browser, so they are ready before the name, the counts and the "You on film"
+// line above them, which are each asked for. They used to be drawn at once and then drop when those arrived (#304).
+for (const screen of [
+  { name: "a laptop", width: 1440, height: 900 },
+  { name: "a wide screen, where the page is enlarged", width: 2560, height: 1300 },
+]) {
+  test(`the favourites are drawn once, where they stay, while the name, counts and “You on film” line arrive, on ${screen.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: screen.width, height: screen.height });
+    await withFavourites(page);
+    const username = `steady_${screen.width}`;
+    await join(page, `${username}@example.com`);
+    // An about line and a link, which nothing can leave room for before the profile is read.
+    await sql`update profiles set about = 'Mostly late shows, mostly alone.', link = 'https://example.com/steady' where username = ${username}`;
+
+    const places = await watchWhileTheNameLoads(page, "#favourites [data-favourite]", "top");
+    await page.goto("/profile");
+    const side = page.locator(".profile-side");
+    // While the name is on its way, the gray lines stand in for it.
+    await expect(side.getByLabel("Loading your name")).toBeVisible();
+    await expect(side.getByRole("heading", { level: 1, name: "Someone" })).toBeVisible();
+    await expect(side.getByText("Mostly late shows, mostly alone.")).toBeVisible();
+    await expect(side.getByText(/logged, .+following/)).toBeVisible();
+    await expect(side.getByText(`You on film is printed from your first ${CARD_MIN_FILMS} films.`)).toBeVisible();
+    await expect(posters(page)).toHaveCount(FAVOURITES.length);
+    await expect(posters(page).first()).toBeVisible();
+    // A few frames more, for anything that would still move them.
+    await page.waitForTimeout(300);
+    expect(await places()).toHaveLength(1);
+  });
+}
+
+test("on a phone the header is as tall while the name loads as it is once it has, with the card’s button or without a card", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await join(page, "steady_phone@example.com");
+  const header = page.locator(".profile-side");
+
+  // A new person, who has the line about their first films in place of the button.
+  const heights = await watchWhileTheNameLoads(page, ".profile-side", "height");
+  await page.goto("/profile");
+  await expect(header.getByLabel("Loading your name")).toBeVisible();
+  await expect(header.getByRole("heading", { level: 1, name: "Someone" })).toBeVisible();
+  await expect(header.getByText(/logged, .+following/)).toBeVisible();
+  await expect(header.getByText(`You on film is printed from your first ${CARD_MIN_FILMS} films.`)).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await heights()).toHaveLength(1);
+
+  // The same person with enough films for a card, and so the button.
+  await importYears(page, 979_500, [[2024, CARD_MIN_FILMS]]);
+  await page.goto("/profile");
+  await expect(header.getByLabel("Loading your name")).toBeVisible();
+  await expect(header.getByRole("heading", { level: 1, name: "Someone" })).toBeVisible();
+  await expect(header.getByText(/logged, .+following/)).toBeVisible();
+  await expect(header.getByRole("button", { name: "Me on film" })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await heights()).toHaveLength(1);
+});
 
 test("a favourite held at the bottom of the window stays under the pointer while its column scrolls", async ({ page }) => {
   // A window too short for five favourites and their buttons: the side column scrolls by itself.
