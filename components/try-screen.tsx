@@ -25,7 +25,7 @@ const WHAT_IS_SENT = `Your file is read in this browser. Only the titles and yea
 
 /** The same promise as "Reviews aren’t a popularity contest" on the promises page. Change both together. */
 const HOW_REVIEWS_ARE_ORDERED =
-  "Reviews aren’t a popularity contest. A film’s reviews come first from people you follow, then from taste closest to yours.";
+  "Reviews aren’t a popularity contest. A film’s reviews come first from people you follow, then from everyone else.";
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";

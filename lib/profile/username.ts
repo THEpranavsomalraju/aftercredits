@@ -22,9 +22,11 @@ export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
   "lists",
   "people",
   "profile",
+  "privacy",
   "promises",
   "reviews",
   "settings",
+  "terms",
   "try",
   "welcome",
   // Words that sound like the site speaking.
