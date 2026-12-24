@@ -1,10 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RATE_LIMITS } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
-import { favouritesForVisitors } from "@/lib/favourites/database";
+import { favouritesForVisitors, favouritesOf } from "@/lib/favourites/database";
 import { countAgain } from "@/lib/limits";
 import { fillLimit, from } from "@/lib/limits/test-limits";
-import { listForVisitors, listsForVisitors } from "@/lib/lists/public";
+import { listForVisitors, listOfPerson, listsForVisitors, publicListsOf } from "@/lib/lists/public";
 import { personFor } from "./profile";
 import { personForVisitors, recentLogsForVisitors, reviewsForVisitors } from "./public";
 import { getPersonFor, getPersonForVisitors } from "./source";
@@ -50,7 +50,7 @@ const GHOST = "44444444-4444-4444-8444-444444444444";
 /** Everything Mara keeps to herself, as it would look anywhere in an answer. */
 const SECRETS = /Nobody is to know she saw this|Words she kept to herself|Ingrid from work|second-date|Prism Cinema|At the Prism|on 35mm|director's cut|The Hidden Reel|Only I see this list|Taken down by an admin/;
 /** The names of fields no visitor's answer may carry, in either spelling. */
-const NEVER_NAMED = /watched_?with|tags|details_?line|how_?watched|"cut"|version_?note|"place"|import_?id|only_?me|review_?private|removed|films_?logged|show_?counts|following|follow|"yours":true|user_?id|owner_?id|avatar/i;
+const NEVER_NAMED = /watched_?with|tags|details_?line|how_?watched|"cut"|version_?note|"place"|import_?id|only_?me|review_?private|removed|films_?logged|show_?counts|hidden_?from|following|follow|"yours":true|user_?id|owner_?id|avatar/i;
 
 let database: TestDatabase;
 const sql = async <Row = Record<string, unknown>>(query: string, values: unknown[] = []) => (await database.$client.query<Row>(query, values)).rows;
@@ -212,6 +212,33 @@ describe("what a visitor who is not signed in is given of a person", () => {
     const nobody = { person: null, recent: null, reviews: null, favourites: null, lists: null };
     for (const username of ["nobody_has_this", "ghost", "", "%", "mara_k' or '1'='1"]) expect(await everythingFor(username), username).toEqual(nobody);
     for (const username of ["nobody_has_this", "ghost", "x", "has spaces", "../mara_k"]) expect(await getPersonForVisitors(username), username).toBeNull();
+  });
+
+  it("answers a person who hid their page from visitors exactly as a username nobody has, and gives it back when they turn that off", async () => {
+    const open = { ...(await everythingFor("mara_k")), list: await listForVisitors("mara_k", openList), page: await getPersonForVisitors("mara_k") };
+    const signedIn = async () => ({
+      person: await personFor(TESS, "mara_k"),
+      favourites: await favouritesOf("mara_k", TESS),
+      lists: await publicListsOf("mara_k", TESS),
+      list: await listOfPerson("mara_k", openList, TESS),
+    });
+    const signedInBefore = await signedIn();
+    expect(signedInBefore.person).not.toBeNull();
+    expect(signedInBefore.list).not.toBeNull();
+
+    await sql("update profiles set hidden_from_visitors = true where id = $1", [MARA]);
+    const hidden = { ...(await everythingFor("mara_k")), list: await listForVisitors("mara_k", openList), page: await getPersonForVisitors("mara_k") };
+    const nobody = { ...(await everythingFor("nobody_has_this")), list: await listForVisitors("nobody_has_this", openList), page: await getPersonForVisitors("nobody_has_this") };
+    expect(hidden).toEqual(nobody);
+    expect(hidden).toEqual({ person: null, recent: null, reviews: null, favourites: null, lists: null, list: null, page: null });
+    // In capitals too, and nobody else's page went with it.
+    expect(await personForVisitors("MARA_K")).toBeNull();
+    expect(await personForVisitors("sol")).not.toBeNull();
+    // A signed-in reader is shown what they were before.
+    expect(await signedIn()).toEqual(signedInBefore);
+
+    await sql("update profiles set hidden_from_visitors = false where id = $1", [MARA]);
+    expect({ ...(await everythingFor("mara_k")), list: await listForVisitors("mara_k", openList), page: await getPersonForVisitors("mara_k") }).toEqual(open);
   });
 
   it("gives a person with a username and nothing else an empty page, not nothing", async () => {
