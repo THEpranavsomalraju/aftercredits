@@ -56,6 +56,11 @@ const SECTIONS: LegalSection[] = [
           "Threats, harassment, hatred of people for who they are, spam, another person’s private details, someone else’s writing passed off as yours, and anything illegal.",
       },
       {
+        // POST /api/v1/reports (lib/reports/saved.ts), from the menu on a review and on a profile. Admins read them: lib/admin/saved.ts.
+        statement: "Anyone with an account can report a review or a person.",
+        meaning: "From the menu beside it. The people who run the site read the report, and the person reported isn’t told.",
+      },
+      {
         // removeReview in lib/admin/saved.ts sets review_removed_at and touches nothing else on the log.
         statement: "A review that breaks these can be taken down.",
         meaning: "An admin takes the words out of other people’s view. The log it belongs to stays.",

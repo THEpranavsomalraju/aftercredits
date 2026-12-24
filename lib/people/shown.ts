@@ -236,3 +236,6 @@ export const peopleSearchAskedSchema = z.object({
     }),
   page: z.coerce.number().int().min(1).max(PEOPLE_SEARCH_MAX_PAGES).default(1),
 });
+
+/** "Blocked" on the reader's own Account screen: where a block is seen and taken back. */
+export const BLOCKED_ADDRESS = "/profile/account#blocked" as Route;

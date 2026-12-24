@@ -3,6 +3,7 @@ import type { Route } from "next";
 import { ReviewResponses, ThanksReceived } from "@/components/review-responses";
 import { Avatar } from "@/components/avatar";
 import { PersonName } from "@/components/person-name";
+import { ReviewMore } from "@/components/review-more";
 import { ReviewSeen } from "@/components/review-seen";
 import { ReviewText } from "@/components/spoiler-cover";
 import { Stars } from "@/components/star-rating";
@@ -19,10 +20,17 @@ type FilmReviewProps = {
   authorColor?: string;
   /** True when the reader follows the writer. Only that reader is ever shown it. */
   followed?: boolean;
+  /**
+   * The signed-in person's id, where reviews come from the database. With it the review has its menu: report
+   * it, or block its writer. Left out for the demo's made-up reviews, which have nobody to report or block.
+   */
+  account?: string;
+  /** Runs once the reader has blocked the writer from this review's menu. */
+  onBlocked?: () => void;
 };
 
 /** One full review on a film page: who wrote it, their rating, when and how they saw it, and every word. */
-export function FilmReview({ review, authorColor, followed = false }: FilmReviewProps) {
+export function FilmReview({ review, authorColor, followed = false, account, onBlocked }: FilmReviewProps) {
   const read = (
     <Link href={`/reviews/${review.id}` as Route} className={`${readLinkClass} text-sm`}>
       Read review
@@ -33,12 +41,19 @@ export function FilmReview({ review, authorColor, followed = false }: FilmReview
     <article className={articleClass}>
       <Avatar name={review.author} color={authorColor} />
       <div>
-        <p className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
+        {/* Not a paragraph: the menu at its end holds windows of its own. */}
+        <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
           <PersonName name={review.author} hasPage={review.authorHasPage} className="font-bold" />
           {review.rating !== undefined && <Stars rating={review.rating} />}
           {/* The word the Follow button holds once it is pressed. It says why this review comes before newer ones. */}
           {followed && <span className="text-sm text-soft">Following</span>}
-        </p>
+          {/* At the end of the line, and no taller than it. */}
+          {account !== undefined && review.authorHasPage && (
+            <span className="-mr-2 ml-auto flex">
+              <ReviewMore account={account} review={review} small onBlocked={onBlocked} />
+            </span>
+          )}
+        </div>
         <ReviewSeen review={review} />
         {/* A covered review keeps what a reader can say back hidden with its words. */}
         <ReviewText

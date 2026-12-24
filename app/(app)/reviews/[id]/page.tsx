@@ -5,6 +5,7 @@ import { MyReview } from "@/components/my-review";
 import { PageTint } from "@/components/page-tint";
 import { PersonName } from "@/components/person-name";
 import { MoreReviews, ReviewLayout, ReviewLoading, reviewWordsClass } from "@/components/review-layout";
+import { ReviewMore } from "@/components/review-more";
 import { ReviewPager } from "@/components/review-pager";
 import { FollowWriter, ReaderAndFilm, YouGaveIt } from "@/components/review-reader";
 import { ReviewResponses } from "@/components/review-responses";
@@ -14,6 +15,7 @@ import { Stars } from "@/components/star-rating";
 import { getReviewPage } from "@/lib/films/source";
 import { toPickedFilm } from "@/lib/logs/log";
 import { logsOfFilm } from "@/lib/logs/mine";
+import { getMyAccount } from "@/lib/people/source";
 import { getLogSurroundings, getStandInLogs } from "@/lib/logs/source";
 import { firstName } from "@/lib/responses/model";
 import { getThanksForMine } from "@/lib/responses/source";
@@ -46,6 +48,8 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
   const { review, film, author, tab, filmReviewCount, filmReviews, reader, moreFromWriter } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
   const standIn = logsOfFilm(await getStandInLogs(), filmRef);
+  // With it the review has its menu. The demo's made-up reviews have nobody to report or block.
+  const account = review.authorHasPage ? await getMyAccount() : undefined;
 
   return (
     <>
@@ -66,7 +70,8 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
         </div>
 
         {/* Their rating, and the reader's beside it when the reader has one. */}
-        <p className="mt-[22px] flex flex-wrap items-center gap-x-[18px] gap-y-1.5">
+        {/* Not a paragraph: the menu at its end holds windows of its own. */}
+        <div className="mt-[22px] flex min-h-9 flex-wrap items-center gap-x-[18px] gap-y-1.5">
           {/* A writer who did not finish the film may have left it unrated. */}
           {review.rating !== undefined && (
             <span className="flex text-2xl">
@@ -74,7 +79,13 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
             </span>
           )}
           <YouGaveIt film={filmRef} standIn={standIn} />
-        </p>
+          {/* The things done rarely, at the end of the line and out of the way of the name. */}
+          {account !== undefined && (
+            <span className="-mr-2 ml-auto flex">
+              <ReviewMore account={account} review={review} small />
+            </span>
+          )}
+        </div>
         <ReviewSeen review={review} className="mt-1.5" />
 
         {/* Line breaks the writer typed are kept. A covered review keeps what a reader can say back hidden with its words. */}

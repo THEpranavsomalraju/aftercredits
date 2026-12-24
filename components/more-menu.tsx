@@ -11,6 +11,13 @@ type MoreMenuProps = {
   items: MoreMenuItem[];
   /** Runs as the menu opens. */
   onOpen?: () => void;
+  /**
+   * Which edge of the button the menu lines up with. "side" is for the profile's side column: the left edge on a
+   * phone and the right edge on a wide screen. "end" is always the right edge, for a button at the end of a row.
+   */
+  align?: "side" | "end";
+  /** A smaller button, for a row of a list. The place to press is still 44 pixels. */
+  small?: boolean;
 };
 
 /**
@@ -18,7 +25,7 @@ type MoreMenuProps = {
  * By keyboard: Enter or Space opens it with the first item in focus, the arrow keys move, Escape closes it and
  * goes back to the button, and Tab closes it and moves on. A press anywhere else closes it.
  */
-export function MoreMenu({ label, items, onOpen }: MoreMenuProps) {
+export function MoreMenu({ label, items, onOpen, align = "side", small = false }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const holder = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -63,9 +70,9 @@ export function MoreMenu({ label, items, onOpen }: MoreMenuProps) {
           if (!open) onOpen?.();
           setOpen(!open);
         }}
-        className={`grid size-11 cursor-pointer place-items-center rounded-button text-soft transition-colors duration-150 ease-out hover:bg-raised hover:text-ink ${
-          open ? "bg-raised text-ink" : ""
-        }`}
+        className={`grid cursor-pointer place-items-center rounded-button text-soft transition-colors duration-150 ease-out hover:bg-raised hover:text-ink ${
+          small ? "tap-room size-9" : "size-11"
+        } ${open ? "bg-raised text-ink" : ""}`}
       >
         <DotsThreeIcon aria-hidden="true" weight="bold" className="size-6" />
       </button>
@@ -78,7 +85,9 @@ export function MoreMenu({ label, items, onOpen }: MoreMenuProps) {
           onKeyDown={onMenuKey}
           // Under the button, opening toward the side with room: rightward on a phone, and leftward in the
           // profile's side column, which cuts off whatever reaches past its edge.
-          className="absolute top-full left-0 z-10 mt-1 min-w-[190px] animate-[settle_0.15s_ease-out_both] rounded-lg border border-line bg-raised p-[5px] shadow-[0_10px_30px_rgb(0_0_0/0.5)] motion-reduce:animate-none lg:right-0 lg:left-auto"
+          className={`absolute top-full z-10 mt-1 min-w-[190px] animate-[settle_0.15s_ease-out_both] rounded-lg border border-line bg-raised p-[5px] shadow-[0_10px_30px_rgb(0_0_0/0.5)] motion-reduce:animate-none ${
+            align === "end" ? "right-0" : "left-0 lg:right-0 lg:left-auto"
+          }`}
         >
           {items.map((item) => (
             <button

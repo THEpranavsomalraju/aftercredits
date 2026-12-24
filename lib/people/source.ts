@@ -10,11 +10,13 @@ import { getDevFilms } from "@/lib/films/dev";
 import type { Film } from "@/lib/films/types";
 import { overLimit } from "@/lib/limits";
 import { openingLine } from "@/lib/reviews";
+import { listBlocks } from "./blocks";
 import { listFollowing } from "./follows";
 import { latelyFor, writtenThisWeek, type LatelyPage } from "./lately";
 import { personFor, type PersonFound } from "./profile";
 import { personForVisitors, type PersonForVisitors } from "./public";
 import type { Reader } from "./reader";
+import type { Blocked } from "./wire";
 import { personSchema, type PersonNamed, type ThroughFilm, type Watch } from "./shown";
 import { throughFilmsFor } from "./through-film";
 
@@ -162,6 +164,45 @@ export async function getFollowingScreen(): Promise<FollowingScreen> {
   }
   if (isLiveSite()) return { real: false, following: [] };
   return { real: false, following: byName(demoFollowing.map((name) => ({ username: name, displayName: name }))) };
+}
+
+/**
+ * The signed-in person's id, for a page whose buttons write to their account: it goes back with every block
+ * (see SIGNED_IN_AS_HEADER). Undefined when nobody is signed in, and on a copy of the site with no database,
+ * which has nobody to block or report.
+ */
+export async function getMyAccount(): Promise<string | undefined> {
+  if (!databaseConfigured()) return undefined;
+  // Next.js can draw a page before anybody opens it. It never goes past this line then.
+  await connection();
+  const user = await requireUser();
+  return user instanceof Response ? undefined : user.id;
+}
+
+export type BlockedRead = {
+  /** See PeoplePage. */
+  account: string;
+  /** Everyone the reader has blocked, newest block first. */
+  blocked: Blocked[];
+};
+
+/**
+ * The reader's own list of who they have blocked, for the Account screen: the same people GET /api/v1/me/blocks
+ * answers with. Nobody else's can be asked for. Null where there is nobody to block: signed out, or a copy with
+ * no database, and when the database does not answer: the Account screen is complete without it.
+ */
+export async function getBlocked(): Promise<BlockedRead | null> {
+  if (!databaseConfigured()) return null;
+  // Waited for outside the try: while Next.js draws a page ahead of time this never answers, and that is not a failure.
+  await connection();
+  try {
+    const user = await requireUser();
+    if (user instanceof Response) return null;
+    return { account: user.id, blocked: await listBlocks(user.id) };
+  } catch (error) {
+    logDatabaseFailure(error);
+    return null;
+  }
 }
 
 /**
