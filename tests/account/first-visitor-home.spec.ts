@@ -5,8 +5,9 @@ import { expect, test, type Page } from "@playwright/test";
 test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.61" } });
 
 // The home page a visitor who is not signed in gets at "/" (#261), and the home page a signed-in person keeps.
-// See playwright.account.config.ts. This copy of the site is built as the live site is and has no TMDB token,
-// so the page stands on its words: no carousel, no double bill and no score, and nothing made up in their place.
+// See playwright.account.config.ts. This copy of the site is built as the live site is, so nothing made up may
+// stand in for a film. With no TMDB token, as on GitHub, the page stands on its words alone. On a laptop whose
+// .env.local has a token it also shows what is in cinemas, so the tests ask for neither.
 
 const early = (page: Page) => page.getByRole("heading", { level: 1, name: "You’re early" });
 
@@ -26,11 +27,10 @@ test("a visitor who is not signed in gets the introduction at /, and stays at /"
   expect(response?.headers()["x-robots-tag"]).toBeUndefined();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
 
-  // Nothing of the signed-in site, and nothing made up: this copy has no films to show.
+  // Nothing of the signed-in site, and nothing made up.
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Log a film" })).toHaveCount(0);
-  await expect(page.getByText(/Made-up films|In cinemas|A Quiet Orbit|Loved this week/)).toHaveCount(0);
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.getByText(/Made-up films|A Quiet Orbit|Low Tide Motel|Loved this week|Loved by/)).toHaveCount(0);
 
   // The footer every page has, with the TMDB credit.
   await expect(page.getByRole("contentinfo").getByText("This product uses the TMDB API")).toBeVisible();
