@@ -56,7 +56,7 @@ export function Dialog({ open, onClose, title, children, head, sheet = false, sm
       aria-labelledby={head === undefined ? titleId : undefined}
       aria-label={head === undefined ? undefined : title}
       style={style}
-      className={`m-auto max-h-[calc(100%-32px)] overflow-auto border-line bg-bg text-ink backdrop:bg-backdrop ${sheet ? sheetShape : small ? smallShape : windowShape}`}
+      className={`m-auto max-h-[calc(100%-32px)] overflow-auto border-line bg-bg text-base text-ink backdrop:bg-backdrop ${sheet ? sheetShape : small ? smallShape : windowShape}`}
     >
       <div className={`flex items-center justify-between gap-3 ${sheet ? "" : "mb-1.5"}`}>
         {head ?? (

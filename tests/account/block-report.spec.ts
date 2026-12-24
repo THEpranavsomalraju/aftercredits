@@ -232,7 +232,8 @@ test("a report on a person and on a review is saved with its reason, reaches the
   for (const path of ["/profile", "/profile/account", film, "/"]) {
     await salsPage.goto(path);
     await expect(drawn(salsPage)).toBeVisible();
-    await expect(salsPage.getByText(/report/i)).toHaveCount(0);
+    // "Report a problem" at the foot of every page is the site's own, and is not about him.
+    await expect(salsPage.getByText(/reported|a report\b|Spoilers with no warning|The same link under every film/i)).toHaveCount(0);
   }
 
   // The admins' list has both, oldest first, with who made them and the reason. Nobody else has that page.

@@ -39,7 +39,7 @@ const LOGS: LegalLine = {
 
 /** The `reports` table, written by saveReport in lib/reports/saved.ts and read by openReports in lib/admin/saved.ts. Nothing else reads it. */
 const REPORTS: LegalLine = {
-  statement: "What you report.",
+  statement: "A review or a person you report.",
   meaning: "The review or person, the reason you gave, and that it came from your account. The people who run the site read it. The person reported isn’t told.",
 };
 
@@ -48,6 +48,12 @@ const IMPORTS: LegalLine = {
   statement: "What you import.",
   meaning:
     "A Letterboxd export is read in your browser and the file itself is never sent. Titles, years and IMDb ids are sent to find each film. The films you then keep are saved like any other log, private ones included, and the account notes that an import happened and when.",
+};
+
+/** The `feedback` table (lib/feedback/saved.ts): the words, the kind, the page's address and who sent it. Only /admin/feedback reads it. */
+const REPORTED: LegalLine = {
+  statement: "What you send with “Report a problem”.",
+  meaning: "Your words, with your username and the address of the page you sent them from. Only the people who run the site read them.",
 };
 
 /** The Supabase session cookies (lib/supabase/server.ts), HAS_USERNAME_COOKIE and HIDE_SCORES_COOKIE (lib/config.ts). The draft: lib/logs/draft.ts. The rest: components/where-kept.tsx. */
@@ -75,11 +81,11 @@ const LIMITS: LegalLine = {
   meaning: "The count is kept against a scrambled form of your account id, or of your network address when you aren’t signed in. Neither is stored as it is.",
 };
 
-/** visitorPagePath in lib/auth/paths.ts, lib/people/public.ts, favouritesForVisitors, listsForVisitors. "The latest films" are PROFILE_RECENT_LOGS logs. The request for search engines: proxy.ts and app/visitor/layout.tsx. */
+/** visitorPagePath in lib/auth/paths.ts, lib/people/public.ts, favouritesForVisitors, listsForVisitors. "The latest films" are PROFILE_RECENT_LOGS logs. The request for search engines: proxy.ts and app/visitor/layout.tsx. The switch: PERSON_IS_PUBLIC in lib/people/readable.ts (#321). */
 const ANYONE: LegalLine = {
   statement: "Anyone with the link to your page, signed in or not.",
   meaning:
-    "Your name, username, pronouns, what you wrote about yourself and your link. Your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. People’s pages ask search engines not to list them.",
+    "Your name, username, pronouns, what you wrote about yourself and your link. Your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. People’s pages ask search engines not to list them. “Hide my profile from people without an account”, in Account, takes all of it away from anyone who isn’t signed in.",
 };
 
 /** PUBLIC_LOG_COLUMNS in lib/people/profile.ts, and lib/people/shared.ts for "You and them". */
@@ -162,7 +168,7 @@ const DOWNLOAD: LegalLine = {
 const DELETE: LegalLine = {
   statement: "Delete your account.",
   meaning:
-    "From Account, on your profile, once you have a username. Your sign-in, profile, log, reviews, imports, follows and blocks are deleted together, with Want to watch, your lists and your favourites. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
+    "From Account, on your profile, once you have a username. Your sign-in, profile, log, reviews, imports, follows and blocks are deleted together, with Want to watch, your lists and your favourites, and anything you sent with “Report a problem”. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
 };
 
 const AGE: LegalLine = { statement: `You need to be ${MINIMUM_AGE} or older to join.` };
@@ -172,7 +178,7 @@ export default function PrivacyPage() {
   const inAccount = logsKeptInAccount();
 
   const sections: LegalSection[] = [
-    { heading: "What’s kept", lines: [EMAIL, PROFILE, LOGS, IMPORTS, REPORTS, IN_BROWSER, NO_TRACKING] },
+    { heading: "What’s kept", lines: [EMAIL, PROFILE, LOGS, IMPORTS, REPORTS, REPORTED, IN_BROWSER, NO_TRACKING] },
     { heading: "Where it’s kept", lines: [WHERE, LIMITS] },
     { heading: "Who can see what", lines: [ANYONE, SIGNED_IN, BLOCKED, ONLY_YOU, PRIVATE_RATING, WHO_RUNS_IT] },
     { heading: "What leaves the site", lines: [NEVER_SOLD, ...(reviewCheckConfigured() ? [SENT_TO_ANTHROPIC] : []), FILM_LOOKUPS] },

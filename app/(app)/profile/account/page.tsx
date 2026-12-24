@@ -5,6 +5,7 @@ import { BlockedPeople } from "@/components/blocked-people";
 import { Button } from "@/components/button";
 import { DeleteAccount } from "@/components/delete-account";
 import { DownloadData } from "@/components/download-data";
+import { HideFromVisitorsSwitch } from "@/components/hide-from-visitors-switch";
 import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { ImportLast } from "@/components/import-place";
 import { LogsLeftHere } from "@/components/logs-left-here";
@@ -13,10 +14,11 @@ import { WhereKept } from "@/components/where-kept";
 import { getMyImportRecorded } from "@/lib/import/recorded";
 import { getLogSurroundings } from "@/lib/logs/source";
 import { getBlocked } from "@/lib/people/source";
+import { getMyHiddenFromVisitors } from "@/lib/profile/hidden";
 
 export const metadata: Metadata = { title: "Account" };
 
-// The settings and the ways out, beside the profile's side column: "Scores", "Your data" with the download,
+// The settings and the ways out, beside the profile's side column: "Scores", "Privacy", "Your data" with the download,
 // "Import" once there is one on record, "Blocked" once the person has blocked someone, "Sign out" and, last of
 // all, "Delete account".
 export default function ProfileAccountPage() {
@@ -33,6 +35,11 @@ export default function ProfileAccountPage() {
         </h3>
         <HideScoresSwitch />
       </section>
+
+      {/* Only where the account keeps profiles: a copy with no database has no public pages to hide. */}
+      <Suspense>
+        <Privacy />
+      </Suspense>
 
       <section aria-labelledby="your-data" className="mt-10">
         <h3 id="your-data" className="text-xl leading-tight font-semibold">
@@ -86,6 +93,19 @@ export default function ProfileAccountPage() {
 async function Blocked() {
   const read = await getBlocked();
   return read && <BlockedPeople {...read} />;
+}
+
+async function Privacy() {
+  const hidden = await getMyHiddenFromVisitors();
+  if (hidden === null) return null;
+  return (
+    <section aria-labelledby="privacy" className="mt-10 max-w-[560px]">
+      <h3 id="privacy" className="text-xl leading-tight font-semibold">
+        Privacy
+      </h3>
+      <HideFromVisitorsSwitch start={hidden} />
+    </section>
+  );
 }
 
 async function ImportOnRecord() {
