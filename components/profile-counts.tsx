@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CountsLoading } from "@/components/profile-parts";
 import { formatCount, formatFilmCount } from "@/lib/format";
 import { countFilms } from "@/lib/logs/mine";
 import type { LogSurroundings } from "@/lib/logs/source";
@@ -19,7 +20,7 @@ export function ProfileCounts({ around, following }: { around: LogSurroundings; 
   // A count is never made from logs that could not be read. "Your log" further down says so.
   if (failed) return null;
   // The logs are read in the browser, so until then there is a gray box where the line will be.
-  if (!ready || status === "loading") return <div aria-hidden="true" className="mt-3 h-5 w-56 max-w-[70%] rounded-button bg-raised" />;
+  if (!ready || status === "loading") return <CountsLoading />;
   // When the choice could not be read, the counts stay hidden, in case that is what the person chose.
   if (status === "failed" || details?.showCounts === false) return null;
 
