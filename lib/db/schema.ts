@@ -19,6 +19,7 @@ export const profiles = pgTable(
     pronouns: text(),
     link: text(),
     showCounts: boolean("show_counts").default(true).notNull(),
+    hiddenFromVisitors: boolean("hidden_from_visitors").default(false).notNull(),
   },
   (table) => [uniqueIndex("profiles_username_key").on(sql`lower(${table.username})`)],
 );
@@ -298,3 +299,18 @@ export const reviewWatched = pgTable("review_watched", {
   textHash: text("text_hash").notNull(),
   saidAt: moment("said_at").defaultNow().notNull(),
 });
+
+// What people send with "Report a problem": a problem they met, or something they would change (lib/feedback).
+// Only the admins read it. A person's rows go when their account does.
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid("user_id").notNull(),
+    kind: text(),
+    message: text().notNull(),
+    page: text().notNull(),
+    createdAt: moment("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("feedback_created_at_idx").on(table.createdAt.desc(), table.id), index("feedback_user_id_idx").on(table.userId)],
+);
