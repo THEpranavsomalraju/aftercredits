@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { formatCount, formatFilmCount } from "@/lib/format";
 import { countFilms } from "@/lib/logs/mine";
 import type { LogSurroundings } from "@/lib/logs/source";
@@ -24,7 +25,11 @@ export function ProfileCounts({ around, following }: { around: LogSurroundings; 
 
   return (
     <p className="mt-2.5 text-soft tabular-nums">
-      {formatFilmCount(countFilms(logs))} logged, {formatCount(following)}&nbsp;following
+      {formatFilmCount(countFilms(logs))} logged,{" "}
+      {/* The person's own list of who they follow. Nobody else is shown it, or this number. */}
+      <Link href="/profile/following" className="tap-room rounded-xs underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink">
+        {formatCount(following)}&nbsp;following
+      </Link>
     </p>
   );
 }

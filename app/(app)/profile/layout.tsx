@@ -3,13 +3,14 @@ import { FavouritesSection } from "@/components/favourites-section";
 import { ProfileCounts } from "@/components/profile-counts";
 import { ProfileHeader } from "@/components/profile-header";
 import { YouOnFilmLoading, YouOnFilmSection } from "@/components/you-on-film-section";
-import { getLogSurroundings, getMyFollowingCount } from "@/lib/logs/source";
+import { getLogSurroundings } from "@/lib/logs/source";
+import { getMyFollowingCount } from "@/lib/people/source";
 
 // The person's own profile, in two columns on a wide screen. The side column has who they are, "Me on film",
 // "Edit profile" and "Account", and their favourites. It stays put while the other column scrolls, and scrolls by
 // itself in a window too short for it. Beside it is one of the profile's screens, each at its own address: the
 // sections (/profile), the whole log (/profile/log), Want to watch (/profile/want-to-watch) and Account
-// (/profile/account). A layout is not drawn again from screen to screen, so the side column never moves.
+// (/profile/account) and who they follow (/profile/following). A layout is not drawn again from screen to screen, so the side column never moves.
 //
 // On a phone it is one column: the header, compact, then the screen. The favourites are then a row among the
 // sections (see the profile's page), and the screens that open show the header only.

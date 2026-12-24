@@ -35,8 +35,7 @@ async function signIn(page: Page, email: string, path: string) {
 
 /**
  * Follows a person through the route, from the person's own signed-in page, the way the Follow button does.
- * The People page has no row yet for someone who is not followed and has no match, so there is no button to press
- * for a first follow until matches (#51) or a way to find a person exist.
+ * Following with the button itself, from a search, is in tests/account/people.spec.ts.
  */
 async function followByRoute(page: Page, username: string): Promise<number> {
   return page.evaluate(async (name) => {
@@ -45,7 +44,11 @@ async function followByRoute(page: Page, username: string): Promise<number> {
   }, username);
 }
 
+/** The person's own list of who they follow, at /profile/following. */
 const followingSection = (page: Page) => page.getByRole("region", { name: "Following" });
+/** The names beside "Lately" on the People page. */
+const followingNames = (page: Page) => page.getByRole("navigation", { name: "Following" });
+const NOBODY = "You’re not following anyone.";
 const buttonFor = (page: Page, username: string) => page.locator(`[data-follow="${username}"]`);
 const followsOf = async (username: string) =>
   (await sql`select count(*)::int as n from follows join profiles on profiles.id = follower_id where username = ${username}`)[0].n as number;
@@ -54,34 +57,43 @@ test("a follow is still there after a reload and in a second browser, and unfoll
   const idaPage = await (await browser.newContext()).newPage();
   await join(idaPage, "ida_followed@example.com", "/people");
 
-  await join(page, "noor_follows@example.com", "/people");
-  await expect(followingSection(page).getByText("You’re not following anyone.")).toBeVisible();
+  await join(page, "noor_follows@example.com", "/profile/following");
+  await expect(followingSection(page).getByText(NOBODY)).toBeVisible();
 
   expect(await followByRoute(page, "ida_followed")).toBe(201);
   await page.reload();
   // Ida is listed, and her button says she is followed.
-  await expect(followingSection(page).getByRole("heading", { name: "ida_followed" })).toBeVisible();
+  await expect(followingSection(page).getByText("@ida_followed")).toBeVisible();
   await expect(buttonFor(page, "ida_followed")).toHaveAttribute("aria-pressed", "true");
   await expect(buttonFor(page, "ida_followed")).toContainText("Following");
   // Nobody made up is beside her: with a database the page lists real people only.
   await expect(followingSection(page).getByRole("listitem")).toHaveCount(1);
+  // She is named beside "Lately" on People too.
+  await page.goto("/people");
+  await expect(followingNames(page).getByRole("listitem")).toHaveCount(2);
+  await page.goto("/profile/following");
 
   // The same person in a browser that has never seen this one.
   const second = await (await browser.newContext()).newPage();
-  await signIn(second, "noor_follows@example.com", "/people");
+  await signIn(second, "noor_follows@example.com", "/profile/following");
   await expect(buttonFor(second, "ida_followed")).toHaveAttribute("aria-pressed", "true");
 
-  // Unfollowing with the button is saved through the route.
+  // Unfollowing with the button is one press, saved through the route. She stays in the list, so it can be taken back.
   const saved = page.waitForResponse((response) => response.url().endsWith("/api/v1/people/ida_followed/follow") && response.request().method() === "DELETE");
   await buttonFor(page, "ida_followed").click();
   expect((await saved).status()).toBe(200);
-  await expect(followingSection(page).getByText("You’re not following anyone.")).toBeVisible();
+  await expect(buttonFor(page, "ida_followed")).toHaveAttribute("aria-pressed", "false");
   expect(await followsOf("noor_follows")).toBe(0);
+  // Pressing it again follows her again, and once more unfollows.
+  await buttonFor(page, "ida_followed").click();
+  await expect.poll(() => followsOf("noor_follows")).toBe(1);
+  await buttonFor(page, "ida_followed").click();
+  await expect.poll(() => followsOf("noor_follows")).toBe(0);
 
   await page.reload();
-  await expect(followingSection(page).getByText("You’re not following anyone.")).toBeVisible();
+  await expect(followingSection(page).getByText(NOBODY)).toBeVisible();
   await second.reload();
-  await expect(followingSection(second).getByText("You’re not following anyone.")).toBeVisible();
+  await expect(followingSection(second).getByText(NOBODY)).toBeVisible();
 });
 
 test("a second person cannot learn that they are followed, or who anyone else follows", async ({ page, browser }) => {
@@ -93,7 +105,12 @@ test("a second person cannot learn that they are followed, or who anyone else fo
 
   // Ola's own People page says nothing of it.
   await olaPage.reload();
-  await expect(followingSection(olaPage).getByText("You’re not following anyone.")).toBeVisible();
+  await expect(olaPage.getByLabel("Search people")).toBeVisible();
+  await expect(followingNames(olaPage)).toHaveCount(0);
+  await expect(olaPage.getByRole("main")).not.toContainText("pim_follows");
+  // Her own list of who she follows does not either.
+  await olaPage.goto("/profile/following");
+  await expect(followingSection(olaPage).getByText(NOBODY)).toBeVisible();
   await expect(olaPage.getByRole("main")).not.toContainText("pim_follows");
 
   // Her profile does not either.
@@ -145,7 +162,7 @@ test("a second person cannot learn that they are followed, or who anyone else fo
 test("an unfollow the server refuses puts the person back and says so", async ({ page, browser }) => {
   const ravPage = await (await browser.newContext()).newPage();
   await join(ravPage, "rav_followed@example.com", "/people");
-  await join(page, "sem_follows@example.com", "/people");
+  await join(page, "sem_follows@example.com", "/profile/following");
   expect(await followByRoute(page, "rav_followed")).toBe(201);
   await page.reload();
   await expect(buttonFor(page, "rav_followed")).toHaveAttribute("aria-pressed", "true");
@@ -161,7 +178,7 @@ test("an unfollow the server refuses puts the person back and says so", async ({
   // With the route answering again, the same button works, and the line goes.
   await page.unroute("**/api/v1/people/rav_followed/follow");
   await buttonFor(page, "rav_followed").click();
-  await expect(followingSection(page).getByText("You’re not following anyone.")).toBeVisible();
+  await expect(buttonFor(page, "rav_followed")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("alert").filter({ hasText: "The site didn’t answer" })).toHaveCount(0);
   await expect.poll(() => followsOf("sem_follows")).toBe(0);
 });

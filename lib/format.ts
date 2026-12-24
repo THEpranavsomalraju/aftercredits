@@ -39,6 +39,20 @@ export function formatFullDate(day: string): string {
   return fullDate.format(new Date(`${day}T00:00:00Z`));
 }
 
+const weekdayParts = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/**
+ * A day with its weekday, as a heading over what happened on it: "2026-12-21" becomes "Monday 21 December".
+ * The year is said only when it is not `thisYear`. Put together from its parts, so the server and every browser
+ * write it the same way.
+ */
+export function formatWeekday(day: string, thisYear?: number): string {
+  const parts = weekdayParts.formatToParts(new Date(`${day}T00:00:00Z`));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
+  const words = `${part("weekday")} ${part("day")} ${part("month")}`;
+  return Number(part("year")) === thisYear ? words : `${words} ${part("year")}`;
+}
+
 const monthAndYear = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** A month by name: "2025-12" becomes "December 2025". */

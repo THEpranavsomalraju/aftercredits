@@ -12,7 +12,6 @@ export type HomeFeed = {
   /** False when the viewer follows nobody, so the page shows what everyone loved. */
   followsAnyone: boolean;
   loved: LovedFilm[];
-  justWatched: FilmReview[];
   reviews: FilmReview[];
 };
 
@@ -47,14 +46,6 @@ export function buildHomeFeed(films: Film[], reviews: Review[], following: strin
     .slice(0, HOME_CAROUSEL_SIZE)
     .map(({ film, lovedBy }) => ({ film, lovedBy }));
 
-  // Friends just watched: newest first, each film once.
-  const seen = new Set<string>();
-  const latestPerFilm = [...fromFollowed].reverse().filter((review) => {
-    if (seen.has(review.filmId)) return false;
-    seen.add(review.filmId);
-    return true;
-  });
-
   // Reviews: newest first, with a cap per person so one account cannot fill the list.
   const shownPerPerson = new Map<string, number>();
   const newest = newestFirst(fromFollowed)
@@ -68,7 +59,6 @@ export function buildHomeFeed(films: Film[], reviews: Review[], following: strin
   return {
     followsAnyone,
     loved,
-    justWatched: withFilm(latestPerFilm),
     reviews: withFilm(newest),
   };
 }

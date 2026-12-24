@@ -1,10 +1,12 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { addAccount, testDatabase, type TestDatabase } from "@/lib/db/test-database";
+import { HOME_FRIENDS_SHOWN } from "@/lib/config";
+import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { demoFollowing } from "@/lib/demo/people";
 import { follow } from "./follows";
-import { getPeoplePage, getReader } from "./source";
+import { getFollowingScreen, getFriendsWatches, getMyFollowingCount, getPeoplePage, getReader } from "./source";
 
-// What the People page and the review order are given, with a database and without one.
+// What the People page, the home page's strip, the Following screen and the review order are given, with a
+// database and without one.
 
 const test = vi.hoisted(() => ({ configured: true, live: false, signedInAs: null as string | null }) as {
   database: TestDatabase | null;
@@ -48,26 +50,63 @@ beforeEach(async () => {
   await database.$client.query("insert into profiles (id, username) values ($1, 'tess'), ($2, 'mara_k'), ($3, 'theo')", [TESS, MARA, THEO]);
 });
 
+const sql = (query: string, values: unknown[] = []) => database.$client.query(query, values);
+
 describe("with a database", () => {
-  it("lists the people the signed-in person really follows, and says whose page it is", async () => {
+  it("lists the people the signed-in person really follows, in alphabetical order by name, and says whose page it is", async () => {
+    await sql("update profiles set display_name = 'Zora' where id = $1", [MARA]);
+    await sql("update profiles set display_name = 'Abel' where id = $1", [THEO]);
     await follow(TESS, "mara_k");
+    await follow(TESS, "theo");
     const page = await getPeoplePage();
     expect(page.account).toBe(TESS);
-    expect(page.following).toEqual(["mara_k"]);
-    expect(page.people).toEqual([{ person: { name: "mara_k", color: "var(--ink)", hasPage: true }, match: null, latest: null, recent: [] }]);
+    expect(page.real).toBe(true);
+    // Theo was followed last and is named first: the order is the alphabet and nothing else.
+    expect(page.following).toEqual([
+      { username: "theo", displayName: "Abel" },
+      { username: "mara_k", displayName: "Zora" },
+    ]);
+    expect(page.by).toBeNull();
+    expect(await getFollowingScreen()).toEqual({ account: TESS, real: true, following: page.following });
+    expect(await getMyFollowingCount()).toBe(2);
+  });
+
+  it("gives what the followed people watched, and narrows it to one of them and to nobody else", async () => {
+    const film = await addFilm(database, 940001 + Math.floor(Math.random() * 50000), { title: "Mirror Lake" });
+    await sql("insert into logs (user_id, film_id, watched_on, rating) values ($1, $3, '2026-12-02', 4), ($2, $3, '2026-12-01', 3)", [MARA, THEO, film]);
+    await follow(TESS, "mara_k");
+    expect((await getPeoplePage()).lately.watches.map((watch) => watch.by.username)).toEqual(["mara_k"]);
+    expect((await getFriendsWatches()).watches.map((watch) => watch.by.username)).toEqual(["mara_k"]);
+
+    await follow(TESS, "theo");
+    expect((await getPeoplePage()).lately.watches.map((watch) => watch.by.username)).toEqual(["mara_k", "theo"]);
+    const narrowed = await getPeoplePage("THEO");
+    expect(narrowed.by).toEqual({ username: "theo", displayName: "Theo" });
+    expect(narrowed.lately.watches.map((watch) => watch.by.username)).toEqual(["theo"]);
+    // Anything that is not a person she follows is the whole page.
+    for (const by of ["tess", "nobody", "no such person!", ""]) {
+      const whole = await getPeoplePage(by);
+      expect(whole.by, by).toBeNull();
+      expect(whole.lately.watches, by).toHaveLength(2);
+    }
   });
 
   it("never lists a made-up person, and never who someone else follows", async () => {
     await follow(MARA, "theo");
     const page = await getPeoplePage();
-    expect(page).toEqual({ people: [], following: [], account: TESS });
+    expect(page).toEqual({ account: TESS, real: true, following: [], by: null, lately: { watches: [], next: null }, through: [], written: [] });
     for (const madeUp of demoFollowing) expect(JSON.stringify(page)).not.toContain(madeUp);
+    expect(await getFriendsWatches()).toEqual({ watches: [], real: true });
+    expect(await getMyFollowingCount()).toBe(0);
   });
 
   it("lists nobody, and gives no account, when nobody is signed in", async () => {
     await follow(TESS, "mara_k");
     test.signedInAs = null;
-    expect(await getPeoplePage()).toEqual({ people: [], following: [] });
+    expect(await getPeoplePage()).toEqual({ real: false, following: [], by: null, lately: { watches: [], next: null }, through: [], written: [] });
+    expect(await getFollowingScreen()).toEqual({ real: false, following: [] });
+    expect(await getFriendsWatches()).toEqual({ watches: [], real: true });
+    expect(await getMyFollowingCount()).toBe(0);
     expect(await getReader()).toBeNull();
   });
 
@@ -79,10 +118,13 @@ describe("with a database", () => {
     expect(reader?.matches).toEqual({});
   });
 
-  it("does not show an empty People page when the database fails, and orders reviews with no reader", async () => {
+  it("does not show an empty People page when the database fails, and leaves the home page its strip out", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     test.database = null;
     await expect(getPeoplePage()).rejects.toThrow();
+    await expect(getFollowingScreen()).rejects.toThrow();
+    expect(await getFriendsWatches()).toEqual({ watches: [], real: true });
+    expect(await getMyFollowingCount()).toBe(0);
     expect(await getReader()).toBeNull();
     vi.restoreAllMocks();
   });
@@ -93,17 +135,36 @@ describe("with no database", () => {
     test.configured = false;
   });
 
-  it("is the demo's made-up people, with no account to save a follow to", async () => {
+  it("is the demo's made-up people, in alphabetical order, with no account to save a follow to and no pages to open", async () => {
     const page = await getPeoplePage();
     expect(page.account).toBeUndefined();
-    expect(page.following).toEqual(demoFollowing);
-    expect(page.people.length).toBeGreaterThan(0);
+    expect(page.real).toBe(false);
+    expect(page.following.map((person) => person.username)).toEqual([...demoFollowing].sort());
+    expect(page.lately.watches.length).toBeGreaterThan(0);
+    for (const watch of page.lately.watches) expect(demoFollowing).toContain(watch.by.username);
+    const days = page.lately.watches.map((watch) => watch.watchedOn);
+    expect(days).toEqual([...days].sort().reverse());
+    expect(page.through).toEqual([]);
+    expect(page.written).toEqual([]);
+
+    const one = await getPeoplePage(demoFollowing[0]);
+    expect(one.by?.username).toBe(demoFollowing[0]);
+    expect(new Set(one.lately.watches.map((watch) => watch.by.username))).toEqual(new Set([demoFollowing[0]]));
+
+    const friends = await getFriendsWatches();
+    expect(friends.real).toBe(false);
+    expect(friends.watches).toHaveLength(HOME_FRIENDS_SHOWN);
+    expect((await getFollowingScreen()).following).toHaveLength(demoFollowing.length);
+    expect(await getMyFollowingCount()).toBe(demoFollowing.length);
     expect((await getReader())?.following).toEqual(demoFollowing);
   });
 
   it("is nobody on the live site", async () => {
     test.live = true;
-    expect(await getPeoplePage()).toEqual({ people: [], following: [] });
+    expect(await getPeoplePage()).toEqual({ real: false, following: [], by: null, lately: { watches: [], next: null }, through: [], written: [] });
+    expect(await getFriendsWatches()).toEqual({ watches: [], real: false });
+    expect(await getFollowingScreen()).toEqual({ real: false, following: [] });
+    expect(await getMyFollowingCount()).toBe(0);
     expect(await getReader()).toBeNull();
   });
 });
