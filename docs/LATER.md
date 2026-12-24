@@ -237,6 +237,8 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Double bills, On the record and Lists each at their own address beside the profile's side column, like the log and Want to watch. For now "Show all" opens the rest in place (#291)
 - A double bill keeps each film's director. For now the profile names one only when the film is in the catalogue or in the person's own log (#289)
 - A cell for the logs with no watch date in the profile's row of years. For now they are only in the whole log (#291)
+- Keep the favourites still while the profile loads. They are read from the browser and drawn at once, above them are gray boxes shorter than the header that replaces them, and the favourites drop more than a hundred pixels when the name, counts and "You on film" line arrive. Make the boxes as tall as what replaces them, or draw the favourites when the header is drawn (#300)
+- Keep a list change that is on its way when the person opens another page. The page shows the change before the account answers, and a page loaded afresh in that moment stops the request, so the list is saved without it. `fetch` has `keepalive` for this (#300)
 - People: "In your favourites, and in theirs", people reached through a shared favourite. Left out until favourites are read from the account for most people (#297, #229)
 - People: how many films a person has logged, in a search result, for people who show their counts. The issue asked for it and the page's plan did not (#290)
 - People: programmers and critics as a part of the page of their own, and people close in taste once matches are stored (#297, #51)
