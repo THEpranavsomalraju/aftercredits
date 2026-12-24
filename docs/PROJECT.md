@@ -574,6 +574,7 @@ Keyboard access everywhere, visible focus, 44px touch targets, 4.5:1 text contra
 | Database | Postgres on Supabase |
 | Auth | Supabase Auth: Google and email link |
 | Schema | SQL migrations in `db/migrations/`, run by a small Go program |
+| Database check | `npm run db:check`, a Go program in `db/check/` that only reads. It says whether a database is ready for the code: every file in `db/migrations/` has run, every table and column in `lib/db/schema.ts` is there, the role the app signs in as can read and write them and delete an account, and row security is on everywhere with no policies. The Deploy workflow runs it on the live database before the live site changes, and stops when it is not ready |
 | Queries | Drizzle ORM. `lib/db/schema.ts` describes the tables to it, and a test compares that file with the migrations. It never makes migrations |
 | Validation | Zod on every input |
 | Jobs | Start with a jobs table and a scheduled worker |
