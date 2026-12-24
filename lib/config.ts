@@ -976,6 +976,8 @@ export const PROFILE_SAVED_SHOWN = 5;
 /** How many lists the profile shows before "Show all": on a wide screen, and on a phone. */
 export const PROFILE_LISTS_SHOWN = 4;
 export const PROFILE_LISTS_SHOWN_PHONE = 3;
+/** How many years "Your log" shows on the profile, newest first, before "Earlier years": two rows on a wide screen. */
+export const PROFILE_LOG_YEARS_SHOWN = 8;
 
 /** When a random username such as "grainy_projector" is taken, it gets a number between these two at the end. */
 export const RANDOM_USERNAME_NUMBER_MIN = 10;

@@ -154,16 +154,9 @@ export function FavouritesSection({ place }: { place: FavouritesPlace }) {
         >
           {favourites.map((film, at) => {
             const carried = drag?.from === at;
-            const landsHere = drag !== null && drag.to === at && drag.to !== drag.from;
             return (
-              <li
-                key={film.filmId}
-                data-favourite={film.filmId}
-                className={`relative rounded-poster ${carried ? "z-10" : ""} ${
-                  // The place a carried poster would take is marked with a line around it.
-                  landsHere ? "outline-2 outline-offset-4 outline-ink" : ""
-                }`}
-              >
+              // While one is carried the others move over to make room, so the gap shows where it would land (lib/use-drag-order.ts).
+              <li key={film.filmId} data-favourite={film.filmId} className={`relative rounded-poster ${carried ? "z-10" : ""}`}>
                 <Poster
                   title={film.title}
                   year={film.year}

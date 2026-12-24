@@ -8,6 +8,7 @@ import { Button } from "@/components/button";
 import { Select } from "@/components/field";
 import { LogFilmButton } from "@/components/log-film";
 import { logAddress } from "@/components/log-years";
+import { OrderChoice } from "@/components/order-choice";
 import { Poster } from "@/components/poster";
 import { ScreenTitle } from "@/components/profile-parts";
 import { Stars } from "@/components/star-rating";
@@ -128,26 +129,15 @@ function LogOfYear({ around, year }: { around: LogSurroundings; year: number | n
         <p className="mt-2 max-w-[46ch] text-soft">No films watched in {year}.</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-            <div role="group" aria-label="Order" className="flex flex-wrap items-center gap-x-4 text-sm">
-              <span aria-hidden="true" className="text-soft">
-                Order
-              </span>
-              {LOG_ORDERS.map((choice) => (
-                <button
-                  key={choice.id}
-                  type="button"
-                  aria-pressed={choice.id === order}
-                  onClick={() => {
-                    setOrder(choice.id);
-                    setPages(1);
-                  }}
-                  className={`min-h-11 cursor-pointer rounded-xs sm:min-h-9 ${choice.id === order ? "font-semibold" : "text-soft hover:underline"}`}
-                >
-                  {choice.label}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <OrderChoice
+              choices={LOG_ORDERS}
+              chosen={order}
+              onChoose={(id) => {
+                setOrder(id);
+                setPages(1);
+              }}
+            />
             {decades.length > 1 && (
               <Select
                 aria-label="Release decade"
