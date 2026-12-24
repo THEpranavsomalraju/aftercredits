@@ -19,6 +19,7 @@ export const profiles = pgTable(
     pronouns: text(),
     link: text(),
     showCounts: boolean("show_counts").default(true).notNull(),
+    hiddenFromVisitors: boolean("hidden_from_visitors").default(false).notNull(),
   },
   (table) => [uniqueIndex("profiles_username_key").on(sql`lower(${table.username})`)],
 );
