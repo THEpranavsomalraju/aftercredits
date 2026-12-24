@@ -105,7 +105,11 @@ for (const width of [390, 1440, 2560]) {
     await expect(through.getByRole("link", { name: "Noor Vasquez", exact: true })).toHaveAttribute("href", `/@${w}_noor`);
     await expect(through.getByText("The quarry is the only character who gets what it wants.")).toBeVisible();
     await expect(through.getByText(`Marek Dunne${width}`)).toBeVisible();
-    await expect(page.getByRole("region", { name: "Written this week" })).toContainText("The lake keeps every secret but its own.");
+    // Every test here shares one database, so which of the week's reviews are the newest few is not this test's
+    // to say: whose words are chosen is tested on a database of its own, in app/api/v1/people/lately/route.test.ts.
+    const written = page.getByRole("region", { name: "Written this week" });
+    await expect(written.getByRole("button", { name: /^Follow / }).first()).toBeVisible();
+    await expect(written.getByRole("link", { name: /^Read review of / }).first()).toBeVisible();
     // No count of who follows or is followed, anywhere.
     await expect(main(page)).not.toContainText(/followers|\d+ following/i);
     expect(await page.content()).not.toMatch(SECRETS);
