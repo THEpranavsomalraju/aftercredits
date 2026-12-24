@@ -1391,6 +1391,14 @@ export const CARD_FILL_POSTERS_AT_ONCE = 8;
 export const CARD_FILL_FACTS_PER_VIEW = 2 * WIKIDATA_IDS_PER_REQUEST;
 export const CARD_FILL_BUDGET_MS = 8_000;
 
+/**
+ * An import reads the poster colours of the films in each batch of logs, after the batch has been answered, so the
+ * card is in colour the first time it is opened (lib/card/fill.ts). It stops after this many milliseconds. A full
+ * batch of LOG_BATCH_MAX small posters, CARD_FILL_POSTERS_AT_ONCE at the same moment, takes about a second. What is
+ * left is read when a profile is opened.
+ */
+export const IMPORT_COLOURS_BUDGET_MS = 3_000;
+
 /** "Save as a picture" under the card: the PNG a person gets, four wide by five tall like the history picture. */
 export const CARD_PICTURE_FILE_NAME = "halation-you-on-film.png";
 export const CARD_PICTURE_WIDTH = 1080;
