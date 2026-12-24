@@ -233,7 +233,6 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - A way for a person to make a list public. `PATCH /api/v1/me/lists/:id` takes `onlyMe: false` and nothing on the site sends it, so the public list screen only shows lists made public by hand (#297, #235)
 - Another person's card for a person who turned "Show my counts" off: a card that says nothing with a number in it. For now they have no card for anyone else (#297)
 - Another person's card: read it when the button is pressed, not with every screen of their profile. For now each screen under `/@username` reads all of their public logs to print it (#297)
-- Another person's card never fills in the poster colours it is missing: only the owner opening their own card does (`lib/card/fill.ts`). So a visitor can see grey lines, and "to go" on the back, until the owner next looks (#297)
 - On a public list, mark the films the reader has watched, as a person's own list does (#297)
 - Another person's profile: their double bills and "On the record", once a server keeps them. For now both are in the owner's browser only (#297)
 - Another person's profile: block and report in the "More" menu, and a page that says "You’ve blocked this person" with a way to undo it. For now a person you blocked is the same not-found page as a stranger (#297)

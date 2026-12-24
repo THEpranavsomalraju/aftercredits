@@ -1234,7 +1234,7 @@ export const RATE_LIMITS = {
   "usual-ratings": { max: 30 * GUESS_RATINGS_READ, seconds: 10 * 60 },
   /**
    * Reading poster colours and Wikidata's facts for the films on a person's "You on film" card (lib/card/fill.ts),
-   * counted in views of their own profile. Each view reads at most CARD_FILL_POSTERS_PER_VIEW posters and asks
+   * counted in views of their own profile, and of another person's profile that has a card (lib/card/visitor.ts). Each view reads at most CARD_FILL_POSTERS_PER_VIEW posters and asks
    * Wikidata CARD_FILL_FACTS_PER_VIEW / WIKIDATA_IDS_PER_REQUEST times, so at the limit one person asks Wikidata
    * under ten times a minute, which is what it allows a visitor.
    */

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { CARD_FILL_BUDGET_MS, CARD_FILL_FACTS_PER_VIEW, CARD_FILL_POSTERS_AT_ONCE, CARD_FILL_POSTERS_PER_VIEW } from "@/lib/config";
 import { getDatabase, logDatabaseFailure } from "@/lib/db";
 import { films, logs } from "@/lib/db/schema";
@@ -29,16 +29,19 @@ const loggedBy = (userId: string) => sql`${films.id} in (select ${logs.filmId} f
 /**
  * Completes some of the films in one person's log. Never throws: a film that cannot be completed now is tried
  * on a later view. It is counted toward the "card-fill" limit, so opening the profile over and over asks no more.
+ *
+ * `which` narrows it to other films than the whole log of `userId`: a reader who opens another person's card
+ * completes the films of that person's public logs (lib/card/visitor.ts), counted toward the reader's own limit.
  */
-export async function fillCardFilms(userId: string, sources: FillSources = REAL): Promise<void> {
+export async function fillCardFilms(userId: string, sources: FillSources = REAL, which: SQL = loggedBy(userId)): Promise<void> {
   try {
     if ((await overLimit("card-fill", userId)) !== null) return;
     // A timer and not the clock: Next refuses a page that reads the time while it is being prepared.
     const time = { up: false };
     const timer = setTimeout(() => (time.up = true), CARD_FILL_BUDGET_MS);
     try {
-      await readPosters(userId, sources, time);
-      if (!time.up) await askWikidata(userId, sources);
+      await readPosters(which, sources, time);
+      if (!time.up) await askWikidata(which, sources);
     } finally {
       clearTimeout(timer);
     }
@@ -48,11 +51,11 @@ export async function fillCardFilms(userId: string, sources: FillSources = REAL)
 }
 
 /** Gives a colour to films that have a poster and no colour yet. */
-async function readPosters(userId: string, sources: FillSources, time: { up: boolean }): Promise<void> {
+async function readPosters(which: SQL, sources: FillSources, time: { up: boolean }): Promise<void> {
   const waiting = await getDatabase()
     .select({ id: films.id, posterPath: films.posterPath })
     .from(films)
-    .where(and(isNull(films.accentHex), isNotNull(films.posterPath), loggedBy(userId)))
+    .where(and(isNull(films.accentHex), isNotNull(films.posterPath), which))
     .orderBy(films.id)
     .limit(CARD_FILL_POSTERS_PER_VIEW);
 
@@ -68,11 +71,11 @@ async function readPosters(userId: string, sources: FillSources, time: { up: boo
 }
 
 /** Asks Wikidata about films nobody has asked it about, and saves what it says. */
-async function askWikidata(userId: string, sources: FillSources): Promise<void> {
+async function askWikidata(which: SQL, sources: FillSources): Promise<void> {
   const waiting = await getDatabase()
     .select({ id: films.id, wikidataId: sql<string | null>`${films.facts} ->> 'wikidataId'` })
     .from(films)
-    .where(and(sql`${films.facts} ->> 'extrasNotAsked' = 'true'`, loggedBy(userId)))
+    .where(and(sql`${films.facts} ->> 'extrasNotAsked' = 'true'`, which))
     .orderBy(films.id)
     .limit(CARD_FILL_FACTS_PER_VIEW);
   if (waiting.length === 0) return;

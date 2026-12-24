@@ -1,7 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CARD_MIN_FILMS } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
-import { cardOf, readVisitorCardRows } from "./visitor";
+import { personKey } from "@/lib/limits/who";
+import { cardOf, fillVisitorCardFilms, readVisitorCardRows } from "./visitor";
 
 // Another person's card, as a visitor is given it. Against a real Postgres with our real migrations in it.
 // Tess opens Mara's card. Nothing Mara keeps to herself may be in it, counted by it, or change it.
@@ -136,5 +137,42 @@ describe("another person's card", () => {
       await sql("insert into blocks (blocker_id, blocked_id) values ($1, $2)", [blocker, blocked]);
       expect(await cardOf(TESS, "mara_k")).toBeNull();
     }
+  });
+
+  it("gets its colours as the owner's does: a visit completes the films of her public logs, on the film's own row, and never a film she only logged privately", async () => {
+    await logPublic(CARD_MIN_FILMS);
+    await sql("insert into logs (user_id, film_id, rating, only_me) values ($1, $2, 5, true)", [MARA, hidden]);
+    await sql("update films set poster_path = '/poster-' || tmdb_id || '.jpg', accent_hex = null");
+    await sql("delete from rate_limits");
+    const read: string[] = [];
+    const sources = { posterColour: async (path: string) => (read.push(path), "#336699"), filmFacts: async () => new Map() };
+
+    const before = await cardOf(TESS, "mara_k");
+    expect(before!.unread).toBe(CARD_MIN_FILMS);
+    await fillVisitorCardFilms(TESS, "mara_k", sources);
+    // Her ten public films and nothing else: not the private one, and not the two films nobody logged.
+    expect(read.sort()).toEqual(films.slice(0, CARD_MIN_FILMS).map((_, n) => `/poster-${960001 + n}.jpg`).sort());
+    expect(await sql("select accent_hex from films where id = $1", [hidden])).toEqual([{ accent_hex: null }]);
+
+    const after = await cardOf(TESS, "mara_k");
+    expect(after!.unread).toBe(0);
+    expect(after!.films.every((film) => film.pass !== 0)).toBe(true);
+    expect(after!.swatches.length).toBeGreaterThan(0);
+    // It is counted toward the reader who asked, and not toward her.
+    expect(await sql("select key, count from rate_limits where name = 'card-fill'")).toEqual([{ key: personKey(TESS), count: 1 }]);
+  });
+
+  it("completes nothing for a person the reader may not be shown, or who does not show their counts", async () => {
+    await logPublic(CARD_MIN_FILMS);
+    await sql("update films set poster_path = '/poster-' || tmdb_id || '.jpg', accent_hex = null");
+    const read: string[] = [];
+    const sources = { posterColour: async (path: string) => (read.push(path), "#336699"), filmFacts: async () => new Map() };
+    await sql("insert into blocks (blocker_id, blocked_id) values ($1, $2)", [MARA, TESS]);
+    await fillVisitorCardFilms(TESS, "mara_k", sources);
+    await sql("delete from blocks");
+    await sql("update profiles set show_counts = false where id = $1", [MARA]);
+    await fillVisitorCardFilms(TESS, "mara_k", sources);
+    await fillVisitorCardFilms(TESS, "nobody_has_this", sources);
+    expect(read).toEqual([]);
   });
 });

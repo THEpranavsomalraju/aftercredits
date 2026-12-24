@@ -1,11 +1,13 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
+import { after } from "next/server";
 import { getDatabase, logDatabaseFailure } from "@/lib/db";
 import { films, logs, peopleCredits, profiles } from "@/lib/db/schema";
 import { LOG_IS_SHOWN } from "@/lib/people/profile";
 import { personCanBeReadBy } from "@/lib/people/readable";
 import { displayNameFrom } from "@/lib/profile/random-username";
 import { buildCard, type Card } from "./card";
+import { fillCardFilms, type FillSources } from "./fill";
 import { filmsFromLogs, type CardFilmFacts, type CardLog } from "./films";
 
 // Another person's "on film" card, for a reader who opens it from their profile.
@@ -20,6 +22,14 @@ import { filmsFromLogs, type CardFilmFacts, type CardLog } from "./films";
 // The person is found with personCanBeReadBy in every statement, as everywhere a person is read. And the card
 // counts their films out loud ("A print struck from 312 films."), so a person who turned "Show my counts" off
 // has no card for anyone else.
+//
+// ITS COLOURS COME THE SAME WAY THE OWNER'S DO. A line's colour is the one kept on the film's own row, read from
+// its poster. A film saved in a hurry has none until somebody opens its page, or until its owner opens their own
+// profile, which completes a few of their films after the page has gone out (lib/card/fill.ts). A reader who
+// opens the profile of a person with a card does the same for the films of that person's public logs, so the
+// next view prints with them. That writes a film's colour to the film's row, as opening the film's page would:
+// it is a fact about the film, kept for everyone, and says nothing about who logged it. Films the person logged
+// only in private are not completed by a visitor.
 
 const moment = (column: typeof logs.createdAt) => sql<string>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
@@ -29,6 +39,35 @@ const credited = (role: "director" | "cinematography") => sql<string[]>`coalesce
   from ${peopleCredits}
   where ${peopleCredits.filmId} = ${films.id} and ${peopleCredits.role} = ${role}
 ), '{}')`;
+
+/** The profile a username names, when this reader may be shown that person and that person shows their counts. */
+function theirProfile(readerId: string, username: string): SQL | undefined {
+  return and(eq(sql`lower(${profiles.username})`, username.toLowerCase()), personCanBeReadBy(readerId), profiles.showCounts);
+}
+
+/**
+ * The card of the person a profile is of, for the page: cardOf, and after the page has gone out, the poster
+ * colours and Wikidata's facts that the films of their public logs still lack (fillVisitorCardFilms). Only for a
+ * person who has a card to show.
+ */
+export async function cardForVisitor(readerId: string, username: string): Promise<Card | null> {
+  const card = await cardOf(readerId, username);
+  if (card) after(() => fillVisitorCardFilms(readerId, username));
+  return card;
+}
+
+/**
+ * Completes some of the films a visitor's card of this person is printed from: the same work, by the same code
+ * and with the same numbers, as a person's own profile does for their own films. Counted toward the reader's
+ * "card-fill" limit. Never throws.
+ */
+export function fillVisitorCardFilms(readerId: string, username: string, sources?: FillSources): Promise<void> {
+  const shownFilms = sql`${films.tmdbId} is not null and ${films.id} in (
+    select ${logs.filmId} from ${logs} inner join ${profiles} on ${profiles.id} = ${logs.userId}
+    where ${theirProfile(readerId, username)} and not ${logs.onlyMe}
+  )`;
+  return fillCardFilms(readerId, sources, shownFilms);
+}
 
 /**
  * The card of the person this username names, as this reader may be shown it. Null when there is none to show:
@@ -53,7 +92,7 @@ export async function readVisitorCardRows(
   username: string,
 ): Promise<{ logs: CardLog[]; films: CardFilmFacts[]; displayName: string } | null> {
   const database = getDatabase();
-  const theirs = and(eq(sql`lower(${profiles.username})`, username.toLowerCase()), personCanBeReadBy(readerId), profiles.showCounts);
+  const theirs = theirProfile(readerId, username);
   const [person] = await database.select({ username: profiles.username, displayName: profiles.displayName }).from(profiles).where(theirs);
   if (!person || person.username === null) return null;
 

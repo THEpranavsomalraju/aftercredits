@@ -5,7 +5,7 @@ import { PersonActions } from "@/components/person-actions";
 import { PersonOnFilm } from "@/components/person-on-film";
 import { ProfileIdentity } from "@/components/profile-parts";
 import { tooManyLine } from "@/lib/api/answers";
-import { cardOf } from "@/lib/card/visitor";
+import { cardForVisitor } from "@/lib/card/visitor";
 import { favouritesOf } from "@/lib/favourites/database";
 import type { Favourite } from "@/lib/favourites/model";
 import { formatFilmCount } from "@/lib/format";
@@ -40,7 +40,7 @@ export async function PersonProfile({ username, children }: PersonProfileProps) 
   const { person, following, readerId } = read;
   // The rule is asked again with the favourites. Null is a block made since the line above.
   // Their card is read with them, so the button under "Follow" is there from the start or not at all.
-  const [favourites, card] = await Promise.all([favouritesOf(person.username, readerId), cardOf(readerId, person.username)]);
+  const [favourites, card] = await Promise.all([favouritesOf(person.username, readerId), cardForVisitor(readerId, person.username)]);
   if (favourites === null) notFound();
 
   return (
