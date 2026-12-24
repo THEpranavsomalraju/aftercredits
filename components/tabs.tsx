@@ -3,7 +3,12 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { nextTabIndex } from "@/lib/tabs";
 
-type Tab = { id: string; label: string };
+type Tab = {
+  id: string;
+  label: string;
+  /** How many things the tab holds, drawn beside its label in gray. Left out when it is not known. */
+  count?: number;
+};
 
 type TabsProps = {
   /** A name unique on the page. It links each tab to its panel. */
@@ -54,6 +59,8 @@ export function Tabs({ id, label, tabs, selected, onSelect }: TabsProps) {
             }`}
           >
             {tab.label}
+            {/* The space is part of the tab's name, which is read out as "Thoughts 3". */}
+            {tab.count !== undefined && <span className="text-sm font-normal text-soft tabular-nums"> {tab.count}</span>}
           </button>
         );
       })}
@@ -66,12 +73,14 @@ type TabPanelProps = {
   tabsId: string;
   /** The id of the tab whose content this is. */
   tabId: string;
+  /** True for a panel that stays on the page while another tab is showing, so what it has loaded is kept. */
+  hidden?: boolean;
   children: ReactNode;
 };
 
-export function TabPanel({ tabsId, tabId, children }: TabPanelProps) {
+export function TabPanel({ tabsId, tabId, hidden, children }: TabPanelProps) {
   return (
-    <div role="tabpanel" id={`${tabsId}-panel-${tabId}`} aria-labelledby={`${tabsId}-tab-${tabId}`}>
+    <div role="tabpanel" id={`${tabsId}-panel-${tabId}`} aria-labelledby={`${tabsId}-tab-${tabId}`} hidden={hidden}>
       {children}
     </div>
   );

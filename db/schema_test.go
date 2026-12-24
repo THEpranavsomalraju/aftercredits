@@ -524,6 +524,43 @@ func TestAReviewCheckKeepsItsAnswersHonest(t *testing.T) {
 	}
 }
 
+func TestAnAppealIsOpenOrDecided(t *testing.T) {
+	conn := migratedDatabase(t)
+	person, film := addPerson(t, conn), addFilm(t, conn)
+	log := testdb.One[string](t, conn, `insert into logs (user_id, film_id, review) values ($1, $2, 'A note') returning id::text`, person, film)
+
+	const appeal = `insert into review_appeals (log_id, text_hash, status, decided_at) values ($1, `
+	for why, refusal := range map[string][2]string{
+		"an open appeal with a moment it was decided": {`repeat('a', 64), 'open', now())`, "review_appeals_decided_has_its_moment"},
+		"a decided appeal with no moment":             {`repeat('a', 64), 'moved', null)`, "review_appeals_decided_has_its_moment"},
+		"a status that is not one of the three":       {`repeat('a', 64), 'removed', now())`, "review_appeals_status_known"},
+		"a hash that is not SHA-256":                  {`'not-a-hash', 'open', null)`, "review_appeals_text_hash_is_sha256"},
+	} {
+		if by := refusedBy(t, conn, appeal+refusal[0], log); by != refusal[1] {
+			t.Errorf("%s should be refused by %s, got %q", why, refusal[1], by)
+		}
+	}
+	testdb.MustExec(t, conn, appeal+`repeat('a', 64), 'kept', now())`, log)
+	if by := refusedBy(t, conn, appeal+`repeat('b', 64), 'open', null)`, log); by != "review_appeals_pkey" {
+		t.Errorf("a second appeal for one log should be refused by review_appeals_pkey, got %q", by)
+	}
+
+	const watched = `insert into review_watched (log_id, text_hash) values ($1, `
+	if by := refusedBy(t, conn, watched+`'not-a-hash')`, log); by != "review_watched_text_hash_is_sha256" {
+		t.Errorf("a hash that is not SHA-256 should be refused, got %q", by)
+	}
+	testdb.MustExec(t, conn, watched+`repeat('a', 64))`, log)
+	if by := refusedBy(t, conn, watched+`repeat('a', 64))`, log); by != "review_watched_pkey" {
+		t.Errorf("a second row for one log should be refused by review_watched_pkey, got %q", by)
+	}
+
+	// Both go with their log.
+	testdb.MustExec(t, conn, `delete from logs where id = $1`, log)
+	if left := testdb.One[int](t, conn, `select (select count(*) from review_appeals) + (select count(*) from review_watched)`); left != 0 {
+		t.Errorf("deleting a log should delete its appeal and its \"I watched it\", %d left", left)
+	}
+}
+
 func TestUsernamesAreUnique(t *testing.T) {
 	conn := migratedDatabase(t)
 	// Two people who have not chosen a username yet do not clash.
@@ -593,6 +630,9 @@ func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
 	testdb.MustExec(t, conn, `
 		insert into review_checks (log_id, prompt_version, model, text_hash, status, about_film, about_film_quote, reaction, specific, not_watched, passes)
 		select id, 'v1', 'a-model', repeat('a', 64), 'checked', true, 'A note', false, false, false, false from logs where review <> ''`)
+	// Each appealed it, and said they watched the film.
+	testdb.MustExec(t, conn, `insert into review_appeals (log_id, text_hash) select id, repeat('a', 64) from logs where review <> ''`)
+	testdb.MustExec(t, conn, `insert into review_watched (log_id, text_hash) select id, repeat('a', 64) from logs where review <> ''`)
 	// Each has the film under Want to watch, as a favourite, and in a list of their own.
 	for _, one := range []string{person, other} {
 		testdb.MustExec(t, conn, `insert into saved_films (user_id, film_id) values ($1, $2)`, one, film)
@@ -616,7 +656,7 @@ func TestDeletingAnAccount(t *testing.T) {
 
 	// What is left belongs to the other person, or to nobody.
 	rowsLeft := map[string]int{
-		"profiles": 1, "logs": 2, "review_checks": 1, "imports": 1,
+		"profiles": 1, "logs": 2, "review_checks": 1, "review_appeals": 1, "review_watched": 1, "imports": 1,
 		"saved_films": 1, "lists": 1, "list_films": 1, "favourites": 1,
 		"follows": 0, "blocks": 0,
 		"reports": 1, "invites": 2, "films": 1,
@@ -659,7 +699,7 @@ func TestEveryTableIsLocked(t *testing.T) {
 	for _, table := range []string{
 		"profiles", "invites", "films", "people_credits", "film_genres", "logs",
 		"saved_films", "lists", "list_films", "favourites",
-		"follows", "blocks", "reports", "imports", "rate_limits", "review_checks", "goose_db_version",
+		"follows", "blocks", "reports", "imports", "rate_limits", "review_checks", "review_appeals", "review_watched", "goose_db_version",
 	} {
 		if !slices.Contains(tables, table) {
 			t.Errorf("there is no table named %s", table)

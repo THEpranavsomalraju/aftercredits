@@ -5,6 +5,11 @@
 //   node scripts/review-check/run.mjs --effort medium another effort, to compare
 //   node scripts/review-check/run.mjs --only pair,injection   some categories only
 //   node scripts/review-check/run.mjs --save          also writes results.json beside this file
+//   node scripts/review-check/run.mjs --set scripts/review-check/overturned.json
+//                                                     another set in the same shape: the rulings that overturned the
+//                                                     check, saved by an admin from GET /api/v1/admin/review-appeals/cases.
+//                                                     A changed prompt must get every one of them right. They are real
+//                                                     people's words: git ignores that file name, and it stays that way.
 //
 // IT CALLS THE REAL API AND COSTS MONEY: one question for each review, about a thirtieth of a cent each. It needs
 // ANTHROPIC_API_KEY in .env.local. It is not part of `npm run check`, and no test calls the API.

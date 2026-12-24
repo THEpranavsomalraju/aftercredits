@@ -10,6 +10,7 @@ import { Stars } from "@/components/star-rating";
 import { neighbours, orderForReader } from "@/lib/films/detail";
 import type { Reader } from "@/lib/people/reader";
 import { useWritersNotForMe } from "@/lib/responses/use-responses";
+import type { ReviewTab } from "@/lib/reviews/wire";
 
 export type PagerReview = {
   id: string;
@@ -22,9 +23,11 @@ export type PagerReview = {
 
 type ReviewPagerProps = {
   film: { id: string; title: string };
-  /** The film's reviews, newest first. From the database, the first page of them. */
+  /** The tab the review on screen sits in on its film's page (#44). The reviews either side of it are from the same tab. */
+  tab: ReviewTab;
+  /** That tab's reviews, newest first. From the database, the first page of them. */
   reviews: PagerReview[];
-  /** How many reviews the film has, this one included. */
+  /** How many reviews that tab has, this one included. */
   count: number;
   /** The review on screen. */
   current: string;
@@ -38,12 +41,14 @@ const addressOf = (review: PagerReview) => `/reviews/${review.id}` as Route;
  * The reviews either side of this one, in the order the film page gives this reader (see
  * orderForReader), and a way back to all of them. The left and right arrow keys go to them too.
  */
-export function ReviewPager({ film, reviews, count, current, reader }: ReviewPagerProps) {
+export function ReviewPager({ film, tab, reviews, count, current, reader }: ReviewPagerProps) {
   const router = useRouter();
   const notForMe = useWritersNotForMe();
+  const inThoughts = tab === "thoughts";
   const { previous, next } = useMemo(
-    () => neighbours(orderForReader(reviews, reader, notForMe), current),
-    [reviews, reader, notForMe, current],
+    // Thoughts are newest first on the film page, and so here.
+    () => neighbours(inThoughts ? reviews : orderForReader(reviews, reader, notForMe), current),
+    [inThoughts, reviews, reader, notForMe, current],
   );
 
   useEffect(() => {
@@ -61,27 +66,28 @@ export function ReviewPager({ film, reviews, count, current, reader }: ReviewPag
     return () => window.removeEventListener("keydown", onKey);
   }, [previous, next, router]);
 
-  const label = `Other reviews of ${film.title}`;
+  const label = inThoughts ? `Other thoughts on ${film.title}` : `Other reviews of ${film.title}`;
+  const all = inThoughts ? `All thoughts on ${film.title}` : `All reviews of ${film.title}`;
 
   return (
     <section aria-label={label} className={reviewPartClass}>
       {(previous || next) && (
         <nav aria-label={label} className="mb-[18px] grid grid-cols-2 gap-4">
-          {previous && <PagerLink review={previous} direction="previous" />}
-          {next && <PagerLink review={next} direction="next" />}
+          {previous && <PagerLink review={previous} direction="previous" inThoughts={inThoughts} />}
+          {next && <PagerLink review={next} direction="next" inThoughts={inThoughts} />}
         </nav>
       )}
       <p>
-        <Link href={`/films/${film.id}` as Route} className={wordsLinkClass}>
-          {count > 1 ? `All reviews of ${film.title}` : `Go to ${film.title}`}
+        <Link href={`/films/${film.id}${inThoughts ? "?tab=thoughts#reviews" : ""}` as Route} className={wordsLinkClass}>
+          {count > 1 ? all : `Go to ${film.title}`}
         </Link>
       </p>
     </section>
   );
 }
 
-function PagerLink({ review, direction }: { review: PagerReview; direction: "previous" | "next" }) {
-  const words = direction === "previous" ? "Previous review" : "Next review";
+function PagerLink({ review, direction, inThoughts }: { review: PagerReview; direction: "previous" | "next"; inThoughts: boolean }) {
+  const words = `${direction === "previous" ? "Previous" : "Next"} ${inThoughts ? "thought" : "review"}`;
 
   return (
     <Link

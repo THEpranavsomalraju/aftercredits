@@ -8,7 +8,8 @@ import { moreFromWriter, reviewsOf } from "./detail";
 import { getDevFilms } from "./dev";
 import type { Reader } from "@/lib/people/reader";
 import { getReader } from "@/lib/people/source";
-import { getSavedFilmReviews, getSavedReview, reviewsAreSaved, type ReviewedFilm } from "@/lib/reviews/source";
+import { getSavedFilmReviews, getSavedReview, reviewsAreSaved, type ReviewedFilm, type SavedFilmReviews } from "@/lib/reviews/source";
+import type { ReviewTab } from "@/lib/reviews/wire";
 import { withSavedScore } from "@/lib/scores/saved";
 import { getTmdbFilm, tmdbIdOf } from "./tmdb-film";
 import type { Film, Person, ShownReview } from "./types";
@@ -51,6 +52,8 @@ export type FilmPage = {
   reviews: ShownReview[];
   /** What to ask for the reviews after those with, where they come from the database and there are more. */
   moreReviews?: string | null;
+  /** The film's Thoughts tab (#44), where reviews come from the database and the film has any. See SavedFilmReviews. */
+  thoughts?: SavedFilmReviews["thoughts"];
   /** The people who wrote those reviews. */
   people: Person[];
   /** Who the reader follows and whose taste is close to theirs, for the order of the reviews. Null when not known. */
@@ -66,7 +69,7 @@ export async function getFilmPage(id: string): Promise<FilmPage | null> {
   // They come newest first. Follows and matches are not in the database yet (#31, #51), so no reader orders them.
   if (reviewsAreSaved(film)) {
     const saved = await getSavedFilmReviews(film);
-    return { film, reviews: saved.reviews, moreReviews: saved.next, people: [], reader: null };
+    return { film, reviews: saved.reviews.reviews, moreReviews: saved.reviews.next, thoughts: saved.thoughts, people: [], reader: null };
   }
 
   const reviews = reviewsOf(demoReviews, film.id);
@@ -79,9 +82,11 @@ export type ReviewPage = {
   film: Film;
   /** The person who wrote it, when we know them. */
   author: Person | null;
-  /** How many reviews the film has, this one included. */
+  /** The tab the review sits in on its film's page (#44). A made-up review is always in Reviews. */
+  tab: ReviewTab;
+  /** How many reviews that tab of the film has, this one included. */
   filmReviewCount: number;
-  /** The film's reviews, this one included, newest first. From the database, the first page of them. */
+  /** That tab's reviews, this one included, newest first. From the database, the first page of them. */
   filmReviews: ShownReview[];
   /** Who the reader follows and whose taste is close to theirs, for the order of those reviews. Null when not known. */
   reader: Reader | null;
@@ -97,8 +102,8 @@ export async function getReviewPage(id: string): Promise<ReviewPage | null> {
     const film = saved && (await getFilm(`tmdb-${saved.tmdbId}`));
     // Follows and matches are not in the database yet (#31, #51), so no reader orders the film's reviews.
     if (saved && film) {
-      const { review, filmReviewCount, filmReviews, moreFromWriter } = saved;
-      return { review, film, author: null, filmReviewCount, filmReviews, reader: null, moreFromWriter };
+      const { review, tab, filmReviewCount, filmReviews, moreFromWriter } = saved;
+      return { review, film, author: null, tab, filmReviewCount, filmReviews, reader: null, moreFromWriter };
     }
   }
 
@@ -111,6 +116,7 @@ export async function getReviewPage(id: string): Promise<ReviewPage | null> {
     review,
     film,
     author: demoPeople.find((person) => person.name === review.author) ?? null,
+    tab: "reviews",
     filmReviewCount: reviewsOf(demoReviews, film.id).length,
     filmReviews: reviewsOf(demoReviews, film.id),
     reader: await getReader(),

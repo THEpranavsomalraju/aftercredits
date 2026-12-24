@@ -9,7 +9,7 @@ import type { AdminReviewChecksAnswer } from "@/lib/reviews/check/wire";
 
 /**
  * What the review check found (#44): the newest checks with each review's words, answers and quotes, and the
- * counts across all of them. Admins only: anyone else gets a 404. Nobody else is shown any of this yet.
+ * counts across all of them. Admins only: anyone else gets a 404.
  */
 export async function GET() {
   const admin = await requireAdmin();

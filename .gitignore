@@ -50,3 +50,6 @@ next-env.d.ts
 # research
 /research/.venv/
 /research/data/
+
+# the review check's rulings, saved by an admin for testing a prompt: real people's words
+/scripts/review-check/overturned*.json

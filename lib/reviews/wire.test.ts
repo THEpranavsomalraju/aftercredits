@@ -23,7 +23,7 @@ describe("the cursor of a page of reviews", () => {
 
 describe("the film in the address of the reviews route", () => {
   it("is tmdb- and a TMDB id, and nothing else", () => {
-    expect(reviewsRequestSchema.parse({ filmId: "tmdb-27205" })).toEqual({ filmId: 27205 });
+    expect(reviewsRequestSchema.parse({ filmId: "tmdb-27205" })).toEqual({ filmId: 27205, tab: "reviews" });
     for (const filmId of ["27205", "tmdb-", "tmdb-0", "tmdb-027", "tmdb-1234567890", "orbit", "TMDB-27205", " tmdb-27205"]) {
       expect(reviewsRequestSchema.safeParse({ filmId }).success, filmId).toBe(false);
     }

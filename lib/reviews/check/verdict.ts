@@ -17,7 +17,7 @@ export type Verdict = {
   reaction: Found;
   /** Something in it: does it point to at least one thing in the film? */
   specific: Found;
-  /** Does the text say the writer did not watch the film, or did not finish it? Stored, and used for nothing yet. */
+  /** Does the text say the writer did not watch the film, or did not finish it? Its rating is then left out of the Everyone score (REVIEW_SAYS_NOT_WATCHED in lib/logs/saved.ts). */
   notWatched: Found;
   /** True when the first three are all yes. Not watching is not part of it. */
   passes: boolean;

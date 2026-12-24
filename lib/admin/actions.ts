@@ -9,7 +9,8 @@ import "server-only";
 export type AdminAction =
   | { action: "remove-review"; review: string }
   | { action: "close-report"; report: string; outcome: string }
-  | { action: "run-review-checks"; checked: number; notChecked: number; skipped: number };
+  | { action: "run-review-checks"; checked: number; notChecked: number; skipped: number; atCap: boolean }
+  | { action: "rule-on-appeal"; review: string; ruling: string };
 
 /**
  * Writes down one thing an admin did, after it was saved: who, what, which row, and when. Ids only. Never the

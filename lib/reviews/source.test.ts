@@ -75,18 +75,21 @@ describe("reviewsAreSaved", () => {
 
 describe("getSavedFilmReviews", () => {
   it("gives another person the public reviews as the pages draw them, newest first, and no private one", async () => {
+    // No review of the film sits in Thoughts, so there is no second tab to draw (#44).
     expect(await getSavedFilmReviews({ tmdbId: 1398 })).toEqual({
-      reviews: [
-        { id: PUBLIC, filmId: "tmdb-1398", author: "tess", authorHasPage: true, rating: 4, text: "Quiet and exact.", watchedOn: "2026-12-20", rewatch: true },
-        { id: DID_NOT_FINISH, filmId: "tmdb-1398", author: "tess", authorHasPage: true, text: "Left at the hour mark.", watchedOn: "2026-11-01", didNotFinish: true },
-      ],
-      next: null,
+      reviews: {
+        reviews: [
+          { id: PUBLIC, filmId: "tmdb-1398", author: "tess", authorHasPage: true, rating: 4, text: "Quiet and exact.", watchedOn: "2026-12-20", rewatch: true },
+          { id: DID_NOT_FINISH, filmId: "tmdb-1398", author: "tess", authorHasPage: true, text: "Left at the hour mark.", watchedOn: "2026-11-01", didNotFinish: true },
+        ],
+        next: null,
+      },
     });
   });
 
   it("gives nobody's reviews to a person who is not signed in", async () => {
     test.signedInAs = null;
-    expect(await getSavedFilmReviews({ tmdbId: 1398 })).toEqual({ reviews: [], next: null });
+    expect(await getSavedFilmReviews({ tmdbId: 1398 })).toEqual({ reviews: { reviews: [], next: null } });
   });
 });
 
@@ -121,7 +124,7 @@ describe("across a block", () => {
 
     await query("insert into blocks (blocker_id, blocked_id) values ($1, $2)", [blocker, blocked]);
     expect(await getSavedReview(TESS_ON_SOLARIS)).toBeNull();
-    expect((await getSavedFilmReviews({ tmdbId: 593 })).reviews.map((review) => review.id)).toEqual([OLGA_ON_SOLARIS]);
+    expect((await getSavedFilmReviews({ tmdbId: 593 })).reviews.reviews.map((review) => review.id)).toEqual([OLGA_ON_SOLARIS]);
     // A count of two would tell Mara that a review is there and kept from her.
     expect(await getSavedReview(OLGA_ON_SOLARIS)).toMatchObject({ filmReviewCount: 1 });
   });

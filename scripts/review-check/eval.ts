@@ -15,7 +15,8 @@ type Labelled = {
   id: string;
   category: string;
   film: string;
-  year: number;
+  /** Null only in a set made from the site's own films, where a film may have no year. */
+  year: number | null;
   text: string;
   labels: Labels;
   /** The answers two careful people could disagree on. */
@@ -61,7 +62,9 @@ export async function main(args: string[]): Promise<number> {
   const only = argOf(args, "--only")?.split(",");
   const ids = argOf(args, "--ids")?.split(",");
 
-  const all = (JSON.parse(await readFile(`${HERE}/reviews.json`, "utf8")) as { reviews: Labelled[] }).reviews;
+  // Another set in the same shape, such as the rulings that overturned the check (GET /api/v1/admin/review-appeals/cases).
+  const set = argOf(args, "--set") ?? `${HERE}/reviews.json`;
+  const all = (JSON.parse(await readFile(set, "utf8")) as { reviews: Labelled[] }).reviews;
   const reviews = all.filter((review) => (!only || only.includes(review.category)) && (!ids || ids.includes(review.id)));
   console.log(`${reviews.length} reviews, model ${REVIEW_CHECK_MODEL}, effort ${effort}, prompt ${REVIEW_CHECK_PROMPT_VERSION}\n`);
 

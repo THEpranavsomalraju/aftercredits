@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { RATE_LIMITS, REVIEW_CHECK_CATCH_UP_MAX, REVIEW_CHECK_MODEL } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { countAgain } from "@/lib/limits";
-import { fillLimit } from "@/lib/limits/test-limits";
+import { endEveryStretch, fillLimit } from "@/lib/limits/test-limits";
 import { askModel, type Asked } from "./ask";
 import { REVIEW_CHECK_PROMPT_VERSION } from "./prompt";
 import { catchUp, checkAfterSaving, checkReviewOf } from "./run";
@@ -361,10 +361,10 @@ describe("the admins' catch-up", () => {
     await addLog(4, { review_private: true });
     await addLog(5, { review: "" });
 
-    expect(await catchUp()).toEqual({ checked: 2, notChecked: 0, skipped: 0 });
+    expect(await catchUp()).toEqual({ checked: 2, notChecked: 0, skipped: 0, atCap: false });
     expect(asked).toHaveBeenCalledTimes(2);
     expect((await checks()).map((row) => row.log_id)).toEqual([id(1), id(2)]);
-    expect(await catchUp()).toEqual({ checked: 0, notChecked: 0, skipped: 0 });
+    expect(await catchUp()).toEqual({ checked: 0, notChecked: 0, skipped: 0, atCap: false });
     expect(asked).toHaveBeenCalledTimes(2);
   });
 
@@ -402,12 +402,44 @@ describe("the admins' catch-up", () => {
   it("is not held to the writer's own limit, and is held to the day's cap", async () => {
     await fillLimit(database, "review-check", TESS);
     await addLog(1);
-    expect(await catchUp()).toEqual({ checked: 1, notChecked: 0, skipped: 0 });
+    expect(await catchUp()).toEqual({ checked: 1, notChecked: 0, skipped: 0, atCap: false });
 
+    // At the cap it stops, and the review it did not get to is left as it was: no row, so it keeps its place.
     await fillLimit(database, "review-check-all", "everyone");
     await addLog(2);
-    expect(await catchUp()).toEqual({ checked: 0, notChecked: 1, skipped: 0 });
+    expect(await catchUp()).toEqual({ checked: 0, notChecked: 0, skipped: 0, atCap: true });
     expect(asked).toHaveBeenCalledTimes(1);
+    expect((await checks()).map((row) => row.log_id)).toEqual([id(1)]);
+  });
+
+  it("asks about the oldest first, and when the day's cap runs out it is the newest that wait", async () => {
+    // Five public reviews that no save checked, as an import leaves them, put in out of order.
+    const made = { 1: "2026-03-01", 2: "2026-01-01", 3: "2026-05-01", 4: "2026-02-01", 5: "2026-04-01" };
+    for (const [n, day] of Object.entries(made)) await addLog(Number(n), { review: `Review number ${n}.`, created_at: `${day}T12:00:00Z` });
+    await addLog(6, { review: "Nobody may read this.", review_private: true, created_at: "2025-01-01T12:00:00Z" });
+    const sent = () => asked.mock.calls.map(([review]) => review.text);
+
+    // Room for three more today.
+    await fillLimit(database, "review-check-all", "everyone", 3);
+    expect(await catchUp()).toEqual({ checked: 3, notChecked: 0, skipped: 0, atCap: true });
+    expect(sent().sort()).toEqual(["Review number 1.", "Review number 2.", "Review number 4."]);
+    expect((await checks()).map((row) => row.log_id)).toEqual([id(1), id(2), id(4)]);
+
+    // Still at the cap: nothing is asked, and nothing is written for the two that wait.
+    expect(await catchUp()).toEqual({ checked: 0, notChecked: 0, skipped: 0, atCap: true });
+    expect(asked).toHaveBeenCalledTimes(3);
+    expect(await checks()).toHaveLength(3);
+
+    // The next day they are asked about, the older of the two first.
+    await endEveryStretch(database);
+    asked.mockClear();
+    await fillLimit(database, "review-check-all", "everyone", 1);
+    expect(await catchUp()).toEqual({ checked: 1, notChecked: 0, skipped: 0, atCap: true });
+    expect(sent()).toEqual(["Review number 5."]);
+    await endEveryStretch(database);
+    expect(await catchUp()).toEqual({ checked: 1, notChecked: 0, skipped: 0, atCap: false });
+    expect(sent()).toEqual(["Review number 5.", "Review number 3."]);
+    expect(JSON.stringify(asked.mock.calls)).not.toContain("Nobody may read this.");
   });
 
   it("asks about a set number at most in one go", async () => {

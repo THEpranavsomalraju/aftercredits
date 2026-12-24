@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, eq, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { MORE_FROM_WRITER_COUNT, REVIEWS_PAGE_SIZE } from "@/lib/config";
 import { getDatabase } from "@/lib/db";
 import { blocks, films, logs, profiles } from "@/lib/db/schema";
@@ -7,7 +7,8 @@ import { cutSchema, howWatchedSchema } from "@/lib/logs/log";
 import { filmIdForTmdb } from "@/lib/logs/mine";
 import { REVIEW_IS_PUBLIC } from "@/lib/logs/saved";
 import { displayNameFrom } from "@/lib/profile/random-username";
-import { writeCursor, type PublicReview, type ReviewsCursor } from "./wire";
+import { SITS_IN_THOUGHTS } from "./check/standing";
+import { writeCursor, type PublicReview, type ReviewsCursor, type ReviewTab } from "./wire";
 
 // Other people's reviews, read from the database. A review is the words on a log, and its id is the log's id.
 //
@@ -103,9 +104,15 @@ function mayRead(readerId: string): SQL {
   return sql`(${REVIEW_IS_PUBLIC} and ${profiles.username} is not null and not ${blocked})`;
 }
 
-/** The reviews of one film that this reader may read. */
-function readableReviewsOf(tmdbId: number, readerId: string): SQL | undefined {
-  return and(eq(films.tmdbId, tmdbId), mayRead(readerId));
+/** The tab a review sits in, as a word. See SITS_IN_THOUGHTS: with no answers about its words, a review sits in Reviews. */
+const TAB = sql<ReviewTab>`case when ${SITS_IN_THOUGHTS} then 'thoughts' else 'reviews' end`;
+
+/**
+ * The reviews of one film that this reader may read, in one tab. The two tabs between them hold every review
+ * the reader may read, each exactly once: nothing is left out of both.
+ */
+function readableReviewsOf(tmdbId: number, readerId: string, tab: ReviewTab): SQL | undefined {
+  return and(eq(films.tmdbId, tmdbId), mayRead(readerId), tab === "thoughts" ? SITS_IN_THOUGHTS : sql`not ${SITS_IN_THOUGHTS}`);
 }
 
 /** The reviews that come after the one a page ended on, in the order of publicReviewsOf. A person's logs page the same way (lib/people/profile.ts). */
@@ -126,18 +133,18 @@ export type PublicReviewsPage = {
 };
 
 /**
- * One page of a film's reviews as this reader may read them: the newest watch day first, then the newest
- * made, REVIEWS_PAGE_SIZE at a time. The film is named by its TMDB id. A film we have no row for has none.
+ * One page of one tab of a film's reviews as this reader may read them: the newest watch day first, then the
+ * newest made, REVIEWS_PAGE_SIZE at a time. The film is named by its TMDB id. A film we have no row for has none.
  *
  * The reader's own public reviews are among them. Their private ones never are: those come from /me/logs.
  */
-export async function publicReviewsOf(tmdbId: number, readerId: string, cursor?: ReviewsCursor): Promise<PublicReviewsPage> {
+export async function publicReviewsOf(tmdbId: number, readerId: string, tab: ReviewTab, cursor?: ReviewsCursor): Promise<PublicReviewsPage> {
   const rows = await getDatabase()
     .select(PUBLIC_REVIEW_COLUMNS)
     .from(logs)
     .innerJoin(films, eq(films.id, logs.filmId))
     .innerJoin(profiles, eq(profiles.id, logs.userId))
-    .where(and(readableReviewsOf(tmdbId, readerId), cursor && after(cursor)))
+    .where(and(readableReviewsOf(tmdbId, readerId, tab), cursor && after(cursor)))
     .orderBy(sql`${logs.watchedOn} desc nulls last`, sql`${logs.createdAt} desc`, sql`${logs.id} desc`)
     // One more than a page holds. It says whether there is a next page, and is not given out.
     .limit(REVIEWS_PAGE_SIZE + 1);
@@ -150,15 +157,32 @@ export async function publicReviewsOf(tmdbId: number, readerId: string, cursor?:
   };
 }
 
-/** How many reviews of a film this reader may read. */
-export async function countPublicReviews(tmdbId: number, readerId: string): Promise<number> {
-  const [{ reviews }] = await getDatabase()
-    .select({ reviews: count() })
+/** How many reviews of a film this reader may read, in each tab. */
+export async function countPublicReviews(tmdbId: number, readerId: string): Promise<Record<ReviewTab, number>> {
+  const [counts] = await getDatabase()
+    .select({
+      reviews: sql`count(*) filter (where not ${SITS_IN_THOUGHTS})`.mapWith(Number),
+      thoughts: sql`count(*) filter (where ${SITS_IN_THOUGHTS})`.mapWith(Number),
+    })
     .from(logs)
     .innerJoin(films, eq(films.id, logs.filmId))
     .innerJoin(profiles, eq(profiles.id, logs.userId))
-    .where(readableReviewsOf(tmdbId, readerId));
-  return reviews;
+    .where(and(eq(films.tmdbId, tmdbId), mayRead(readerId)));
+  return counts;
+}
+
+/**
+ * Which of this reader's own public reviews of a film sit in Thoughts, as log ids. The film page draws a
+ * reader's own review from their log, and this says which tab to draw it in. It is about the reader's own
+ * logs and nobody else's.
+ */
+export async function myThoughtsOf(tmdbId: number, readerId: string): Promise<string[]> {
+  const rows = await getDatabase()
+    .select({ id: logs.id })
+    .from(logs)
+    .innerJoin(films, eq(films.id, logs.filmId))
+    .where(and(eq(films.tmdbId, tmdbId), eq(logs.userId, readerId), REVIEW_IS_PUBLIC, SITS_IN_THOUGHTS));
+  return rows.map((row) => row.id);
 }
 
 export type ReviewWithFilm = {
@@ -201,6 +225,8 @@ export type ReviewForReader = {
   review: PublicReview;
   /** True when the reader wrote it. Then it may be one that nobody else can read. */
   mine: boolean;
+  /** The tab it sits in on its film's page. */
+  tab: ReviewTab;
 };
 
 /**
@@ -210,13 +236,13 @@ export type ReviewForReader = {
  */
 export async function reviewFor(id: string, readerId: string): Promise<ReviewForReader | null> {
   const [row] = await getDatabase()
-    .select({ ...PUBLIC_REVIEW_COLUMNS, mine: sql<boolean>`${logs.userId} = ${readerId}` })
+    .select({ ...PUBLIC_REVIEW_COLUMNS, mine: sql<boolean>`${logs.userId} = ${readerId}`, tab: TAB })
     .from(logs)
     .innerJoin(films, eq(films.id, logs.filmId))
     .innerJoin(profiles, eq(profiles.id, logs.userId))
     .where(and(eq(logs.id, id), isNotNull(films.tmdbId), or(eq(logs.userId, readerId), mayRead(readerId))));
   if (!row) return null;
 
-  const { mine, ...review } = row;
-  return { review: toPublicReview(review), mine };
+  const { mine, tab, ...review } = row;
+  return { review: toPublicReview(review), mine, tab };
 }

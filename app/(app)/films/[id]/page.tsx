@@ -7,6 +7,7 @@ import { CrewNames } from "@/components/crew-names";
 import { FilmCast } from "@/components/film-cast";
 import { StillAcross, stillAcrossHeight } from "@/components/film-still";
 import { FilmReviews } from "@/components/film-reviews";
+import { reviewTabFrom } from "@/lib/reviews/wire";
 import { getThanksForMine } from "@/lib/responses/source";
 import { FilmSections } from "@/components/film-sections";
 import { CoveredScore } from "@/components/hide-scores";
@@ -43,11 +44,11 @@ export async function generateMetadata({ params }: PageProps<"/films/[id]">): Pr
 }
 
 // The film page: what the film is, what people scored it, and what they wrote.
-export default function FilmPage({ params }: PageProps<"/films/[id]">) {
+export default function FilmPage({ params, searchParams }: PageProps<"/films/[id]">) {
   return (
     // Which film this is depends on the address, which is only known per request.
     <Suspense fallback={<FilmLoading />}>
-      <FilmDetail params={params} />
+      <FilmDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -66,13 +67,15 @@ const heroUnderStillClass =
   "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
   "gap-[clamp(18px,4vw,44px)] px-4 pt-[calc(var(--still-height)-var(--still-overlap))] max-sm:items-start";
 
-async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) {
+async function FilmDetail({ params, searchParams }: PageProps<"/films/[id]">) {
   const { id } = await params;
   const page = await getFilmPage(id);
   if (!page) notFound();
 
-  const { film, reviews, moreReviews, people, reader } = page;
+  const { film, reviews, moreReviews, thoughts, people, reader } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
+  // What both tabs of the film's reviews are given.
+  const forReviews = { film: filmRef, people, reader, standIn: logsOfFilm(await getStandInLogs(), filmRef), thanks: await getThanksForMine() };
   // Null for a film with no still worth showing. Its page then has a plain top: the poster and the words.
   const still = await getFilmStill(film);
 
@@ -151,17 +154,16 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
           )}
 
           <FilmSections
-            reviews={
-              <FilmReviews
-                key={film.id}
-                film={filmRef}
-                reviews={reviews}
-                more={moreReviews}
-                people={people}
-                reader={reader}
-                standIn={logsOfFilm(await getStandInLogs(), filmRef)}
-                thanks={await getThanksForMine()}
-              />
+            // `?tab=thoughts` opens the film on Thoughts (#44).
+            tab={reviewTabFrom((await searchParams).tab)}
+            reviews={<FilmReviews key={film.id} {...forReviews} reviews={reviews} more={moreReviews} mineInThoughts={thoughts?.mine} />}
+            thoughts={
+              thoughts && {
+                counts: thoughts.counts,
+                list: (
+                  <FilmReviews key={film.id} {...forReviews} tab="thoughts" reviews={thoughts.reviews} more={thoughts.next} mineInThoughts={thoughts.mine} />
+                ),
+              }
             }
           />
         </div>

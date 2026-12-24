@@ -7,8 +7,9 @@ import postgres from "postgres";
 
 const sql = postgres(process.env.TEST_DATABASE_URL!);
 const ids = new Map<string, string>();
-// One person whose id is known before they sign in: the admin, because the app is started with a list of admin ids.
-if (process.env.ADMIN_EMAIL && process.env.ADMIN_ID) ids.set(process.env.ADMIN_EMAIL, process.env.ADMIN_ID);
+// The people whose ids are known before they sign in: the admins, because the app is started with a list of admin
+// ids. ADMINS is JSON, each admin's email with their id.
+for (const [email, id] of Object.entries(JSON.parse(process.env.ADMINS ?? "{}") as Record<string, string>)) ids.set(email, id);
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 

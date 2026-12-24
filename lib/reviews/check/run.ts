@@ -4,12 +4,12 @@ import { REVIEW_CHECK_CATCH_UP_AT_ONCE, REVIEW_CHECK_CATCH_UP_MAX } from "@/lib/
 import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
 import { overLimit } from "@/lib/limits";
 import { askModel, reviewCheckConfigured } from "./ask";
-import { alreadyAnswered, forgetCheck, forgetHidden, reviewNow, reviewsWaiting, saveOutcome, type Outcome } from "./saved";
+import { alreadyAnswered, forgetCheck, forgetHidden, reviewNow, reviewsWaiting, saveOutcome, type Outcome, type ReviewNow } from "./saved";
 import { toVerdict } from "./verdict";
 
 // When the review check runs, and what it does with one review (#44).
 //
-// IN SHADOW. The answers are stored and shown to admins only. Nothing a visitor sees reads them, and no score does.
+// What the stored answers do is in ./standing.ts: which tab a review sits in, and whether its rating is counted.
 
 /**
  * What came of looking at one log:
@@ -28,38 +28,57 @@ export type CheckResult = "off" | "no-review" | "unchanged" | "checked" | "not-c
 const EVERYONE = "everyone";
 
 /**
- * Checks the review of one log as it is in the database now. `forPerson` is false for the admins' catch-up, which
- * is not held to the writer's own limit. The limit for the whole site always holds.
+ * The review of a log when it is one to ask about now, or why it is not: nobody else may read it (and what an
+ * earlier check stored is deleted), or these words were answered already.
+ */
+async function reviewToAsk(logId: string): Promise<ReviewNow | "no-review" | "unchanged"> {
+  const review = await reviewNow(logId);
+  if (!review || !review.isPublic) {
+    if (review) await forgetCheck(logId);
+    return "no-review";
+  }
+  return (await alreadyAnswered(logId, review.text)) ? "unchanged" : review;
+}
+
+/** True when the whole site has used up its checks for the day. Asking counts as one. A limit that cannot be counted refuses, because each question costs money. */
+async function overDailyCap(): Promise<boolean> {
+  return (await overLimit("review-check-all", EVERYONE, { whenDown: "refuse" })) !== null;
+}
+
+/** Asks the model about one review and saves what it found, or why it found nothing. */
+async function askAndSave(logId: string, review: ReviewNow): Promise<CheckResult> {
+  const asked = await askModel({ text: review.text, filmTitle: review.filmTitle, filmYear: review.filmYear });
+  return save(
+    logId,
+    review,
+    asked.answered ? { checked: true, verdict: toVerdict(asked.answer, review.text), tokens: asked.tokens } : { checked: false, reason: asked.reason, tokens: asked.tokens },
+  );
+}
+
+async function save(logId: string, review: ReviewNow, outcome: Outcome): Promise<CheckResult> {
+  const saved = await saveOutcome(logId, review.text, outcome);
+  if (!saved) return "changed";
+  return saved.status === "checked" ? "checked" : "not-checked";
+}
+
+/**
+ * Checks the review of one log as it is in the database now, for the person who has just saved it. The writer's
+ * own limit and the limit for the whole site both hold: over either, the review is marked not checked.
  *
  * Only a public review is ever sent: REVIEW_IS_PUBLIC decides, read from the database here and not from what a
  * browser sent. It never throws.
  */
-export async function checkReviewOf(logId: string, forPerson = true): Promise<CheckResult> {
+export async function checkReviewOf(logId: string): Promise<CheckResult> {
   if (!reviewCheckConfigured() || !databaseConfigured()) return "off";
   try {
-    const review = await reviewNow(logId);
-    if (!review || !review.isPublic) {
-      if (review) await forgetCheck(logId);
-      return "no-review";
-    }
-    if (await alreadyAnswered(logId, review.text)) return "unchanged";
+    const review = await reviewToAsk(logId);
+    if (typeof review === "string") return review;
 
-    // A limit that cannot be counted refuses, because each question costs money. The review is saved either way.
-    let outcome: Outcome;
-    if (forPerson && (await overLimit("review-check", review.writerId, { whenDown: "refuse" })) !== null) {
-      outcome = { checked: false, reason: "person-limit", tokens: null };
-    } else if ((await overLimit("review-check-all", EVERYONE, { whenDown: "refuse" })) !== null) {
-      outcome = { checked: false, reason: "daily-cap", tokens: null };
-    } else {
-      const asked = await askModel({ text: review.text, filmTitle: review.filmTitle, filmYear: review.filmYear });
-      outcome = asked.answered
-        ? { checked: true, verdict: toVerdict(asked.answer, review.text), tokens: asked.tokens }
-        : { checked: false, reason: asked.reason, tokens: asked.tokens };
+    if ((await overLimit("review-check", review.writerId, { whenDown: "refuse" })) !== null) {
+      return await save(logId, review, { checked: false, reason: "person-limit", tokens: null });
     }
-
-    const saved = await saveOutcome(logId, review.text, outcome);
-    if (!saved) return "changed";
-    return saved.status === "checked" ? "checked" : "not-checked";
+    if (await overDailyCap()) return await save(logId, review, { checked: false, reason: "daily-cap", tokens: null });
+    return await askAndSave(logId, review);
   } catch (error) {
     logDatabaseFailure(error);
     return "failed";
@@ -78,18 +97,36 @@ export function checkAfterSaving(logId: string): void {
   after(() => checkReviewOf(logId));
 }
 
+/** What one catch-up did. `atCap` is true when it stopped because the day's checks are used up. */
+export type CatchUp = { checked: number; notChecked: number; skipped: number; atCap: boolean };
+
 /**
- * Asks about public reviews that have no answers yet: ones that came in a file, ones whose check never ended,
- * ones asked under an older prompt. REVIEW_CHECK_CATCH_UP_MAX at most for one call, a few at a time. It also
- * deletes what was stored for reviews that have been hidden since.
+ * Asks about public reviews that have no answers yet: ones that came in a file (a batch is never checked on the
+ * way in), ones whose check never ended, ones asked under an older prompt. REVIEW_CHECK_CATCH_UP_MAX at most for
+ * one call. It also deletes what was stored for reviews that have been hidden since.
+ *
+ * OLDEST FIRST, WITHIN THE DAY'S CAP. The reviews come in reviewsWaiting's order: never tried first, the oldest
+ * log first. Each takes its place under the cap in that order, one after another, before anything is asked, so
+ * when the cap runs out it is the newer ones that wait. A review the cap holds back here is left exactly as it
+ * was, with no row, and keeps its place for the next day. Only the asking is done a few at a time. The writer's
+ * own limit does not hold here: it is for a person saving by hand.
  */
-export async function catchUp(): Promise<{ checked: number; notChecked: number; skipped: number }> {
-  const run = { checked: 0, notChecked: 0, skipped: 0 };
+export async function catchUp(): Promise<CatchUp> {
+  const run: CatchUp = { checked: 0, notChecked: 0, skipped: 0, atCap: false };
   // First, so that no quote outlives the review it was taken from being hidden.
   await forgetHidden();
   const waiting = await reviewsWaiting(REVIEW_CHECK_CATCH_UP_MAX);
-  for (let at = 0; at < waiting.length; at += REVIEW_CHECK_CATCH_UP_AT_ONCE) {
-    const results = await Promise.all(waiting.slice(at, at + REVIEW_CHECK_CATCH_UP_AT_ONCE).map((logId) => checkReviewOf(logId, false)));
+  for (let at = 0; at < waiting.length && !run.atCap; at += REVIEW_CHECK_CATCH_UP_AT_ONCE) {
+    const toAsk: { logId: string; review: ReviewNow }[] = [];
+    for (const logId of waiting.slice(at, at + REVIEW_CHECK_CATCH_UP_AT_ONCE)) {
+      const review = await reviewToAsk(logId).catch(failed);
+      if (typeof review === "string") run.skipped += 1;
+      else if (await overDailyCap()) {
+        run.atCap = true;
+        break;
+      } else toAsk.push({ logId, review });
+    }
+    const results = await Promise.all(toAsk.map(({ logId, review }) => askAndSave(logId, review).catch(failed)));
     for (const result of results) {
       if (result === "checked") run.checked += 1;
       else if (result === "not-checked") run.notChecked += 1;
@@ -97,4 +134,10 @@ export async function catchUp(): Promise<{ checked: number; notChecked: number; 
     }
   }
   return run;
+}
+
+/** One review whose reading or saving broke. The reason goes to the server's log, and the catch-up goes on. */
+function failed(error: unknown): "failed" {
+  logDatabaseFailure(error);
+  return "failed";
 }

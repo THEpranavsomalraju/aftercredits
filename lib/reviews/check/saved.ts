@@ -7,6 +7,7 @@ import { films, logs, profiles, reviewChecks } from "@/lib/db/schema";
 import { REVIEW_IS_PUBLIC } from "@/lib/logs/saved";
 import type { NotAskedReason, Tokens } from "./ask";
 import { REVIEW_CHECK_PROMPT_VERSION } from "./prompt";
+import { HASH_NOW } from "./standing";
 import type { Found, Verdict } from "./verdict";
 import type { AdminReviewCheck, ReviewCheckCounts } from "./wire";
 
@@ -32,8 +33,6 @@ export function hashOf(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-/** The same hash, worked out by the database from the words it holds now. */
-const HASH_NOW = sql<string>`encode(sha256(convert_to(${logs.review}, 'UTF8')), 'hex')`;
 
 /** A log's review as the check needs it: the words, whether anyone may read them, and the film. */
 export type ReviewNow = { writerId: string; text: string; isPublic: boolean; filmTitle: string; filmYear: number | null };

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+import { useState } from "react";
 import { Button, buttonClass } from "@/components/button";
+import { MyReviewCheck } from "@/components/my-review-check";
 import { PageTint } from "@/components/page-tint";
 import { MoreReviews, ReviewLayout, ReviewLoading, reviewPartClass, reviewWordsClass, wordsLinkClass } from "@/components/review-layout";
 import { ThanksReceived } from "@/components/review-responses";
@@ -15,7 +17,7 @@ import type { LogSurroundings } from "@/lib/logs/source";
 import { useLogsAround } from "@/lib/logs/use-logs-around";
 import { shownFilm } from "@/lib/logs/view";
 import { showsThanksReceived } from "@/lib/responses/model";
-import { openingLine } from "@/lib/reviews";
+import { canPublish, openingLine } from "@/lib/reviews";
 
 /**
  * What the person wrote on one of their own logs, on the review screen. It is drawn in the
@@ -28,6 +30,8 @@ import { openingLine } from "@/lib/reviews";
  */
 export function MyReview({ id, around, thanks }: { id: string; around: LogSurroundings; thanks?: string[] }) {
   const { logs, own, ready, failed, retry, keptIn, catalogue, change } = useLogsAround(around);
+  // True once the review was published or made private on this screen.
+  const [changedHere, setChangedHere] = useState(false);
 
   if (failed) {
     return (
@@ -80,7 +84,22 @@ export function MyReview({ id, around, thanks }: { id: string; around: LogSurrou
         {/* Who thanked them. Only the writer is on this screen. */}
         <ThanksReceived names={showsThanksReceived(own) ? thanks : undefined} place="page" className="mt-[30px]" />
 
-        <WhoCanRead log={log} onChange={own ? (publish) => change((all) => setPublished(all, log.id, publish)) : undefined} />
+        <WhoCanRead
+          log={log}
+          onChange={
+            own
+              ? (publish) => {
+                  setChangedHere(true);
+                  change((all) => setPublished(all, log.id, publish));
+                }
+              : undefined
+          }
+        />
+
+        {/* What the review check found, for a review of their own that anyone may read and the account keeps (#44). */}
+        {own && keptIn === "account" && !log.onlyMe && !log.unpublished && canPublish(log.text) && (
+          <MyReviewCheck key={`${log.id} ${log.text}`} logId={log.id} settled={!changedHere} />
+        )}
 
         {film.href && (
           <p className={reviewPartClass}>

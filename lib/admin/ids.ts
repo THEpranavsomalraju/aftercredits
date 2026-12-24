@@ -3,14 +3,16 @@ import { z } from "zod";
 // Who is an admin. The database has no column or table that says so yet, so the list is the ADMIN_USER_IDS
 // variable on the server: Supabase user ids with commas between them. See .env.example.
 //
-// With the variable missing or empty nobody is an admin, and every address under /api/v1/admin is a 404.
+// With the variable missing or empty nobody is an admin, and every address under /api/v1/admin and /admin is a 404.
 // Nothing but this file reads the variable. proxy.ts and requireAdmin() (lib/admin/session.ts) both ask it.
 
 /** Every admin route's address starts with this. */
 export const ADMIN_API_PATH = "/api/v1/admin";
+/** And every admin screen's address starts with this (app/(app)/admin). */
+export const ADMIN_PAGES_PATH = "/admin";
 
 /**
- * True for an address the admin routes live under. "/api/v1/administrators" is not one.
+ * True for an address the admin routes or the admin screens live under. "/api/v1/administrators" is not one.
  *
  * An address can spell a letter as a percent and two digits, and Next reads "/api/v1/%61dmin" as "/api/v1/admin"
  * when it looks for the route. So the address is read here both as it was sent and as Next will read it. Capitals
@@ -26,7 +28,7 @@ export function isAdminPath(pathname: string): boolean {
   }
   return [pathname, asNextReadsIt].some((path) => {
     const plain = path.toLowerCase();
-    return plain === ADMIN_API_PATH || plain.startsWith(`${ADMIN_API_PATH}/`);
+    return [ADMIN_API_PATH, ADMIN_PAGES_PATH].some((under) => plain === under || plain.startsWith(`${under}/`));
   });
 }
 
