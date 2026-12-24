@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/button";
 import { FilmCard } from "@/components/film-card";
+import { OrderChoice } from "@/components/order-choice";
 import { Poster } from "@/components/poster";
 import { PosterCorner } from "@/components/poster-corner";
 import { quietAction, ScreenTitle, SectionHead, sectionClass } from "@/components/profile-parts";
@@ -133,25 +134,8 @@ export function WantToWatchSection() {
 
       {known && released.length > 0 && (
         <>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-            <div role="group" aria-label="Order" className="flex flex-wrap items-center gap-x-4 text-sm">
-              <span aria-hidden="true" className="text-soft">
-                Order
-              </span>
-              {SAVED_ORDERS.map((choice) => (
-                <button
-                  key={choice.id}
-                  type="button"
-                  aria-pressed={choice.id === order}
-                  onClick={() => setOrder(choice.id)}
-                  className={`min-h-11 min-w-11 cursor-pointer rounded-xs sm:min-h-9 sm:min-w-0 ${
-                    choice.id === order ? "font-semibold" : "text-soft hover:underline"
-                  }`}
-                >
-                  {choice.label}
-                </button>
-              ))}
-            </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <OrderChoice choices={SAVED_ORDERS} chosen={order} onChoose={setOrder} />
             <Button
               variant="quiet"
               onClick={() => {

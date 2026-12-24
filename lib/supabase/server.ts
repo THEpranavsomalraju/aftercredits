@@ -1,13 +1,22 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { supabaseKey, supabaseUrl } from "./env";
 
 /**
  * Supabase for code that runs on the server: route handlers, server actions,
  * and server components. Make a new one for each request.
+ *
+ * Supabase's client reads the clock to see whether the session in the cookies has run out
+ * (`Date.now()` in its `__loadSession`). Next.js also draws a page ahead of a visit, with the
+ * visitor's cookies, and refuses a reading of the clock there: the answer would be kept and
+ * reused. `await io()` says that what follows belongs to a real request, so who is signed in is
+ * never worked out ahead and kept. In a request, a route handler or a server action it does nothing.
+ * See node_modules/next/dist/docs/app/api-reference/functions/io.md, "Synchronous IO after request data".
  */
 export async function createClient() {
   const cookieStore = await cookies();
+  await io();
 
   return createServerClient(supabaseUrl, supabaseKey, {
     cookies: {

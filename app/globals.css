@@ -924,41 +924,33 @@ body {
 }
 
 /*
- * The years of a person's log on their profile (components/log-years.tsx). A phone has them in one row the
- * thumb moves. A wider screen has four to a row, with a rule between neighbours.
+ * The years of a person's log on their profile (components/log-years.tsx): a grid of equal cells, three across
+ * on a phone and four on a wider screen, with a rule between neighbours and under every row.
+ *
+ * A cell's bottom rule hangs one pixel below its row, so the rule under a full row runs the whole width, and the
+ * last row's lies on the list's own bottom rule. That one runs the whole width however few years the row has.
  */
 .log-years {
-  display: flex;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.log-years::-webkit-scrollbar {
-  display: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
 }
 
 .log-years > li {
-  flex: 0 0 auto;
-  min-width: 112px;
+  margin-bottom: -1px;
+  border-bottom: 1px solid var(--line);
 }
 
-.log-years > li + li {
-  padding-left: 16px;
-  border-left: 1px solid var(--line);
+@media (width < 40rem) {
+  .log-years > li:not(:nth-child(3n + 1)) {
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+  }
 }
 
 @media (width >= 40rem) {
   .log-years {
-    display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    overflow: visible;
-    border-bottom: 0;
-  }
-
-  .log-years > li {
-    padding-left: 0;
-    border-bottom: 1px solid var(--line);
-    border-left: 0;
   }
 
   .log-years > li:not(:nth-child(4n + 1)) {
