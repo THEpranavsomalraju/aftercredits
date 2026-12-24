@@ -11,6 +11,7 @@ import {
   RATE_LIMITS,
   REVIEW_MAX_CHARS,
 } from "@/lib/config";
+import { readCardRows } from "@/lib/card/saved";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { countAgain } from "@/lib/limits";
 import { fillLimit } from "@/lib/limits/test-limits";
@@ -24,11 +25,28 @@ import { GET, POST } from "./route";
 // The five routes for a person's own logs, against a real Postgres with our real migrations in it. Only the
 // sign-in is made up. Two people, Tess and Mara: whatever Tess sends, Mara's rows must come out exactly as they were.
 
-const test = vi.hoisted(() => ({ configured: true, signedInAs: null as string | null }) as {
+const test = vi.hoisted(() => ({ configured: true, signedInAs: null as string | null, afterAnswer: [] as (() => unknown)[], postersRead: [] as string[] }) as {
   database: TestDatabase | null;
   configured: boolean;
   signedInAs: string | null;
+  /** What a route left to do once its answer has gone out. A test runs it when it wants it done. */
+  afterAnswer: (() => unknown)[];
+  /** The posters whose colour was read, in order. */
+  postersRead: string[];
 });
+
+// Next runs this work after the answer is sent. Here it is kept, so a test can look before and after it.
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: (work: () => unknown) => void test.afterAnswer.push(work),
+}));
+// Stands in for reading a poster off TMDB's image server.
+vi.mock("@/lib/tmdb/poster-color", () => ({
+  posterAccent: async (path: string) => {
+    test.postersRead.push(path);
+    return path.includes("unreadable") ? null : "#3a984b";
+  },
+}));
 
 vi.mock("@/lib/db", async (original) => ({
   ...(await original<typeof import("@/lib/db")>()),
@@ -145,7 +163,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  Object.assign(test, { database, configured: true, signedInAs: TESS });
+  Object.assign(test, { database, configured: true, signedInAs: TESS, afterAnswer: [], postersRead: [] });
   // Deleting a profile takes its logs and imports with it.
   await sql("delete from profiles");
   await sql("delete from films where tmdb_id not in (1398, 593)");
@@ -744,6 +762,53 @@ describe("POST /me/logs/batch", () => {
     });
     expect((await (await list()).json()).logs).toEqual(answer.saved);
     expect(await sql("select user_id, status from imports")).toEqual([{ user_id: TESS, status: "done" }]);
+  });
+
+  it("gives the films it named their poster colour once it has answered, so the first card is in colour", async () => {
+    const accents = async () => sql("select tmdb_id, accent_hex from films where tmdb_id in ($1, 9001, 1398, 593) order by tmdb_id", [NEW_FILM]);
+    const tmdb = testTmdb();
+    tmdb.answer = (tmdbId) => Response.json(madeUpTmdbFilm(tmdbId, tmdbId === 9001 ? { poster_path: "/unreadable.jpg" } : {}));
+    vi.stubGlobal("fetch", tmdb.fetch);
+    const response = await sendBatch({ add: [fileLog(1, { tmdbId: NEW_FILM }), fileLog(2, { tmdbId: 9001 }), fileLog(3), fileLog(4, { tmdbId: NEW_FILM })] });
+    expect(batchAnswerSchema.parse(await response.json()).saved).toHaveLength(4);
+
+    // The answer waited for no poster.
+    expect(test.postersRead).toEqual([]);
+    expect(await accents()).toEqual([
+      { tmdb_id: 593, accent_hex: null },
+      { tmdb_id: 1398, accent_hex: "#a1b2c3" },
+      { tmdb_id: 9001, accent_hex: null },
+      { tmdb_id: NEW_FILM, accent_hex: null },
+    ]);
+
+    expect(test.afterAnswer).toHaveLength(1);
+    await test.afterAnswer[0]();
+    // Only the films of this batch that had a poster and no colour were read. One that had a colour keeps it, a
+    // film nobody named is left alone, and a poster that could not be read is left for a later view of the profile.
+    expect([...test.postersRead].sort()).toEqual([`/poster-${NEW_FILM}.jpg`, "/unreadable.jpg"]);
+    expect(await accents()).toEqual([
+      { tmdb_id: 593, accent_hex: null },
+      { tmdb_id: 1398, accent_hex: "#a1b2c3" },
+      { tmdb_id: 9001, accent_hex: null },
+      { tmdb_id: NEW_FILM, accent_hex: "#3a984b" },
+    ]);
+    // The card is printed from these rows: the film is in colour the first time it is read.
+    const card = await readCardRows(TESS);
+    expect(card.films.find((film) => film.title === `Made-up film ${NEW_FILM}`)?.accent).toBe("#3a984b");
+
+    // A batch reads only its own films again, and only those still without a colour. None of it is counted as a
+    // view of the profile.
+    test.postersRead = [];
+    await sendBatch({ add: [fileLog(1, { tmdbId: NEW_FILM }), fileLog(2, { tmdbId: 9001 }), fileLog(3)] });
+    await test.afterAnswer[1]();
+    expect(test.postersRead).toEqual(["/unreadable.jpg"]);
+    expect(await sql("select 1 from rate_limits where name = 'card-fill'")).toEqual([]);
+  });
+
+  it("leaves nothing to do after a batch that adds no log", async () => {
+    await add(log(1));
+    expect((await sendBatch({ change: [{ id: id(1), onlyMe: true }] })).status).toBe(200);
+    expect(test.afterAnswer).toEqual([]);
   });
 
   it("saves a batch whose text holds the character the database cannot keep, without that character", async () => {

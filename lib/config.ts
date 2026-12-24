@@ -824,6 +824,14 @@ export const LIST_STACK_POSTERS = 4;
 export const LIST_SAVE_TRIES = 3;
 
 /**
+ * A change to a list is sent so that it is still delivered when the person leaves the page at once (`keepalive`,
+ * lib/lists/account.ts). Browsers allow 64 KiB for the bodies of all such requests that are on their way, and
+ * refuse one that would go over. Lists are sent one request after another, so a body up to this many bytes is
+ * sent that way, and a larger one the ordinary way. A list of LIST_FILMS_MAX films with no notes is about 20,000.
+ */
+export const KEEPALIVE_BODY_MAX_BYTES = 60_000;
+
+/**
  * Favourites: the films a person puts at the top of their profile, in their own order.
  * Any number from one up to this many. No reason is asked for.
  */
@@ -1390,6 +1398,14 @@ export const CARD_FILL_POSTERS_PER_VIEW = 240;
 export const CARD_FILL_POSTERS_AT_ONCE = 8;
 export const CARD_FILL_FACTS_PER_VIEW = 2 * WIKIDATA_IDS_PER_REQUEST;
 export const CARD_FILL_BUDGET_MS = 8_000;
+
+/**
+ * An import reads the poster colours of the films in each batch of logs, after the batch has been answered, so the
+ * card is in colour the first time it is opened (lib/card/fill.ts). It stops after this many milliseconds. A full
+ * batch of LOG_BATCH_MAX small posters, CARD_FILL_POSTERS_AT_ONCE at the same moment, takes about a second. What is
+ * left is read when a profile is opened.
+ */
+export const IMPORT_COLOURS_BUDGET_MS = 3_000;
 
 /** "Save as a picture" under the card: the PNG a person gets, four wide by five tall like the history picture. */
 export const CARD_PICTURE_FILE_NAME = "halation-you-on-film.png";
