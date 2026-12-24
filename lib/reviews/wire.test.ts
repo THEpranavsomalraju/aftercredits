@@ -42,7 +42,7 @@ describe("toShownReview", () => {
   };
 
   it("draws the writer by their username, and leaves out what the review does not have", () => {
-    expect(toShownReview(review)).toEqual({ id: ID, filmId: "tmdb-27205", author: "tess", text: "Left at the hour mark.", didNotFinish: true });
+    expect(toShownReview(review)).toEqual({ id: ID, filmId: "tmdb-27205", author: "tess", authorHasPage: true, text: "Left at the hour mark.", didNotFinish: true });
   });
 
   it("keeps everything a review has", () => {
@@ -51,6 +51,7 @@ describe("toShownReview", () => {
       id: ID,
       filmId: "tmdb-27205",
       author: "tess",
+      authorHasPage: true,
       rating: 4.5,
       text: "Left at the hour mark.",
       spoilers: true,

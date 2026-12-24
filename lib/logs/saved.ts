@@ -23,7 +23,7 @@ import { notInTheFuture, type BatchAdd, type BatchAnswer, type BatchChange, type
 // ---------------------------------------------------------------------------------------------------------------
 
 /** A film's directors as one line, "Ana Reyes and Jun Sato", in billing order. Null when we know of none. */
-const DIRECTORS = sql<string | null>`(
+export const DIRECTORS = sql<string | null>`(
   select string_agg(${peopleCredits.name}, ' and ' order by ${peopleCredits.position})
   from ${peopleCredits}
   where ${peopleCredits.filmId} = ${films.id} and ${peopleCredits.role} = 'director'

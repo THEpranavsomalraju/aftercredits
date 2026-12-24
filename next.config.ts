@@ -15,6 +15,17 @@ const nextConfig: NextConfig = {
     // Loads only the icons we use from the icon set, not all of them.
     optimizePackageImports: ["@phosphor-icons/react"],
   },
+  /**
+   * A person's profile is at /@username, and its pages are in app/(app)/people/[username]: a folder whose name
+   * starts with "@" means something else to Next.js (a slot), so the "@" address is handed to the plain one.
+   * The address bar keeps the "@". The sign-in gate (proxy.ts) runs before this, on the address as it was typed.
+   */
+  async rewrites() {
+    return [
+      { source: "/@:username", destination: "/people/:username" },
+      { source: "/@:username/:screen*", destination: "/people/:username/:screen*" },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

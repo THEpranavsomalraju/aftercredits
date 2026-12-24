@@ -77,8 +77,8 @@ describe("getSavedFilmReviews", () => {
   it("gives another person the public reviews as the pages draw them, newest first, and no private one", async () => {
     expect(await getSavedFilmReviews({ tmdbId: 1398 })).toEqual({
       reviews: [
-        { id: PUBLIC, filmId: "tmdb-1398", author: "tess", rating: 4, text: "Quiet and exact.", watchedOn: "2026-12-20", rewatch: true },
-        { id: DID_NOT_FINISH, filmId: "tmdb-1398", author: "tess", text: "Left at the hour mark.", watchedOn: "2026-11-01", didNotFinish: true },
+        { id: PUBLIC, filmId: "tmdb-1398", author: "tess", authorHasPage: true, rating: 4, text: "Quiet and exact.", watchedOn: "2026-12-20", rewatch: true },
+        { id: DID_NOT_FINISH, filmId: "tmdb-1398", author: "tess", authorHasPage: true, text: "Left at the hour mark.", watchedOn: "2026-11-01", didNotFinish: true },
       ],
       next: null,
     });

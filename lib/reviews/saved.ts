@@ -28,7 +28,7 @@ import { writeCursor, type PublicReview, type ReviewsCursor } from "./wire";
  * "Earlier" is the rule the writer's own screens use (rewatchIds in lib/logs/mine.ts): a log with no day is
  * earlier than any day, and two logs of the same day are not rewatches of each other.
  */
-const REWATCH_AS_OTHERS_SEE_IT = sql<boolean>`(
+export const REWATCH_AS_OTHERS_SEE_IT = sql<boolean>`(
   ${logs.rewatch} or exists (
     select 1 from ${logs} as earlier
     where earlier.user_id = ${logs.userId} and earlier.film_id = ${logs.filmId} and not earlier.only_me
@@ -108,8 +108,8 @@ function readableReviewsOf(tmdbId: number, readerId: string): SQL | undefined {
   return and(eq(films.tmdbId, tmdbId), mayRead(readerId));
 }
 
-/** The reviews that come after the one a page ended on, in the order of publicReviewsOf. */
-function after(cursor: ReviewsCursor): SQL {
+/** The reviews that come after the one a page ended on, in the order of publicReviewsOf. A person's logs page the same way (lib/people/profile.ts). */
+export function after(cursor: ReviewsCursor): SQL {
   const later = sql`(${logs.createdAt}, ${logs.id}) < (${cursor.madeAt}::timestamptz, ${cursor.id}::uuid)`;
   // Reviews with no watch day come last, so after one of them come only more of them.
   if (cursor.watchedOn === null) return sql`(${logs.watchedOn} is null and ${later})`;

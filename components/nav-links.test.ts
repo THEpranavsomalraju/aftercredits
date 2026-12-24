@@ -18,4 +18,10 @@ describe("isCurrentPage", () => {
   it("does not mark a link whose name only starts the same", () => {
     expect(isCurrentPage("/filmstrip", "/films")).toBe(false);
   });
+
+  it("marks People on a person's profile, whose address starts with @", () => {
+    expect(isCurrentPage("/@mara", "/people")).toBe(true);
+    expect(isCurrentPage("/@mara/log", "/people")).toBe(true);
+    expect(isCurrentPage("/@mara", "/profile")).toBe(false);
+  });
 });
