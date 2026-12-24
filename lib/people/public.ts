@@ -17,8 +17,8 @@ import type { PersonReview, PersonShown, PublicLog } from "./shown";
 // shown (whether they follow the person, "You and them", a count) can be built here.
 //
 // EVERY STATEMENT CARRIES thisPublicPerson BELOW, which is PERSON_IS_PUBLIC (lib/people/readable.ts) on the
-// profile the username names. A username nobody has and a person who has not chosen one are the same thing
-// here: the query finds no row.
+// profile the username names. A username nobody has, a person who has not chosen one and a person who hid their
+// page from visitors (#321) are the same thing here: the query finds no row.
 //
 // What is private never leaves the database: a log that is "only me" is left out by LOG_IS_SHOWN, a review by
 // REVIEW_IS_PUBLIC, and the columns are the fixed lists below. Nothing is kept in a cache, so a review made
@@ -30,11 +30,14 @@ function thisPublicPerson(username: string): SQL | undefined {
 }
 
 /**
- * THE SEAM FOR THE PRIVATE-LOG SWITCH (#297, decision 5). Whether a person's log, and so "Recently watched", is
- * open to a visitor. Today nobody can close it, so it is true of everyone. When `profiles.log_private` lands,
- * this becomes `not ${profiles.logPrivate}` and "Recently watched" leaves the public page of everyone who
- * turned it on: recentLogsForVisitors is the only read here that shows a log, and it carries this. Published
- * reviews, favourites and public lists stay, as decided.
+ * THE SEAM FOR A PRIVATE-LOG SWITCH (#297, decision 5), which is not built. Whether a person's log, and so
+ * "Recently watched", is open to a visitor. Nobody can close only that, so it is true of everyone. If
+ * `profiles.log_private` lands, this becomes `not ${profiles.logPrivate}` and "Recently watched" leaves the
+ * public page of everyone who turned it on: recentLogsForVisitors is the only read here that shows a log, and
+ * it carries this. Published reviews, favourites and public lists would stay.
+ *
+ * The switch that hides the WHOLE page from visitors (#321) is not this: it is in PERSON_IS_PUBLIC
+ * (lib/people/readable.ts), which every read for a visitor carries.
  */
 export const LOG_IS_OPEN_TO_VISITORS = sql<boolean>`true`;
 
@@ -56,7 +59,7 @@ const VISITOR_PERSON_COLUMNS = {
   link: profiles.link,
 };
 
-/** Who has this username, as a visitor may be shown them, or null: for a username nobody has and for text that could never be one. */
+/** Who has this username, as a visitor may be shown them, or null: for a username nobody has, for text that could never be one, and for a person who hid their page from visitors. */
 export async function personForVisitors(username: string): Promise<PersonForVisitors | null> {
   const [row] = await getDatabase().select(VISITOR_PERSON_COLUMNS).from(profiles).where(thisPublicPerson(username));
   if (!row || row.username === null) return null;

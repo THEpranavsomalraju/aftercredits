@@ -137,6 +137,9 @@ export const HAS_USERNAME_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 /** Fallback accent when a poster has no usable color. */
 export const DEFAULT_ACCENT = "#f78fb3";
 
+/** How old a person must be to join. Said on the join page, in Privacy and in Terms. Nothing asks for a birthday. */
+export const MINIMUM_AGE = 13;
+
 /** The shortest password a person can sign up with. */
 export const PASSWORD_MIN_CHARS = 8;
 
@@ -265,6 +268,21 @@ export const REPORTS_OPEN_MAX = 20;
 
 /** How many open reports an admin reads at a time, the oldest first. */
 export const ADMIN_REPORTS_PAGE_SIZE = 50;
+
+/**
+ * "Report a problem" (#283): the most characters one message may have. Room for what happened and the steps that
+ * led to it, and too few to paste a page of the site into. The database has its own copy (feedback_message_not_too_long).
+ */
+export const FEEDBACK_MAX_CHARS = 2_000;
+
+/**
+ * The most characters of the page's address kept with a message, counted from the first "/". Longer than any
+ * address the site makes. The database has its own copy (feedback_page_is_an_address).
+ */
+export const FEEDBACK_PAGE_MAX_CHARS = 500;
+
+/** How many messages an admin reads on one page of /admin/feedback, the newest first. */
+export const ADMIN_FEEDBACK_PAGE_SIZE = 50;
 
 /**
  * The review check (#44): one question to a model about each public review, when it is published or edited. It
@@ -1168,6 +1186,11 @@ export const RATE_LIMITS = {
    * few enough that the route cannot be asked over and over to find out what it answers.
    */
   "reports-write": { max: REPORTS_OPEN_MAX + REPORTS_OPEN_MAX / 2, seconds: HOUR },
+  /**
+   * Sending a message with "Report a problem". A person who meets several problems in one sitting sends a handful,
+   * so ten in an hour never stops them, and it keeps one account from filling the list the admins read.
+   */
+  "feedback-write": { max: 10, seconds: HOUR },
   /**
    * Everything under /api/v1/admin, as one count for each admin, taken only once the route knows the person is
    * an admin. An admin working through a page of ADMIN_REPORTS_PAGE_SIZE reports makes two or three requests

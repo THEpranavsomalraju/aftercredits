@@ -33,8 +33,10 @@ export function canPersonBeRead(person: { username: string | null; blocked: bool
  * sign out and read the same public parts anyone can. What a block does keep from them is everything that needs
  * an account: the whole log, "You and them", their card and following.
  *
- * No column yet lets a person keep their page from visitors, so until one does every person with a username has
- * a public page. When the private-log switch lands (`profiles.log_private`), it does not belong here: published
- * reviews, favourites and public lists stay. It belongs in LOG_IS_OPEN_TO_VISITORS (lib/people/public.ts).
+ * A PERSON CAN KEEP THEIR PAGE FROM VISITORS (#321): the switch on the Account page sets
+ * `profiles.hidden_from_visitors`, and a person who turned it on is not public. Because every read for a visitor
+ * carries this rule, their page, favourites and lists all answer exactly as for a username nobody has. Only
+ * visitors are kept out: personCanBeReadBy above never reads the column, so a signed-in reader sees what they
+ * always did.
  */
-export const PERSON_IS_PUBLIC = sql<boolean>`(${profiles.username} is not null)`;
+export const PERSON_IS_PUBLIC = sql<boolean>`(${profiles.username} is not null and not ${profiles.hiddenFromVisitors})`;
