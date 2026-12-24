@@ -806,6 +806,14 @@ export const LIST_STACK_POSTERS = 4;
 export const LIST_SAVE_TRIES = 3;
 
 /**
+ * A change to a list is sent so that it is still delivered when the person leaves the page at once (`keepalive`,
+ * lib/lists/account.ts). Browsers allow 64 KiB for the bodies of all such requests that are on their way, and
+ * refuse one that would go over. Lists are sent one request after another, so a body up to this many bytes is
+ * sent that way, and a larger one the ordinary way. A list of LIST_FILMS_MAX films with no notes is about 20,000.
+ */
+export const KEEPALIVE_BODY_MAX_BYTES = 60_000;
+
+/**
  * Favourites: the films a person puts at the top of their profile, in their own order.
  * Any number from one up to this many. No reason is asked for.
  */

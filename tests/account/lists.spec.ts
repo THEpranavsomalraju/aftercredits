@@ -201,6 +201,51 @@ test("making a list, adding films, a new order, a note and deleting are each sti
   expect(await page.evaluate(() => localStorage.getItem("lists:v1"))).toBe(LEFT_IN_BROWSER);
 });
 
+test("a change to a list is saved when the person opens another page before it has left the browser", async ({ page }) => {
+  const [tide, glass] = await Promise.all([addFilm(970_021, "Slow Tide"), addFilm(970_022, "Glass Hour")]);
+  await join(page, "dara_lists@example.com", "/profile");
+  await listsSection(page).getByRole("button", { name: "New list" }).click();
+  await page.getByRole("dialog", { name: "New list" }).getByLabel("Name", { exact: true }).fill("Leaving");
+  let saved = nextWrite(page, "POST");
+  await page.getByRole("button", { name: "Create list" }).click();
+  await saved;
+  const [made] = await listsOf("dara_lists");
+  for (const path of [tide, glass]) {
+    await page.goto(path);
+    await page.getByRole("button", { name: "Add to a list" }).click();
+    saved = nextWrite(page, "PUT");
+    await page.getByRole("checkbox", { name: "Leaving" }).check();
+    await saved;
+  }
+  await page.goto(`/lists/${made.id}`);
+  await expect(rows(page)).toHaveText(["Slow Tide", "Glass Hour"]);
+
+  // The save waits in the browser, as it does on a slow connection, until the person is on another page.
+  let nowSend = () => {};
+  const onAnotherPage = new Promise<void>((resolve) => (nowSend = resolve));
+  let nowHeld = () => {};
+  const held = new Promise<void>((resolve) => (nowHeld = resolve));
+  await page.route(LISTS_ROUTE, async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    nowHeld();
+    await onAnotherPage;
+    // A request the browser gave up when the page went cannot be sent on. Then nothing is saved, and the test says so below.
+    await route.continue().catch(() => {});
+  });
+  await page.getByRole("button", { name: "Move Glass Hour up" }).click();
+  // The list shows the change at once.
+  await expect(rows(page)).toHaveText(["Glass Hour", "Slow Tide"]);
+  await held;
+  await page.goto("/films");
+  await expect(page).toHaveURL("/films");
+  nowSend();
+
+  await expect.poll(async () => (await filmsOf(made.id)).map((film) => film.title)).toEqual(["Glass Hour", "Slow Tide"]);
+  await page.unroute(LISTS_ROUTE);
+  await page.goto(`/lists/${made.id}`);
+  await expect(rows(page)).toHaveText(["Glass Hour", "Slow Tide"]);
+});
+
 test("a refused write is taken back with the reason, and lists that did not load say so with a way to try again", async ({ page }) => {
   const film = await addFilm(970_010, "Paper Moonlight");
   await join(page, "omar_lists@example.com", "/profile");

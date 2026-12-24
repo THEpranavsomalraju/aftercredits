@@ -63,6 +63,25 @@ export function ScreenTitle({ id, children }: { id: string; children: ReactNode 
   );
 }
 
+/**
+ * A gray bar where one line of text will be, exactly as tall as that line: put it on an element that has the
+ * line's own text classes and holds a space. So what stands in for a line takes the room the line will (#304).
+ */
+export const lineLoading = "relative before:absolute before:inset-y-1 before:left-0 before:w-full before:rounded-button before:bg-raised";
+
+/**
+ * Where the line of counts will be on a person's own profile, at the line's own height. `data-header-loading`
+ * says a part of the header is still on its way: the side column holds the favourites back until none is
+ * (app/globals.css).
+ */
+export function CountsLoading() {
+  return (
+    <p aria-hidden="true" data-header-loading className={`mt-2.5 w-48 max-w-[70%] ${lineLoading}`}>
+      &nbsp;
+    </p>
+  );
+}
+
 /** Who a profile is of: what a person typed about themselves. */
 export type ProfileIdentityDetails = {
   displayName: string;
