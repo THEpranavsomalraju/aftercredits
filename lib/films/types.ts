@@ -148,6 +148,8 @@ export type Review = {
   author: string;
   /** True when the writer is a person with a profile to open, at /@author. A made-up writer on a copy with no database has none. */
   authorHasPage?: boolean;
+  /** True when the person reading follows the writer. Nobody else is ever given this about them. */
+  followed?: boolean;
   rating: number;
   text: string;
   /** True when the writer marked the review as a spoiler. It stays covered until a reader asks to see it. */

@@ -12,6 +12,7 @@ export function toShownReview(review: PublicReview): ShownReview {
     author: review.author.username,
     // Only the writer reads a review while they have no username, and nobody without one has a profile.
     ...(review.author.username !== "" && { authorHasPage: true }),
+    ...(review.followed && { followed: true }),
     ...(review.rating !== undefined && { rating: review.rating }),
     text: review.text,
     ...(review.spoilers && { spoilers: true }),

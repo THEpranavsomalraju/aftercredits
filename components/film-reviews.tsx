@@ -16,10 +16,15 @@ import { reviewsAnswerSchema, type ReviewTab } from "@/lib/reviews/wire";
 
 type FilmReviewsProps = {
   film: FilmRef;
-  /** The film's reviews, newest first. Where they come from the database, the first page of them. */
+  /**
+   * The film's reviews. From the database they are the first page, already in the order made for the reader
+   * (lib/reviews/saved.ts). The demo's made-up ones are newest first, and `reader` orders them here.
+   */
   reviews: ShownReview[];
   /** What to ask for the page after those with. Only reviews from the database have more pages. */
   more?: string | null;
+  /** The first page of the same reviews newest first, from the database, when that is another order. "Newest" shows it. */
+  newest?: { reviews: ShownReview[]; next: string | null };
   /** The people who wrote them. Their colors fill the avatars. */
   people: Person[];
   /** Who the reader follows and whose taste is close to theirs. Null when that is not known. */
@@ -39,12 +44,16 @@ const isPublished = (log: MyLog) => !log.onlyMe && !log.unpublished && canPublis
 
 /**
  * One tab of what is written about a film. The reader's own review is on top of the tab it sits in. In Reviews
- * the rest come in the order made for them (see orderForReader), with the writers they pressed “Not for me” on
- * last, and "Newest" switches to plain newest first. Thoughts are newest first and have no other order.
+ * the rest come in the order made for them: writers they follow first, then everyone else, with the writers they
+ * pressed “Not for me” on last. "Newest" switches to plain newest first. Thoughts are newest first and have no
+ * other order.
+ *
+ * Reviews from the database come in that order already, across every page, and each order has pages of its own.
  */
-export function FilmReviews({ film, reviews: firstPage, more, people, reader, standIn, thanks, tab = "reviews", mineInThoughts }: FilmReviewsProps) {
+export function FilmReviews({ film, reviews: firstPage, more, newest, people, reader, standIn, thanks, tab = "reviews", mineInThoughts }: FilmReviewsProps) {
   const [newestFirst, setNewestFirst] = useState(false);
-  const { laterReviews, next, loading, failed, showMore } = useLaterPages(film.tmdbId, tab, more ?? null);
+  const forReaderPages = useLaterPages(film.tmdbId, tab, firstPage, more ?? null);
+  const newestPages = useLaterPages(film.tmdbId, tab, newest?.reviews ?? [], newest?.next ?? null, "newest");
 
   const { logs, own: ownLogs } = useMyLogs(standIn);
   const mine = useMemo(() => logsOfFilm(logs, film), [logs, film]);
@@ -52,13 +61,19 @@ export function FilmReviews({ film, reviews: firstPage, more, people, reader, st
   const own = mine.filter(isPublished).find((log) => (mineInThoughts?.includes(log.id) ? "thoughts" : "reviews") === tab);
 
   // The reader's own review is drawn on top, from their own log. From the database it would come a second time.
-  const reviews = useMemo(() => [...firstPage, ...laterReviews].filter((review) => review.id !== own?.id), [firstPage, laterReviews, own]);
+  const reviews = useMemo(() => forReaderPages.reviews.filter((review) => review.id !== own?.id), [forReaderPages.reviews, own]);
+  const inNewestOrder = useMemo(
+    () => (newest ? newestPages.reviews.filter((review) => review.id !== own?.id) : reviews),
+    [newest, newestPages.reviews, reviews, own],
+  );
 
   const notForMe = useWritersNotForMe();
   const forReader = useMemo(() => orderForReader(reviews, reader, notForMe), [reviews, reader, notForMe]);
   // With nobody followed, no match and nobody marked, both orders are the same, and the switch would do nothing.
-  const hasOrders = tab === "reviews" && forReader.some((review, at) => review !== reviews[at]);
-  const ordered = hasOrders && !newestFirst ? forReader : reviews;
+  const hasOrders = tab === "reviews" && (newest !== undefined || forReader.some((review, at) => review !== reviews[at]));
+  const showsNewest = hasOrders && newestFirst;
+  const ordered = showsNewest ? inNewestOrder : forReader;
+  const { next, loading, failed, showMore } = showsNewest && newest ? newestPages : forReaderPages;
 
   const colorOf = (name: string) => people.find((person) => person.name === name)?.color;
 
@@ -74,7 +89,13 @@ export function FilmReviews({ film, reviews: firstPage, more, people, reader, st
       )}
       {own && <OwnFilmReview log={own} rewatch={rewatchIds(mine).has(own.id)} thanks={showsThanksReceived(ownLogs) ? thanks[own.id] : undefined} />}
       {ordered.map((review) => (
-        <FilmReview key={review.id} review={review} authorColor={colorOf(review.author)} />
+        <FilmReview
+          key={review.id}
+          review={review}
+          authorColor={colorOf(review.author)}
+          // The database says so of its own reviews. The demo's made-up ones go by the made-up reader.
+          followed={review.followed ?? reader?.following.includes(review.author)}
+        />
       ))}
       {next !== null && (
         <div className="mt-8 flex flex-col items-center gap-3">
@@ -93,18 +114,24 @@ export function FilmReviews({ film, reviews: firstPage, more, people, reader, st
 }
 
 /**
- * The pages of a film's reviews after the first, which the server drew. "Show more" asks
- * /api/v1/films/:filmId/reviews for the next one. `next` is null when there are no more.
+ * One order of one tab of a film's reviews: the first page, which the server drew, and the pages after it.
+ * "Show more" asks /api/v1/films/:filmId/reviews for the next one. `next` is null when there are no more.
  */
-function useLaterPages(tmdbId: number | undefined, tab: ReviewTab, first: string | null) {
+function useLaterPages(tmdbId: number | undefined, tab: ReviewTab, firstPage: ShownReview[], first: string | null, order?: "newest") {
   const [pages, setPages] = useState<{ reviews: ShownReview[]; next: string | null }>({ reviews: [], next: first });
   const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
+  // A writer followed or unfollowed since the page before can bring a review a second time. It is shown once.
+  const reviews = useMemo(() => {
+    const shown = new Set<string>();
+    return [...firstPage, ...pages.reviews].filter((review) => !shown.has(review.id) && shown.add(review.id));
+  }, [firstPage, pages.reviews]);
 
   async function showMore() {
     if (tmdbId === undefined || pages.next === null || state === "loading") return;
     setState("loading");
     try {
-      const response = await fetch(`/api/v1/films/${filmIdForTmdb(tmdbId)}/reviews?tab=${tab}&after=${encodeURIComponent(pages.next)}`);
+      const asked = new URLSearchParams({ tab, ...(order && { order }), after: pages.next });
+      const response = await fetch(`/api/v1/films/${filmIdForTmdb(tmdbId)}/reviews?${asked}`);
       const page = reviewsAnswerSchema.parse(await response.json());
       setPages({ reviews: [...pages.reviews, ...page.reviews.map(toShownReview)], next: page.next });
       setState("idle");
@@ -114,7 +141,7 @@ function useLaterPages(tmdbId: number | undefined, tab: ReviewTab, first: string
     }
   }
 
-  return { laterReviews: pages.reviews, next: pages.next, loading: state === "loading", failed: state === "failed", showMore };
+  return { reviews, next: pages.next, loading: state === "loading", failed: state === "failed", showMore };
 }
 
 type ChoiceProps = { label: string; pressed: boolean; onPress: () => void };

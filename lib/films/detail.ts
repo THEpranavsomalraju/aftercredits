@@ -19,6 +19,10 @@ export function reviewsOf(all: Review[], filmId: string): Review[] {
  * match, and nobody marked, this is plain newest first.
  *
  * NOTHING ELSE MAY ORDER REVIEWS: not thanks, not how many people follow the writer.
+ *
+ * This orders the reviews a page already holds: the demo's made-up ones, which are all there at once. Reviews
+ * from the database come a page at a time and are put in order by the query (publicReviewsOf in
+ * lib/reviews/saved.ts). The pages give no reader for those, so here only "Not for me" moves them.
  */
 export function orderForReader<T extends { author: string }>(newest: T[], reader: Reader | null, notForMe: readonly string[] = []): T[] {
   if (!reader && notForMe.length === 0) return newest;

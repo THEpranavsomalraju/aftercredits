@@ -49,9 +49,12 @@ export async function getFilm(id: string): Promise<Film | null> {
 
 export type FilmPage = {
   film: Film;
+  /** The film's reviews. From the database they are the first page, in the reader's order. Made-up ones are newest first. */
   reviews: ShownReview[];
   /** What to ask for the reviews after those with, where they come from the database and there are more. */
   moreReviews?: string | null;
+  /** The first page of the same reviews newest first, where they come from the database and that is another order. See SavedFilmReviews. */
+  newestReviews?: SavedFilmReviews["newest"];
   /** The film's Thoughts tab (#44), where reviews come from the database and the film has any. See SavedFilmReviews. */
   thoughts?: SavedFilmReviews["thoughts"];
   /** The people who wrote those reviews. */
@@ -66,10 +69,10 @@ export async function getFilmPage(id: string): Promise<FilmPage | null> {
   if (!film) return null;
 
   // With a database, a real film shows the reviews people saved and never a made-up one (lib/reviews/source.ts).
-  // They come newest first. Follows and matches are not in the database yet (#31, #51), so no reader orders them.
+  // The database has already put them in the reader's order (lib/reviews/saved.ts), so no reader orders them here.
   if (reviewsAreSaved(film)) {
     const saved = await getSavedFilmReviews(film);
-    return { film, reviews: saved.reviews.reviews, moreReviews: saved.reviews.next, thoughts: saved.thoughts, people: [], reader: null };
+    return { film, reviews: saved.reviews.reviews, moreReviews: saved.reviews.next, newestReviews: saved.newest, thoughts: saved.thoughts, people: [], reader: null };
   }
 
   const reviews = reviewsOf(demoReviews, film.id);
@@ -100,7 +103,7 @@ export async function getReviewPage(id: string): Promise<ReviewPage | null> {
   if (databaseConfigured()) {
     const saved = await getSavedReview(id);
     const film = saved && (await getFilm(`tmdb-${saved.tmdbId}`));
-    // Follows and matches are not in the database yet (#31, #51), so no reader orders the film's reviews.
+    // The film's reviews come from the database in the reader's order already, so no reader orders them here.
     if (saved && film) {
       const { review, tab, filmReviewCount, filmReviews, moreFromWriter } = saved;
       return { review, film, author: null, tab, filmReviewCount, filmReviews, reader: null, moreFromWriter };

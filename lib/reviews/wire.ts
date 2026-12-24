@@ -27,6 +27,11 @@ export const publicReviewSchema = z.object({
   where: z.string().optional(),
   rewatch: z.boolean(),
   didNotFinish: z.boolean(),
+  /**
+   * True when the person asking follows the writer, and left out when they do not. It is about the asker's own
+   * follows and nobody else's: no answer says that anyone else follows a writer, or how many people do.
+   */
+  followed: z.literal(true).optional(),
 });
 
 export type PublicReview = z.infer<typeof publicReviewSchema>;
@@ -46,6 +51,15 @@ export function reviewTabFrom(sent: unknown): ReviewTab {
   return sent === "thoughts" ? "thoughts" : "reviews";
 }
 
+/**
+ * The two orders of the Reviews tab. "reader" is the order made for the person reading: writers they follow
+ * first, then everyone else, each newest first. "newest" is plain newest first. Thoughts are always newest first.
+ */
+export type ReviewOrder = "reader" | "newest";
+
+/** `?order=` on the reviews route. Only "newest" is ever sent: with nothing said, the order is the reader's. */
+const orderSchema = z.literal("newest");
+
 /** What GET /films/:filmId/reviews answers: one page, and what to ask for the next page with. Null on the last. */
 export const reviewsAnswerSchema = z.object({ reviews: z.array(publicReviewSchema), next: z.string().nullable() });
 
@@ -59,40 +73,70 @@ export type ReviewAnswer = z.infer<typeof reviewAnswerSchema>;
 /** Where a page of reviews ended: the last review's watch day, the moment its log was made, and its id. */
 export type ReviewsCursor = { watchedOn: string | null; madeAt: string; id: string };
 
+/**
+ * Where a page ended in the reader's order: the same, and whether the reader followed that last review's writer
+ * when the page was read. It is what says the pages before were in the reader's order.
+ */
+export type ReaderOrderCursor = ReviewsCursor & { followed: boolean };
+
 const NO_DAY = "-";
-/** Stands between the three parts. None of them can hold it. */
+/** Stands between the parts. None of them can hold it. */
 const BETWEEN = "~";
+/** The first part of a cursor in the reader's order: the page ended among followed writers, or after them. */
+const AMONG_FOLLOWED = "f";
+const AFTER_FOLLOWED = "e";
 
 /** A moment to the millionth of a second, as the database keeps it: "2026-12-22T19:30:00.123456Z". */
 const MOMENT_SHAPE = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{6}Z$/;
 
-const cursorPartsSchema = z.tuple([
+const cursorParts = [
   // A review whose file did not say which day has "-" where the day goes.
   z.union([z.literal(NO_DAY), z.string().refine(isRealDay)]),
   z.string().refine((moment) => isRealDay(MOMENT_SHAPE.exec(moment)?.[1] ?? "")),
   idSchema,
-]);
+] as const;
+const cursorPartsSchema = z.tuple(cursorParts);
+const readerOrderPartsSchema = z.tuple([z.enum([AMONG_FOLLOWED, AFTER_FOLLOWED]), ...cursorParts]);
 
-/** The one string a page of reviews gives for the next page. Nothing reads inside it but readCursor. */
-export function writeCursor(cursor: ReviewsCursor): string {
-  return [cursor.watchedOn ?? NO_DAY, cursor.madeAt, cursor.id].join(BETWEEN);
+/** The one string a page of reviews gives for the next page. Nothing reads inside it but the two schemas below. */
+export function writeCursor(cursor: ReviewsCursor | ReaderOrderCursor): string {
+  const place = [cursor.watchedOn ?? NO_DAY, cursor.madeAt, cursor.id];
+  return ("followed" in cursor ? [cursor.followed ? AMONG_FOLLOWED : AFTER_FOLLOWED, ...place] : place).join(BETWEEN);
 }
 
-/** The cursor inside the string, or null when it is not one we made. */
+const dayOf = (watchedOn: string) => (watchedOn === NO_DAY ? null : watchedOn);
+
+/** A cursor of the newest-first order inside the string, or null when it is not one we made. */
 function readCursor(text: string): ReviewsCursor | null {
   const parts = cursorPartsSchema.safeParse(text.split(BETWEEN));
   if (!parts.success) return null;
   const [watchedOn, madeAt, id] = parts.data;
-  return { watchedOn: watchedOn === NO_DAY ? null : watchedOn, madeAt, id };
+  return { watchedOn: dayOf(watchedOn), madeAt, id };
 }
 
-/** `?after=` on the reviews route: a cursor we made, checked on the way back in. Anything else is refused. */
-export const cursorSchema = z.string().transform((text, context): ReviewsCursor => {
-  const cursor = readCursor(text);
-  if (cursor) return cursor;
-  context.issues.push({ code: "custom", input: text });
-  return z.NEVER;
-});
+/** A cursor of the reader's order inside the string, or null when it is not one we made. */
+function readReaderOrderCursor(text: string): ReaderOrderCursor | null {
+  const parts = readerOrderPartsSchema.safeParse(text.split(BETWEEN));
+  if (!parts.success) return null;
+  const [group, watchedOn, madeAt, id] = parts.data;
+  return { followed: group === AMONG_FOLLOWED, watchedOn: dayOf(watchedOn), madeAt, id };
+}
+
+/** A schema for `?after=`: a cursor we made, checked on the way back in. Anything else is refused. */
+function cursorRead<Cursor>(read: (text: string) => Cursor | null) {
+  return z.string().transform((text, context): Cursor => {
+    const cursor = read(text);
+    if (cursor) return cursor;
+    context.issues.push({ code: "custom", input: text });
+    return z.NEVER;
+  });
+}
+
+/** `?after=` wherever logs are paged newest first: a person's logs and reviews, "Lately", and Thoughts. */
+export const cursorSchema = cursorRead(readCursor);
+
+/** `?after=` on a film's reviews: a cursor of either order. Which one it is says which order the next page is in. */
+const filmReviewsCursorSchema = cursorRead((text): ReviewsCursor | ReaderOrderCursor | null => readReaderOrderCursor(text) ?? readCursor(text));
 
 /** The film in the address of the reviews route: "tmdb-" and a TMDB id. Gives the TMDB id. */
 const filmIdSchema = z
@@ -103,9 +147,14 @@ const filmIdSchema = z
 
 /**
  * Everything GET /films/:filmId/reviews is sent: the film in the address, which tab (Reviews when it is not
- * said), and where the page before ended.
+ * said), `order=newest` for plain newest first, and where the page before ended.
+ *
+ * A cursor already says which order its pages are in, so the next page is in that order. One that contradicts
+ * the rest is refused: a cursor of the reader's order with `order=newest`, or with Thoughts, which has one order.
  */
-export const reviewsRequestSchema = z.object({ filmId: filmIdSchema, tab: reviewTabSchema.default("reviews"), after: cursorSchema.optional() });
+export const reviewsRequestSchema = z
+  .object({ filmId: filmIdSchema, tab: reviewTabSchema.default("reviews"), order: orderSchema.optional(), after: filmReviewsCursorSchema.optional() })
+  .refine((asked) => !(asked.after && "followed" in asked.after && (asked.order === "newest" || asked.tab === "thoughts")));
 
 /** Everything GET /reviews/:id is sent. */
 export const reviewRequestSchema = z.object({ id: idSchema });
