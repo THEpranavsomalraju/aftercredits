@@ -17,7 +17,7 @@ type ReviewTextProps = {
 };
 
 /**
- * The words of a review. When the writer said it gives away the plot, a short
+ * The words of a review. When the writer marked it as a spoiler, a short
  * line stands in for them until the reader asks to see them. The words are
  * not put on the page at all before that, so nobody reads them by accident.
  * Whatever answers the words (`after`) waits with them.

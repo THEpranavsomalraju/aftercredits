@@ -192,6 +192,12 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Show an admin the film a reported review is about, and how many open reports the same review or person has
 - A running count of calls landed within half a star (#253)
 - With the Your taste score shown, say how the call landed in the log window too. For now it keeps its own sentence there ("You gave 4. Halation said 3.6, you said 4.5. Halation was closer."), and only the film page has the line (#253)
+- Work out each person's most common ways of watching from their details lines ("Netflix at home", a named cinema) and show them on their taste card. The words are kept for this in `logs.details_line`; nothing reads them yet (#188)
+- Offer a person their own earlier cinemas and companions as suggestions under the details line. For now the suggestions are the same few phrases for everyone (#262)
+- A way to change the watched date in the log window. It still saves today's date (#262)
+- Edit a saved log in the log window. `detailsLineOf` in `lib/logs/details.ts` gives the line to start from, built from the columns when the log has none (#262)
+- Carry the details line in the download, in the import of our own download, and when a browser's logs move to an account. For now those keep the sorted details and leave the line empty (#262)
+- The sorter reads English only, and a place needs "at" before it to be taken for a place. Teach it more phrases as real lines show what people write (#262)
 - A year filter on the Films page, so the anniversary row can open "All of 1976". For now the row has no link (#265)
 - A screen for the Want to watch list an account holds, so the Films page's row can open all of it. For now the row says how many there are and shows the newest (#265)
 - "In cinemas" for the country the visitor is in. For now it is one country for everyone, `FILMS_IN_CINEMAS_REGION` (#265)

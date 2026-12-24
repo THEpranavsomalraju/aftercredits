@@ -3,6 +3,7 @@ import { formatCount } from "@/lib/format";
 import { logsFromKept } from "@/lib/import/legacy";
 import { supabaseConfigured } from "@/lib/supabase/env";
 import { accountKeeper, toChange, type AccountKeeper, type Refused, type SaveProgress } from "./account";
+import type { DetailsFix } from "./details";
 import { checkLog, everyoneAfterSaving, type CheckLogResult } from "./actions";
 import { changesBetween, countChanges, NO_CHANGES, nothingChanged, stillToMake, type LogChanges } from "./changes";
 import { addLog, isLogFull, NO_LOGS, parseLogs, toCheckedLog, type LogFilm, type MyLog } from "./mine";
@@ -101,11 +102,18 @@ export type LogToSave = {
   loggedAt: string;
   rating?: number;
   text: string;
+  /**
+   * Where and how they watched it, as they wrote it, and what they corrected by hand in what was understood.
+   * The details below are sorted from the line when the log is checked (lib/logs/details.ts).
+   */
+  detailsLine?: string;
+  detailsFix?: DetailsFix;
+  /** The details already sorted, for a log that has no line. With a line they are not used. */
   howWatched?: HowWatched;
   cut?: FilmCut;
-  versionNote: string;
-  where: string;
-  watchedWith: string;
+  versionNote?: string;
+  where?: string;
+  watchedWith?: string;
   didNotFinish: boolean;
   onlyMe: boolean;
   spoilers: boolean;

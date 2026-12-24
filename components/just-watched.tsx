@@ -61,7 +61,7 @@ export function JustWatched({ entries, people }: JustWatchedProps) {
                   <span className="sr-only">
                     Read what {review.author} wrote about {film.title}:{" "}
                   </span>
-                  {/* Review text is always rendered as text, never as HTML. One that gives away the plot shows a short line instead. */}
+                  {/* Review text is always rendered as text, never as HTML. One that is marked as a spoiler shows a short line instead. */}
                   <span className="line-clamp-2 font-read text-sm leading-snug [overflow-wrap:anywhere]">{openingWords(review)}</span>
                 </button>
               )}

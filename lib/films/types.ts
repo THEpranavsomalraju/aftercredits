@@ -146,7 +146,7 @@ export type Review = {
   author: string;
   rating: number;
   text: string;
-  /** True when the writer said the review gives away the plot. It stays covered until a reader asks to see it. */
+  /** True when the writer marked the review as a spoiler. It stays covered until a reader asks to see it. */
   spoilers?: boolean;
   /** The day they watched it, as year-month-day. "Newest" goes by this. */
   watchedOn: string;

@@ -237,8 +237,7 @@ test("a save the server refuses keeps the form as it was, says so, and can be tr
     route.request().method() === "POST" ? route.fulfill({ status: 503, json: { error: refused } }) : route.fallback(),
   );
   await fillInLog(page, "The last shot earns the whole film.");
-  await page.getByRole("button", { name: "Add details" }).click();
-  await page.getByLabel("Where").fill("Prism Cinema");
+  await page.getByLabel("Where and how you watched it").fill("at Prism Cinema with Maya");
   await save(page);
 
   // Still the form, with everything as the person left it, and the reason.
@@ -247,7 +246,7 @@ test("a save the server refuses keeps the form as it was, says so, and can be tr
   await expect(window.getByRole("heading", { name: "Pears in Winter" })).toBeVisible();
   await expect(window.getByRole("radio", { name: "4 stars" })).toBeChecked();
   await expect(window.getByLabel("Your review")).toHaveValue("The last shot earns the whole film.");
-  await expect(window.getByLabel("Where")).toHaveValue("Prism Cinema");
+  await expect(window.getByLabel("Where and how you watched it")).toHaveValue("at Prism Cinema with Maya");
   // Nothing claims it is logged: not the page behind the window, and not the database.
   await expect(page.getByRole("heading", { name: "Your rating" })).toHaveCount(0);
   expect(await sql`select count(*)::int as logs from logs where film_id = (select id from films where tmdb_id = 910003)`).toEqual([{ logs: 0 }]);
@@ -256,14 +255,58 @@ test("a save the server refuses keeps the form as it was, says so, and can be tr
   await page.reload();
   await page.getByRole("button", { name: "Log this film" }).click();
   await expect(window.getByLabel("Your review")).toHaveValue("The last shot earns the whole film.");
+  await expect(window.getByLabel("Where and how you watched it")).toHaveValue("at Prism Cinema with Maya");
   await expect(window.getByRole("radio", { name: "4 stars" })).toBeChecked();
 
   // The same press works once the server answers.
   await page.unroute("**/api/v1/me/logs");
   await save(page);
   await expect(page.getByRole("heading", { name: "Saved to your log" })).toBeVisible();
-  expect(await sql`select review, place from logs where film_id = (select id from films where tmdb_id = 910003)`).toEqual([
-    { review: "The last shot earns the whole film.", place: "Prism Cinema" },
+  // The line is kept as written, and the server sorted it into the columns.
+  expect(
+    await sql`select review, details_line, how_watched, place, watched_with from logs where film_id = (select id from films where tmdb_id = 910003)`,
+  ).toEqual([
+    {
+      review: "The last shot earns the whole film.",
+      details_line: "at Prism Cinema with Maya",
+      how_watched: "cinema",
+      place: "Prism Cinema",
+      watched_with: "Maya",
+    },
+  ]);
+});
+
+test("the details line is saved as written, sorted by the server, and what was moved by hand is kept", async ({ page }) => {
+  const film = await addFilm(910021, "Glass Harbour");
+  await join(page, "zdenka@example.com", film);
+
+  await page.getByRole("button", { name: "Log this film" }).click();
+  const window = page.getByRole("dialog");
+  await window.getByRole("radio", { name: "4 stars" }).check({ force: true });
+  await window.getByLabel("Where and how you watched it").fill("Netflix, Sam’s place with my dad again");
+  // Leaving the line shows what was understood. "Sam’s place" has no "at", so it is a note until it is moved.
+  await window.getByLabel("Your review").fill("Long, and worth it.");
+  await window.getByRole("button", { name: "Sam’s place, version note. Change" }).click();
+  await window.getByRole("menuitemradio", { name: "Where" }).click();
+  await expect(window.getByRole("button", { name: "at Sam’s place. Change" })).toBeVisible();
+  await window.getByRole("checkbox", { name: "Mark as spoiler" }).check();
+  await save(page);
+
+  await expect(window.getByRole("heading", { name: "Saved to your log" })).toBeVisible();
+  await expect(window.getByText("Netflix; Sam’s place; With my dad; Rewatch")).toBeVisible();
+  expect(
+    await sql`select details_line, how_watched, cut, version_note, place, watched_with, rewatch, spoilers from logs where film_id = (select id from films where tmdb_id = 910021)`,
+  ).toEqual([
+    {
+      details_line: "Netflix, Sam’s place with my dad again",
+      how_watched: null,
+      cut: null,
+      version_note: "Netflix",
+      place: "Sam’s place",
+      watched_with: "my dad",
+      rewatch: true,
+      spoilers: true,
+    },
   ]);
 });
 

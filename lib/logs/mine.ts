@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   IMPORT_TITLE_MAX_CHARS,
+  LOG_DETAILS_LINE_MAX_CHARS,
   LOG_STORED_TEXT_MAX_CHARS,
   LOG_TAG_MAX_CHARS,
   LOG_TAGS_MAX,
@@ -56,6 +57,12 @@ export const logDetailsSchema = z.object({
   where: z.string().min(1).max(LOG_WHERE_MAX_CHARS).optional(),
   /** Who they saw it with. Only the person themself ever sees this. */
   watchedWith: z.string().min(1).max(LOG_WATCHED_WITH_MAX_CHARS).optional(),
+  /**
+   * Where and how they watched it, exactly as they wrote it in the log window. The parts above are sorted from
+   * it (lib/logs/details.ts). It can say who they were with, so only the person themself ever sees this either.
+   * Missing on a log from a file, and on one made before the line existed.
+   */
+  detailsLine: z.string().min(1).max(LOG_DETAILS_LINE_MAX_CHARS).optional(),
   didNotFinish: z.literal(true).optional(),
   onlyMe: z.literal(true).optional(),
   spoilers: z.literal(true).optional(),
@@ -102,15 +109,24 @@ export const myLogSchema = logWordsSchema.extend({
 export type MyLog = z.infer<typeof myLogSchema>;
 
 /** A checked log in the shape the person's own log keeps it: a choice that is "no" is left out. */
-export type CheckedLog = Pick<MyLog, "rating" | "text" | "howWatched" | "cut" | "versionNote" | "where" | "watchedWith" | "didNotFinish" | "onlyMe" | "spoilers">;
+export type CheckedLog = Pick<
+  MyLog,
+  "rating" | "text" | "howWatched" | "cut" | "versionNote" | "where" | "watchedWith" | "detailsLine" | "didNotFinish" | "onlyMe" | "spoilers" | "rewatch"
+>;
 
 /** What the rules in lib/logs/log.ts give back for a log that passed them: every choice is a plain yes or no. */
-type RuledWords = Omit<CheckedLog, "didNotFinish" | "onlyMe" | "spoilers"> & { didNotFinish: boolean; onlyMe: boolean; spoilers: boolean };
+type RuledWords = Omit<CheckedLog, "didNotFinish" | "onlyMe" | "spoilers" | "rewatch"> & {
+  didNotFinish: boolean;
+  onlyMe: boolean;
+  spoilers: boolean;
+  /** True when the details line says so. Left out by a log that has no line. */
+  rewatch?: boolean;
+};
 
 /** A log that passed the rules, in the shape the person's own log keeps it. Anything else it carried is dropped. */
 export function toCheckedLog(log: RuledWords): CheckedLog {
-  const { rating, text, howWatched, cut, versionNote, where, watchedWith, didNotFinish, onlyMe, spoilers } = log;
-  const words = { rating, text, howWatched, cut, versionNote, where, watchedWith };
+  const { rating, text, howWatched, cut, versionNote, where, watchedWith, detailsLine, didNotFinish, onlyMe, spoilers, rewatch } = log;
+  const words = { rating, text, howWatched, cut, versionNote, where, watchedWith, detailsLine };
   // Left out, not set to undefined, so the log reads the same before and after it is kept.
   const kept = Object.fromEntries(Object.entries(words).filter(([, value]) => value !== undefined)) as typeof words;
   return {
@@ -118,6 +134,7 @@ export function toCheckedLog(log: RuledWords): CheckedLog {
     ...(didNotFinish && { didNotFinish: true as const }),
     ...(onlyMe && { onlyMe: true as const }),
     ...(spoilers && { spoilers: true as const }),
+    ...(rewatch && { rewatch: true as const }),
   };
 }
 
@@ -206,7 +223,7 @@ function fill(log: MyLog, from: LogToAdd): MyLog {
   void film;
   const mine = Object.fromEntries(Object.entries(log).filter(([, value]) => value !== undefined)) as MyLog;
   // The words and their two marks travel together: taking the file's words takes whether they are
-  // published and whether they give away the plot. Words already here keep their own marks.
+  // published and whether they are marked as a spoiler. Words already here keep their own marks.
   const { unpublished, spoilers, text, ...rest } = words;
   if (log.text !== "") return { ...rest, ...mine };
   return { ...rest, ...mine, text, ...(unpublished && { unpublished }), ...(spoilers && { spoilers }) };

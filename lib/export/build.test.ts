@@ -210,7 +210,7 @@ describe("reviewFiles", () => {
         "Rating: 4.5 out of 5",
         "On 70mm, director’s cut",
         "Only you can see this",
-        "Gives away the plot",
+        "Contains spoilers",
         "",
         'She says "wait", then\nnothing.',
         "",
