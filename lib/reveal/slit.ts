@@ -531,7 +531,7 @@ export function makeSlit(scene: Scene, canvases: SlitCanvases, onGiveUp: () => v
     // The decades, named along the seam where each one's first lane leaves the slit. They stand still and read.
     const naming = 1 - seg(t, 7.95, 8.4);
     if (t > AT.open[1] - 0.2 && naming > 0) {
-      const px = 13 * scene.scale;
+      const px = 15 * scene.scale;
       let lastRight = -Infinity;
       scene.decades.forEach((decade, place) => {
         const alpha = outCubic(seg(t, AT.open[1] + place * 0.09, AT.open[1] + 0.45 + place * 0.09)) * naming;
@@ -541,9 +541,9 @@ export function makeSlit(scene: Scene, canvases: SlitCanvases, onGiveUp: () => v
         if (x < lastRight + 10 * scene.scale) return;
         ctx.globalAlpha = alpha * 0.5;
         ctx.fillStyle = palette.light;
-        ctx.fillRect(Math.round(x), cy + slit + 3 * scene.scale, 1, 12 * scene.scale);
+        ctx.fillRect(Math.round(x), cy + slit + 3 * scene.scale, 1, 14 * scene.scale);
         ctx.globalAlpha = 1;
-        words(ctx, scene, decade.name, x + 5 * scene.scale, cy + slit + 15 * scene.scale, px, { alpha: alpha * 0.8 });
+        words(ctx, scene, decade.name, x + 5 * scene.scale, cy + slit + 16 * scene.scale, px, { alpha: alpha * 0.8 });
         ctx.font = fontOf(scene, px);
         lastRight = x + 5 * scene.scale + ctx.measureText(decade.name).width;
       });
