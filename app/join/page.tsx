@@ -3,10 +3,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { EmailSignInForm } from "@/components/email-sign-in-form";
 import { SignInButton } from "@/components/sign-in-button";
-import { APP_NAME } from "@/lib/config";
+import { APP_NAME, MINIMUM_AGE } from "@/lib/config";
 import { supabaseConfigured } from "@/lib/supabase/env";
 
 export const metadata: Metadata = { title: `Join ${APP_NAME}` };
+
+const quietLink = "tap-room underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink";
 
 // The page a signed-out visitor lands on. The invite code and the
 // Letterboxd upload are added to this screen in their own tickets.
@@ -37,14 +39,29 @@ export default function JoinPage() {
       </Suspense>
 
       <p className="text-sm text-soft">
-        Your taste data is never sold. You need to be 13 or older to join.{" "}
-        <Link href="/promises" className="underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink">
-          What you can count on
-        </Link>
+        Your taste data is never sold. You need to be {MINIMUM_AGE} or older to join.
       </p>
 
+      <ul className="flex flex-wrap gap-x-5 gap-y-3 text-sm text-soft">
+        <li>
+          <Link href="/promises" className={quietLink}>
+            What you can count on
+          </Link>
+        </li>
+        <li>
+          <Link href="/privacy" className={quietLink}>
+            Privacy
+          </Link>
+        </li>
+        <li>
+          <Link href="/terms" className={quietLink}>
+            Terms
+          </Link>
+        </li>
+      </ul>
+
       <p className="text-sm text-soft">
-        <Link href="/try" className="tap-room underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink">
+        <Link href="/try" className={quietLink}>
           See your film history first
         </Link>
       </p>

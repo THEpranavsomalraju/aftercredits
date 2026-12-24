@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteFooter } from "@/components/site-footer";
 import { APP_NAME, TASTE_SCORE_SHOWN } from "@/lib/config";
 import { logsKeptInAccount } from "@/lib/logs/source";
 import { reviewCheckConfigured } from "@/lib/reviews/check/ask";
@@ -59,7 +60,7 @@ const PROMISES: Commitment[] = [
   {
     statement: "Reviews aren’t a popularity contest.",
     meaning:
-      "No public like counts, and nothing is ordered by popularity. Reviews of a film come in this order: people you follow, then taste closest to yours, then newest.",
+      "No public like counts, and nothing is ordered by popularity. Reviews of a film come from people you follow first, then from everyone else, the latest watch date first in each.",
   },
   {
     statement: "Logging, scores and discussion stay free.",
@@ -109,12 +110,14 @@ const REVIEW_CHECK: Commitment = {
  * and of lib/people/public.ts, favouritesForVisitors in lib/favourites/database.ts and listsForVisitors in
  * lib/lists/public.ts, which are everything those pages read. "The latest films" are PROFILE_RECENT_LOGS logs
  * with a watch day, each with its rating. Lists are all "only me" until a screen lets a person change that.
+ * The switch is HideFromVisitorsSwitch on the Account page (#321). It sets profiles.hidden_from_visitors, and
+ * PERSON_IS_PUBLIC in lib/people/readable.ts, which every one of those reads carries, then finds nobody.
  */
 const PUBLIC_PARTS: Commitment = {
   id: "public-parts",
-  statement: "Part of your profile can be seen without an account.",
+  statement: "Part of your profile can be seen without an account, unless you turn that off.",
   meaning:
-    "Anyone with the link to your page sees your name, username and what you wrote about yourself, your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. Nothing marked “Only you can see this” and no private review is among them. The rest of your log needs an account to open.",
+    "Anyone with the link to your page sees your name, username and what you wrote about yourself, your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. Nothing marked “Only you can see this” and no private review is among them. The rest of your log needs an account to open. “Hide my profile from people without an account”, in Account, takes all of it away from them: your page then opens only for people who are signed in.",
 };
 
 // Where a person's log is kept depends on the copy of the site: see logsKeptInAccount in lib/logs/source.ts and
@@ -127,7 +130,7 @@ const LOG_IN_ACCOUNT: Commitment = { statement: "Your log and Want to watch are 
 const ACCOUNT_CAN_BE_DELETED: Commitment = {
   statement: "You can delete your account.",
   meaning:
-    "Do it from Account, on your profile, once you have a username. Your profile, log, reviews, imports, follows and blocks are deleted, with any Want to watch, lists and favourites your account holds. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
+    "Do it from Account, on your profile, once you have a username. Your profile, log, reviews, imports, follows and blocks are deleted, with any Want to watch, lists and favourites your account holds, and anything you sent with “Report a problem”. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
 };
 
 /**
@@ -170,33 +173,36 @@ export default function PromisesPage() {
   const notBuiltYet = inAccount ? [] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
 
   return (
-    <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 py-11">
-      <p className="text-xl font-bold tracking-tight">
-        <Link href="/" className="tap-room hover:underline">
-          {APP_NAME}
-        </Link>
-      </p>
+    <>
+      <main className="mx-auto w-full max-w-[60ch] flex-1 px-4 pt-11 pb-14">
+        <p className="text-xl font-bold tracking-tight">
+          <Link href="/" className="tap-room hover:underline">
+            {APP_NAME}
+          </Link>
+        </p>
 
-      <h1 className="mt-10 text-4xl leading-tight font-bold tracking-tight text-balance">What you can count on</h1>
-      <p className="mt-4 text-soft">
-        Each line here is true today, or a rule already set.{notBuiltYet.length > 0 && " What isn’t built yet says so."}
-      </p>
+        <h1 className="mt-10 text-4xl leading-tight font-bold tracking-tight text-balance">What you can count on</h1>
+        <p className="mt-4 text-soft">
+          Each line here is true today, or a rule already set.{notBuiltYet.length > 0 && " What isn’t built yet says so."}
+        </p>
 
-      <PromiseList promises={promises} />
+        <PromiseList promises={promises} />
 
-      {notBuiltYet.length > 0 && (
-        <>
-          <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
-          <p className="mt-2 text-soft">None of these exist today.</p>
-          <PromiseList promises={notBuiltYet} />
-        </>
-      )}
+        {notBuiltYet.length > 0 && (
+          <>
+            <h2 className="mt-14 text-xl leading-tight font-semibold">Not built yet</h2>
+            <p className="mt-2 text-soft">None of these exist today.</p>
+            <PromiseList promises={notBuiltYet} />
+          </>
+        )}
 
-      <h2 className="mt-14 text-xl leading-tight font-semibold">Who makes it</h2>
-      <p className="mt-2 text-soft">{APP_NAME} is made by four students.</p>
+        <h2 className="mt-14 text-xl leading-tight font-semibold">Who makes it</h2>
+        <p className="mt-2 text-soft">{APP_NAME} is made by four students.</p>
 
-      <p className="mt-14 border-t border-line pt-4 text-sm text-soft">Last changed: {LAST_CHANGED}</p>
-    </main>
+        <p className="mt-14 text-sm text-soft">Last changed: {LAST_CHANGED}</p>
+      </main>
+      <SiteFooter narrow />
+    </>
   );
 }
 
