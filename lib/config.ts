@@ -1402,13 +1402,16 @@ export const CARD_OPEN_PHONE_SLOT_PX = 27;
 export const CARD_OPEN_PHONE_GAP_PX = 2;
 
 /**
- * The first-time reveal before the card (#287). A laptop gets the slit-scan, a phone the contact sheet. A screen
- * narrower than this, in pixels, counts as a phone.
+ * The first-time reveal before the card (#287). A phone gets the contact sheet. This says which reveal a laptop
+ * or a desktop gets: "slit" for the slit-scan, "sheet" for the contact sheet there too (#311). It is the one line
+ * to change to send wide screens back to the contact sheet.
  */
+export const REVEAL_ON_WIDE_SCREENS: "slit" | "sheet" = "slit";
+/** A screen narrower than this, in pixels, counts as a phone. */
 export const REVEAL_SLIT_MIN_WIDTH = 700;
 
 /** How long each reveal runs, in seconds, and how long its last part takes to settle into the card. */
-export const REVEAL_SLIT_SECONDS = 12;
+export const REVEAL_SLIT_SECONDS = 13.7;
 /**
  * How uneven the slit-scan's poster may be from top to bottom, as a share of full brightness, before it is shown
  * dimmer. Its streaks run past the eye, and a poster that is part white and part black would otherwise pulse.
@@ -1438,3 +1441,24 @@ export const REVEAL_POSTER_MIN_CELL_PX = 24;
 /** Posters for the reveal are fetched this many at the same moment, and the reveal waits no longer than this for them. */
 export const REVEAL_POSTERS_AT_ONCE = 8;
 export const REVEAL_POSTER_WAIT_MS = 1_200;
+
+/**
+ * The slit-scan makes every film's lane from the film's own poster (#311). A card carries the address of at most
+ * this many posters, the most visible first (lib/reveal/lanes.ts), and the slit-scan stops asking for more once it
+ * has fetched this many bytes. A lane past either limit is made from the film's stored colour and the light and
+ * dark of the nearest poster. A small poster is about 6,500 bytes and one read near the end about 17,000, so a
+ * long log fetches about 2.7 million bytes, once, and the count is reached a little before the bytes.
+ */
+export const REVEAL_POSTERS_MAX = 360;
+export const REVEAL_SLIT_POSTER_BYTES_MAX = 3_000_000;
+/**
+ * The width a lane's poster is asked for, in TMDB's sizes: its smallest. The films read as posters near the end,
+ * this many on each side of the middle of the screen, are asked for at the width they are shown, up to the limit.
+ */
+export const REVEAL_SLIT_LANE_POSTER_WIDTH = 92;
+export const REVEAL_SLIT_BEAT_POSTER_WIDTH_MAX = 185;
+export const REVEAL_SLIT_BEAT_NEIGHBOURS = 24;
+/** Lane posters are small, so more are fetched at the same moment than the contact sheet's. */
+export const REVEAL_SLIT_POSTERS_AT_ONCE = 16;
+/** All lanes are one picture on the graphics card, this many pixels wide, or as wide as the card can hold if that is less. */
+export const REVEAL_SLIT_ATLAS_WIDTH = 4096;

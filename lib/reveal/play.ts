@@ -4,10 +4,11 @@ import type { Layout } from "@/lib/card/layout";
 import { REVEAL_POSTER_WAIT_MS, REVEAL_SETTLE_SECONDS } from "@/lib/config";
 import { pageScale } from "@/lib/page-scale";
 import type { RevealKind } from "./choose";
+import { LanePosters } from "./lane-posters";
 import { decadesOf, inOut, Posters, sceneOf, seg, type Outline, type Scene } from "./scene";
 import { makeSheet, sheetPosters, type Reveal } from "./sheet";
 import { sheetGrid } from "./sheet-grid";
-import { makeSlit, slitPosters } from "./slit";
+import { makeSlit, slitLanePosters, slitPosters } from "./slit";
 
 // Plays a reveal over the card and ends exactly on it (#287). The reveal is drawn on canvases that cover the
 // screen. Its last part is the paper unfolding around the print: this sets --yof-p on the card's section, and
@@ -54,6 +55,8 @@ function outlineOf(card: Card): Outline {
 export function preloadPosters(card: Card, kind: RevealKind): void {
   const outline = outlineOf(card);
   void new Posters().fetch(card, kind === "slit" ? slitPosters(outline) : sheetPosters(outline));
+  // The slit-scan's lanes are posters too. They are only fetched here, and made into pictures when the reveal plays.
+  if (kind === "slit") void new LanePosters().fetch(card, slitLanePosters(outline), false);
 }
 
 const later = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -145,11 +148,26 @@ export function play(theatre: Theatre, wanted: RevealKind, onStart: (kind: Revea
 
     let kind = wanted;
     if (kind === "slit") {
-      // The one poster the slit-scan starts from. Usually it was fetched while the page was idle.
-      await Promise.race([posters.fetch(scene.card, slitPosters(scene)), later(REVEAL_POSTER_WAIT_MS)]);
-      if (ended) return;
-      reveal = makeSlit(scene, { gl: theatre.gl, back: theatre.back }, () => end(true));
-      if (!reveal) kind = "sheet";
+      // The poster the slit-scan starts from, and the posters its lanes are made of. Usually they were fetched while
+      // the page was idle. It waits for them only so long, and then starts with what it has: the lanes are not in
+      // sight for the first few seconds, and a poster that comes after that comes up over the lane that stood in.
+      const lanes = new LanePosters();
+      const wait = later(REVEAL_POSTER_WAIT_MS);
+      // The one poster goes first, so on a slow line the lanes' posters do not hold it up.
+      const first = posters.fetch(scene.card, slitPosters(scene));
+      const fetching = Promise.race([first, wait]).then(() => lanes.fetch(scene.card, slitLanePosters(scene)));
+      await Promise.race([Promise.all([first, fetching]), wait]);
+      const made = ended ? null : await makeSlit(scene, { gl: theatre.gl, back: theatre.back }, lanes, () => end(true)).catch(() => null);
+      if (ended) {
+        if (made) made.dispose();
+        else lanes.dispose();
+        return;
+      }
+      reveal = made;
+      if (!reveal) {
+        lanes.dispose();
+        kind = "sheet";
+      }
     }
     if (kind === "sheet") {
       const fetching = posters.fetch(scene.card, sheetPosters(scene));

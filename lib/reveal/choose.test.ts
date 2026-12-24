@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REVEAL_GIVE_UP_AFTER_SECONDS, REVEAL_SLIT_MIN_WIDTH, REVEAL_SLIT_SMALLEST_SHARE, REVEAL_SLOW_FRAME_MS } from "@/lib/config";
+import { REVEAL_GIVE_UP_AFTER_SECONDS, REVEAL_ON_WIDE_SCREENS, REVEAL_SLIT_MIN_WIDTH, REVEAL_SLIT_SMALLEST_SHARE, REVEAL_SLOW_FRAME_MS } from "@/lib/config";
 import { chooseReveal, isSoftwareRenderer, paceAfter, type Pace, type Screen } from "./choose";
 
 const laptop: Screen = { reducedMotion: false, width: 1440, coarsePointer: false, webgl2: true, softwareRendering: false };
@@ -7,8 +7,8 @@ const phone: Screen = { reducedMotion: false, width: 390, coarsePointer: true, w
 const first = { seen: false, again: false };
 
 describe("which reveal plays", () => {
-  it("is the slit-scan on a laptop and the contact sheet on a phone, the first time", () => {
-    expect(chooseReveal(first, laptop)).toBe("slit");
+  it("is on a laptop whatever REVEAL_ON_WIDE_SCREENS says, and the contact sheet on a phone, the first time", () => {
+    expect(chooseReveal(first, laptop)).toBe(REVEAL_ON_WIDE_SCREENS);
     expect(chooseReveal(first, phone)).toBe("sheet");
   });
 
@@ -18,9 +18,9 @@ describe("which reveal plays", () => {
   });
 
   it("plays again whenever it is asked, seen or not", () => {
-    expect(chooseReveal({ seen: true, again: true }, laptop)).toBe("slit");
+    expect(chooseReveal({ seen: true, again: true }, laptop)).toBe(REVEAL_ON_WIDE_SCREENS);
     expect(chooseReveal({ seen: true, again: true }, phone)).toBe("sheet");
-    expect(chooseReveal({ seen: false, again: true }, laptop)).toBe("slit");
+    expect(chooseReveal({ seen: false, again: true }, laptop)).toBe(REVEAL_ON_WIDE_SCREENS);
   });
 
   it("is none with reduced motion, first time or asked again", () => {
@@ -36,7 +36,7 @@ describe("which reveal plays", () => {
     // A touch screen as wide as a laptop, and a narrow window on a laptop.
     expect(chooseReveal(first, { ...laptop, coarsePointer: true })).toBe("sheet");
     expect(chooseReveal(first, { ...laptop, width: REVEAL_SLIT_MIN_WIDTH - 1 })).toBe("sheet");
-    expect(chooseReveal(first, { ...laptop, width: REVEAL_SLIT_MIN_WIDTH })).toBe("slit");
+    expect(chooseReveal(first, { ...laptop, width: REVEAL_SLIT_MIN_WIDTH })).toBe(REVEAL_ON_WIDE_SCREENS);
   });
 
   it("knows a renderer that draws on the processor by its name", () => {
