@@ -1,6 +1,13 @@
 import "server-only";
-import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
-import { CARD_FILL_BUDGET_MS, CARD_FILL_FACTS_PER_VIEW, CARD_FILL_POSTERS_AT_ONCE, CARD_FILL_POSTERS_PER_VIEW } from "@/lib/config";
+import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import {
+  CARD_FILL_BUDGET_MS,
+  CARD_FILL_FACTS_PER_VIEW,
+  CARD_FILL_POSTERS_AT_ONCE,
+  CARD_FILL_POSTERS_PER_VIEW,
+  IMPORT_COLOURS_BUDGET_MS,
+  LOG_BATCH_MAX,
+} from "@/lib/config";
 import { getDatabase, logDatabaseFailure } from "@/lib/db";
 import { films, logs } from "@/lib/db/schema";
 import { overLimit } from "@/lib/limits";
@@ -11,6 +18,10 @@ import { fetchFilmFacts, isWikidataId } from "@/lib/wikidata/film";
 // somebody opens its page. A person who imports a history has thousands of those, and their card would print
 // grey. So each time they open their own profile, a few of their films are completed here, after the page has
 // been sent. The card they see next is printed from what is known by then.
+//
+// That alone left the first card grey: it is printed before the films it names are completed. So an import also
+// reads the poster colours of each batch of logs it saves, after that batch has been answered
+// (fillColoursOfLoggedFilms), and the card is in colour the first time it is opened.
 //
 // Nothing is asked of TMDB's API: a poster comes from its image server, and the facts from Wikidata, many films
 // to a request. What is found is what opening the film's page would have saved, in the same columns.
@@ -50,14 +61,38 @@ export async function fillCardFilms(userId: string, sources: FillSources = REAL,
   }
 }
 
+/**
+ * Gives a poster colour to the films a batch of logs named, the ones that have a poster and no colour. Call it
+ * after the batch has been answered, so the import does not wait for it. Never throws: a film it does not reach
+ * is completed when a profile is opened, as before.
+ *
+ * It asks nothing of TMDB's API, only its image server, a few posters at the same moment. It is not counted toward
+ * "card-fill", which would stop after four batches: a batch names at most LOG_BATCH_MAX films, and the batches
+ * themselves are counted toward "logs-batch". A film that has a colour costs nothing, so the same file imported
+ * again reads no poster. Wikidata is not asked here. It allows too few questions a minute for an import.
+ */
+export async function fillColoursOfLoggedFilms(tmdbIds: number[], sources: Pick<FillSources, "posterColour"> = REAL): Promise<void> {
+  const ids = [...new Set(tmdbIds)].slice(0, LOG_BATCH_MAX);
+  if (ids.length === 0) return;
+  const time = { up: false };
+  const timer = setTimeout(() => (time.up = true), IMPORT_COLOURS_BUDGET_MS);
+  try {
+    await readPosters(inArray(films.tmdbId, ids), sources, time, ids.length);
+  } catch (error) {
+    logDatabaseFailure(error);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Gives a colour to films that have a poster and no colour yet. */
-async function readPosters(which: SQL, sources: FillSources, time: { up: boolean }): Promise<void> {
+async function readPosters(which: SQL, sources: Pick<FillSources, "posterColour">, time: { up: boolean }, atMost = CARD_FILL_POSTERS_PER_VIEW): Promise<void> {
   const waiting = await getDatabase()
     .select({ id: films.id, posterPath: films.posterPath })
     .from(films)
     .where(and(isNull(films.accentHex), isNotNull(films.posterPath), which))
     .orderBy(films.id)
-    .limit(CARD_FILL_POSTERS_PER_VIEW);
+    .limit(atMost);
 
   async function readInTurn(): Promise<void> {
     for (let film = waiting.shift(); film !== undefined && !time.up; film = waiting.shift()) {

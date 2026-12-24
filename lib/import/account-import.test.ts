@@ -37,6 +37,9 @@ vi.mock("@/lib/db", async (original) => ({
   databaseConfigured: () => true,
   getDatabase: () => test.database!,
 }));
+// The batch route reads its films' poster colours after it has answered (lib/card/fill.ts). That is tested with
+// the route, and left undone here.
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: () => {} }));
 vi.mock("@/lib/supabase/env", () => ({ supabaseConfigured: true }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
