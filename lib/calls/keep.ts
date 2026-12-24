@@ -57,6 +57,8 @@ export async function bringRecordUpToDate(
   withGuesses: boolean = TASTE_SCORE_SHOWN,
 ): Promise<void> {
   const { record, grading: gradings, ask } = stores;
+  // Both are kept under the id of whoever is signed in, which the browser's sign-in has to say first.
+  await Promise.all([record.ready(), gradings.ready()]);
   const entries = record.read();
   const settled = settleFromLogs(entries, after, now);
   if (settled !== entries) record.write(settled);

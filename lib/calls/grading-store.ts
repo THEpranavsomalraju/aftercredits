@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { createBrowserStore, type Store } from "@/lib/browser-store";
+import type { Reader } from "@/lib/logs/reader";
+import { createPersonStore, type PersonStore } from "@/lib/person-store";
 import { filmKeyOf } from "@/lib/logs/mine";
 import type { Grading, RatedLogFilm } from "./guess";
 
-// How tough a grader the person is, kept in this browser beside the rated films it was read
-// from. Working it out takes a question to the server (lib/calls/actions.ts), and it is the
+// How tough a grader the person is, kept in this browser under their id (lib/person-store.ts),
+// beside the rated films it was read from. Working it out takes a question to the server (lib/calls/actions.ts), and it is the
 // same for every film, so it is worked out once and again only when those rated films change.
 // A film page then needs nothing but its own film's usual rating, which it already has.
 
@@ -38,13 +39,13 @@ export function gradingFor(kept: KeptGrading | null, signature: string): Grading
   return { lift: kept.lift, ratings: kept.ratings, leftOut: kept.leftOut };
 }
 
-export type GradingStore = Store<KeptGrading | null>;
+export type GradingStore = PersonStore<KeptGrading | null>;
 
 /** The key carries a version. If the kept shape ever changes in a way old data cannot be read as, raise it. */
 export const GRADING_KEY = "grading:v1";
 
-export function createGradingStore(): GradingStore {
-  return createBrowserStore<KeptGrading | null>(GRADING_KEY, parseKeptGrading, null);
+export function createGradingStore(hasSignIn?: boolean, reader?: Reader | null): GradingStore {
+  return createPersonStore<KeptGrading | null>(GRADING_KEY, parseKeptGrading, null, hasSignIn, reader);
 }
 
 /** The store every screen uses. */

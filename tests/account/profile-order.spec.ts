@@ -49,6 +49,12 @@ async function join(page: Page, email: string, path: string) {
   await expect(page).toHaveURL(path);
 }
 
+/** Where this browser keeps something for one person: under the plain key and their id (lib/person-store.ts). */
+async function keptFor(key: string, username: string): Promise<string> {
+  const [person] = await sql`select id from profiles where lower(username) = ${username}`;
+  return `${key}:${person.id}`;
+}
+
 /** Logs the film whose page is open, so the person has a log no import made. */
 async function logThisFilm(page: Page) {
   await page.getByRole("button", { name: "Log this film" }).click();
@@ -151,7 +157,7 @@ test("after an import the sections are in the owner's order, importing is only o
   await page.getByRole("button", { name: "Want to watch", exact: true }).click();
   await expect(page.getByRole("button", { name: "Want to watch", exact: true })).toHaveAttribute("aria-pressed", "true");
   const call = { film: { filmId: `tmdb-${called.tmdbId}`, tmdbId: called.tmdbId, title: called.title, year: called.year }, mine: 4, madeAt: "2026-12-01T10:00:00.000Z" };
-  await page.evaluate((record) => localStorage.setItem("record:v1", record), JSON.stringify([call]));
+  await page.evaluate(([key, record]) => localStorage.setItem(key, record), [await keptFor("record:v1", "dmitri"), JSON.stringify([call])]);
   await importFilms(page, films);
 
   const order = ["Favourites", "Recently watched", "Want to watch", "Lists", "Double bills", "On the record", "Your log"];
@@ -236,7 +242,8 @@ test("double bills are laid out like the double bill of the day, with edit and d
     { id: "bill-one", first: kept(first, 95), second: kept(second, 100), line: "Same director, same summer.", createdAt: "2026-12-01T10:00:00.000Z" },
     { id: "bill-two", first: kept(third, 95), second: kept(fourth), line: "Two endings at one station.", createdAt: "2026-12-02T10:00:00.000Z" },
   ];
-  await page.evaluate((planted) => localStorage.setItem("double-bills:v1", planted), JSON.stringify(bills));
+  const billsKey = await keptFor("double-bills:v1", "greer");
+  await page.evaluate(([key, planted]) => localStorage.setItem(key, planted), [billsKey, JSON.stringify(bills)]);
   await page.goto("/profile");
 
   const section = page.getByRole("region", { name: "Double bills" });
@@ -255,7 +262,7 @@ test("double bills are laid out like the double bill of the day, with edit and d
   // A running time is only said when both are known, and it is never "0m". The profile asked, and was told there is none.
   const other = section.getByRole("listitem", { name: "Paired film 3 and Paired film 4" });
   await expect(other.getByText("Two endings at one station.")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("double-bills:v1")!)[1].second.detailsChecked)).toBe(true);
+  await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!)[1].second.detailsChecked, billsKey)).toBe(true);
   await expect(other.getByText(/\d+m/)).toHaveCount(0);
 
   // Each has its controls, and the section has the way to programme another.
@@ -282,7 +289,7 @@ test("double bills are laid out like the double bill of the day, with edit and d
   await deleteIt.click();
   await expect(other).toHaveCount(0);
   await expect(bill).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("double-bills:v1")!).map((one: { id: string }) => one.id))).toEqual(["bill-one"]);
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).map((one: { id: string }) => one.id), billsKey)).toEqual(["bill-one"]);
 });
 
 test("a double bill made from films found by search names each director and adds up the running times, asks once, and keeps them", async ({ page }) => {
@@ -320,7 +327,7 @@ test("a double bill made from films found by search names each director and adds
   expect(asked).toEqual([`${sunset.tmdbId},${mulholland.tmdbId}`]);
 
   // They are kept with the bill, so the next visit shows them and asks for nothing.
-  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("double-bills:v1")!)[0]);
+  const kept = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!)[0], await keptFor("double-bills:v1", "ottoline_bills"));
   expect([kept.first.director, kept.first.runtime, kept.second.director, kept.second.runtime]).toEqual(["Billy Wilder", 110, "Ana Reyes and Jun Sato", 147]);
   await page.reload();
   await expect(bill.getByRole("definition")).toHaveText(["Billy Wilder, 1960", "Ana Reyes and Jun Sato, 1961"]);

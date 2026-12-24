@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { CARD_FILL_POSTERS_PER_VIEW, RATE_LIMITS } from "@/lib/config";
+import { CARD_FILL_POSTERS_PER_VIEW, LOG_BATCH_MAX, RATE_LIMITS } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
-import { fillCardFilms, type FillSources } from "./fill";
+import { fillCardFilms, fillColoursOfLoggedFilms, type FillSources } from "./fill";
 import { readCardRows } from "./saved";
 
 // These run against a real Postgres with our real migrations in it. Tess and Mara each have a log.
@@ -157,5 +157,33 @@ describe("completing the films of a log", () => {
     const read = from.posters.length;
     await fillCardFilms(TESS, from);
     expect(from.posters).toHaveLength(read);
+  });
+
+  it("reads the posters of the films a batch of logs named, before anybody opens a profile", async () => {
+    const named = await addQuickFilm(501, { wikidataId: "Q501" });
+    const coloured = await addFilm(database, 502, { posterPath: "/poster-502.jpg", accent: "#a1b2c3" });
+    const notNamed = await addQuickFilm(503);
+    const from = sources();
+    await fillColoursOfLoggedFilms([501, 502, 501], from);
+
+    expect(from.posters).toEqual(["/poster-501.jpg"]);
+    expect((await filmRow(named)).accent_hex).toBe("#3a984b");
+    expect((await filmRow(coloured)).accent_hex).toBe("#a1b2c3");
+    expect((await filmRow(notNamed)).accent_hex).toBeNull();
+    // Wikidata is left for a view of the profile, and so is the count of those views.
+    expect(from.asked).toEqual([]);
+    expect((await filmRow(named)).facts).toMatchObject({ extrasNotAsked: true });
+    expect(await sql("select 1 from rate_limits")).toEqual([]);
+  });
+
+  it("reads no more posters for a batch than a batch can name, and never throws", async () => {
+    const ids = Array.from({ length: LOG_BATCH_MAX + 5 }, (_, n) => 2000 + n);
+    for (const id of ids) await addQuickFilm(id);
+    const from = sources();
+    await fillColoursOfLoggedFilms(ids, from);
+    expect(from.posters).toHaveLength(LOG_BATCH_MAX);
+
+    const failing = { posterColour: async () => Promise.reject(new Error("The image server is down.")) };
+    await expect(fillColoursOfLoggedFilms(ids, failing)).resolves.toBeUndefined();
   });
 });

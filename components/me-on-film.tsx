@@ -125,6 +125,8 @@ export function MeOnFilm({ standIn, owner, ...card }: MeOnFilmProps) {
             covered={reveal !== null}
             onPrinted={setPrinted}
             onPlayAgain={() => start(true)}
+            // Nothing plays over a card that is not there.
+            onCannotDraw={uncover}
           />
         </MeOnFilmWindow>
       )}
