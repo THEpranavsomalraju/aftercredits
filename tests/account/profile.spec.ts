@@ -97,7 +97,8 @@ test("what is changed in Edit profile is there after a reload", async ({ page })
 test("a person holding a file goes back to the film they came from, and to the import screen when they came from none", async ({ browser }) => {
   for (const [email, path, end] of [
     ["gus@example.com", "/films/pears", "/films/pears"],
-    ["hana@example.com", "/", "/import"],
+    // "/" is the first visitor's home page now (#261), so a person who came from no page signs in at /join itself.
+    ["hana@example.com", "/join", "/import"],
   ]) {
     const page = await (await browser.newContext()).newPage();
     await page.goto("/try");

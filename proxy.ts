@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdmin, isAdminPath } from "@/lib/admin/ids";
-import { afterWelcomePath, isPublicPath, isVisitorPagesPath, visitorPagePath, WELCOME_PATH, welcomePath } from "@/lib/auth/paths";
+import { afterWelcomePath, isPublicPath, isVisitorPagesPath, VISITOR_HOME, visitorPagePath, WELCOME_PATH, welcomePath } from "@/lib/auth/paths";
 import { signInFirst } from "@/lib/auth/sign-in-first";
 import { HAS_USERNAME_COOKIE, HAS_USERNAME_COOKIE_MAX_AGE_SECONDS } from "@/lib/config";
 import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
@@ -13,12 +13,13 @@ import { supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env
  *
  * It does five jobs:
  * 1. Keeps the person's session fresh.
- * 2. Sends signed-out visitors to /join.
+ * 2. Sends signed-out visitors to /join, from every page but the ones in jobs 5 and 6.
  * 3. Answers anyone who is not an admin, at any address under /api/v1/admin or /admin, as if nothing were there.
  * 4. Sends a signed-in person with no username to the welcome step, and one who has a username on from it.
  * 5. Hands a signed-out visitor who opens a person's page (/@username) the public version of it, which is a
  *    different page (app/visitor) from the one a signed-in person gets at the same address. The two share no
  *    code that reads a session, so neither can be drawn for the other.
+ * 6. Hands a signed-out visitor who opens "/" the home page written for them (#261), in the same way.
  *
  * Each of these is decided here, before a page is drawn, so nobody sees a page for a moment and is then moved.
  *
@@ -64,8 +65,17 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
 
+  const reading = request.method === "GET" || request.method === "HEAD";
+
+  // The home page a first visitor gets (#261). Search engines may list it: it is the site's front door.
+  if (!signedIn && reading && pathname === "/") {
+    const page = new URL(request.url);
+    page.pathname = VISITOR_HOME;
+    return withCookies(NextResponse.rewrite(page), response);
+  }
+
   // The public parts of a person's profile (#297). Only reading: anything else at these addresses needs sign-in.
-  const forVisitors = !signedIn && (request.method === "GET" || request.method === "HEAD") ? visitorPagePath(pathname) : null;
+  const forVisitors = !signedIn && reading ? visitorPagePath(pathname) : null;
   if (forVisitors !== null) {
     const page = new URL(request.url);
     page.pathname = forVisitors;

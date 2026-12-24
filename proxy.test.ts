@@ -126,11 +126,42 @@ describe("a person who is not signed in, at the gate", () => {
   });
 
   it("is sent to the join page from every page that needs an account, which remembers where they were going", async () => {
-    expect(redirectedTo(await ask("/"))).toBe("/join");
     expect(redirectedTo(await ask("/profile"))).toBe("/join?next=%2Fprofile");
     expect(redirectedTo(await ask("/films?sort=newest"))).toBe("/join?next=%2Ffilms%3Fsort%3Dnewest");
     expect(redirectedTo(await ask("/welcome?next=%2Ffilms"))).toBe("/join?next=%2Fwelcome%3Fnext%3D%252Ffilms");
     expect(test.asked).toBe(0);
+  });
+
+  it("is handed the home page written for a first visitor at /, which search engines may list (#261)", async () => {
+    for (const [address, page] of [
+      ["/", "/visitor/home"],
+      ["/?from=a-friend", "/visitor/home?from=a-friend"],
+    ]) {
+      for (const method of ["GET", "HEAD"]) {
+        const response = await ask(address, method);
+        expect(redirectedTo(response), address).toBeNull();
+        expect(sentTo(response), address).toBe(`http://localhost${page}`);
+        expect(response.headers.get("x-robots-tag"), address).toBeNull();
+      }
+    }
+    expect(test.asked).toBe(0);
+  });
+
+  it("can only read the home page: anything sent to / is sent to sign in", async () => {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const response = await ask("/", method);
+      expect(sentTo(response), method).toBeNull();
+      expect(redirectedTo(response), method).toBe("/join");
+    }
+  });
+
+  it("answers the visitor's pages asked for by name as if nothing were there, signed in or not", async () => {
+    for (const signedInAs of [null, MARA]) {
+      test.signedInAs = signedInAs;
+      for (const address of ["/visitor", "/visitor/home", "/visitor/people/mara"]) {
+        expect(sentTo(await ask(address)), address).toBe(NOWHERE);
+      }
+    }
   });
 
   it("is handed the public version of a person's page and of one of their lists, at the address they asked for", async () => {
@@ -187,6 +218,15 @@ describe("a person who is not signed in, at the gate", () => {
       expect(response.status, address).toBe(200);
       expect(redirectedTo(response), address).toBeNull();
     }
+  });
+});
+
+describe("a signed-in person, at /", () => {
+  it("gets their own home page, never the first visitor's", async () => {
+    const response = await ask("/");
+    expect(response.status).toBe(200);
+    expect(sentTo(response)).toBeNull();
+    expect(redirectedTo(response)).toBeNull();
   });
 });
 

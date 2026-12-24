@@ -19,6 +19,12 @@ export function isVisitorPagesPath(pathname: string): boolean {
   return pathname === VISITOR_PAGES || pathname.startsWith(`${VISITOR_PAGES}/`);
 }
 
+/**
+ * The home page a visitor who is not signed in gets (#261). The sign-in gate hands their request for "/" to it,
+ * and the address bar keeps "/". A signed-in person's "/" is their own home page, which is a different page.
+ */
+export const VISITOR_HOME = `${VISITOR_PAGES}/home`;
+
 // A person's page, and one of their lists. One part of the address each, and nothing after.
 const PERSON_PAGE = /^\/(?:@|people\/)([^/]+)$/;
 const PERSON_LIST_PAGE = /^\/(?:@|people\/)([^/]+)\/lists\/([^/]+)$/;

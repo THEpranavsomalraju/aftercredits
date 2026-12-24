@@ -51,7 +51,6 @@ const WELCOME_SCREEN = 'main[aria-label="Loading"]';
 
 test("a person who is not signed in is answered with a redirect, and never gets a page that needs an account", async ({ page }) => {
   for (const [path, join] of [
-    ["/", "/join"],
     ["/profile", "/join?next=%2Fprofile"],
     ["/profile/account", "/join?next=%2Fprofile%2Faccount"],
     ["/profile/log?year=2025", "/join?next=%2Fprofile%2Flog%3Fyear%3D2025"],
@@ -64,10 +63,14 @@ test("a person who is not signed in is answered with a redirect, and never gets 
     expect(answer.body, path).not.toContain('id="content"');
   }
 
+  // "/" is theirs to open: the home page written for a first visitor (#261), which is not the signed-in shell.
+  // tests/account/first-visitor-home.spec.ts opens it.
+  const home = await answerTo(page, "/");
+  expect(home.status).toBe(200);
+  expect(home.body).toContain("You’re early");
+  expect(home.body).not.toContain('aria-label="Main"');
+
   const seen = await watchFor(page, { shell: SHELL });
-  await page.goto("/");
-  await expect(page).toHaveURL("/join");
-  await expect(page.getByLabel("Password")).toBeVisible();
   await page.goto("/profile");
   await expect(page).toHaveURL("/join?next=%2Fprofile");
   await expect(page.getByLabel("Password")).toBeVisible();

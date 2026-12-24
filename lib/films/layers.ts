@@ -12,10 +12,14 @@ import {
   FILMS_NOW_CACHE,
   FILMS_PROGRAMME_CACHE,
   FILMS_ROW_SIZE,
+  FIRST_VISIT_CINEMA_PAGES,
+  FIRST_VISIT_MIN_VOTES,
+  HOME_CAROUSEL_SIZE,
   TMDB_LISTED_MIN_VOTES,
   TMDB_POSTER_SIZE,
 } from "@/lib/config";
 import { tmdbGet, tmdbImageUrl, tmdbToken, toTmdbFilm, type TmdbFilm } from "@/lib/tmdb/client";
+import { posterAccent } from "@/lib/tmdb/poster-color";
 import {
   nowPlayingPath,
   personFilmsPath,
@@ -29,7 +33,7 @@ import {
 import { isShowingNow, programmeFor, type Programme } from "./programme";
 import type { PoolPlace } from "./programme-pools";
 import { fromTmdb, ourFilmsByTmdbId } from "./search";
-import type { ListedFilm } from "./types";
+import type { ListedFilm, TmdbRating } from "./types";
 
 // The layers of the Films page: what is in cinemas, and the day's programme (lib/films/programme.ts).
 //
@@ -111,12 +115,7 @@ export async function getFilmLayers(moment: Date): Promise<FilmLayers | null> {
       const films = features.films.map((film) => ours.get(film.tmdbId) ?? listed(film));
       return { ...programme.director, films, every: features.every, from: films[0].year, to: films[films.length - 1].year };
     }),
-    orLeftOut("the double bill of the day", async () => {
-      const [first, second] = await Promise.all(programme.bill.films.map((film) => cachedFilmFacts(film.id)));
-      const films: [BillFilm, BillFilm] = [billFilm(first, ours), billFilm(second, ours)];
-      const known = first.runtime > 0 && second.runtime > 0;
-      return { line: programme.bill.line, films, minutes: known ? first.runtime + second.runtime : 0 };
-    }),
+    orLeftOut("the double bill of the day", () => billOfTheDay(programme, ours)),
     orLeftOut("the anniversary year", async () => {
       const { years, year } = programme.anniversary;
       const films = await cachedMostSeen(yearPath(year, ANNIVERSARY_MIN_VOTES));
@@ -130,6 +129,66 @@ export async function getFilmLayers(moment: Date): Promise<FilmLayers | null> {
   ]);
 
   return { inCinemas, director, bill, anniversary, place };
+}
+
+/** A film in cinemas as the first visitor's home page shows it: with its director, its poster's colour and TMDB's average. */
+export type ShowingFilm = ListedFilm & { tmdbRating?: TmdbRating };
+
+/**
+ * What the home page for a visitor who is not signed in (#261) takes from the day's layers: films in cinemas, and
+ * the double bill of the day, from the same kept answers as the Films page.
+ *
+ * The Films page shows the best known films in cinemas. This shows the best rated: of the first
+ * FIRST_VISIT_CINEMA_PAGES pages of the list, the films enough people voted on, highest average first
+ * (bestInCinemas). Each of them is asked about once more, for its director and TMDB's average, and its poster is
+ * read once for its colour. A film that cannot be asked about is shown without them.
+ * Null, and a null layer, mean what they mean in getFilmLayers.
+ */
+export async function getFirstVisitLayers(moment: Date): Promise<{ inCinemas: ShowingFilm[] | null; bill: BillLayer | null } | null> {
+  if (tmdbToken() === "") return null;
+
+  const programme = programmeFor(moment);
+  const ours = await ourFilmsByTmdbId();
+
+  const [inCinemas, bill] = await Promise.all([
+    orLeftOut("what is in cinemas", async () => {
+      const first = await cachedNowPlaying(FILMS_IN_CINEMAS_REGION, 1);
+      const pagesAfter = Math.min(first.pages, FIRST_VISIT_CINEMA_PAGES) - 1;
+      // A later page that fails is left out: the first page alone is enough to choose from.
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(pagesAfter, 0) }, (_, index) => cachedNowPlaying(FILMS_IN_CINEMAS_REGION, index + 2).catch(() => null)),
+      );
+      const films = bestInCinemas(programme.date, [first, ...rest].flatMap((page) => page?.films ?? []));
+      if (films.length < HOME_CAROUSEL_SIZE) throw new Error(`Only ${films.length} films, and the carousel needs ${HOME_CAROUSEL_SIZE}.`);
+      return Promise.all(
+        films.map(async (film): Promise<ShowingFilm> => {
+          const [facts, accent] = await Promise.all([
+            cachedFilmFacts(film.tmdbId).catch(() => null),
+            film.posterPath ? cachedPosterAccent(film.posterPath) : null,
+          ]);
+          const known = ours.get(film.tmdbId) ?? fromTmdb(film);
+          return {
+            ...known,
+            director: known.director || (facts?.director ?? ""),
+            accent: accent ?? known.accent,
+            ...(facts?.rating && { tmdbRating: facts.rating }),
+          };
+        }),
+      );
+    }),
+    orLeftOut("the double bill of the day", () => billOfTheDay(programme, ours)),
+  ]);
+
+  return { inCinemas, bill };
+}
+
+/**
+ * The best rated films showing on a day, from any number of pages of TMDB's "now playing" list: each film once,
+ * with a poster and at least FIRST_VISIT_MIN_VOTES votes, highest average first, HOME_CAROUSEL_SIZE at most.
+ */
+export function bestInCinemas(today: string, films: TmdbDatedFilm[]): TmdbDatedFilm[] {
+  const once = [...new Map(films.map((film) => [film.tmdbId, film])).values()];
+  return rankedRow(showingOn(today, once).filter((film) => film.votes >= FIRST_VISIT_MIN_VOTES), HOME_CAROUSEL_SIZE);
 }
 
 /** Everything showing in cinemas on the day a moment falls on, best known first, or `ok: false` when TMDB could not be asked. */
@@ -209,6 +268,14 @@ function listed(film: TmdbFilm): ListedFilm {
   };
 }
 
+/** The double bill a day's programme names, with what TMDB says of its two films. Throws when TMDB fails for either. */
+async function billOfTheDay(programme: Programme, ours: Map<number, ListedFilm>): Promise<BillLayer> {
+  const [first, second] = await Promise.all(programme.bill.films.map((film) => cachedFilmFacts(film.id)));
+  const films: [BillFilm, BillFilm] = [billFilm(first, ours), billFilm(second, ours)];
+  const known = first.runtime > 0 && second.runtime > 0;
+  return { line: programme.bill.line, films, minutes: known ? first.runtime + second.runtime : 0 };
+}
+
 function billFilm(film: TmdbFilm, ours: Map<number, ListedFilm>): BillFilm {
   // TMDB's director and runtime either way: the bill names both, and a development film may not have them.
   return { ...(ours.get(film.tmdbId) ?? listed(film)), director: film.director, runtime: film.runtime };
@@ -243,4 +310,13 @@ async function cachedFilmFacts(tmdbId: number): Promise<TmdbFilm> {
   "use cache";
   cacheLife(FILMS_PROGRAMME_CACHE);
   return toTmdbFilm(await tmdbGet(`/movie/${tmdbId}?append_to_response=credits`, tmdbToken(), `film ${tmdbId}`));
+}
+
+/** The colour of a poster, or null when it could not be read. A colour is kept for days, and a failure only for minutes. */
+async function cachedPosterAccent(posterPath: string): Promise<string | null> {
+  "use cache";
+  const accent = await posterAccent(posterPath);
+  if (accent) cacheLife(FILMS_PROGRAMME_CACHE);
+  else cacheLife("minutes");
+  return accent;
 }
