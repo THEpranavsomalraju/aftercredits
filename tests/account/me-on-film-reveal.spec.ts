@@ -102,10 +102,12 @@ test("the first press plays the reveal, which ends on the card; every later pres
   // It is remembered from the moment it starts to play, in this browser, under the person's id.
   expect(await seen(page, person)).toBe("true");
 
-  // Nobody touches anything, and it ends on the card by itself, with the keyboard on the strip.
+  // Nobody touches anything, and it ends on the card by itself. The keyboard is on the window, so Tab reaches its controls.
   await expect(reveal(page)).toHaveCount(0, { timeout: 25_000 });
   await onTheCard(page);
-  await expect(strip(page)).toBeFocused();
+  await expect(window_(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(window_(page).getByRole("button", { name: "Close" })).toBeFocused();
   await expect(window_(page).getByRole("heading", { name: "First on film" })).toBeVisible();
 
   // The second press, and one after the page is loaded again, open the card directly.

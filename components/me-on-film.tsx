@@ -73,17 +73,6 @@ export function MeOnFilm({ standIn, owner, ...card }: MeOnFilmProps) {
     return () => clearTimeout(timer);
   }, [waitingForCard]);
 
-  // When a reveal ends, the keyboard was on Skip, which is gone: it goes to the strip, where the arrow keys read
-  // the films. This waits until the card is no longer covered, because nothing under a reveal can take the keyboard.
-  const wasCovered = useRef(false);
-  useEffect(() => {
-    if (reveal) wasCovered.current = true;
-    else if (wasCovered.current) {
-      wasCovered.current = false;
-      printed?.strip.focus({ preventScroll: true });
-    }
-  }, [reveal, printed]);
-
   // The made-up log's card is only for a browser that keeps no log of its own.
   if (hidden) return null;
 
@@ -177,9 +166,13 @@ export function MeOnFilmWindow({ open, onClose, covered = false, onSkip, over, c
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  // While something plays, Skip is the one control there is, so the keyboard starts on it.
+  // While something plays, Skip is the one control there is, so the keyboard starts on it. When it ends, Skip is
+  // gone, and the keyboard goes to the window itself: Tab then reaches its controls in order, and Escape closes it.
+  const wasCovered = useRef(false);
   useEffect(() => {
     if (open && covered) skipRef.current?.focus({ preventScroll: true });
+    else if (open && wasCovered.current) ref.current?.focus({ preventScroll: true });
+    wasCovered.current = open && covered;
   }, [open, covered]);
 
   return (
@@ -198,8 +191,9 @@ export function MeOnFilmWindow({ open, onClose, covered = false, onSkip, over, c
         onSkip?.();
       }}
       aria-label="Me on film"
+      tabIndex={-1}
       // The browser gives a dialog its own most width and height, so both are taken off for it to fill the screen.
-      className="m-0 size-full max-h-none max-w-none overflow-auto bg-bg text-ink"
+      className="m-0 size-full max-h-none max-w-none overflow-auto bg-bg text-ink outline-none"
     >
       <div className="flex min-h-full flex-col px-4 pb-8" inert={covered}>
         <div className="sticky top-0 z-10 flex justify-end">
