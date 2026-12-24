@@ -8,6 +8,7 @@ import { FilmCast } from "@/components/film-cast";
 import { StillAcross, stillAcrossHeight } from "@/components/film-still";
 import { FilmReviews } from "@/components/film-reviews";
 import { reviewTabFrom } from "@/lib/reviews/wire";
+import { getMyAccount } from "@/lib/people/source";
 import { getThanksForMine } from "@/lib/responses/source";
 import { FilmSections } from "@/components/film-sections";
 import { CoveredScore } from "@/components/hide-scores";
@@ -75,7 +76,7 @@ async function FilmDetail({ params, searchParams }: PageProps<"/films/[id]">) {
   const { film, reviews, moreReviews, newestReviews, thoughts, people, reader } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
   // What both tabs of the film's reviews are given.
-  const forReviews = { film: filmRef, people, reader, standIn: logsOfFilm(await getStandInLogs(), filmRef), thanks: await getThanksForMine() };
+  const forReviews = { film: filmRef, people, reader, account: await getMyAccount(), standIn: logsOfFilm(await getStandInLogs(), filmRef), thanks: await getThanksForMine() };
   // Null for a film with no still worth showing. Its page then has a plain top: the poster and the words.
   const still = await getFilmStill(film);
 

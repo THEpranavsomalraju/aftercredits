@@ -1068,6 +1068,15 @@ body {
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
   }
+
+  /*
+   * While the "More" menu is open the column does not scroll, so the menu can reach past its lower edge. A
+   * scrolling box would cut the menu off, and would scroll the person's name away to show it.
+   */
+  .profile-side:has([role="menu"]) {
+    max-height: none;
+    overflow-y: visible;
+  }
 }
 
 /*

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BlockedPeople } from "@/components/blocked-people";
 import { Button } from "@/components/button";
 import { DeleteAccount } from "@/components/delete-account";
 import { DownloadData } from "@/components/download-data";
@@ -11,11 +12,13 @@ import { BackToProfile, quietLink, ScreenTitle } from "@/components/profile-part
 import { WhereKept } from "@/components/where-kept";
 import { getMyImportRecorded } from "@/lib/import/recorded";
 import { getLogSurroundings } from "@/lib/logs/source";
+import { getBlocked } from "@/lib/people/source";
 
 export const metadata: Metadata = { title: "Account" };
 
 // The settings and the ways out, beside the profile's side column: "Scores", "Your data" with the download,
-// "Import" once there is one on record, "Sign out" and, last of all, "Delete account".
+// "Import" once there is one on record, "Blocked" once the person has blocked someone, "Sign out" and, last of
+// all, "Delete account".
 export default function ProfileAccountPage() {
   return (
     <>
@@ -59,6 +62,11 @@ export default function ProfileAccountPage() {
         <ImportOnRecord />
       </Suspense>
 
+      {/* Here once the person has blocked someone: where a block is seen and taken back. */}
+      <Suspense>
+        <Blocked />
+      </Suspense>
+
       <form action="/auth/sign-out" method="post" className="mt-12">
         <Button type="submit" variant="quiet">
           Sign out
@@ -73,6 +81,11 @@ export default function ProfileAccountPage() {
       </p>
     </>
   );
+}
+
+async function Blocked() {
+  const read = await getBlocked();
+  return read && <BlockedPeople {...read} />;
 }
 
 async function ImportOnRecord() {

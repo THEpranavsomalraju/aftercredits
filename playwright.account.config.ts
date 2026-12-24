@@ -8,12 +8,14 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error("Run these with: npm run test:account");
 /**
  * The admins of this copy of the site, each with the one file of tests that signs in as them, so no two files
- * give the same person a username: tests/account/reports.spec.ts, then tests/account/reviews-thoughts.spec.ts.
+ * give the same person a username: tests/account/reports.spec.ts, then tests/account/reviews-thoughts.spec.ts,
+ * then tests/account/block-report.spec.ts.
  * All of it is made up.
  */
 const ADMINS = {
   "odile@example.com": "0d11e000-0000-4000-8000-00000000ad31",
   "appeals_admin@example.com": "a99ea150-0000-4000-8000-00000000ad32",
+  "reports_admin@example.com": "be90a750-0000-4000-8000-00000000ad33",
 };
 
 export default defineConfig({

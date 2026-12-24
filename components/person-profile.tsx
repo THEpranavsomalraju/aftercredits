@@ -57,7 +57,7 @@ export async function PersonProfile({ username, children }: PersonProfileProps) 
           {person.filmsLogged !== null && person.filmsLogged > 0 && (
             <p className="mt-2.5 text-soft tabular-nums">{formatFilmCount(person.filmsLogged)} logged</p>
           )}
-          <PersonActions account={readerId} username={person.username} following={following} />
+          <PersonActions account={readerId} username={person.username} name={person.displayName} following={following} />
           {card && <PersonOnFilm card={card} />}
         </>
       }

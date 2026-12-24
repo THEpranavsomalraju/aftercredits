@@ -258,6 +258,24 @@ export const REVIEWS_PAGE_SIZE = 20;
 export const REPORT_REASON_MAX_CHARS = 1_000;
 
 /**
+ * What a person can say is wrong when they report, and whether each is offered for a review, a person or both.
+ * The label is what the report keeps and what an admin reads, so add to the list instead of rewording one.
+ */
+export const REPORT_REASONS = [
+  { id: "harassment", label: "Harassment or abuse", on: ["review", "person"] },
+  { id: "hate", label: "Hate", on: ["review", "person"] },
+  { id: "spam", label: "Spam", on: ["review", "person"] },
+  { id: "spoilers", label: "Spoilers with no warning", on: ["review"] },
+  { id: "other", label: "Something else", on: ["review", "person"] },
+] as const;
+
+/**
+ * The longest text a person can add to the reason they chose. With the longest label and the two characters
+ * between them it stays well under REPORT_REASON_MAX_CHARS, which is what the route allows.
+ */
+export const REPORT_DETAILS_MAX_CHARS = 500;
+
+/**
  * The most reports one person may have open at a time. A report stays open until an admin closes it, so this is
  * also the most one person can add to what the admins have to read.
  */

@@ -7,6 +7,7 @@ import { orderForReader } from "@/lib/films/detail";
 import type { Person, ShownReview } from "@/lib/films/types";
 import { filmIdForTmdb, logsOfFilm, rewatchIds, type FilmRef, type MyLog } from "@/lib/logs/mine";
 import { useMyLogs } from "@/lib/logs/use-my-logs";
+import { sendBlock } from "@/lib/people/account";
 import type { Reader } from "@/lib/people/reader";
 import { showsThanksReceived } from "@/lib/responses/model";
 import { useWritersNotForMe } from "@/lib/responses/use-responses";
@@ -29,6 +30,8 @@ type FilmReviewsProps = {
   people: Person[];
   /** Who the reader follows and whose taste is close to theirs. Null when that is not known. */
   reader: Reader | null;
+  /** The signed-in person's id, where reviews come from the database. Each review then has its menu (see FilmReview). */
+  account?: string;
   /** The stand-in log's entries for this film (see getStandInLogs). */
   standIn: MyLog[];
   /** Who thanked the reader for their own reviews, by log id. */
@@ -38,6 +41,10 @@ type FilmReviewsProps = {
   /** The reader's own reviews of the film that sit in Thoughts, by log id. Every other one of theirs sits in Reviews. */
   mineInThoughts?: string[];
 };
+
+// A choice set as words, the way the site sets its quiet controls.
+const undoClass =
+  "inline-flex min-h-11 cursor-pointer items-center rounded-xs text-ink underline decoration-soft underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink";
 
 /** Can other people read what this log says? Only a review that is neither private nor kept back. */
 const isPublished = (log: MyLog) => !log.onlyMe && !log.unpublished && canPublish(log.text);
@@ -50,8 +57,22 @@ const isPublished = (log: MyLog) => !log.onlyMe && !log.unpublished && canPublis
  *
  * Reviews from the database come in that order already, across every page, and each order has pages of its own.
  */
-export function FilmReviews({ film, reviews: firstPage, more, newest, people, reader, standIn, thanks, tab = "reviews", mineInThoughts }: FilmReviewsProps) {
+export function FilmReviews({ film, reviews: firstPage, more, newest, people, reader, account, standIn, thanks, tab = "reviews", mineInThoughts }: FilmReviewsProps) {
   const [newestFirst, setNewestFirst] = useState(false);
+  // The writers the reader blocked from this list since the page was drawn. Their reviews are gone from it at
+  // once, and one line stands where the first was, with a way to take the block back.
+  const [blockedHere, setBlockedHere] = useState<string[]>([]);
+  // Why the last "Undo" was not saved, and whose it was.
+  const [notUndone, setNotUndone] = useState<{ author: string; reason: string } | null>(null);
+
+  function undoBlock(author: string) {
+    if (account === undefined) return;
+    setNotUndone(null);
+    void sendBlock(account, author, false).then((sent) => {
+      if (sent.ok) setBlockedHere((all) => all.filter((one) => one !== author));
+      else setNotUndone({ author, reason: sent.reason });
+    });
+  }
   const forReaderPages = useLaterPages(film.tmdbId, tab, firstPage, more ?? null);
   const newestPages = useLaterPages(film.tmdbId, tab, newest?.reviews ?? [], newest?.next ?? null, "newest");
 
@@ -88,15 +109,36 @@ export function FilmReviews({ film, reviews: firstPage, more, newest, people, re
         </div>
       )}
       {own && <OwnFilmReview log={own} rewatch={rewatchIds(mine).has(own.id)} thanks={showsThanksReceived(ownLogs) ? thanks[own.id] : undefined} />}
-      {ordered.map((review) => (
-        <FilmReview
-          key={review.id}
-          review={review}
-          authorColor={colorOf(review.author)}
-          // The database says so of its own reviews. The demo's made-up ones go by the made-up reader.
-          followed={review.followed ?? reader?.following.includes(review.author)}
-        />
-      ))}
+      {ordered.map((review, at) =>
+        blockedHere.includes(review.author) ? (
+          // One line for the writer, where their first review was.
+          ordered.findIndex((one) => one.author === review.author) === at && (
+            <div key={review.id} className="border-b border-line py-[22px]">
+              <p role="status" className="flex flex-wrap items-center gap-x-3 text-soft">
+                You’ve blocked {review.author}.
+                <button type="button" onClick={() => undoBlock(review.author)} className={undoClass}>
+                  Undo
+                </button>
+              </p>
+              {notUndone?.author === review.author && (
+                <p role="alert" className="text-sm text-soft">
+                  {notUndone.reason}
+                </p>
+              )}
+            </div>
+          )
+        ) : (
+          <FilmReview
+            key={review.id}
+            review={review}
+            authorColor={colorOf(review.author)}
+            // The database says so of its own reviews. The demo's made-up ones go by the made-up reader.
+            followed={review.followed ?? reader?.following.includes(review.author)}
+            account={account}
+            onBlocked={() => setBlockedHere((all) => [...all, review.author])}
+          />
+        ),
+      )}
       {next !== null && (
         <div className="mt-8 flex flex-col items-center gap-3">
           {failed && (
