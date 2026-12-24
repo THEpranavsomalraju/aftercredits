@@ -347,6 +347,113 @@ test("the saved picture is printed without private logs, and says so", async ({ 
   await expect(page.getByText("Saved as halation-you-on-film.png. Private logs are left out of it.")).toBeVisible();
 });
 
+// A card that cannot be drawn (#285). Whatever fails, the profile stays, and one line stands where the card would be.
+test.describe("a card that cannot draw", () => {
+  const LINE = "The card didn’t draw.";
+  const pageDown = (page: Page) => page.getByText("This page didn’t load");
+  const name = (page: Page) => page.locator(".profile-side").getByRole("heading", { level: 1 });
+  const tryAgain = (page: Page) => page.getByRole("button", { name: "Try again" });
+
+  /** With a folder in CARD_SHOTS, a picture of the page as it is at each width, for a person to look over. */
+  async function pictures(page: Page, state: string) {
+    const folder = process.env.CARD_SHOTS;
+    if (!folder) return;
+    mkdirSync(folder, { recursive: true });
+    for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }, { width: 2560, height: 1440 }]) {
+      await page.setViewportSize(size);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${folder}/${state}-${size.width}.png` });
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+
+  test("when the drawing fails, the window says so in the card's place, and Try again draws it", async ({ page }) => {
+    // The canvas refuses to draw for as long as the page says so.
+    await page.addInitScript(() => {
+      const fillRect = CanvasRenderingContext2D.prototype.fillRect;
+      CanvasRenderingContext2D.prototype.fillRect = function (...box) {
+        if ((window as unknown as { cannotDraw?: boolean }).cannotDraw) throw new Error("Made up: the canvas cannot draw.");
+        return fillRect.apply(this, box);
+      };
+    });
+    await signIn(page, "undrawn@example.com", "undrawn", "Una Drawn");
+    await giveLog("undrawn", 24, { seed: 321 });
+    await page.goto("/profile");
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => void ((window as unknown as { cannotDraw?: boolean }).cannotDraw = true));
+    await page.getByRole("button", { name: "Me on film" }).click();
+
+    // Nothing plays over a card that is not there, so the line shows without waiting or pressing Skip.
+    const window = page.getByRole("dialog", { name: "Me on film" });
+    await expect(window.getByText(LINE)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Skip" })).toHaveCount(0);
+    await expect(page.locator("canvas.yof-print")).toHaveCount(0);
+    await expect(pageDown(page)).toHaveCount(0);
+    await pictures(page, "window");
+
+    await page.evaluate(() => void ((window as unknown as { cannotDraw?: boolean }).cannotDraw = false));
+    await tryAgain(page).click();
+    await expect(window.getByText(LINE)).toHaveCount(0);
+    await expect(page.locator("canvas.yof-print")).toBeVisible();
+    await window.getByRole("button", { name: "Close" }).click();
+    await expect(name(page)).toHaveText("Una Drawn");
+  });
+
+  test("when the card's colours have not arrived, it waits a moment and then says so, and draws nothing with them", async ({ page }) => {
+    await signIn(page, "uncoloured@example.com", "uncoloured", "Uma Coloured");
+    await giveLog("uncoloured", 24, { seed: 322 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/profile");
+    await page.waitForLoadState("networkidle");
+    // As on a page whose styles are stale: the card's colour tokens give nothing.
+    const stale = await page.addStyleTag({
+      content: ".yof-stage { --print-field: initial; --print-black: initial; --print-light: initial; --print-burn: initial; --print-paper: initial; --print-paper-ink: initial; --print-paper-soft: initial; --print-room: initial; }",
+    });
+    await page.getByRole("button", { name: "Me on film" }).click();
+    const window = page.getByRole("dialog", { name: "Me on film" });
+    await expect(window.getByText(LINE)).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator("canvas.yof-print")).toHaveCount(0);
+    await expect(pageDown(page)).toHaveCount(0);
+
+    // The styles arrive, and the card is drawn when asked again.
+    await stale.evaluate((style) => (style as HTMLStyleElement).remove());
+    await tryAgain(page).click();
+    await expect(page.locator("canvas.yof-print")).toBeVisible();
+    await expect(window.getByText(LINE)).toHaveCount(0);
+  });
+
+  test("when the window itself cannot open, the line is where the button was and the rest of the profile shows", async ({ page }) => {
+    // A browser whose windows refuse to open, for as long as the page says so.
+    await page.addInitScript(() => {
+      const showModal = HTMLDialogElement.prototype.showModal;
+      HTMLDialogElement.prototype.showModal = function () {
+        if ((window as unknown as { cannotOpen?: boolean }).cannotOpen) throw new Error("Made up: the window cannot open.");
+        return showModal.call(this);
+      };
+    });
+    await signIn(page, "unopened@example.com", "unopened", "Ursula Opened");
+    await giveLog("unopened", 24, { seed: 323 });
+    await page.goto("/profile");
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => void ((window as unknown as { cannotOpen?: boolean }).cannotOpen = true));
+    await page.getByRole("button", { name: "Me on film" }).click();
+
+    const side = page.locator(".profile-side");
+    await expect(side.getByText(LINE)).toBeVisible();
+    await expect(pageDown(page)).toHaveCount(0);
+    await expect(name(page)).toHaveText("Ursula Opened");
+    await expect(page.getByRole("heading", { name: "Favourites" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
+    await pictures(page, "profile");
+
+    await page.evaluate(() => void ((window as unknown as { cannotOpen?: boolean }).cannotOpen = false));
+    await tryAgain(page).click();
+    await expect(side.getByText(LINE)).toHaveCount(0);
+    await page.getByRole("button", { name: "Me on film" }).click();
+    await expect(page.getByRole("dialog", { name: "Me on film" })).toBeVisible();
+  });
+});
+
 // Pictures of the card for a person to look over. Only made when asked for:
 //   CARD_SHOTS=/some/folder npm run test:account
 test("pictures of every state, for review", async ({ browser }) => {

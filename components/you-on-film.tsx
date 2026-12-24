@@ -5,6 +5,7 @@ import { Button } from "@/components/button";
 import { APP_NAME, CARD_LIGHT_REACH, CARD_PICTURE_FILE_NAME, CARD_PICTURE_HEIGHT, CARD_PICTURE_WIDTH } from "@/lib/config";
 import type { Card } from "@/lib/card/card";
 import { drawHalation, drawPicture, drawPrint, HALO_HEIGHT, HALO_WIDTH, paletteFrom, PRINT_HEIGHT, PRINT_WIDTH, type Faces, type Palette } from "@/lib/card/draw";
+import { CardDidNotDraw } from "@/components/card-did-not-draw";
 import { LeftOutOnError } from "@/components/left-out-on-error";
 import { filmAt, keyLines, layoutFront, type Layout, type Measure } from "@/lib/card/layout";
 import { openDecade, openMetrics, smallType, type OpenDecade, type OpenLine } from "@/lib/card/open";
@@ -31,6 +32,8 @@ type YouOnFilmProps = {
   onPrinted?: (printed: PrintedCard) => void;
   /** What "Play again" does. Without it there is no such button. */
   onPlayAgain?: () => void;
+  /** Called when the card could not be drawn and one line stands in its place, for whatever was waiting on it. */
+  onCannotDraw?: () => void;
 };
 
 /** The card as it stands on the screen, for whatever is drawn over it. */
@@ -55,13 +58,15 @@ export type PrintedCard = {
  * its proof.
  * The card is worked out on the server (lib/card). This only lays it out, draws it and moves the light.
  */
-export function YouOnFilm({ standIn, ...props }: YouOnFilmProps) {
+export function YouOnFilm({ standIn, onCannotDraw, ...props }: YouOnFilmProps) {
   const { own, ready } = useMyLogs();
+  // Counts how many times "Try again" was pressed. Each one draws the card afresh.
+  const [tries, setTries] = useState(0);
   // The made-up log's card is only for a browser that keeps no log of its own.
   if (standIn && (!ready || own)) return null;
-  // The card is a drawing. If it cannot be made, the rest of the profile must still show.
+  // The card is a drawing. If it cannot be made, one line stands in its place and everything around it still shows.
   return (
-    <LeftOutOnError>
+    <LeftOutOnError key={tries} onError={onCannotDraw} instead={<CardDidNotDraw place="window" onTryAgain={() => setTries(tries + 1)} />}>
       <CardOnPage {...props} />
     </LeftOutOnError>
   );
@@ -73,6 +78,9 @@ const REST = { x: 0.3, y: 0.22 };
 const TILT_MOST = 8;
 /** After a reveal the light passes once across the print, taking this long. */
 const PASS_MS = 1500;
+/** How long the card waits for its colours when the page's styles have not arrived, and how often it looks. */
+const COLOURS_WAIT_MS = 1500;
+const COLOURS_LOOK_MS = 100;
 /** How long a decade takes to close. A little longer than the transition in app/globals.css. */
 const CLOSE_MS = 680;
 
@@ -105,7 +113,7 @@ type Tools = { widthIn: (font: string, text: string) => number; faces: Faces; pa
 /** The light as the rest of the card can move it. */
 type Light = { aim: (x: number, y: number) => void; rest: () => void };
 
-function CardOnPage({ card, still, stillIsCard, className = "mt-14", covered = false, onPrinted, onPlayAgain }: Omit<YouOnFilmProps, "standIn">) {
+function CardOnPage({ card, still, stillIsCard, className = "mt-14", covered = false, onPrinted, onPlayAgain }: Omit<YouOnFilmProps, "standIn" | "onCannotDraw">) {
   const stageRef = useRef<HTMLDivElement>(null);
   const frontRef = useRef<HTMLDivElement>(null);
   const printRef = useRef<HTMLCanvasElement>(null);
@@ -136,6 +144,8 @@ function CardOnPage({ card, still, stillIsCard, className = "mt-14", covered = f
   const [turned, setTurned] = useState(false);
   const [said, setSaid] = useState("");
   const [picture, setPicture] = useState<"saved" | "failed" | null>(null);
+  /** Why the card cannot be drawn, once that is known. It is then thrown, and YouOnFilm puts one line in the card's place. */
+  const [cannotDraw, setCannotDraw] = useState<string | null>(null);
 
   // Text is measured and drawn with whatever font is there at that moment, so wait for the faces, but not for ever.
   useEffect(() => {
@@ -146,15 +156,24 @@ function CardOnPage({ card, still, stillIsCard, className = "mt-14", covered = f
     const token = (name: string) => style.getPropertyValue(`--print-${name}`).trim();
     const faces: Faces = { sans: style.fontFamily, serif: getComputedStyle(stage.querySelector(".yof-lead") ?? stage).fontFamily };
     const wanted = [`400 30px ${faces.sans}`, `500 30px ${faces.sans}`, `600 30px ${faces.sans}`, `700 30px ${faces.sans}`, `400 30px ${faces.serif}`];
-    void Promise.race([
+    const fonts = Promise.race([
       Promise.all(wanted.map((face) => document.fonts.load(face))).catch(() => {}),
       new Promise((done) => setTimeout(done, 2500)),
-    ]).then(() => {
+    ]);
+    let began = 0;
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+    const withColours = () => {
       if (stopped) return;
       const ruler = document.createElement("canvas").getContext("2d");
-      // Without its colours the card is not drawn at all: it stays the empty box it was while loading.
+      if (!ruler) return setCannotDraw("This browser gave the card no canvas to draw on.");
+      // Colours that have not arrived are never drawn with. A page whose styles are late gets a moment, and then
+      // the card is given up.
       const palette = paletteFrom(token);
-      if (!ruler || !palette) return;
+      if (!palette) {
+        if (performance.now() - began >= COLOURS_WAIT_MS) return setCannotDraw("The card's colours did not arrive.");
+        waiting = setTimeout(withColours, COLOURS_LOOK_MS);
+        return;
+      }
       const widthIn = (font: string, text: string) => {
         ruler.font = font;
         return ruler.measureText(text).width / 10;
@@ -174,9 +193,14 @@ function CardOnPage({ card, still, stillIsCard, className = "mt-14", covered = f
         return best ? best.pair : [text];
       };
       setTools({ widthIn, faces, leadLines, palette });
+    };
+    void fonts.then(() => {
+      began = performance.now();
+      withColours();
     });
     return () => {
       stopped = true;
+      clearTimeout(waiting);
     };
   }, []);
 
@@ -196,7 +220,8 @@ function CardOnPage({ card, still, stillIsCard, className = "mt-14", covered = f
     const stage = stageRef.current;
     const strip = stripRef.current;
     const ctx = print?.getContext("2d");
-    if (!layout || !tools || !print || !ctx || !halo || !stage || !strip) return;
+    if (!layout || !tools || !print || !stage || !strip) return;
+    if (!ctx || !halo) throw new Error("This browser gave the card no canvas to draw on.");
     drawPrint(ctx, card, layout, tools.palette);
     drawHalation(halo, card, layout, reduced ? "picture" : "light");
     if (readoutRef.current && reading.current < 0) readoutRef.current.textContent = hint(false);
@@ -542,6 +567,8 @@ function CardOnPage({ card, still, stillIsCard, className = "mt-14", covered = f
       setPicture("failed");
     }
   }
+
+  if (cannotDraw) throw new Error(cannotDraw);
 
   const isOpen = open !== null && !closing;
   const box = open ? open.decade.box : layout?.frame;
