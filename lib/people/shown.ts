@@ -1,6 +1,6 @@
 import type { Route } from "next";
 import { z } from "zod";
-import { PEOPLE_SEARCH_MAX_CHARS, PEOPLE_SEARCH_MAX_PAGES, PEOPLE_SEARCH_MIN_CHARS } from "@/lib/config";
+import { PEOPLE_SEARCH_MAX_CHARS, PEOPLE_SEARCH_MAX_PAGES, PEOPLE_SEARCH_MIN_CHARS, SHARED_MAX_PAGES } from "@/lib/config";
 import { cursorSchema } from "@/lib/reviews/wire";
 import { usernameSchema } from "@/lib/profile/username";
 
@@ -16,13 +16,23 @@ import { usernameSchema } from "@/lib/profile/username";
  * The address of a person's profile, and of a screen under it: "/@mara" and "/@mara/log". The pages themselves
  * are at /people/<username>, which the "@" address is rewritten to (next.config.ts).
  */
-export function personAddress(username: string, screen?: "log"): Route {
+export function personAddress(username: string, screen?: "log" | "shared"): Route {
   return `/@${username}${screen ? `/${screen}` : ""}` as Route;
 }
 
 /** A person's log narrowed to the films watched in one year. */
 export function personLogAddress(username: string, year?: number): Route {
   return (year === undefined ? personAddress(username, "log") : `${personAddress(username, "log")}?year=${year}`) as Route;
+}
+
+/** One of a person's public lists, at its own screen: "/@mara/lists/<id>". */
+export function personListAddress(username: string, listId: string): Route {
+  return `${personAddress(username)}/lists/${listId}` as Route;
+}
+
+/** Everything the reader and a person both rated, a page at a time: "/@mara/shared?page=2". */
+export function personSharedAddress(username: string, page = 1): Route {
+  return (page <= 1 ? personAddress(username, "shared") : `${personAddress(username, "shared")}?page=${page}`) as Route;
 }
 
 /** Who a person is, as their profile says it to someone else. */
@@ -100,6 +110,64 @@ export const personLogsAskedSchema = z.object({ after: cursorSchema.optional(), 
 
 /** What GET /people/:username/reviews is sent beside the address. */
 export const personReviewsAskedSchema = z.object({ after: cursorSchema.optional() });
+
+// "You and them" (#297): what the reader and one other person both rated. It is only ever worked out between
+// the person asking and the person named, and only from logs that neither keeps to themselves.
+
+/** A film on a shelf of "You and them". `tmdbId` is there so the film can be saved to Want to watch. */
+const sharedFilmShownSchema = shownFilmSchema.omit({ director: true }).extend({ tmdbId: z.number() });
+
+/** A film both rated: the reader's rating, the other person's, and their review of it when the reader may read one. */
+export const sharedFilmSchema = z.object({
+  film: sharedFilmShownSchema,
+  yours: z.number(),
+  theirs: z.number(),
+  /** Their review of it, at /reviews/<id>. Missing when there is none the reader may read. */
+  reviewId: z.string().optional(),
+});
+export type SharedFilm = z.infer<typeof sharedFilmSchema>;
+
+/** A film the other person rated highly and the reader has not logged. */
+export const lovedFilmSchema = z.object({ film: sharedFilmShownSchema, theirs: z.number() });
+export type LovedFilm = z.infer<typeof lovedFilmSchema>;
+
+/**
+ * What GET /people/:username/shared answers without `?page=`: how many films both rated, and the first few of
+ * each group. Never a percentage or a score of how alike two people are.
+ */
+export const sharedAnswerSchema = z.object({
+  /** How many films both have rated. */
+  total: z.number(),
+  /** Films both rated SHARED_LOVED_MIN_RATING or more, the highest rated first, and how many there are in all. */
+  bothLoved: z.array(sharedFilmSchema),
+  bothLovedTotal: z.number(),
+  /** Films they rated that highly and the reader has not logged. */
+  newToYou: z.array(lovedFilmSchema),
+  /** Films whose two ratings are SHARED_DISAGREE_MIN_STARS or more apart, the furthest apart first, and how many in all. */
+  disagree: z.array(sharedFilmSchema),
+  disagreeTotal: z.number(),
+});
+export type SharedAnswer = z.infer<typeof sharedAnswerSchema>;
+
+/** What GET /people/:username/shared?page=N answers: one page of every film both rated, in alphabetical order. */
+export const sharedPageAnswerSchema = z.object({
+  total: z.number(),
+  page: z.number(),
+  /** How many pages there are. */
+  pages: z.number(),
+  films: z.array(sharedFilmSchema),
+});
+export type SharedPageAnswer = z.infer<typeof sharedPageAnswerSchema>;
+
+/** `?page=` of the shared films: a whole number from 1. */
+export const sharedPageSchema = z
+  .string()
+  .regex(/^[1-9]\d{0,5}$/)
+  .transform(Number)
+  .pipe(z.number().max(SHARED_MAX_PAGES));
+
+/** What GET /people/:username/shared is sent beside the address. */
+export const sharedAskedSchema = z.object({ page: sharedPageSchema.optional() });
 
 // The People page (#297): what the people a reader follows watched lately, people reached through a film, and
 // the search for a person (#290). The same promise holds: nothing a person keeps to themselves has a place here.

@@ -1024,6 +1024,20 @@ export const PERSON_REVIEWS_SHOWN = 3;
 /** How many logs one page of another person's log holds, on the screen and from GET /people/:username/logs. */
 export const PERSON_LOGS_PAGE_SIZE = 50;
 
+// "You and them" on another person's profile (#297), from GET /people/:username/shared.
+/** A rating this high or higher from both people puts a film under "Both loved", and from them alone under "loved, new to you". */
+export const SHARED_LOVED_MIN_RATING = 4;
+/** Two ratings this many stars apart or more put a film under "You disagree on". */
+export const SHARED_DISAGREE_MIN_STARS = 2;
+/** How many films a shelf is given at most (one line of posters on the widest screen), and how many "You disagree on" lists. */
+export const SHARED_SHELF_FILMS = 7;
+export const SHARED_DISAGREE_SHOWN = 3;
+/** With this many films in common or fewer, they are all listed as rows, and there are no shelves of them. */
+export const SHARED_FEW_FILMS = 4;
+/** How many films one page of everything both rated holds, and the most pages there can be. */
+export const SHARED_PAGE_SIZE = 48;
+export const SHARED_MAX_PAGES = Math.ceil(LOGS_MAX / SHARED_PAGE_SIZE);
+
 // The People page (#297) and the search for a person (#290).
 /** A search for a person starts at this many characters, not counting an "@" in front. */
 export const PEOPLE_SEARCH_MIN_CHARS = 2;
@@ -1108,6 +1122,12 @@ export const RATE_LIMITS = {
    * or usernames quickly to see which exist.
    */
   "people-read": { max: 120, seconds: 60 },
+  /**
+   * "You and them": what the asker and one other person both rated. A count of its own, because each answer reads
+   * every rated log of both people, which is far more work than a page of a log. One a second is more than a
+   * person opens profiles and turns pages of "All", and it keeps one account from comparing itself with everyone.
+   */
+  "people-shared": { max: 60, seconds: 60 },
   /**
    * Reporting a review or a person. Reporting is rare, and a person can only have REPORTS_OPEN_MAX reports open,
    * so this is that many and half again in an hour: enough to fill the list and send some of them twice, and
@@ -1214,7 +1234,7 @@ export const RATE_LIMITS = {
   "usual-ratings": { max: 30 * GUESS_RATINGS_READ, seconds: 10 * 60 },
   /**
    * Reading poster colours and Wikidata's facts for the films on a person's "You on film" card (lib/card/fill.ts),
-   * counted in views of their own profile. Each view reads at most CARD_FILL_POSTERS_PER_VIEW posters and asks
+   * counted in views of their own profile, and of another person's profile that has a card (lib/card/visitor.ts). Each view reads at most CARD_FILL_POSTERS_PER_VIEW posters and asks
    * Wikidata CARD_FILL_FACTS_PER_VIEW / WIKIDATA_IDS_PER_REQUEST times, so at the limit one person asks Wikidata
    * under ten times a minute, which is what it allows a visitor.
    */
