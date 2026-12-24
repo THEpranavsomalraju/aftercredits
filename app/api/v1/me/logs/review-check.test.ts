@@ -3,6 +3,7 @@ import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/t
 import { countAgain } from "@/lib/limits";
 import { SIGNED_IN_AS_HEADER } from "@/lib/logs/wire";
 import { askModel, type Asked } from "@/lib/reviews/check/ask";
+import { catchUp } from "@/lib/reviews/check/run";
 import { PATCH } from "./[id]/route";
 import { POST as batch } from "./batch/route";
 import { POST } from "./route";
@@ -201,5 +202,26 @@ describe("logs that come in a batch", () => {
     expect(answer.status).toBe(200);
     expect(test.after).toEqual([]);
     expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("are picked up by the admins' catch-up: the public ones, and never one the file's owner kept private", async () => {
+    await sql("insert into profiles (id, username) values ($1, 'tess')", [TESS]);
+    const add = [
+      { id: id(1), tmdbId: 1398, rating: 4, text: REVIEW },
+      { id: id(2), tmdbId: 1398, rating: 3, text: "The Zone again. I slept through the trolley ride." },
+      { id: id(3), tmdbId: 1398, rating: 5, text: "Kept to myself.", unpublished: true },
+      { id: id(4), tmdbId: 1398, rating: 2, text: "" },
+    ];
+    const answer = await batch(new Request(`${LOGS}/batch`, write("POST", { add })));
+    expect(answer.status).toBe(200);
+    expect(await sql("select count(*)::int as logs from logs")).toEqual([{ logs: 4 }]);
+    expect(await checks()).toEqual([]);
+
+    expect(await catchUp()).toEqual({ checked: 2, notChecked: 0, skipped: 0, atCap: false });
+    expect(asked.mock.calls.map(([review]) => review.text).sort()).toEqual([add[0].text, add[1].text].sort());
+    expect((await checks()).map((row) => row.log_id)).toEqual([id(1), id(2)]);
+    // And they are done: a second run asks nothing.
+    expect(await catchUp()).toEqual({ checked: 0, notChecked: 0, skipped: 0, atCap: false });
+    expect(asked).toHaveBeenCalledTimes(2);
   });
 });

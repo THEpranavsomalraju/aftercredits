@@ -26,7 +26,7 @@ import { listFavourites, setFavourites } from "@/lib/favourites/database";
 import { openFilm } from "@/lib/films/database";
 import { countAgain, overLimit, sweepEnded } from "@/lib/limits";
 import { myLogSchema } from "@/lib/logs/mine";
-import { addLog, listLogs, saveBatch } from "@/lib/logs/saved";
+import { addLog, countedRatings, listLogs, saveBatch } from "@/lib/logs/saved";
 import { addList, listLists, setListFilms } from "@/lib/lists/database";
 import { listFilmsSchema, newListSchema } from "@/lib/lists/wire";
 import { logBatchSchema, newLogSchema, type NewLog } from "@/lib/logs/wire";
@@ -34,7 +34,11 @@ import { follow, listFollowing, unfollow } from "@/lib/people/follows";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
 import { idForNobody, saveReport } from "@/lib/reports/saved";
 import { newReportSchema } from "@/lib/reports/wire";
-import { countPublicReviews, moreReviewsBy, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
+import { openAppeals, overturnedCases, ruleOnAppeal } from "@/lib/reviews/check/appeals";
+import { appealMyReview, myReviewCheck, sayIWatched } from "@/lib/reviews/check/mine";
+import { saveOutcome } from "@/lib/reviews/check/saved";
+import { answered } from "@/lib/reviews/check/test-checks";
+import { countPublicReviews, moreReviewsBy, myThoughtsOf, publicReviewsOf, reviewFor } from "@/lib/reviews/saved";
 import { cursorSchema } from "@/lib/reviews/wire";
 import { addSavedFilm, listSavedFilms, removeSavedFilm, saveSavedBatch } from "@/lib/saved/database";
 import { savedFilmSchema } from "@/lib/saved/model";
@@ -521,7 +525,7 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         newLogSchema.parse({ id: id(n), tmdbId: FILM, watchedOn: "2026-12-20", rating: 4, text: `Review number ${n}.`, ...more });
       /** Saves a log, and fails the test when it was not saved, so no check below passes on a log that is not there. */
       const write = async (who: string, log: NewLog) => expect(await addLog(who, log)).toMatchObject({ made: true });
-      const idsFor = async (reader: string) => (await publicReviewsOf(FILM, reader)).reviews.map((one) => one.id);
+      const idsFor = async (reader: string) => (await publicReviewsOf(FILM, reader, "reviews")).reviews.map((one) => one.id);
 
       beforeAll(async () => {
         await getDatabase().$client`insert into films (tmdb_id, title) values (${FILM}, 'Mirror')`;
@@ -544,7 +548,7 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         await getDatabase().$client`insert into blocks (blocker_id, blocked_id) values (${mara}, ${blockedByMara})`;
 
         expect(await idsFor(mara)).toEqual([id(9000)]);
-        expect(await countPublicReviews(FILM, mara)).toBe(1);
+        expect(await countPublicReviews(FILM, mara)).toEqual({ reviews: 1, thoughts: 0 });
         expect(await reviewFor(id(9000), mara)).toMatchObject({ mine: false, review: { id: id(9000), filmId: `tmdb-${FILM}`, rating: 4, text: "Review number 9000." } });
         for (const kept of [9001, 9002, 9003, 9004, 9005, 9006, 9007]) expect(await reviewFor(id(kept), mara), String(kept)).toBeNull();
         // A review that was never written is the same answer.
@@ -562,7 +566,7 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         await write(tess, review(9010, { watchedOn: "2026-01-05", onlyMe: true, text: "" }));
         await saveBatch(tess, logBatchSchema.parse({ add: [{ ...review(9011, { watchedWith: "Ingrid from work" }), tags: ["secret-tag"], importId: id(9019) }] }));
 
-        const answers = JSON.stringify([await publicReviewsOf(FILM, mara), await reviewFor(id(9011), mara), await reviewFor(id(9011), tess)]);
+        const answers = JSON.stringify([await publicReviewsOf(FILM, mara, "reviews"), await reviewFor(id(9011), mara), await reviewFor(id(9011), tess)]);
         expect(answers).toContain("Review number 9011.");
         for (const secret of ["Ingrid", "secret-tag", id(9019), tess]) expect(answers).not.toContain(secret);
         expect((await reviewFor(id(9011), mara))?.review.rewatch).toBe(false);
@@ -570,6 +574,48 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         // The same earlier log, once it is not private, makes it a rewatch.
         await getDatabase().$client`update logs set only_me = false where id = ${id(9010)}`;
         expect((await reviewFor(id(9011), mara))?.review.rewatch).toBe(true);
+      });
+
+      // The two tabs, the appeal and "I watched it" (#44), which all hang on a hash the database works out from
+      // the review's words. This is the Postgres and the driver the live site has.
+      it("sorts a film's reviews into the two tabs by what the check stored, and leaves a not-watched rating out of the score", async () => {
+        const TABS_FILM = 4245;
+        await getDatabase().$client`insert into films (tmdb_id, title, year) values (${TABS_FILM}, 'Nostalghia', 1983)`;
+        const [{ id: filmRow }] = await getDatabase().$client`select id from films where tmdb_id = ${TABS_FILM}`;
+        const [tess, mara] = [await writer(), await writer()];
+        const words = { 9201: "Nostalghia. The candle walk wrecked me — «ça alors».", 9202: "Didn’t watch it. 😴", 9203: "Nostalghia." };
+        for (const [n, text] of Object.entries(words)) await write(tess, review(Number(n), { tmdbId: TABS_FILM, text, rating: 2 }));
+        const tabIds = async (tab: "reviews" | "thoughts") => (await publicReviewsOf(TABS_FILM, mara, tab)).reviews.map((one) => one.id).sort();
+
+        // Not checked yet: all three sit in Reviews.
+        expect(await tabIds("reviews")).toEqual([id(9201), id(9202), id(9203)]);
+        expect(await saveOutcome(id(9201), words[9201], answered())).not.toBeNull();
+        expect(await saveOutcome(id(9202), words[9202], answered({ film: null, reaction: null, specific: null, notWatched: "Didn’t watch it" }))).not.toBeNull();
+        expect(await saveOutcome(id(9203), words[9203], answered({ reaction: null, specific: null }))).not.toBeNull();
+        expect(await tabIds("reviews")).toEqual([id(9201)]);
+        expect(await tabIds("thoughts")).toEqual([id(9202), id(9203)]);
+        expect(await countPublicReviews(TABS_FILM, mara)).toEqual({ reviews: 1, thoughts: 2 });
+        expect(await myThoughtsOf(TABS_FILM, tess)).toHaveLength(2);
+        expect(await myThoughtsOf(TABS_FILM, mara)).toEqual([]);
+
+        // The writer appeals one, and a person moves it. Nobody else can.
+        expect(await appealMyReview(mara, id(9203))).toBeNull();
+        expect(await appealMyReview(tess, id(9203))).toMatchObject({ check: { sits: "thoughts", appeal: "asked" } });
+        expect((await openAppeals()).appeals.map((appeal) => appeal.logId)).toContain(id(9203));
+        expect(await ruleOnAppeal(id(9203), "moved")).toMatchObject({ status: "moved" });
+        expect(await tabIds("thoughts")).toEqual([id(9202)]);
+        expect(await myReviewCheck(tess, id(9203))).toMatchObject({ check: { sits: "reviews", appeal: "moved" } });
+        expect((await overturnedCases()).map((one) => one.id)).toContain(`overturned-${id(9203)}`);
+
+        // The newest of her three ratings is the one that counts, until its review says she did not watch it.
+        await getDatabase().$client`update logs set watched_on = '2026-12-21', rating = 5 where id = ${id(9202)}`;
+        const counted = async () => (await countedRatings(filmRow)).map((one) => one.rating);
+        expect(await counted()).toEqual([2]);
+        expect(await myReviewCheck(tess, id(9202))).toMatchObject({ check: { notWatched: "Didn’t watch it" } });
+        expect(await sayIWatched(mara, id(9202))).toBeNull();
+        expect(await counted()).toEqual([2]);
+        expect(await sayIWatched(tess, id(9202))).toMatchObject({ check: { notWatched: null } });
+        expect(await counted()).toEqual([5]);
       });
 
       // "More from" on the review page (moreReviewsBy). The writer is named by the username a reader already has.
@@ -662,7 +708,7 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         const sizes: number[] = [];
         let cursor: string | null = null;
         do {
-          const page = await publicReviewsOf(4243, mara, cursor === null ? undefined : cursorSchema.parse(cursor));
+          const page = await publicReviewsOf(4243, mara, "reviews", cursor === null ? undefined : cursorSchema.parse(cursor));
           sizes.push(page.reviews.length);
           ids.push(...page.reviews.map((one) => one.id));
           cursor = page.next;

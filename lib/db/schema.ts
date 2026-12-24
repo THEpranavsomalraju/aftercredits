@@ -275,3 +275,26 @@ export const reviewChecks = pgTable(
   },
   (table) => [index("review_checks_checked_at_idx").on(table.checkedAt.desc(), table.logId)],
 );
+
+// A writer's "This is a review" on a text the check put in Thoughts, and what a person decided (lib/reviews/check).
+// One row for a log, about the words it had when the writer asked: a row whose hash is not the words' hash now
+// stands for nothing.
+export const reviewAppeals = pgTable(
+  "review_appeals",
+  {
+    logId: uuid("log_id").primaryKey(),
+    textHash: text("text_hash").notNull(),
+    status: text().default("open").notNull(),
+    askedAt: moment("asked_at").defaultNow().notNull(),
+    decidedAt: moment("decided_at"),
+  },
+  (table) => [index("review_appeals_status_asked_at_idx").on(table.status, table.askedAt, table.logId)],
+);
+
+// A writer's "I watched it" on a text the check read as saying they did not. One row for a log, about the words it
+// had then, as above.
+export const reviewWatched = pgTable("review_watched", {
+  logId: uuid("log_id").primaryKey(),
+  textHash: text("text_hash").notNull(),
+  saidAt: moment("said_at").defaultNow().notNull(),
+});

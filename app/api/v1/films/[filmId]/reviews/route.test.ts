@@ -414,7 +414,8 @@ describe("privacy", () => {
     const opened = (await (await open(id(1))).json()) as { review: PublicReview; mine: boolean };
     expect(Object.keys(listed.reviews[0]).sort()).toEqual(allowed);
     expect(Object.keys(opened.review).sort()).toEqual(allowed);
-    expect(Object.keys(opened).sort()).toEqual(["mine", "review"]);
+    // `tab` is where the review sits on its film's page (#44), which the page shows everyone who may read it.
+    expect(Object.keys(opened).sort()).toEqual(["mine", "review", "tab"]);
     expect(Object.keys(opened.review.author).sort()).toEqual(["displayName", "username"]);
   });
 

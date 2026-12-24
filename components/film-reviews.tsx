@@ -12,7 +12,7 @@ import { showsThanksReceived } from "@/lib/responses/model";
 import { useWritersNotForMe } from "@/lib/responses/use-responses";
 import { canPublish } from "@/lib/reviews";
 import { toShownReview } from "@/lib/reviews/shown";
-import { reviewsAnswerSchema } from "@/lib/reviews/wire";
+import { reviewsAnswerSchema, type ReviewTab } from "@/lib/reviews/wire";
 
 type FilmReviewsProps = {
   film: FilmRef;
@@ -28,22 +28,28 @@ type FilmReviewsProps = {
   standIn: MyLog[];
   /** Who thanked the reader for their own reviews, by log id. */
   thanks: Record<string, string[]>;
+  /** Which tab this list is (#44). Reviews when it is not said. */
+  tab?: ReviewTab;
+  /** The reader's own reviews of the film that sit in Thoughts, by log id. Every other one of theirs sits in Reviews. */
+  mineInThoughts?: string[];
 };
 
 /** Can other people read what this log says? Only a review that is neither private nor kept back. */
 const isPublished = (log: MyLog) => !log.onlyMe && !log.unpublished && canPublish(log.text);
 
 /**
- * The reviews on a film page. The reader's own review is on top. The rest come in the order
- * made for them (see orderForReader), with the writers they pressed “Not for me” on last, and "Newest" switches to plain newest first.
+ * One tab of what is written about a film. The reader's own review is on top of the tab it sits in. In Reviews
+ * the rest come in the order made for them (see orderForReader), with the writers they pressed “Not for me” on
+ * last, and "Newest" switches to plain newest first. Thoughts are newest first and have no other order.
  */
-export function FilmReviews({ film, reviews: firstPage, more, people, reader, standIn, thanks }: FilmReviewsProps) {
+export function FilmReviews({ film, reviews: firstPage, more, people, reader, standIn, thanks, tab = "reviews", mineInThoughts }: FilmReviewsProps) {
   const [newestFirst, setNewestFirst] = useState(false);
-  const { laterReviews, next, loading, failed, showMore } = useLaterPages(film.tmdbId, more ?? null);
+  const { laterReviews, next, loading, failed, showMore } = useLaterPages(film.tmdbId, tab, more ?? null);
 
   const { logs, own: ownLogs } = useMyLogs(standIn);
   const mine = useMemo(() => logsOfFilm(logs, film), [logs, film]);
-  const own = mine.find(isPublished);
+  // Their published review is drawn in the tab it sits in, and in Reviews while the check has not answered.
+  const own = mine.filter(isPublished).find((log) => (mineInThoughts?.includes(log.id) ? "thoughts" : "reviews") === tab);
 
   // The reader's own review is drawn on top, from their own log. From the database it would come a second time.
   const reviews = useMemo(() => [...firstPage, ...laterReviews].filter((review) => review.id !== own?.id), [firstPage, laterReviews, own]);
@@ -51,12 +57,13 @@ export function FilmReviews({ film, reviews: firstPage, more, people, reader, st
   const notForMe = useWritersNotForMe();
   const forReader = useMemo(() => orderForReader(reviews, reader, notForMe), [reviews, reader, notForMe]);
   // With nobody followed, no match and nobody marked, both orders are the same, and the switch would do nothing.
-  const hasOrders = forReader.some((review, at) => review !== reviews[at]);
+  const hasOrders = tab === "reviews" && forReader.some((review, at) => review !== reviews[at]);
   const ordered = hasOrders && !newestFirst ? forReader : reviews;
 
   const colorOf = (name: string) => people.find((person) => person.name === name)?.color;
 
-  if (!own && reviews.length === 0) return <p className="max-w-[46ch] py-[22px] text-soft">No reviews yet</p>;
+  // Thoughts has a tab only when the film has some, so only Reviews can have nothing to show.
+  if (!own && reviews.length === 0) return tab === "reviews" ? <p className="max-w-[46ch] py-[22px] text-soft">No reviews yet</p> : null;
 
   return (
     <>
@@ -73,7 +80,7 @@ export function FilmReviews({ film, reviews: firstPage, more, people, reader, st
         <div className="mt-8 flex flex-col items-center gap-3">
           {failed && (
             <p role="alert" className="text-sm text-soft">
-              More reviews didn’t load. Try again.
+              {tab === "reviews" ? "More reviews didn’t load. Try again." : "More thoughts didn’t load. Try again."}
             </p>
           )}
           <Button variant="quiet" onClick={showMore} disabled={loading}>
@@ -89,7 +96,7 @@ export function FilmReviews({ film, reviews: firstPage, more, people, reader, st
  * The pages of a film's reviews after the first, which the server drew. "Show more" asks
  * /api/v1/films/:filmId/reviews for the next one. `next` is null when there are no more.
  */
-function useLaterPages(tmdbId: number | undefined, first: string | null) {
+function useLaterPages(tmdbId: number | undefined, tab: ReviewTab, first: string | null) {
   const [pages, setPages] = useState<{ reviews: ShownReview[]; next: string | null }>({ reviews: [], next: first });
   const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
 
@@ -97,7 +104,7 @@ function useLaterPages(tmdbId: number | undefined, first: string | null) {
     if (tmdbId === undefined || pages.next === null || state === "loading") return;
     setState("loading");
     try {
-      const response = await fetch(`/api/v1/films/${filmIdForTmdb(tmdbId)}/reviews?after=${encodeURIComponent(pages.next)}`);
+      const response = await fetch(`/api/v1/films/${filmIdForTmdb(tmdbId)}/reviews?tab=${tab}&after=${encodeURIComponent(pages.next)}`);
       const page = reviewsAnswerSchema.parse(await response.json());
       setPages({ reviews: [...pages.reviews, ...page.reviews.map(toShownReview)], next: page.next });
       setState("idle");

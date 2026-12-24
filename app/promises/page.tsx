@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { APP_NAME, TASTE_SCORE_SHOWN } from "@/lib/config";
 import { logsKeptInAccount } from "@/lib/logs/source";
+import { reviewCheckConfigured } from "@/lib/reviews/check/ask";
 
 export const metadata: Metadata = {
   title: `What you can count on: ${APP_NAME}`,
@@ -11,8 +12,8 @@ export const metadata: Metadata = {
 // Change this by hand whenever the text below changes.
 const LAST_CHANGED = "December 2026";
 
-/** `meaning` is left out when the statement says it all. */
-type Commitment = { statement: string; meaning?: string };
+/** `meaning` is left out when the statement says it all. `id` is for a line another screen links to. */
+type Commitment = { id?: string; statement: string; meaning?: string };
 
 // Every line here must be true today or already decided in docs/PROJECT.md.
 // Do not add one that is neither.
@@ -88,6 +89,20 @@ const PROMISES: Commitment[] = [
   },
 ];
 
+/**
+ * On a copy where the review check runs (#44): it has a database and a key for the model. What is sent is
+ * reviewCheckMessage in lib/reviews/check/prompt.ts, which takes the words, the title and the year and nothing
+ * else. Only a public review is sent: checkReviewOf in lib/reviews/check/run.ts. The three questions and the
+ * tabs are SITS_IN_THOUGHTS in lib/reviews/check/standing.ts, and the appeal is lib/reviews/check/appeals.ts.
+ * The last sentence is REVIEW_SAYS_NOT_WATCHED in lib/logs/saved.ts.
+ */
+const REVIEW_CHECK: Commitment = {
+  id: "review-check",
+  statement: "An automated check sorts what’s written about a film into Reviews and Thoughts.",
+  meaning:
+    "A model made by Anthropic reads each public review when it’s published or edited, with the film’s title and year. It answers three questions: does the text refer to the film, does it say what the writer thought or felt, does it point to something in the film. Three yeses is a review. Anything else is in Thoughts, and nothing is hidden or removed. It never sees the rating, who wrote it or a private review, and it never judges how good the writing is. If yours is in Thoughts you can say it’s a review, and a person decides. A rating whose review says the film wasn’t watched is left out of the Everyone score, unless its writer says they watched it.",
+};
+
 // Where a person's log is kept depends on the copy of the site: see logsKeptInAccount in lib/logs/source.ts and
 // createMyLogs in lib/logs/store.ts. Each set of lines below is true of one of the two.
 
@@ -135,7 +150,7 @@ const DELETE_ACCOUNT: Commitment = {
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
   const promises = inAccount
-    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
+    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), ...(reviewCheckConfigured() ? [REVIEW_CHECK] : []), LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
     : PROMISES;
   // With accounts and a database, everything this page once called planned is built, so that part is left out.
   const notBuiltYet = inAccount ? [] : [LOG_IN_BROWSER, DELETE_ACCOUNT];
@@ -174,8 +189,8 @@ export default function PromisesPage() {
 function PromiseList({ promises }: { promises: Commitment[] }) {
   return (
     <ul className="mt-7 flex flex-col gap-6">
-      {promises.map(({ statement, meaning }) => (
-        <li key={statement}>
+      {promises.map(({ id, statement, meaning }) => (
+        <li key={statement} id={id} className="scroll-mt-6">
           <p className="font-semibold">{statement}</p>
           {meaning && <p className="mt-1 text-soft">{meaning}</p>}
         </li>

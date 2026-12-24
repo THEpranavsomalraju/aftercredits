@@ -31,13 +31,28 @@ export const publicReviewSchema = z.object({
 
 export type PublicReview = z.infer<typeof publicReviewSchema>;
 
+/**
+ * The two tabs of what is written about a film (#44). "reviews": the review check found all three things it
+ * looks for, or has not answered about these words yet. "thoughts": it answered, and did not find all three.
+ * Which one a review sits in is SITS_IN_THOUGHTS in lib/reviews/check/standing.ts. The word is in a film
+ * page's address as `?tab=`, so a link can point at Thoughts.
+ */
+export const REVIEW_TABS = ["reviews", "thoughts"] as const;
+export const reviewTabSchema = z.enum(REVIEW_TABS);
+export type ReviewTab = z.infer<typeof reviewTabSchema>;
+
+/** The tab an address names. Anything that is not "thoughts", or nothing at all, is Reviews. */
+export function reviewTabFrom(sent: unknown): ReviewTab {
+  return sent === "thoughts" ? "thoughts" : "reviews";
+}
+
 /** What GET /films/:filmId/reviews answers: one page, and what to ask for the next page with. Null on the last. */
 export const reviewsAnswerSchema = z.object({ reviews: z.array(publicReviewSchema), next: z.string().nullable() });
 
 export type ReviewsAnswer = z.infer<typeof reviewsAnswerSchema>;
 
-/** What GET /reviews/:id answers. `mine` is true when the person asking wrote it. */
-export const reviewAnswerSchema = z.object({ review: publicReviewSchema, mine: z.boolean() });
+/** What GET /reviews/:id answers. `mine` is true when the person asking wrote it. `tab` is where it sits on its film's page. */
+export const reviewAnswerSchema = z.object({ review: publicReviewSchema, mine: z.boolean(), tab: reviewTabSchema });
 
 export type ReviewAnswer = z.infer<typeof reviewAnswerSchema>;
 
@@ -86,8 +101,11 @@ const filmIdSchema = z
   .transform((filmId) => Number(filmId.slice("tmdb-".length)))
   .pipe(tmdbIdSchema);
 
-/** Everything GET /films/:filmId/reviews is sent: the film in the address, and where the page before ended. */
-export const reviewsRequestSchema = z.object({ filmId: filmIdSchema, after: cursorSchema.optional() });
+/**
+ * Everything GET /films/:filmId/reviews is sent: the film in the address, which tab (Reviews when it is not
+ * said), and where the page before ended.
+ */
+export const reviewsRequestSchema = z.object({ filmId: filmIdSchema, tab: reviewTabSchema.default("reviews"), after: cursorSchema.optional() });
 
 /** Everything GET /reviews/:id is sent. */
 export const reviewRequestSchema = z.object({ id: idSchema });

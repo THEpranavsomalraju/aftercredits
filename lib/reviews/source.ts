@@ -6,8 +6,9 @@ import { DEFAULT_ACCENT, TMDB_POSTER_SIZE } from "@/lib/config";
 import type { Film, ShownReview } from "@/lib/films/types";
 import { idSchema } from "@/lib/logs/wire";
 import { tmdbImageUrl } from "@/lib/tmdb/client";
-import { countPublicReviews, moreReviewsBy, publicReviewsOf, reviewFor } from "./saved";
+import { countPublicReviews, moreReviewsBy, myThoughtsOf, publicReviewsOf, reviewFor } from "./saved";
 import { toShownReview } from "./shown";
+import type { ReviewTab } from "./wire";
 
 // What the film page and the review page show of other people's reviews, where they come from the database.
 //
@@ -31,29 +32,46 @@ async function readerId(): Promise<string | null> {
   return reader instanceof Response ? null : reader.id;
 }
 
+/** The first page of one tab, newest first, and what to ask /api/v1/films/:filmId/reviews for the next page with. Null when there is none. */
+export type SavedReviewsPage = { reviews: ShownReview[]; next: string | null };
+
 export type SavedFilmReviews = {
-  /** The first page, newest first. */
-  reviews: ShownReview[];
-  /** What to ask /api/v1/films/:filmId/reviews for the next page with. Null when there is none. */
-  next: string | null;
+  /** The first page of Reviews. */
+  reviews: SavedReviewsPage;
+  /**
+   * The first page of Thoughts, with how many of each the reader may read, and which of the reader's own reviews
+   * of the film sit there. Missing when the film has no Thoughts: its page then has no second tab.
+   */
+  thoughts?: SavedReviewsPage & { counts: Record<ReviewTab, number>; mine: string[] };
 };
 
-/** The first page of a film's reviews from the database, as the person reading may read them. */
+const NO_REVIEWS: SavedReviewsPage = { reviews: [], next: null };
+
+/** The first page of each tab of a film's reviews from the database, as the person reading may read them. */
 export async function getSavedFilmReviews(film: { tmdbId: number }): Promise<SavedFilmReviews> {
   const reader = await readerId();
-  if (reader === null) return { reviews: [], next: null };
+  if (reader === null) return { reviews: NO_REVIEWS };
 
-  const page = await publicReviewsOf(film.tmdbId, reader);
-  return { reviews: page.reviews.map(toShownReview), next: page.next };
+  const firstPage = async (tab: ReviewTab): Promise<SavedReviewsPage> => {
+    const page = await publicReviewsOf(film.tmdbId, reader, tab);
+    return { reviews: page.reviews.map(toShownReview), next: page.next };
+  };
+  const [reviews, counts] = await Promise.all([firstPage("reviews"), countPublicReviews(film.tmdbId, reader)]);
+  if (counts.thoughts === 0) return { reviews };
+
+  const [thoughts, mine] = await Promise.all([firstPage("thoughts"), myThoughtsOf(film.tmdbId, reader)]);
+  return { reviews, thoughts: { ...thoughts, counts, mine } };
 }
 
 export type SavedReview = {
   review: ShownReview;
   /** The TMDB id of the film it is about. */
   tmdbId: number;
-  /** How many reviews of that film the person reading may read, this one included. */
+  /** The tab it sits in on its film's page. */
+  tab: ReviewTab;
+  /** How many reviews in that tab of that film the person reading may read, this one included. */
   filmReviewCount: number;
-  /** The first page of that film's reviews as the person reading may read them, newest first. The review page's previous and next come from it. */
+  /** The first page of that tab as the person reading may read it, newest first. The review page's previous and next come from it. */
   filmReviews: ShownReview[];
   /** A few more reviews by the same writer that the person reading may read, each with the little of its film a row draws. */
   moreFromWriter: { review: ShownReview; film: ReviewedFilm }[];
@@ -80,15 +98,17 @@ export const getSavedReview = cache(async (id: string): Promise<SavedReview | nu
 
   const review = toShownReview(found.review);
   const tmdbId = Number(review.filmId.slice("tmdb-".length));
-  const [filmReviewCount, filmReviews, more] = await Promise.all([
+  const { tab } = found;
+  const [counts, filmReviews, more] = await Promise.all([
     countPublicReviews(tmdbId, reader),
-    publicReviewsOf(tmdbId, reader),
+    publicReviewsOf(tmdbId, reader, tab),
     moreReviewsBy(review.author, review.id, reader),
   ]);
   return {
     review,
     tmdbId,
-    filmReviewCount,
+    tab,
+    filmReviewCount: counts[tab],
     filmReviews: filmReviews.reviews.map(toShownReview),
     moreFromWriter: more.map(({ review: other, film }) => ({
       review: toShownReview(other),

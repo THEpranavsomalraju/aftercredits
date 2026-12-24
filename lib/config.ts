@@ -311,6 +311,15 @@ export const ADMIN_REVIEW_CHECKS_PAGE_SIZE = 50;
 export const REVIEW_CHECK_CATCH_UP_MAX = 20;
 export const REVIEW_CHECK_CATCH_UP_AT_ONCE = 5;
 
+/**
+ * The review check where people see it (#44, part 2): how many open appeals an admin reads at a time, the oldest
+ * first, and how many times a writer's own review screen asks again, and how long it waits between, while the
+ * check of words just saved has not landed.
+ */
+export const ADMIN_REVIEW_APPEALS_PAGE_SIZE = 50;
+export const REVIEW_CHECK_VIEW_TRIES = 3;
+export const REVIEW_CHECK_VIEW_WAIT_MS = 4_000;
+
 /** How many times the browser sends one new log before it says the log was not saved, and how long it waits between tries. */
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;

@@ -4,6 +4,7 @@ import { LOGS_API_PAGE_MAX_CHARS, LOGS_API_PAGE_SIZE, LOGS_MAX, LOGS_TOTAL_CHARS
 import { getDatabase, type DatabaseOrTransaction, type Transaction } from "@/lib/db";
 import { films, imports, logs, peopleCredits } from "@/lib/db/schema";
 import { ensureProfileRow, holdPerson } from "@/lib/profile/saved";
+import { SAYS_NOT_WATCHED } from "@/lib/reviews/check/standing";
 import { tmdbImageUrl } from "@/lib/tmdb/client";
 import { filmRowsFor, type FilmRowIds } from "./films";
 import { cutSchema, howWatchedSchema } from "./log";
@@ -562,8 +563,17 @@ export const COUNTED_RATING_FIRST = [
 ];
 
 /**
+ * True for a log whose public review says, in its own words as the review check quoted them, that the writer did
+ * not watch or did not finish the film, unless the writer answered "I watched it" (#44). Such a viewing is left
+ * out of the Everyone score exactly as one marked "Did not finish" is. Only a review anyone may read is ever
+ * checked, so a private one never counts as saying so.
+ */
+export const REVIEW_SAYS_NOT_WATCHED = sql<boolean>`(${REVIEW_IS_PUBLIC} and ${SAYS_NOT_WATCHED})`;
+
+/**
  * The one rating each person has of a film: their most recent finished, rated viewing, where a rating made on
- * the site beats one that came in a file. "Most recent" is by watch date, then by when the log was made, and a
+ * the site beats one that came in a file. A viewing whose public review says it was not watched is not one
+ * (REVIEW_SAYS_NOT_WATCHED), so the person's next viewing counts, or none. "Most recent" is by watch date, then by when the log was made, and a
  * log with no watch date comes after every log that has one.
  *
  * "Only me" is deliberately not looked at: a private rating counts, as one number among everyone's. This takes a
@@ -581,7 +591,7 @@ export async function countedRatings(filmRowId: string): Promise<{ userId: strin
       receivedAt: sql`(extract(epoch from ${logs.receivedAt}) * 1000)::float8`.mapWith(Number),
     })
     .from(logs)
-    .where(and(eq(logs.filmId, filmRowId), isNotNull(logs.rating), not(logs.didNotFinish)))
+    .where(and(eq(logs.filmId, filmRowId), isNotNull(logs.rating), not(logs.didNotFinish), not(REVIEW_SAYS_NOT_WATCHED)))
     .orderBy(logs.userId, ...COUNTED_RATING_FIRST);
   return rows.map((row) => ({ userId: row.userId, rating: Number(row.rating), receivedAt: row.receivedAt }));
 }
@@ -590,7 +600,8 @@ type RatedLog = Pick<typeof logs.$inferSelect, "id" | "rating" | "didNotFinish" 
 
 /**
  * The same rule as countedRatings, for one person's logs of one film that were already read. Null when none of
- * them counts. A test runs one table of cases through both and they must agree.
+ * them counts. A test runs one table of cases through both and they must agree. It knows nothing of the review
+ * check, so it agrees only for logs the check has not read as "did not watch".
  */
 export function countedRating(logsOfFilm: RatedLog[]): number | null {
   const [counted] = logsOfFilm

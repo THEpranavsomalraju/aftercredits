@@ -169,8 +169,8 @@ describe("who is an admin", () => {
   });
 
   it("knows an admin address from one that only starts like it", () => {
-    for (const path of ["/api/v1/admin", "/api/v1/admin/", "/api/v1/admin/reports", "/api/v1/admin/reviews/1/remove"]) expect(isAdminPath(path), path).toBe(true);
-    for (const path of ["/api/v1/administrators", "/api/v1/reports", "/admin", "/api/v1"]) expect(isAdminPath(path), path).toBe(false);
+    for (const path of ["/api/v1/admin", "/api/v1/admin/", "/api/v1/admin/reports", "/api/v1/admin/reviews/1/remove", "/admin", "/admin/appeals"]) expect(isAdminPath(path), path).toBe(true);
+    for (const path of ["/api/v1/administrators", "/api/v1/reports", "/administrators", "/films/admin", "/api/v1"]) expect(isAdminPath(path), path).toBe(false);
   });
 });
 

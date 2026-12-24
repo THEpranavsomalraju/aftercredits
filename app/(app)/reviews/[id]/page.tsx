@@ -43,7 +43,7 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
   // for it, and says so when it is not there either.
   if (!page) return <MyReview id={id} around={await getLogSurroundings()} thanks={(await getThanksForMine())[id]} />;
 
-  const { review, film, author, filmReviewCount, filmReviews, reader, moreFromWriter } = page;
+  const { review, film, author, tab, filmReviewCount, filmReviews, reader, moreFromWriter } = page;
   const filmRef = { filmId: film.id, tmdbId: film.tmdbId };
   const standIn = logsOfFilm(await getStandInLogs(), filmRef);
 
@@ -89,6 +89,7 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
         <ReviewPager
           film={{ id: film.id, title: film.title }}
           current={review.id}
+          tab={tab}
           count={filmReviewCount}
           reader={reader}
           // Only the opening words go to the browser, and never those of a review that is marked as a spoiler.

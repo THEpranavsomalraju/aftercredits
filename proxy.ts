@@ -14,7 +14,7 @@ import { supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env
  * It does four jobs:
  * 1. Keeps the person's session fresh.
  * 2. Sends signed-out visitors to /join.
- * 3. Answers anyone who is not an admin, at any address under /api/v1/admin, as if no route were there.
+ * 3. Answers anyone who is not an admin, at any address under /api/v1/admin or /admin, as if nothing were there.
  * 4. Sends a signed-in person with no username to the welcome step, and one who has a username on from it.
  *
  * Each of these is decided here, before a page is drawn, so nobody sees a page for a moment and is then moved.

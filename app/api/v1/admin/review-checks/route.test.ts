@@ -222,7 +222,7 @@ describe("catching up", () => {
     await addLog(3, { review: "Private.", review_private: true });
 
     const answer = reviewChecksRunAnswerSchema.parse(await (await run()).json());
-    expect(answer).toEqual({ run: { checked: 2, notChecked: 0, skipped: 0 }, waiting: 0 });
+    expect(answer).toEqual({ run: { checked: 2, notChecked: 0, skipped: 0, atCap: false }, waiting: 0 });
     expect(asked).toHaveBeenCalledTimes(2);
     expect(vi.mocked(console.info).mock.calls.at(-1)?.[1]).toContain(`"admin":"${ADA}","action":"run-review-checks","checked":2`);
   });

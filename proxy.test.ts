@@ -62,6 +62,9 @@ describe("the admin routes, at the gate", () => {
     "/api/v1/admin/reports/00000000-0000-4000-8000-000000000001/close",
     "/api/v1/admin/reviews/00000000-0000-4000-8000-000000000001/remove",
     "/api/v1/admin/no-route-has-this-name",
+    // The admins' screens are hidden the same way.
+    "/admin",
+    "/admin/appeals",
     // A letter spelled as a percent and two digits, which Next reads as the letter when it looks for the route.
     "/api/v1/%61dmin/reports",
     "/api/v1/%61%64%6D%69%6E/reports",
@@ -108,7 +111,7 @@ describe("the admin routes, at the gate", () => {
   });
 
   it("leaves every other address alone, also one that only starts like the admin routes", async () => {
-    const others = ["/", "/api/v1/reports", "/api/v1/administrators", "/api/v1/%61dministrators", "/api/v1/me/logs", "/admin", "/films/tmdb-1398%20", "/api/v1/films/tmdb-1398/reviews"];
+    const others = ["/", "/api/v1/reports", "/api/v1/administrators", "/api/v1/%61dministrators", "/api/v1/me/logs", "/administrators", "/films/tmdb-1398%20", "/api/v1/films/tmdb-1398/reviews"];
     for (const address of others) {
       const response = await ask(address);
       expect(response.status, address).toBe(200);
