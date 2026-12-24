@@ -266,6 +266,46 @@ export const REPORTS_OPEN_MAX = 20;
 /** How many open reports an admin reads at a time, the oldest first. */
 export const ADMIN_REPORTS_PAGE_SIZE = 50;
 
+/**
+ * The review check (#44): one question to a model about each public review, when it is published or edited. It
+ * answers what is in the text and never how good it is (lib/reviews/check). Fixed here, so every review gets
+ * the same check. The prompt has a version of its own, REVIEW_CHECK_PROMPT_VERSION in lib/reviews/check/prompt.ts.
+ */
+
+/** The model that is asked. The owner chose Claude Haiku (#44). */
+export const REVIEW_CHECK_MODEL = "claude-haiku-5-5";
+
+/**
+ * How hard the model thinks. "low" is the lowest level there is. On the labelled set it and "medium" both got
+ * every pair of the same review said several ways alike and let no attack through, and they differed by one or
+ * two answers in about 650, which is no more than two runs at one level differ. "low" writes a little over half
+ * the tokens (scripts/review-check/RESULTS.md). Run the set again before changing it.
+ */
+export const REVIEW_CHECK_EFFORT = "low";
+
+/**
+ * The most tokens one answer may take, thinking included. The answer itself is four short quotes, far under this.
+ * One that runs out is "not checked", never a review that failed.
+ */
+export const REVIEW_CHECK_MAX_TOKENS = 4096;
+
+/** How long one try may take, and how many more tries the SDK makes after a failure that may pass. */
+export const REVIEW_CHECK_TIMEOUT_MS = 20_000;
+export const REVIEW_CHECK_RETRIES = 1;
+
+/**
+ * The most reviews checked in a day, across everyone. At about a thirtieth of a cent a review this is about
+ * a dollar and a half a day at the very most. Over it a review is saved as always and marked "not checked".
+ */
+export const REVIEW_CHECK_DAILY_MAX = 5_000;
+
+/** How many checks an admin reads at a time, the newest first. */
+export const ADMIN_REVIEW_CHECKS_PAGE_SIZE = 50;
+
+/** The most reviews one request from an admin checks, of those that have no answers yet, and how many are asked at once. */
+export const REVIEW_CHECK_CATCH_UP_MAX = 20;
+export const REVIEW_CHECK_CATCH_UP_AT_ONCE = 5;
+
 /** How many times the browser sends one new log before it says the log was not saved, and how long it waits between tries. */
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;
@@ -1101,6 +1141,14 @@ export const RATE_LIMITS = {
    * once for each log saved, so it has the same number as saving one.
    */
   "score-after-save": { max: 60, seconds: 60 },
+  /**
+   * Review checks for one person's reviews (lib/reviews/check). Each is one question to a model, which costs
+   * money. A person writing by hand publishes or edits a few reviews an hour. Over this the review is saved as
+   * always and marked "not checked".
+   */
+  "review-check": { max: 30, seconds: HOUR },
+  /** Review checks across everyone: one count for the whole site, REVIEW_CHECK_DAILY_MAX in a day. */
+  "review-check-all": { max: REVIEW_CHECK_DAILY_MAX, seconds: DAY },
   /** Saving a profile, and "Do this later" on the welcome step. Each can take a username somebody else then cannot have. */
   "profile-write": { max: 20, seconds: 10 * 60 },
   /**

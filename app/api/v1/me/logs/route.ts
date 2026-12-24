@@ -5,6 +5,7 @@ import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLogs, filmNotFound, filmUnavailable, idTaken, logFull, refuseChangedAccount, tooMuchText } from "@/lib/logs/answers";
 import { filmsToFetch } from "@/lib/logs/films";
 import { addLog, listLogs } from "@/lib/logs/saved";
+import { checkAfterSaving } from "@/lib/reviews/check/run";
 import { logsPageSchema, newLogSchema, type LogAnswer, type LogsAnswer } from "@/lib/logs/wire";
 
 /**
@@ -57,6 +58,8 @@ export async function POST(request: Request) {
     if (added === "full") return logFull();
     if (added === "too-much-text") return tooMuchText();
     if (added === "taken") return idTaken();
+    // The review check reads a public review once this answer is on its way (#44). It never slows or fails the save.
+    checkAfterSaving(added.log.id);
     return Response.json({ log: added.log } satisfies LogAnswer, { status: added.made ? 201 : 200 });
   });
 }

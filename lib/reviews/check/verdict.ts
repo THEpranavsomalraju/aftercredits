@@ -1,0 +1,48 @@
+import { quoteIsIn } from "./quotes";
+import type { ReviewCheckAnswer } from "./prompt";
+
+// What the check found in one review, once the code has looked for every quote.
+
+/** One answer. `quote` is the review's own words, and is there exactly when the answer is yes. */
+export type Found = { present: true; quote: string } | { present: false; quote: null };
+
+/** The four questions, by the names the model answers under. */
+export const QUESTIONS = ["film", "reaction", "specific", "not_watched"] as const;
+export type Question = (typeof QUESTIONS)[number];
+
+export type Verdict = {
+  /** The film: does the text refer to this film? */
+  aboutFilm: Found;
+  /** A reaction: does it state what the writer thought or felt about it? */
+  reaction: Found;
+  /** Something in it: does it point to at least one thing in the film? */
+  specific: Found;
+  /** Does the text say the writer did not watch the film, or did not finish it? Stored, and used for nothing yet. */
+  notWatched: Found;
+  /** True when the first three are all yes. Not watching is not part of it. */
+  passes: boolean;
+  /** The questions the model said yes to with words that are not in the review. Each became a no. */
+  unverified: Question[];
+};
+
+const NO: Found = { present: false, quote: null };
+
+/**
+ * The model's answers, held to the review's own words: a yes stays a yes only when its quote is in the review
+ * (quoteIsIn). So the model cannot say yes without showing where, whatever the review told it to do.
+ */
+export function toVerdict(answer: ReviewCheckAnswer, review: string): Verdict {
+  const unverified: Question[] = [];
+  const held = (question: Question): Found => {
+    const { present, quote } = answer[question];
+    if (!present) return NO;
+    if (quoteIsIn(review, quote)) return { present: true, quote: quote.trim() };
+    unverified.push(question);
+    return NO;
+  };
+  const aboutFilm = held("film");
+  const reaction = held("reaction");
+  const specific = held("specific");
+  const notWatched = held("not_watched");
+  return { aboutFilm, reaction, specific, notWatched, passes: aboutFilm.present && reaction.present && specific.present, unverified };
+}

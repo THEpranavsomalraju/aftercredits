@@ -5,6 +5,7 @@ import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLogs, DATE_NEEDED, logNotFound, refuseChangedAccount, tooMuchText } from "@/lib/logs/answers";
 import { RATING_NEEDED } from "@/lib/logs/log";
 import { changeLog, removeLog } from "@/lib/logs/saved";
+import { checkAfterSaving } from "@/lib/reviews/check/run";
 import { idSchema, logChangeSchema, type LogAnswer, type RemovedAnswer } from "@/lib/logs/wire";
 
 const paramsSchema = z.object({ id: idSchema });
@@ -37,6 +38,8 @@ export async function PATCH(request: Request, { params }: Context) {
     if (changed === "needs-rating") return refuse(400, RATING_NEEDED);
     if (changed === "needs-date") return refuse(400, DATE_NEEDED);
     if (changed === "too-much-text") return tooMuchText();
+    // The review check reads the review again if its words changed, once this answer is on its way (#44).
+    checkAfterSaving(changed.id);
     return Response.json({ log: changed } satisfies LogAnswer);
   });
 }
