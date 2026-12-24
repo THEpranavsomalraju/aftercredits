@@ -14,6 +14,8 @@ type MyReviewCheckProps = {
   logId: string;
   /** False when the review was published on this screen a moment ago, so the first look waits for the save to land. */
   settled: boolean;
+  /** Told the tab the review sits in, once that is known, so the screen's way back to the film can lead to it. */
+  onSits?: (tab: Check["sits"]) => void;
 };
 
 /**
@@ -25,8 +27,12 @@ type MyReviewCheckProps = {
  * Nothing at all is drawn while there are no answers: before the check has landed, where it does not run, and
  * when it could not read the review.
  */
-export function MyReviewCheck({ logId, settled }: MyReviewCheckProps) {
+export function MyReviewCheck({ logId, settled, onSits }: MyReviewCheckProps) {
   const { check, sending, failed, send } = useMyReviewCheck(logId, settled);
+  const sits = check?.sits;
+  useEffect(() => {
+    if (sits) onSits?.(sits);
+  }, [sits, onSits]);
   if (!check) return null;
 
   const inThoughts = check.sits === "thoughts";

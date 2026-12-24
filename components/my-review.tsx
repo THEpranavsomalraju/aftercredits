@@ -32,6 +32,8 @@ export function MyReview({ id, around, thanks }: { id: string; around: LogSurrou
   const { logs, own, ready, failed, retry, keptIn, catalogue, change } = useLogsAround(around);
   // True once the review was published or made private on this screen.
   const [changedHere, setChangedHere] = useState(false);
+  // The tab of the film's page this review sits in (#44), once the review check has said. Reviews until then.
+  const [inThoughts, setInThoughts] = useState<string | null>(null);
 
   if (failed) {
     return (
@@ -98,14 +100,25 @@ export function MyReview({ id, around, thanks }: { id: string; around: LogSurrou
 
         {/* What the review check found, for a review of their own that anyone may read and the account keeps (#44). */}
         {own && keptIn === "account" && !log.onlyMe && !log.unpublished && canPublish(log.text) && (
-          <MyReviewCheck key={`${log.id} ${log.text}`} logId={log.id} settled={!changedHere} />
+          <MyReviewCheck
+            key={`${log.id} ${log.text}`}
+            logId={log.id}
+            settled={!changedHere}
+            onSits={(tab) => setInThoughts(tab === "thoughts" ? `${log.id} ${log.text}` : null)}
+          />
         )}
 
         {film.href && (
           <p className={reviewPartClass}>
-            <Link href={film.href as Route} className={wordsLinkClass}>
-              All reviews of {film.title}
-            </Link>
+            {inThoughts === `${log.id} ${log.text}` && !log.onlyMe && !log.unpublished ? (
+              <Link href={`${film.href}?tab=thoughts#reviews` as Route} className={wordsLinkClass}>
+                All thoughts on {film.title}
+              </Link>
+            ) : (
+              <Link href={film.href as Route} className={wordsLinkClass}>
+                All reviews of {film.title}
+              </Link>
+            )}
           </p>
         )}
 

@@ -14,7 +14,7 @@ const QUESTIONS = [
  */
 export function ReviewCheckFound({ found, ofAnother = false, className = "" }: { found: MyReviewCheck["found"]; ofAnother?: boolean; className?: string }) {
   return (
-    <dl className={`grid gap-x-5 gap-y-2 text-sm min-[520px]:grid-cols-[13.5rem_minmax(0,1fr)] ${className}`}>
+    <dl className={`grid items-baseline gap-x-5 gap-y-2 text-sm min-[520px]:grid-cols-[13.5rem_minmax(0,1fr)] ${className}`}>
       {QUESTIONS.map((question) => {
         const quote = found[question.id];
         return (

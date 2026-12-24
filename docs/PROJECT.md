@@ -202,6 +202,10 @@ Match `design/demo.html` for layout and motion.
 - A film in the person's log that we have no page for opens at `/films/tmdb-<id>`. It comes from our database, which saves it the first time (see TMDB in section 6). Its Everyone score is worked out from its ratings in our database (section 5). Where there is no database it comes straight from TMDB, without Wikidata facts (`lib/films/tmdb-film.ts`)
 - Reviews come in the order made for the reader (`orderForReader` in `lib/films/detail.ts`): people they follow, then writers whose taste is closest to theirs, then everyone else, and last the writers they pressed "Not for me" on, each newest first. "Newest" switches to plain newest first, and it is the only other order. With no reader, or nobody followed and no match, and nobody marked, the order is newest first and the switch is not shown. Nothing is ever ordered by votes, thanks or how many people follow the writer. The user's own published review sits on top
 - No review shows a count of any kind. The only number beside a review is its writer's rating
+- **Two tabs, Reviews and Thoughts (#44).** A model answers three questions about each public review when it is published or edited: does the text refer to the film, does it say what the writer thought or felt, does it point to something in the film. Each yes has to quote the review's own words (`lib/reviews/check`). Three yeses sit in Reviews. A text that was checked and did not get three sits in Thoughts. A text with no answers yet (never asked, the check could not read it, no key, edited since) sits in Reviews, so nothing is out of sight while it waits (`SITS_IN_THOUGHTS` in `lib/reviews/check/standing.ts`). Nothing is hidden or removed, and the two tabs between them hold every review a reader may read. A film with nothing in Thoughts has one section called Reviews and no second tab. Each tab says how many it holds. The tab is in the address (`?tab=thoughts`). Reviews keep their order. Thoughts are newest first. Neither has likes: likes on Thoughts are not built (`docs/LATER.md`). The review screen's previous and next stay within the review's own tab
+- **What the writer sees, and nobody else** (`components/my-review-check.tsx`, on `/reviews/<their log id>`): "In Reviews" or "In Thoughts", the three questions with their own quoted words for each yes and "Not found" for a no, and in Thoughts one line on what had no answer and one button, "This is a review". It asks a person to decide and moves nothing by itself, once for the same words. The appeal then reads "Asked. A person will read it.", "A person read it and kept it in Thoughts." or "A person read it and moved it to Reviews." Until the check has answered, nothing is shown at all
+- **"I watched it."** When the check reads the text as saying the film was not watched or finished, the writer sees their quoted words, that their rating isn't in the Everyone score, and "I watched it", which wins at once (section 5)
+- **Admins decide appeals at `/admin/appeals`**, which is not there for anyone else: the oldest open appeals with the text, the film, and what the check found, and "Move to Reviews" or "Keep in Thoughts". A text a person moved stays in Reviews whatever a later check of the same words says. Editing the words resets the check's answers, the ruling and "I watched it" at once: each is kept with a hash of the words it was about. `GET /api/v1/admin/review-appeals/cases` gives the rulings that overturned the check in the labelled set's shape, for `node scripts/review-check/run.mjs --set <file>`. That file holds real people's words and is never committed
 - Beside each review, one small gray line: the day it was watched and how it was seen, where the log says (in a cinema or at home, the format, the cut, the version note, where, and "Rewatch"). It never says who with (`seenLine` in `lib/logs/log.ts`). The home page, the review screen and the review window show the same line
 - Under someone else's review, one response: "Thank [first name]", which becomes "Thanked" with Undo. It replaced the two reasons of #186. No count is shown to any reader. The writer, and only the writer, sees who thanked them, on that review only, on the film page and on its own screen: "Thanks from marlowe, ojas_k and 4 others", the others opening into names (`THANKS_NAMES_SHOWN` in `lib/config.ts`), with "Only you see this." There is never a sum across reviews or on a profile. Nobody can thank their own review
 - Until thanks are on the server (#202), `THANKS_REACH_WRITER` in `lib/config.ts` is false. The line beside Thank then says what is true today: "A thank stays in this browser for now. Once thanks are sent, [name] sees your name. "Not for me" is never sent." And a person's own review does not say who thanked them: only the made-up stand-in log does, with its made-up names (`showsThanksReceived` in `lib/responses/model.ts`). With the switch on the line is "If you thank [name], only [name] sees your name. Nobody sees "Not for me"."
@@ -301,6 +305,7 @@ Which ratings count:
 - With or without a review, and of any length
 - Public and private logs alike. A private rating is one number in the score, with no name on it. Nothing else about a private log reaches anyone
 - Not a film they did not finish
+- Not a viewing whose public review says, by the review check's reading with the writer's own words quoted, that they did not watch or finish the film, unless the writer answered "I watched it" (`REVIEW_SAYS_NOT_WATCHED` in `lib/logs/saved.ts`, #44). The person's next viewing counts in its place, as with "Did not finish". The log and its rating are untouched
 
 What stands in the Everyone place:
 - Under `EVERYONE_MIN_RATINGS` ratings here, TMDB's average, with a line saying it is TMDB's. Under that and under `TMDB_AVERAGE_MIN_VOTES` votes on TMDB, "Not enough ratings yet"
@@ -316,7 +321,7 @@ The score, and the measures against joke and bad-faith ratings (#192). They judg
 
 The number of ratings and the chart count each person once, whatever their weight, so the score is not the plain average of the chart.
 
-Not built: the signal from the review check (#44), a person letting a held burst through early (the sums take the moment, and nothing supplies it), and anything that tells one person's many accounts apart.
+Not built: a person letting a held burst through early (the sums take the moment, and nothing supplies it), and anything that tells one person's many accounts apart.
 
 ### Taste similarity between two people
 
@@ -453,6 +458,9 @@ Each film page takes its color from the poster. When a film is added:
 | `favourites` | user_id, film_id, position (from 0, below `FAVOURITES_MAX`, one film to a place), created_at. A film is a favourite once |
 | `follows` | follower_id, followee_id, created_at. Unique together. Who a person follows is theirs alone to read |
 | `blocks` | blocker_id, blocked_id, created_at. Unique together |
+| `review_checks` | log_id, prompt_version, model, text_hash, status, the four answers each with its quote, passes, tokens, checked_at. One row for a log: what the check found in its words |
+| `review_appeals` | log_id, text_hash, status (`open`, `kept`, `moved`), asked_at, decided_at. A writer's "This is a review" and what a person decided |
+| `review_watched` | log_id, text_hash, said_at. A writer's "I watched it" |
 | `reports` | id, reporter_id, target_type (`review`, `person`), target_id, reason, status (`open`, `closed`), created_at |
 | `taste_matches` | user_id, match_id, similarity, shared_count, computed_at |
 | `user_film_scores` | user_id, film_id, taste_avg, taste_count |
@@ -576,7 +584,10 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `GET /people/:username/favourites` | A person's favourites, in their order. The same 404 as above |
 | `GET /people/:username/logs` | A person's public logs, newest watch day first, a page at a time (`?after=`), or one year of them (`?year=`). Each has the film, the watch day, the rating, and whether it was a rewatch, unfinished or reviewed. Never a log that is "only me", and never who it was watched with, tags or the details line. The same 404 as above |
 | `GET /people/:username/reviews` | A person's public reviews, newest watch day first, a page at a time (`?after=`). Never a private or removed one. The same 404 as above |
-| `GET /films/:filmId/reviews` | Other people's public reviews of a film (`tmdb-<id>`), newest watch day first, a page at a time (`?after=`). Never a private or removed one, one by a writer with no username, or one across a block. Signed-in people only. Ordering by follows and taste waits for follows and matches (#31, #51) |
+| `GET /films/:filmId/reviews` | Other people's public reviews of a film (`tmdb-<id>`) in one tab (`?tab=reviews` or `thoughts`, Reviews when not said), newest watch day first, a page at a time (`?after=`). Never a private or removed one, one by a writer with no username, or one across a block. Signed-in people only. Ordering by follows and taste waits for follows and matches (#31, #51) |
+| `GET /me/logs/:id/review-check` | What the review check found in one of your own public reviews: the tab, your quoted words for each question, your appeal, and whether it reads as not watched. Someone else's log is a 404, like one that does not exist (#44) |
+| `POST /me/logs/:id/review-check/appeal` | "This is a review": asks a person to decide about your text in Thoughts. Once for the same words. 409 when it is not in Thoughts |
+| `POST /me/logs/:id/review-check/watched` | "I watched it": your rating counts toward the Everyone score again, until the words change |
 | `GET /reviews/:id` | One review, and whether it is yours. One you may not read is a 404, the same as one that does not exist |
 | `PUT` and `DELETE /reviews/:id/thanks` | Thank the writer or take it back. Refused on your own review. The names go to the writer only, one review at a time. "Not for me" is not here: it is the reader's own (#202) |
 | `GET /home` | Front page |
@@ -590,6 +601,8 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `POST /reports` | Report a review (by its id) or a person (by username), with a reason in plain text. Reporting the same one again while the first report is open saves nothing new. The answer is the same whether or not the review or person can be found, so a report tells nobody what exists. Refused on yourself and your own review. The person reported is never told |
 | `GET /admin/reports` | Admins only. The oldest open reports, with who reported and what each is about. Never words their writer keeps private: such a log is named with its writer and no words |
 | `POST /admin/reviews/:id/remove` | Admins only. Take a review's words down, so only its writer reads them, whatever they change the words to later. The log and its rating stay, and the Everyone score does not change |
+| `GET /admin/review-checks` and `POST /admin/review-checks/run` | Admins only. The newest checks with their answers, and the catch-up: it asks about public reviews with no answers, the oldest first, `REVIEW_CHECK_CATCH_UP_MAX` at a time, and stops at the day's cap leaving the rest as they were. Reviews that came in a file are checked this way |
+| `GET /admin/review-appeals`, `POST /admin/review-appeals/:id`, `GET /admin/review-appeals/cases` | Admins only. The open appeals, a ruling on one (`moved` or `kept`), and the rulings that overturned the check as test cases |
 | `POST /admin/reports/:id/close` | Admins only. Close a report with what was decided: `review-removed` (refused while the review is still up) or `no-action` |
 | `DELETE /me` | Delete your own account and everything in it, and sign out of this browser. The body carries the username, typed out: any other username gets a 400 and nothing changes |
 | `GET /me/export` | Data export |
@@ -600,7 +613,7 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 - Private reviews are visible only to their author, including through the API
 - A log marked "Only you can see this" is visible only to its author, including through the API. Its rating counts toward the film's Everyone score as one number with no name on it, and toward its author's own Your taste score. Its rating and review are never shown to anyone else
 - Limit the rate of sign-in, invite, import, review, and report requests. The limits are `RATE_LIMITS` in `lib/config.ts`, counted in the `rate_limits` table by `lib/limits`. Over a limit a route answers 429 with `Retry-After` and a line that says when to try again. Invites get theirs when their routes exist
-- Admins are the Supabase user ids in the server's `ADMIN_USER_IDS`. To anyone else every address under `/api/v1/admin` is a 404, whether or not a route is there. Each admin write is one line in the server's log until the database has a table for them (#35)
+- Admins are the Supabase user ids in the server's `ADMIN_USER_IDS`. To anyone else every address under `/api/v1/admin` and `/admin` is a 404, whether or not a route is there. Each admin write is one line in the server's log until the database has a table for them (#35)
 - Render reviews as text, never as HTML
 - Never expose which private users make up a taste score. Show counts only
 - Blocked people cannot see or interact with each other, and do not appear as matches

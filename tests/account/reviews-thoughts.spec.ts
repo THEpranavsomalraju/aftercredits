@@ -154,8 +154,9 @@ test("only the writer sees what the check found; they appeal once, a person move
   await expect(hers.getByText("“The lighthouse keeper”")).toBeVisible();
   await expect(hers.getByText("Not found")).toHaveCount(1);
 
-  // On the film's page her text is on top of Thoughts, and not in Reviews.
-  await page.goto(`${film}?tab=thoughts`);
+  // On the film's page her text is in Thoughts, and not in Reviews. (This copy has no film source, so her own
+  // screen has no link to a film that is not in the made-up catalogue: the address is opened instead.)
+  await page.goto(`${film}?tab=thoughts#reviews`);
   await expect(panel(page, "Thoughts").getByText(words)).toBeVisible();
   await expect(tabs(page).getByRole("tab", { name: "Thoughts 1" })).toBeVisible();
 
