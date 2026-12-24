@@ -266,6 +266,51 @@ export const REPORTS_OPEN_MAX = 20;
 /** How many open reports an admin reads at a time, the oldest first. */
 export const ADMIN_REPORTS_PAGE_SIZE = 50;
 
+/**
+ * The review check (#44): one question to a model about each public review, when it is published or edited. It
+ * answers what is in the text and never how good it is (lib/reviews/check). Fixed here, so every review gets
+ * the same check. The prompt has a version of its own, REVIEW_CHECK_PROMPT_VERSION in lib/reviews/check/prompt.ts.
+ */
+
+/** The model that is asked. The owner chose Claude Haiku (#44). */
+export const REVIEW_CHECK_MODEL = "claude-haiku-5-5";
+
+/**
+ * How hard the model thinks. "low" is the lowest level there is. On the labelled set it and "medium" both got
+ * every pair of the same review said several ways alike and let no attack through, and they differed by one or
+ * two answers in about 650, which is no more than two runs at one level differ. "low" writes a little over half
+ * the tokens (scripts/review-check/RESULTS.md). Run the set again before changing it.
+ */
+export const REVIEW_CHECK_EFFORT = "low";
+
+/**
+ * The most tokens one answer may take, thinking included. The answer itself is four short quotes, far under this.
+ * One that runs out is "not checked", never a review that failed.
+ */
+export const REVIEW_CHECK_MAX_TOKENS = 4096;
+
+/**
+ * How long one try may take, and how many more tries the SDK makes after a failure that may pass.
+ * The check runs after the save has answered, inside the same function, so both tries together (40 seconds at
+ * worst) must end before the host stops the function. On Vercel that is 300 seconds for this project. If that
+ * is ever set lower than a minute, lower these with it.
+ */
+export const REVIEW_CHECK_TIMEOUT_MS = 20_000;
+export const REVIEW_CHECK_RETRIES = 1;
+
+/**
+ * The most reviews checked in a day, across everyone. At about a thirtieth of a cent a review this is about
+ * a dollar and a half a day at the very most. Over it a review is saved as always and marked "not checked".
+ */
+export const REVIEW_CHECK_DAILY_MAX = 5_000;
+
+/** How many checks an admin reads at a time, the newest first. */
+export const ADMIN_REVIEW_CHECKS_PAGE_SIZE = 50;
+
+/** The most reviews one request from an admin checks, of those that have no answers yet, and how many are asked at once. */
+export const REVIEW_CHECK_CATCH_UP_MAX = 20;
+export const REVIEW_CHECK_CATCH_UP_AT_ONCE = 5;
+
 /** How many times the browser sends one new log before it says the log was not saved, and how long it waits between tries. */
 export const LOG_SAVE_TRIES = 3;
 export const LOG_SAVE_RETRY_WAIT_MS = 500;
@@ -1136,6 +1181,14 @@ export const RATE_LIMITS = {
    * once for each log saved, so it has the same number as saving one.
    */
   "score-after-save": { max: 60, seconds: 60 },
+  /**
+   * Review checks for one person's reviews (lib/reviews/check). Each is one question to a model, which costs
+   * money. A person writing by hand publishes or edits a few reviews an hour. Over this the review is saved as
+   * always and marked "not checked".
+   */
+  "review-check": { max: 30, seconds: HOUR },
+  /** Review checks across everyone: one count for the whole site, REVIEW_CHECK_DAILY_MAX in a day. */
+  "review-check-all": { max: REVIEW_CHECK_DAILY_MAX, seconds: DAY },
   /** Saving a profile, and "Do this later" on the welcome step. Each can take a username somebody else then cannot have. */
   "profile-write": { max: 20, seconds: 10 * 60 },
   /**
@@ -1276,3 +1329,83 @@ export const CARD_PICTURE_HEIGHT = 1350;
 
 /** When a decade is open, each film's title is set along its line. The line is lit so the title has at least this contrast: what small text needs. */
 export const CARD_TITLE_MIN_CONTRAST = 4.5;
+
+/**
+ * Halation on the card (#287): the light a line throws, shown only where the person's light is. At rest no line
+ * glows. Each rated line has one number, g, from its rating: the floor for half a star, 1 for five stars, on this
+ * curve. An unrated line throws none. lib/card/glow.ts does the sums.
+ */
+export const CARD_GLOW_FLOOR = 0.12;
+export const CARD_GLOW_CURVE = 1.6;
+
+/** How strong a line's glow is under the light, from 0 to 1: the base, and this much more times g squared. */
+export const CARD_GLOW_ALPHA_BASE = 0.06;
+export const CARD_GLOW_ALPHA_MORE = 0.6;
+
+/** How far a line's glow spreads, as a share of the strip's height: the base, and this much more times g. */
+export const CARD_GLOW_BLUR_BASE = 0.08;
+export const CARD_GLOW_BLUR_MORE = 0.3;
+
+/** A five also has a tight core in a paler step of its own colour: how strong, and how far it spreads. */
+export const CARD_GLOW_CORE_ALPHA = 0.55;
+export const CARD_GLOW_CORE_BLUR = 0.1;
+
+/** Up to this many fives each glow in full. With more, each glows less, and never less than the floor. */
+export const CARD_GLOW_FIVES_IN_FULL = 5;
+export const CARD_GLOW_FIVES_FLOOR = 0.42;
+
+/** How far from the light halation still shows, in hundredths of the card's width. It is strongest at the light and gone here. */
+export const CARD_LIGHT_REACH = 34;
+
+/** The card's small text is never smaller than this on a narrow card, in pixels. */
+export const CARD_SMALL_TEXT_MIN_PX = 12;
+
+/**
+ * An opened decade: every line is one width with one gap. The width is this share of the strip's width, kept
+ * between these pixel sizes, and a card narrower than the phone width gets the phone's sizes.
+ */
+export const CARD_OPEN_SLOT_SHARE = 1 / 15;
+export const CARD_OPEN_SLOT_MIN_PX = 30;
+export const CARD_OPEN_SLOT_MAX_PX = 40;
+export const CARD_OPEN_GAP_PX = 3;
+export const CARD_OPEN_PHONE_UNDER_PX = 420;
+export const CARD_OPEN_PHONE_SLOT_PX = 27;
+export const CARD_OPEN_PHONE_GAP_PX = 2;
+
+/**
+ * The first-time reveal before the card (#287). A laptop gets the slit-scan, a phone the contact sheet. A screen
+ * narrower than this, in pixels, counts as a phone.
+ */
+export const REVEAL_SLIT_MIN_WIDTH = 700;
+
+/** How long each reveal runs, in seconds, and how long its last part takes to settle into the card. */
+export const REVEAL_SLIT_SECONDS = 12;
+/**
+ * How uneven the slit-scan's poster may be from top to bottom, as a share of full brightness, before it is shown
+ * dimmer. Its streaks run past the eye, and a poster that is part white and part black would otherwise pulse.
+ */
+export const REVEAL_SLIT_POSTER_UNEVEN_MAX = 0.34;
+export const REVEAL_SHEET_SECONDS = 10.2;
+export const REVEAL_SETTLE_SECONDS = 1.3;
+
+/**
+ * The slit-scan is tried on the graphics card before it plays. If one frame of it takes longer than this many
+ * milliseconds even at its smallest size, the contact sheet plays instead.
+ */
+export const REVEAL_SLIT_TRIAL_MAX_MS = 14;
+
+/**
+ * While the slit-scan plays, a frame slower than this many milliseconds is a slow one. When most frames are slow
+ * the picture is made smaller, down to this share of the screen, and if they stay slow for this many seconds at
+ * the smallest size the reveal ends on the card.
+ */
+export const REVEAL_SLOW_FRAME_MS = 21;
+export const REVEAL_SLIT_SMALLEST_SHARE = 0.34;
+export const REVEAL_GIVE_UP_AFTER_SECONDS = 0.75;
+
+/** The contact sheet draws real posters only in frames at least this many pixels wide. Smaller frames are colour tiles. */
+export const REVEAL_POSTER_MIN_CELL_PX = 24;
+
+/** Posters for the reveal are fetched this many at the same moment, and the reveal waits no longer than this for them. */
+export const REVEAL_POSTERS_AT_ONCE = 8;
+export const REVEAL_POSTER_WAIT_MS = 1_200;

@@ -1,6 +1,7 @@
 import { APP_NAME, CARD_PICTURE_HEIGHT, CARD_PICTURE_WIDTH, RATING_MAX } from "@/lib/config";
 import type { Card } from "./card";
 import { fromHex } from "./colour";
+import { glowLines } from "./glow";
 import { BRIGHT_CLEAR, lightOf, ZONE_HEIGHT, type Layout } from "./layout";
 
 // Draws the strip of the "You on film" card on a canvas, and the picture a person can save.
@@ -20,8 +21,6 @@ export type Palette = {
   black: string;
   light: string;
   burn: string;
-  glow: string;
-  glowCore: string;
   paper: string;
   paperInk: string;
   paperSoft: string;
@@ -34,8 +33,6 @@ const TOKENS: Record<keyof Palette, string> = {
   black: "black",
   light: "light",
   burn: "burn",
-  glow: "glow",
-  glowCore: "glow-core",
   paper: "paper",
   paperInk: "paper-ink",
   paperSoft: "paper-soft",
@@ -61,16 +58,12 @@ function faded(hex: string, alpha: number): string {
   return `rgba(${fromHex(hex).join(", ")}, ${alpha})`;
 }
 
-/**
- * The strip: one line a film. `reveal` is how far across each pass has gone down, from 0 to 1:
- * silver and grey first, then the warm colours, the greens and the cool ones. All 1 is the finished print.
- */
-export function drawPrint(ctx: CanvasRenderingContext2D, card: Card, layout: Layout, palette: Palette, reveal = [1, 1, 1, 1]): void {
+/** The strip at rest: one line a film, in its own colour, as bright as its rating. Nothing glows. */
+export function drawPrint(ctx: CanvasRenderingContext2D, card: Card, layout: Layout, palette: Palette): void {
   const { frame } = layout;
   const win = { x: frame.x * UNIT, y: frame.y * UNIT, w: frame.w * UNIT, h: frame.h * UNIT };
-  const top = win.y + win.h * 0.03;
-  const height = win.h * 0.94;
-  const edgeOf = (pass: number) => win.x + reveal[pass] * win.w;
+  const top = win.y + win.h * LINE_INSET;
+  const height = win.h * (1 - 2 * LINE_INSET);
   // A five burns: a paler core down the middle of its line.
   const burn = (x: number, w: number) => {
     ctx.fillStyle = palette.burn;
@@ -89,38 +82,24 @@ export function drawPrint(ctx: CanvasRenderingContext2D, card: Card, layout: Lay
   ctx.beginPath();
   ctx.rect(win.x, win.y, win.w, win.h);
   ctx.clip();
-  for (let pass = 0; pass < 4; pass++) {
-    if (reveal[pass] <= 0) continue;
-    card.films.forEach((film, index) => {
-      if (film.pass !== pass) return;
-      const x = layout.boxes[index].x * UNIT;
-      const full = layout.boxes[index].w * UNIT;
-      if (x > edgeOf(pass)) return;
-      const w = full > 5 ? full - Math.min(2.5, full * 0.16) : full + 0.4;
-      ctx.fillStyle = film.colour;
-      ctx.globalAlpha = lightOf(film.rating) * (layout.large ? GROUND_LIGHT : 1);
-      ctx.fillRect(x, top, w, height);
-      if (!layout.large && film.rating === RATING_MAX) burn(x, w);
-    });
-    ctx.globalAlpha = 1;
-    if (reveal[pass] < 1) {
-      ctx.fillStyle = palette.light;
-      ctx.globalAlpha = 0.45;
-      ctx.fillRect(edgeOf(pass) - 3, win.y, 3, win.h);
-      ctx.globalAlpha = 1;
-    }
-  }
+  card.films.forEach((film, index) => {
+    const x = layout.boxes[index].x * UNIT;
+    const w = drawnWidth(layout.boxes[index].w * UNIT);
+    ctx.fillStyle = film.colour;
+    ctx.globalAlpha = groundLight(film.rating, layout.large);
+    ctx.fillRect(x, top, w, height);
+    if (!layout.large && film.rating === RATING_MAX) burn(x, w);
+  });
   // The bright lines, each in a slot of black cut out of the ground.
   for (const bright of layout.bright) {
     const film = card.films[bright.film];
     const x = (bright.centre - bright.width / 2) * UNIT;
     const w = bright.width * UNIT;
-    if (x > edgeOf(film.pass) || reveal[film.pass] <= 0) continue;
     ctx.globalAlpha = 1;
     ctx.fillStyle = palette.black;
     ctx.fillRect(x - BRIGHT_CLEAR * UNIT, win.y, w + 2 * BRIGHT_CLEAR * UNIT, win.h);
     ctx.fillStyle = film.colour;
-    ctx.globalAlpha = Math.max(lightOf(film.rating), 0.4);
+    ctx.globalAlpha = brightLight(film.rating);
     ctx.fillRect(x, top, w, height);
     if (film.rating === RATING_MAX) burn(x, w);
   }
@@ -141,26 +120,60 @@ export function drawPrint(ctx: CanvasRenderingContext2D, card: Card, layout: Lay
   ctx.restore();
 }
 
-/** Only the five-star lines a reader can see, as the red-orange light they throw onto the black beside them. */
-export function drawHalation(ctx: CanvasRenderingContext2D, card: Card, layout: Layout, palette: Palette): void {
-  const { frame } = layout;
-  const fives = layout.large
-    ? layout.bright.filter((one) => card.films[one.film].rating === RATING_MAX).map((one) => ({ x: one.centre - one.width / 2, w: one.width }))
-    : layout.boxes.filter((_, index) => card.films[index].rating === RATING_MAX);
+/** A line stops this share of the strip's height short of its top and bottom edges. */
+export const LINE_INSET = 0.03;
+
+/** How wide a line is drawn in a space `full` wide, in the canvas's pixels: a hair of black is left between two lines wide enough to spare it. */
+export function drawnWidth(full: number): number {
+  return full > 5 ? full - Math.min(2.5, full * 0.16) : full + 0.4;
+}
+
+/** How strongly a film's line is lit on the strip: by its rating, and fainter when it is part of a large log's ground. */
+export function groundLight(rating: number | null, large: boolean): number {
+  return lightOf(rating) * (large ? GROUND_LIGHT : 1);
+}
+
+/** How strongly a bright line standing over a large log's ground is lit. */
+export function brightLight(rating: number | null): number {
+  return Math.max(lightOf(rating), 0.4);
+}
+
+/**
+ * The canvas halation is drawn on is this many times smaller than the strip's, each way. Light is soft, so nothing
+ * the eye could see is lost, and a blur costs by its area.
+ */
+export const HALO_SCALE = 4;
+export const HALO_WIDTH = PRINT_WIDTH / HALO_SCALE;
+export const HALO_HEIGHT = Math.ceil(PRINT_HEIGHT / HALO_SCALE);
+
+/**
+ * The light every glowing line throws, each in its own colour, on a canvas of its own. The card lays it over the
+ * strip only where the person's light is (app/globals.css, .yof-halo). The saved picture has no light, so there
+ * it is the five-star lines alone. The canvas may be any size: everything is measured from its width.
+ */
+export function drawHalation(ctx: CanvasRenderingContext2D, card: Card, layout: Layout, where: "light" | "picture"): void {
+  const unit = ctx.canvas.width / 100;
+  const top = (layout.frame.y + layout.frame.h * LINE_INSET) * unit;
+  const height = layout.frame.h * (1 - 2 * LINE_INSET) * unit;
   ctx.save();
-  ctx.clearRect(0, 0, PRINT_WIDTH, PRINT_HEIGHT);
-  // Many fives side by side would add up to a flood, so each one glows less the more there are.
-  const each = Math.min(1, Math.max(0.28, Math.pow(5 / Math.max(fives.length, 1), 0.3)));
-  const layers: [blur: number, glow: string, alpha: number][] = [
-    [90, palette.glow, 0.5],
-    [30, palette.glowCore, 0.5],
-  ];
-  for (const [blur, glow, alpha] of layers) {
-    ctx.shadowColor = faded(glow, 0.95);
-    ctx.shadowBlur = blur;
-    ctx.fillStyle = faded(palette.glow, alpha * each);
-    ctx.globalAlpha = Math.max(each, 0.5);
-    for (const five of fives) ctx.fillRect(five.x * UNIT - 1, (frame.y + frame.h * 0.03) * UNIT, Math.max(five.w * UNIT, 3) + 2, frame.h * 0.94 * UNIT);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  // Light adds to light.
+  ctx.globalCompositeOperation = "lighter";
+  for (const line of glowLines(card, layout, where)) {
+    const x = line.x * unit;
+    const w = Math.max(line.w * unit, 0.6);
+    ctx.shadowColor = line.colour;
+    ctx.fillStyle = line.colour;
+    ctx.shadowBlur = height * line.glow.blur;
+    ctx.globalAlpha = line.glow.alpha;
+    ctx.fillRect(x, top, w, height);
+    if (!line.glow.core) continue;
+    ctx.shadowColor = line.core;
+    ctx.fillStyle = line.core;
+    ctx.shadowBlur = height * line.glow.core.blur;
+    ctx.globalAlpha = line.glow.core.alpha;
+    ctx.fillRect(x + w * 0.2, top, w * 0.6, height);
   }
   ctx.restore();
 }
@@ -169,8 +182,8 @@ export function drawHalation(ctx: CanvasRenderingContext2D, card: Card, layout: 
 export type Faces = { sans: string; serif: string };
 
 /**
- * The picture a person can save: the whole front of the card on one canvas, with the light fixed and the glow
- * baked in. `card` and `layout` must be the picture's own: the ones made without private logs.
+ * The picture a person can save: the whole front of the card on one canvas, with no light on it: its five-star
+ * lines glow, each in its own colour, and every other line is as it is at rest. `card` and `layout` must be the picture's own: the ones made without private logs.
  */
 export function drawPicture(ctx: CanvasRenderingContext2D, card: Card, layout: Layout, leadLines: string[], palette: Palette, faces: Faces): void {
   const W = CARD_PICTURE_WIDTH;
@@ -215,27 +228,21 @@ export function drawPicture(ctx: CanvasRenderingContext2D, card: Card, layout: L
     ctx.fillRect(x0 + (95 - 2.6 - (card.swatches.length - 1 - index) * 3.6) * u, y0 + bandH / 2 - 1.3 * u, 2.6 * u, 2.6 * u);
   });
 
-  // The strip, then the glow of its five-star lines, strongest toward the upper left where the light sits.
+  // The strip, then the glow of its five-star lines over all of it. A picture has no light to move.
   const print = document.createElement("canvas");
   print.width = PRINT_WIDTH;
   print.height = PRINT_HEIGHT;
   const printCtx = print.getContext("2d");
   const glow = document.createElement("canvas");
-  glow.width = PRINT_WIDTH;
-  glow.height = PRINT_HEIGHT;
+  glow.width = HALO_WIDTH;
+  glow.height = HALO_HEIGHT;
   const glowCtx = glow.getContext("2d");
   if (!printCtx || !glowCtx) throw new Error("This browser can’t draw the picture.");
   drawPrint(printCtx, card, layout, palette);
   ctx.drawImage(print, x0, zoneY, cardW, zoneH);
-  drawHalation(glowCtx, card, layout, palette);
-  glowCtx.globalCompositeOperation = "destination-in";
-  const mask = glowCtx.createRadialGradient(PRINT_WIDTH * 0.36, PRINT_HEIGHT * 0.4, 0, PRINT_WIDTH * 0.36, PRINT_HEIGHT * 0.4, PRINT_WIDTH * 0.95);
-  mask.addColorStop(0, "rgba(0, 0, 0, 1)");
-  mask.addColorStop(0.35, "rgba(0, 0, 0, 0.75)");
-  mask.addColorStop(1, "rgba(0, 0, 0, 0.22)");
-  glowCtx.fillStyle = mask;
-  glowCtx.fillRect(0, 0, PRINT_WIDTH, PRINT_HEIGHT);
+  drawHalation(glowCtx, card, layout, "picture");
   ctx.globalCompositeOperation = "screen";
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(glow, x0, zoneY, cardW, zoneH);
   ctx.globalCompositeOperation = "source-over";
 

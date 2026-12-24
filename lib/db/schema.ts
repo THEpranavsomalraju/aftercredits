@@ -247,3 +247,31 @@ export const rateLimits = pgTable(
   },
   (table) => [primaryKey({ name: "rate_limits_pkey", columns: [table.name, table.key] }), index("rate_limits_expires_at_idx").on(table.expiresAt)],
 );
+
+// What the review check found in a public review's words (lib/reviews/check). One row for a log, holding the newest
+// answers. The quotes are pieces of the review: show them to nobody who could not read the review itself.
+export const reviewChecks = pgTable(
+  "review_checks",
+  {
+    logId: uuid("log_id").primaryKey(),
+    promptVersion: text("prompt_version").notNull(),
+    model: text().notNull(),
+    textHash: text("text_hash").notNull(),
+    status: text().notNull(),
+    notCheckedReason: text("not_checked_reason"),
+    aboutFilm: boolean("about_film"),
+    aboutFilmQuote: text("about_film_quote"),
+    reaction: boolean(),
+    reactionQuote: text("reaction_quote"),
+    specific: boolean(),
+    specificQuote: text("specific_quote"),
+    notWatched: boolean("not_watched"),
+    notWatchedQuote: text("not_watched_quote"),
+    passes: boolean(),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    createdAt: moment("created_at").defaultNow().notNull(),
+    checkedAt: moment("checked_at").defaultNow().notNull(),
+  },
+  (table) => [index("review_checks_checked_at_idx").on(table.checkedAt.desc(), table.logId)],
+);

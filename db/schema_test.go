@@ -467,6 +467,63 @@ func TestARateLimitHasOneCountForEachPerson(t *testing.T) {
 	}
 }
 
+// The review check's own rules (lib/reviews/check): one row for a log, a yes only with its quote, and "passes"
+// only as all three.
+func TestAReviewCheckKeepsItsAnswersHonest(t *testing.T) {
+	conn := migratedDatabase(t)
+	person, film := addPerson(t, conn), addFilm(t, conn)
+	log := testdb.One[string](t, conn, `insert into logs (user_id, film_id, review) values ($1, $2, 'A note') returning id::text`, person, film)
+
+	const checked = `insert into review_checks
+		(log_id, prompt_version, model, text_hash, status, about_film, about_film_quote, reaction, reaction_quote, specific, specific_quote, not_watched, not_watched_quote, passes)
+		values ($1, 'v1', 'a-model', repeat('a', 64), 'checked', $2, $3, $4, $5, $6, $7, false, null, $8)`
+	refusals := []struct {
+		why  string
+		args []any
+		by   string
+	}{
+		{"a yes with no quote", []any{log, true, nil, false, nil, false, nil, false}, "review_checks_yes_has_quote"},
+		{"a no with a quote", []any{log, false, "A note", false, nil, false, nil, false}, "review_checks_yes_has_quote"},
+		{"passing with two of three", []any{log, true, "A", true, "note", false, nil, true}, "review_checks_passes_is_all_three"},
+		{"not passing with all three", []any{log, true, "A", true, "note", true, "A note", false}, "review_checks_passes_is_all_three"},
+	}
+	for _, refusal := range refusals {
+		if by := refusedBy(t, conn, checked, refusal.args...); by != refusal.by {
+			t.Errorf("%s should be refused by %s, got %q", refusal.why, refusal.by, by)
+		}
+	}
+	testdb.MustExec(t, conn, checked, log, true, "A", true, "note", true, "A note", true)
+	if by := refusedBy(t, conn, checked, log, true, "A", true, "note", true, "A note", true); by != "review_checks_pkey" {
+		t.Errorf("a second row for one log should be refused by review_checks_pkey, got %q", by)
+	}
+	testdb.MustExec(t, conn, `delete from review_checks`)
+
+	const base = `insert into review_checks (log_id, prompt_version, model, text_hash, status, not_checked_reason, about_film, passes) values ($1, 'v1', 'a-model', `
+	for why, values := range map[string]string{
+		"a checked row with no answers":             `repeat('a', 64), 'checked', null, null, null)`,
+		"a checked row with a reason":               `repeat('a', 64), 'checked', 'timeout', null, null)`,
+		"a row that was not checked with no reason": `repeat('a', 64), 'not-checked', null, null, null)`,
+		"a row that was not checked with an answer": `repeat('a', 64), 'not-checked', 'timeout', false, null)`,
+	} {
+		if by := refusedBy(t, conn, base+values, log); by != "review_checks_answers_match_status" {
+			t.Errorf("%s should be refused by review_checks_answers_match_status, got %q", why, by)
+		}
+	}
+	if by := refusedBy(t, conn, base+`'not-a-hash', 'not-checked', 'timeout', null, null)`, log); by != "review_checks_text_hash_is_sha256" {
+		t.Errorf("a hash that is not SHA-256 should be refused, got %q", by)
+	}
+	if by := refusedBy(t, conn, base+`repeat('a', 64), 'maybe', 'timeout', null, null)`, log); by != "review_checks_status_known" {
+		t.Errorf("an unknown status should be refused, got %q", by)
+	}
+	testdb.MustExec(t, conn, base+`repeat('a', 64), 'not-checked', 'timeout', null, null)`, log)
+
+	// The row goes with its log.
+	testdb.MustExec(t, conn, `delete from logs where id = $1`, log)
+	if left := testdb.One[int](t, conn, `select count(*) from review_checks`); left != 0 {
+		t.Errorf("deleting a log should delete its check, %d left", left)
+	}
+}
+
 func TestUsernamesAreUnique(t *testing.T) {
 	conn := migratedDatabase(t)
 	// Two people who have not chosen a username yet do not clash.
@@ -532,6 +589,10 @@ func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
 			with added as (insert into imports (user_id) values ($1) returning id)
 			insert into logs (user_id, film_id, import_id) select $1, $2, id from added`, one, film)
 	}
+	// Each has one review that the review check read.
+	testdb.MustExec(t, conn, `
+		insert into review_checks (log_id, prompt_version, model, text_hash, status, about_film, about_film_quote, reaction, specific, not_watched, passes)
+		select id, 'v1', 'a-model', repeat('a', 64), 'checked', true, 'A note', false, false, false, false from logs where review <> ''`)
 	// Each has the film under Want to watch, as a favourite, and in a list of their own.
 	for _, one := range []string{person, other} {
 		testdb.MustExec(t, conn, `insert into saved_films (user_id, film_id) values ($1, $2)`, one, film)
@@ -555,7 +616,7 @@ func TestDeletingAnAccount(t *testing.T) {
 
 	// What is left belongs to the other person, or to nobody.
 	rowsLeft := map[string]int{
-		"profiles": 1, "logs": 2, "imports": 1,
+		"profiles": 1, "logs": 2, "review_checks": 1, "imports": 1,
 		"saved_films": 1, "lists": 1, "list_films": 1, "favourites": 1,
 		"follows": 0, "blocks": 0,
 		"reports": 1, "invites": 2, "films": 1,
@@ -598,7 +659,7 @@ func TestEveryTableIsLocked(t *testing.T) {
 	for _, table := range []string{
 		"profiles", "invites", "films", "people_credits", "film_genres", "logs",
 		"saved_films", "lists", "list_films", "favourites",
-		"follows", "blocks", "reports", "imports", "rate_limits", "goose_db_version",
+		"follows", "blocks", "reports", "imports", "rate_limits", "review_checks", "goose_db_version",
 	} {
 		if !slices.Contains(tables, table) {
 			t.Errorf("there is no table named %s", table)

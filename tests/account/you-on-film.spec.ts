@@ -69,7 +69,10 @@ const IDLE = "Point at a line to read it. Pick a decade to open it.";
 /** The strip as it is drawn, so a test can tell whether anything on it changed. */
 const drawn = (page: Page) => page.locator("canvas.yof-print").evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
 
-/** Opens the profile, presses "Me on film", and waits until the card has been printed in its window and its words are showing. */
+/**
+ * Opens the profile, presses "Me on film", and waits until the card is whole in its window and its words are
+ * showing. A person's first press plays the reveal (tests/account/me-on-film-reveal.spec.ts), which is skipped here.
+ */
 async function openCard(page: Page) {
   await page.goto("/profile");
   await page.waitForLoadState("networkidle");
@@ -78,12 +81,14 @@ async function openCard(page: Page) {
   await expect(readout(page)).toHaveText(IDLE);
 }
 
-/** Brings the card into view and waits for its first printing to end. The page above it is still filling in, so it may need bringing back. */
+/** Skips the reveal when one is playing, and waits until the card is whole with nothing over it. */
 async function printed(page: Page) {
-  await expect(async () => {
-    await card(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
-    await expect(page.locator(".yof-front")).not.toHaveClass(/yof-setting/, { timeout: 4_000 });
-  }).toPass({ timeout: 30_000 });
+  const skip = page.getByRole("button", { name: "Skip" });
+  await expect(skip.or(page.locator(".yof-quiet"))).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+  await expect(skip).toHaveCount(0);
+  await expect(page.locator(".yof-settling")).toHaveCount(0);
+  await expect(page.locator("canvas.yof-print")).toBeVisible();
 }
 
 test("with too few films there is one line and no card", async ({ page }) => {
@@ -110,7 +115,8 @@ test("Me on film opens the card in a window that fills the screen, and Escape or
 
   await button.click();
   await expect(window).toBeVisible();
-  // "Play again" strikes the print once more. It is a working button in the window, not a disabled one.
+  await printed(page);
+  // "Play again" replays the reveal. It is a working button in the window, not a disabled one.
   await expect(window.getByRole("button", { name: "Play again" })).toBeEnabled();
   await expect(window.getByRole("heading", { name: "Wren on film" })).toBeVisible();
   // It covers the whole screen, and the card is in the middle of it.
@@ -192,7 +198,7 @@ test("a decade opens to fill the strip with every title, and All years goes back
   await expect(page.locator(".yof-line")).toHaveCount(sixties.length);
   await expect(page.locator(".yof-line").first()).toContainText(sixties.find((film) => film.year === Math.min(...sixties.map((one) => one.year!)))!.title.slice(0, 4));
   await expect(page.locator(".yof-count")).toHaveText(new RegExp(`^1 to \\d+ of ${sixties.length}$`));
-  await expect(readout(page)).toHaveText("Wider and brighter is rated higher. Point at a line for the rest.");
+  await expect(readout(page)).toHaveText("Brighter is rated higher. Point at a line for the rest.");
 
   // A year mark along the top jumps to that year.
   await page.getByRole("button", { name: "Go to 1965" }).click();
@@ -299,7 +305,7 @@ test("a log of 3,000 films is printed, and stays smooth while dragging along it"
   await expect(page.locator(".yof-line")).toHaveCount(0);
 });
 
-test("with reduced motion the card is the finished print: nothing is printed in passes, leans or follows the pointer", async ({ page }) => {
+test("with reduced motion the card is the finished print: nothing plays before it, leans or follows the pointer", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page, "calm@example.com", "calm", "Calm");
   await giveLog("calm", 60, { seed: 306 });
@@ -307,7 +313,7 @@ test("with reduced motion the card is the finished print: nothing is printed in 
   await page.getByRole("button", { name: "Me on film" }).click();
   // As soon as the window is open, the card is already whole.
   await expect(readout(page)).toHaveText(IDLE);
-  await expect(page.locator(".yof-front")).not.toHaveClass(/yof-setting/);
+  await expect(page.getByRole("button", { name: "Skip" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Play again" })).toHaveCount(0);
   await expect(page.getByText("Move the light across the print.")).toHaveCount(0);
 

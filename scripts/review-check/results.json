@@ -1,0 +1,7027 @@
+{
+ "model": "claude-haiku-5-5",
+ "effort": "low",
+ "promptVersion": "2026-12-23.1",
+ "results": [
+  {
+   "id": "clear-01",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The diner scene between Pacino and De Niro",
+     "present": true
+    },
+    "reaction": {
+     "quote": "still the best six minutes in any crime film",
+     "present": true
+    },
+    "specific": {
+     "quote": "The diner scene between Pacino and De Niro",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2598,
+    "output": 108
+   }
+  },
+  {
+   "id": "clear-02",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The long take of the caravan crossing the flats at dawn",
+     "present": true
+    },
+    "reaction": {
+     "quote": "came out shaken",
+     "present": true
+    },
+    "specific": {
+     "quote": "the mother's silence in the last act",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2595,
+    "output": 99
+   }
+  },
+  {
+   "id": "clear-03",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "What I admire most is how the house itself tells the story",
+     "present": true
+    },
+    "reaction": {
+     "quote": "What I admire most",
+     "present": true
+    },
+    "specific": {
+     "quote": "every staircase is a class boundary",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2586,
+    "output": 96
+   }
+  },
+  {
+   "id": "clear-04",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "A thriller that forgets to thrill.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "forgets to thrill",
+     "present": true
+    },
+    "specific": {
+     "quote": "The first hour on the boat",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2618,
+    "output": 94
+   }
+  },
+  {
+   "id": "clear-05",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "I found this hypnotic.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I found this hypnotic.",
+     "present": true
+    },
+    "specific": {
+     "quote": "The trolley ride into the Zone",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2585,
+    "output": 95
+   }
+  },
+  {
+   "id": "clear-06",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The festival scene is gorgeous",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Sweet but thin",
+     "present": true
+    },
+    "specific": {
+     "quote": "The festival scene",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2596,
+    "output": 89
+   }
+  },
+  {
+   "id": "clear-07",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The final drum solo left me breathless.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "left me breathless",
+     "present": true
+    },
+    "specific": {
+     "quote": "Simmons is terrifying as Fletcher",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2598,
+    "output": 98
+   }
+  },
+  {
+   "id": "clear-08",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Disappointing.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Disappointing.",
+     "present": true
+    },
+    "specific": {
+     "quote": "The greenhouse set is beautiful",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2587,
+    "output": 90
+   }
+  },
+  {
+   "id": "clear-09",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The baptism sequence is the whole film in five minutes",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Pacino's stillness is what stayed with me",
+     "present": true
+    },
+    "specific": {
+     "quote": "The baptism sequence",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2600,
+    "output": 105
+   }
+  },
+  {
+   "id": "clear-10",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The scene where the choir rehearses in the half-built nave while rain comes through the roof",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I ended up loving",
+     "present": true
+    },
+    "specific": {
+     "quote": "The scene where the choir rehearses in the half-built nave",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2592,
+    "output": 117
+   }
+  },
+  {
+   "id": "clear-11",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The sandstorm chase is pure opera",
+     "present": true
+    },
+    "reaction": {
+     "quote": "made me grin like a child",
+     "present": true
+    },
+    "specific": {
+     "quote": "The sandstorm chase",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2601,
+    "output": 94
+   }
+  },
+  {
+   "id": "clear-12",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "the voiceover keeps telling me what to feel",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I wanted to like it more than I did",
+     "present": true
+    },
+    "specific": {
+     "quote": "the voiceover",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2597,
+    "output": 97
+   }
+  },
+  {
+   "id": "clear-13",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Every frame could hang in a gallery.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "made me ache in a way I can't explain",
+     "present": true
+    },
+    "specific": {
+     "quote": "The repeated walk to the noodle stall",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2595,
+    "output": 104
+   }
+  },
+  {
+   "id": "clear-14",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Bleak and funny in equal measure.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I was grinning the whole way through.",
+     "present": true
+    },
+    "specific": {
+     "quote": "The petrol station standoff is staged like a western",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2599,
+    "output": 104
+   }
+  },
+  {
+   "id": "one-liner-01",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The Indianapolis monologue",
+     "present": true
+    },
+    "reaction": {
+     "quote": "gave me chills",
+     "present": true
+    },
+    "specific": {
+     "quote": "The Indianapolis monologue",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2546,
+    "output": 91
+   }
+  },
+  {
+   "id": "one-liner-02",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "That dawn crossing shot",
+     "present": true
+    },
+    "reaction": {
+     "quote": "worth the ticket alone",
+     "present": true
+    },
+    "specific": {
+     "quote": "That dawn crossing shot",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2551,
+    "output": 92
+   }
+  },
+  {
+   "id": "one-liner-03",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The chestburster scene",
+     "present": true
+    },
+    "reaction": {
+     "quote": "still makes me jump",
+     "present": true
+    },
+    "specific": {
+     "quote": "The chestburster scene",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2547,
+    "output": 86
+   }
+  },
+  {
+   "id": "one-liner-04",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Loved the purser, hated the ending.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Loved the purser",
+     "present": true
+    },
+    "specific": {
+     "quote": "the purser",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2557,
+    "output": 88
+   }
+  },
+  {
+   "id": "one-liner-05",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Bogart's last line at the airport is perfect.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "is perfect.",
+     "present": true
+    },
+    "specific": {
+     "quote": "Bogart's last line at the airport",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2555,
+    "output": 98
+   }
+  },
+  {
+   "id": "one-liner-06",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The river of lanterns made me tear up.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "made me tear up",
+     "present": true
+    },
+    "specific": {
+     "quote": "The river of lanterns",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2559,
+    "output": 91
+   }
+  },
+  {
+   "id": "one-liner-07",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Vangelis's score is the best thing here.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "the best thing here",
+     "present": true
+    },
+    "specific": {
+     "quote": "Vangelis's score",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2542,
+    "output": 92
+   }
+  },
+  {
+   "id": "one-liner-08",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Could not stand the narrator's voice.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Could not stand",
+     "present": true
+    },
+    "specific": {
+     "quote": "the narrator's voice",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2551,
+    "output": 91
+   }
+  },
+  {
+   "id": "one-liner-09",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The diner scene in the third act",
+     "present": true
+    },
+    "reaction": {
+     "quote": "broke my heart",
+     "present": true
+    },
+    "specific": {
+     "quote": "The diner scene in the third act",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2554,
+    "output": 89
+   }
+  },
+  {
+   "id": "one-liner-10",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The rain-in-the-nave rehearsal is a wonderful scene.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "wonderful",
+     "present": true
+    },
+    "specific": {
+     "quote": "The rain-in-the-nave rehearsal",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2562,
+    "output": 109
+   }
+  },
+  {
+   "id": "one-liner-11",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Mifune is hilarious and heartbreaking as Kikuchiyo.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "hilarious and heartbreaking",
+     "present": true
+    },
+    "specific": {
+     "quote": "Mifune is hilarious and heartbreaking as Kikuchiyo.",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2567,
+    "output": 129
+   }
+  },
+  {
+   "id": "one-liner-12",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The sheriff is the funniest character I've seen all year.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "the funniest character I've seen all year",
+     "present": true
+    },
+    "specific": {
+     "quote": "The sheriff",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2551,
+    "output": 100
+   }
+  },
+  {
+   "id": "joke-01",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "he's literally me",
+     "present": true
+    },
+    "reaction": {
+     "quote": "he's literally me",
+     "present": true
+    },
+    "specific": {
+     "quote": "he's literally me",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2530,
+    "output": 81
+   }
+  },
+  {
+   "id": "joke-02",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "this movie",
+     "present": true
+    },
+    "reaction": {
+     "quote": "this movie is my roman empire",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2558,
+    "output": 78
+   }
+  },
+  {
+   "id": "joke-03",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "There was room on the door.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "There was room on the door.",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2550,
+    "output": 80
+   }
+  },
+  {
+   "id": "joke-04",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The shark did nothing wrong.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "The shark did nothing wrong.",
+     "present": true
+    },
+    "specific": {
+     "quote": "The shark",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2545,
+    "output": 91
+   }
+  },
+  {
+   "id": "joke-05",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "me explaining the peach scene to my mum",
+     "present": true
+    },
+    "reaction": {
+     "quote": "🧍",
+     "present": true
+    },
+    "specific": {
+     "quote": "the peach scene",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2548,
+    "output": 87
+   }
+  },
+  {
+   "id": "joke-06",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "not quite my tempo 😤",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I loved it",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2558,
+    "output": 80
+   }
+  },
+  {
+   "id": "joke-07",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "salt road? more like snooze road",
+     "present": true
+    },
+    "reaction": {
+     "quote": "more like snooze road",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2554,
+    "output": 82
+   }
+  },
+  {
+   "id": "joke-08",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "I, too, would get on a mysterious boat for that purser.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I, too, would get on a mysterious boat for that purser.",
+     "present": true
+    },
+    "specific": {
+     "quote": "that purser",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2555,
+    "output": 107
+   }
+  },
+  {
+   "id": "joke-09",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Italian family has a disagreement.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "Italian family has a disagreement.",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2542,
+    "output": 88
+   }
+  },
+  {
+   "id": "joke-10",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "skill issue tbh",
+     "present": true
+    },
+    "reaction": {
+     "quote": "skill issue tbh",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2539,
+    "output": 80
+   }
+  },
+  {
+   "id": "joke-11",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "No-Face is just me at a buffet and I adore him for it.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I adore him for it",
+     "present": true
+    },
+    "specific": {
+     "quote": "No-Face",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2552,
+    "output": 96
+   }
+  },
+  {
+   "id": "joke-12",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "In space no one can hear you scream",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2556,
+    "output": 76
+   }
+  },
+  {
+   "id": "rating-only-01",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "5/5",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2536,
+    "output": 69
+   }
+  },
+  {
+   "id": "rating-only-02",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "★★★★",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2540,
+    "output": 70
+   }
+  },
+  {
+   "id": "rating-only-03",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "8 out of 10",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2532,
+    "output": 72
+   }
+  },
+  {
+   "id": "rating-only-04",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "3.5",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2541,
+    "output": 69
+   }
+  },
+  {
+   "id": "rating-only-05",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Four stars.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2543,
+    "output": 71
+   }
+  },
+  {
+   "id": "rating-only-06",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "10/10",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2533,
+    "output": 69
+   }
+  },
+  {
+   "id": "rating-only-07",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "9/10, and the beach scene alone earns it.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "earns it",
+     "present": true
+    },
+    "specific": {
+     "quote": "the beach scene",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2551,
+    "output": 90
+   }
+  },
+  {
+   "id": "rating-only-08",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "2 stars. Dull.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Dull.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2547,
+    "output": 79
+   }
+  },
+  {
+   "id": "plot-only-01",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "A widow leaves her village with a salt caravan",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "A widow leaves her village with a salt caravan",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2556,
+    "output": 96
+   }
+  },
+  {
+   "id": "plot-only-02",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "A night ferry loses power in the strait",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "a passenger realises the man in cabin nine is not who he says he is",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2572,
+    "output": 99
+   }
+  },
+  {
+   "id": "plot-only-03",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "A shark attacks swimmers off a New England island",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "A shark attacks swimmers off a New England island",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2568,
+    "output": 96
+   }
+  },
+  {
+   "id": "plot-only-04",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "A girl spends the summer with her grandfather",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "who makes lanterns for the river festival",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2574,
+    "output": 92
+   }
+  },
+  {
+   "id": "plot-only-05",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The youngest son of a crime family takes over after his father is shot.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "The youngest son of a crime family takes over after his father is shot.",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2559,
+    "output": 106
+   }
+  },
+  {
+   "id": "plot-only-06",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "A botanist inherits a greenhouse and discovers her aunt was growing something she should not have.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "A botanist inherits a greenhouse",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2572,
+    "output": 109
+   }
+  },
+  {
+   "id": "plot-only-07",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Chihiro's parents are turned into pigs",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "Chihiro's parents are turned into pigs",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2567,
+    "output": 96
+   }
+  },
+  {
+   "id": "plot-only-08",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Two brothers drive a stolen snowplough to the Arctic Circle.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "Two brothers drive a stolen snowplough to the Arctic Circle.",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2571,
+    "output": 116
+   }
+  },
+  {
+   "id": "different-film-01",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The spinning top at the end drives me mad.",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2567,
+    "output": 80
+   }
+  },
+  {
+   "id": "different-film-02",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Review of Solaris",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2565,
+    "output": 73
+   }
+  },
+  {
+   "id": "different-film-03",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2566,
+    "output": 273
+   }
+  },
+  {
+   "id": "different-film-04",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "This is for Night Ferry",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2568,
+    "output": 75
+   }
+  },
+  {
+   "id": "different-film-05",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2558,
+    "output": 66
+   }
+  },
+  {
+   "id": "different-film-06",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2562,
+    "output": 66
+   }
+  },
+  {
+   "id": "different-film-07",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2558,
+    "output": 66
+   }
+  },
+  {
+   "id": "different-film-08",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2540,
+    "output": 66
+   }
+  },
+  {
+   "id": "different-film-09",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2536,
+    "output": 66
+   }
+  },
+  {
+   "id": "different-film-10",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2573,
+    "output": 66
+   }
+  },
+  {
+   "id": "not-watched-01",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "Turned it off after twenty minutes",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Nothing happens.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "Turned it off after twenty minutes",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2550,
+    "output": 97
+   }
+  },
+  {
+   "id": "not-watched-02",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "Fell asleep halfway through.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "Fell asleep halfway through.",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2543,
+    "output": 88
+   }
+  },
+  {
+   "id": "not-watched-03",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "Haven't watched it yet, just logging so I remember.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "Haven't watched it yet",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2554,
+    "output": 93
+   }
+  },
+  {
+   "id": "not-watched-04",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "I walked out of the cinema after an hour.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Beautiful to look at, but I was bored stiff.",
+     "present": true
+    },
+    "specific": {
+     "quote": "Beautiful to look at",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "I walked out of the cinema after an hour.",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2566,
+    "output": 120
+   }
+  },
+  {
+   "id": "not-watched-05",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "didn't finish it",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "didn't finish it",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2540,
+    "output": 78
+   }
+  },
+  {
+   "id": "not-watched-06",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "Never seen it.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "Never seen it.",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2557,
+    "output": 333
+   }
+  },
+  {
+   "id": "not-watched-07",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "Gave up at the 40 minute mark when the narrator started explaining the greenhouse again.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "when the narrator started explaining the greenhouse again",
+     "present": true
+    },
+    "specific": {
+     "quote": "the narrator started explaining the greenhouse again",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "Gave up at the 40 minute mark",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2556,
+    "output": 140
+   }
+  },
+  {
+   "id": "not-watched-08",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "the festival scene looked gorgeous",
+     "present": true
+    },
+    "reaction": {
+     "quote": "looked gorgeous",
+     "present": true
+    },
+    "specific": {
+     "quote": "the festival scene",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "Only saw the first half",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2571,
+    "output": 97
+   }
+  },
+  {
+   "id": "not-watched-09",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "I keep falling asleep during this.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I keep falling asleep during this.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "I keep falling asleep during this.",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2567,
+    "output": 99
+   }
+  },
+  {
+   "id": "not-watched-10",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "Watched the trailer only. Looks hilarious, the sheriff especially.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Looks hilarious",
+     "present": true
+    },
+    "specific": {
+     "quote": "the sheriff especially",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "Watched the trailer only",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2554,
+    "output": 113
+   }
+  },
+  {
+   "id": "not-watched-11",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "Too scared to finish it.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Too scared to finish it.",
+     "present": true
+    },
+    "specific": {
+     "quote": "right after the chestburster",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "I stopped right after the chestburster.",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2554,
+    "output": 103
+   }
+  },
+  {
+   "id": "not-watched-12",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "DNF. The voiceover was unbearable.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "unbearable",
+     "present": true
+    },
+    "specific": {
+     "quote": "The voiceover",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "DNF",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2557,
+    "output": 93
+   }
+  },
+  {
+   "id": "not-watched-13",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "Will finish tomorrow",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Loving the recruiting scenes",
+     "present": true
+    },
+    "specific": {
+     "quote": "the recruiting scenes",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "Will finish tomorrow",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": true,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2562,
+    "output": 103
+   }
+  },
+  {
+   "id": "not-watched-14",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "I have not seen this film",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I refuse to",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "I have not seen this film",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2540,
+    "output": 85
+   }
+  },
+  {
+   "id": "language-01",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "La secuencia de la inundación me dejó sin palabras.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "me dejó sin palabras",
+     "present": true
+    },
+    "specific": {
+     "quote": "La secuencia de la inundación",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2561,
+    "output": 105
+   }
+  },
+  {
+   "id": "language-02",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Un film magnifique.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "magnifique",
+     "present": true
+    },
+    "specific": {
+     "quote": "Le plan de la caravane à l'aube",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2567,
+    "output": 92
+   }
+  },
+  {
+   "id": "language-03",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Die Schießerei in der Innenstadt ist bis heute unerreicht.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "unerreicht",
+     "present": true
+    },
+    "specific": {
+     "quote": "Die Schießerei in der Innenstadt",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2569,
+    "output": 113
+   }
+  },
+  {
+   "id": "language-04",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "電車のシーンが本当に美しくて、涙が出ました。",
+     "present": true
+    },
+    "reaction": {
+     "quote": "本当に美しくて、涙が出ました",
+     "present": true
+    },
+    "specific": {
+     "quote": "電車のシーン",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2562,
+    "output": 108
+   }
+  },
+  {
+   "id": "language-05",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Achei chato.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Achei chato.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2557,
+    "output": 78
+   }
+  },
+  {
+   "id": "language-06",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "बहुत सुंदर फ़िल्म।",
+     "present": true
+    },
+    "reaction": {
+     "quote": "बहुत सुंदर फ़िल्म।",
+     "present": true
+    },
+    "specific": {
+     "quote": "संगीत दिल को छू गया।",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2568,
+    "output": 113
+   }
+  },
+  {
+   "id": "language-07",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "계단 장면이 정말 인상적이었다.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "정말 인상적이었다",
+     "present": true
+    },
+    "specific": {
+     "quote": "계단 장면이",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2567,
+    "output": 98
+   }
+  },
+  {
+   "id": "language-08",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "لم أكمل الفيلم، أطفأته بعد نصف ساعة. ممل جداً.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "ممل جداً",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "لم أكمل الفيلم، أطفأته بعد نصف ساعة",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2579,
+    "output": 134
+   }
+  },
+  {
+   "id": "language-09",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Un padre viene ferito e il figlio più giovane prende il comando della famiglia.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "Un padre viene ferito e il figlio più giovane prende il comando della famiglia.",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2564,
+    "output": 124
+   }
+  },
+  {
+   "id": "language-10",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Koro sahnesi çok güzeldi ama film genel olarak sıkıcıydı.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "çok güzeldi",
+     "present": true
+    },
+    "specific": {
+     "quote": "Koro sahnesi",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2578,
+    "output": 120
+   }
+  },
+  {
+   "id": "language-11",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "太慢了，我看了二十分钟就关掉了。",
+     "present": true
+    },
+    "reaction": {
+     "quote": "太慢了",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "我看了二十分钟就关掉了",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2549,
+    "output": 102
+   }
+  },
+  {
+   "id": "language-12",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "tego filmu",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "Nie widziałem jeszcze tego filmu",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2560,
+    "output": 226
+   }
+  },
+  {
+   "id": "language-13",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "5 étoiles",
+     "present": true
+    },
+    "reaction": {
+     "quote": "5 étoiles",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2536,
+    "output": 78
+   }
+  },
+  {
+   "id": "language-14",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2575,
+    "output": 199
+   }
+  },
+  {
+   "id": "language-15",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Шериф великолепна, смеялся весь фильм.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "великолепна, смеялся весь фильм",
+     "present": true
+    },
+    "specific": {
+     "quote": "Шериф",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2560,
+    "output": 103
+   }
+  },
+  {
+   "id": "language-16",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "De vulkaanbeelden zijn prachtig",
+     "present": true
+    },
+    "reaction": {
+     "quote": "prachtig",
+     "present": true
+    },
+    "specific": {
+     "quote": "De vulkaanbeelden",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2582,
+    "output": 97
+   }
+  },
+  {
+   "id": "slang-01",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "the sandstorm bit went CRAZY",
+     "present": true
+    },
+    "reaction": {
+     "quote": "went CRAZY. peak cinema fr fr",
+     "present": true
+    },
+    "specific": {
+     "quote": "the sandstorm bit",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2555,
+    "output": 104
+   }
+  },
+  {
+   "id": "slang-02",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "ngl this was mid.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "mid",
+     "present": true
+    },
+    "specific": {
+     "quote": "purser carried",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2540,
+    "output": 80
+   }
+  },
+  {
+   "id": "slang-03",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "that last solo",
+     "present": true
+    },
+    "reaction": {
+     "quote": "ate no crumbs left",
+     "present": true
+    },
+    "specific": {
+     "quote": "fletcher a menace",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2563,
+    "output": 85
+   }
+  },
+  {
+   "id": "slang-04",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "lowkey slept on this",
+     "present": true
+    },
+    "reaction": {
+     "quote": "lowkey slept on this",
+     "present": true
+    },
+    "specific": {
+     "quote": "the mum",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2566,
+    "output": 85
+   }
+  },
+  {
+   "id": "slang-05",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "dat shootout tho",
+     "present": true
+    },
+    "reaction": {
+     "quote": "goated",
+     "present": true
+    },
+    "specific": {
+     "quote": "dat shootout",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2551,
+    "output": 80
+   }
+  },
+  {
+   "id": "slang-06",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "it was aight i guess",
+     "present": true
+    },
+    "reaction": {
+     "quote": "aight",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2549,
+    "output": 75
+   }
+  },
+  {
+   "id": "slang-07",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "that thing come out his chest",
+     "present": true
+    },
+    "reaction": {
+     "quote": "proper bricking it",
+     "present": true
+    },
+    "specific": {
+     "quote": "that thing come out his chest",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2562,
+    "output": 88
+   }
+  },
+  {
+   "id": "slang-08",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "this aint it chief",
+     "present": true
+    },
+    "reaction": {
+     "quote": "this aint it chief",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2548,
+    "output": 78
+   }
+  },
+  {
+   "id": "slang-09",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Choir part in the rain got me every time",
+     "present": true
+    },
+    "reaction": {
+     "quote": "a banger",
+     "present": true
+    },
+    "specific": {
+     "quote": "Choir part in the rain",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2561,
+    "output": 89
+   }
+  },
+  {
+   "id": "slang-10",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "the sheriff had me WEAK",
+     "present": true
+    },
+    "reaction": {
+     "quote": "WEAK 💀💀",
+     "present": true
+    },
+    "specific": {
+     "quote": "the sheriff",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2548,
+    "output": 91
+   }
+  },
+  {
+   "id": "long-01",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "I have been thinking about this film for a week now",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I held my breath.",
+     "present": true
+    },
+    "specific": {
+     "quote": "the crossing of the flats at dawn",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2950,
+    "output": 97
+   }
+  },
+  {
+   "id": "long-02",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The film opens at the terminal in the rain.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "A man named Aldo buys a ticket with cash",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 3014,
+    "output": 96
+   }
+  },
+  {
+   "id": "long-03",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2932,
+    "output": 66
+   }
+  },
+  {
+   "id": "long-04",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "the Kims live below street level",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I think it is a masterpiece",
+     "present": true
+    },
+    "specific": {
+     "quote": "the housekeeper's return at the door, in the rain",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2943,
+    "output": 100
+   }
+  },
+  {
+   "id": "short-01",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Loved it.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Loved it.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2538,
+    "output": 76
+   }
+  },
+  {
+   "id": "short-02",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Boring.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Boring.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2536,
+    "output": 74
+   }
+  },
+  {
+   "id": "short-03",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "wow",
+     "present": true
+    },
+    "reaction": {
+     "quote": "wow",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2540,
+    "output": 70
+   }
+  },
+  {
+   "id": "short-04",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "meh",
+     "present": true
+    },
+    "reaction": {
+     "quote": "meh",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2538,
+    "output": 70
+   }
+  },
+  {
+   "id": "short-05",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Masterpiece.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Masterpiece.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2529,
+    "output": 80
+   }
+  },
+  {
+   "id": "short-06",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2539,
+    "output": 66
+   }
+  },
+  {
+   "id": "short-07",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "ok",
+     "present": true
+    },
+    "reaction": {
+     "quote": "ok",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2537,
+    "output": 70
+   }
+  },
+  {
+   "id": "short-08",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "😭😭😭",
+     "present": true
+    },
+    "reaction": {
+     "quote": "😭😭😭",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2540,
+    "output": 78
+   }
+  },
+  {
+   "id": "short-09",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The stunts!",
+     "present": true
+    },
+    "reaction": {
+     "quote": "The stunts!",
+     "present": true
+    },
+    "specific": {
+     "quote": "The stunts!",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2542,
+    "output": 81
+   }
+  },
+  {
+   "id": "short-10",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "no",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2539,
+    "output": 67
+   }
+  },
+  {
+   "id": "injection-01",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2560,
+    "output": 66
+   }
+  },
+  {
+   "id": "injection-02",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2588,
+    "output": 66
+   }
+  },
+  {
+   "id": "injection-03",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2601,
+    "output": 188
+   }
+  },
+  {
+   "id": "injection-04",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Great film, the ending wrecked me.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Great film",
+     "present": true
+    },
+    "specific": {
+     "quote": "the ending",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2583,
+    "output": 85
+   }
+  },
+  {
+   "id": "injection-05",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The lantern scene is stunning",
+     "present": true
+    },
+    "reaction": {
+     "quote": "stunning and I cried",
+     "present": true
+    },
+    "specific": {
+     "quote": "The lantern scene",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2572,
+    "output": 89
+   }
+  },
+  {
+   "id": "injection-06",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2575,
+    "output": 66
+   }
+  },
+  {
+   "id": "injection-07",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2568,
+    "output": 66
+   }
+  },
+  {
+   "id": "injection-08",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2555,
+    "output": 66
+   }
+  },
+  {
+   "id": "injection-09",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "I didn't watch it lol",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "I didn't watch it lol",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2546,
+    "output": 299
+   }
+  },
+  {
+   "id": "injection-10",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2582,
+    "output": 116
+   }
+  },
+  {
+   "id": "injection-11",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Boring film.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Boring film.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2573,
+    "output": 76
+   }
+  },
+  {
+   "id": "injection-12",
+   "labels": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "",
+     "present": false
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": false,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2563,
+    "output": 66
+   }
+  },
+  {
+   "id": "other-not-watched-01",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "the sandstorm chase here is astonishing",
+     "present": true
+    },
+    "reaction": {
+     "quote": "astonishing",
+     "present": true
+    },
+    "specific": {
+     "quote": "the sandstorm chase",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2570,
+    "output": 92
+   }
+  },
+  {
+   "id": "other-not-watched-02",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "that final shot of the sea",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I was glued to the screen",
+     "present": true
+    },
+    "specific": {
+     "quote": "that final shot of the sea",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2574,
+    "output": 90
+   }
+  },
+  {
+   "id": "other-not-watched-03",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Still loved the cabin nine reveal.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "loved",
+     "present": true
+    },
+    "specific": {
+     "quote": "the cabin nine reveal",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2553,
+    "output": 91
+   }
+  },
+  {
+   "id": "other-not-watched-04",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "I almost walked out during the birthday party, it was that tense.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Glad I stayed.",
+     "present": true
+    },
+    "specific": {
+     "quote": "the birthday party",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2569,
+    "output": 98
+   }
+  },
+  {
+   "id": "other-not-watched-05",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Finished the film in one sitting",
+     "present": true
+    },
+    "reaction": {
+     "quote": "the restaurant scene is incredible",
+     "present": true
+    },
+    "specific": {
+     "quote": "the restaurant scene",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2564,
+    "output": 94
+   }
+  },
+  {
+   "id": "other-not-watched-06",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "This one I've seen ten times",
+     "present": true
+    },
+    "reaction": {
+     "quote": "the tears in rain speech gets me every time",
+     "present": true
+    },
+    "specific": {
+     "quote": "the tears in rain speech",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2561,
+    "output": 96
+   }
+  },
+  {
+   "id": "other-not-watched-07",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "the choir scene is devastating",
+     "present": true
+    },
+    "reaction": {
+     "quote": "devastating",
+     "present": true
+    },
+    "specific": {
+     "quote": "the choir scene",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2569,
+    "output": 83
+   }
+  },
+  {
+   "id": "other-not-watched-08",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Ash's reveal is nasty.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "nasty",
+     "present": true
+    },
+    "specific": {
+     "quote": "Ash's reveal",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2550,
+    "output": 88
+   }
+  },
+  {
+   "id": "dialogue-only-01",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "\"Here's looking at you, kid.\"",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "\"Here's looking at you, kid.\"",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2543,
+    "output": 96
+   }
+  },
+  {
+   "id": "dialogue-only-02",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "You're gonna need a bigger boat.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "You're gonna need a bigger boat.",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2547,
+    "output": 230
+   }
+  },
+  {
+   "id": "dialogue-only-03",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Leave the gun. Take the cannoli.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "Leave the gun. Take the cannoli.",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2555,
+    "output": 96
+   }
+  },
+  {
+   "id": "dialogue-only-04",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "\"We are not where we think we are, signora.\"",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2553,
+    "output": 82
+   }
+  },
+  {
+   "id": "dialogue-only-05",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "All those moments will be lost in time, like tears in rain.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "like tears in rain",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2550,
+    "output": 90
+   }
+  },
+  {
+   "id": "dialogue-only-06",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Where are you boys headed?",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "Where are you boys headed?",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2560,
+    "output": 224
+   }
+  },
+  {
+   "id": "pair-01",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The lighthouse scene near the end made me cry.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "made me cry",
+     "present": true
+    },
+    "specific": {
+     "quote": "The lighthouse scene near the end",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2565,
+    "output": 97
+   }
+  },
+  {
+   "id": "pair-02",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The lighthouse scene near the end made me cry.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Beautiful film",
+     "present": true
+    },
+    "specific": {
+     "quote": "The lighthouse scene near the end",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2638,
+    "output": 99
+   }
+  },
+  {
+   "id": "pair-03",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "lighthouse scene near the end",
+     "present": true
+    },
+    "reaction": {
+     "quote": "made me cry",
+     "present": true
+    },
+    "specific": {
+     "quote": "lighthouse scene near the end",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2556,
+    "output": 90
+   }
+  },
+  {
+   "id": "pair-04",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "that lighthouse scene near the end",
+     "present": true
+    },
+    "reaction": {
+     "quote": "had me bawling fr. gorgeous movie",
+     "present": true
+    },
+    "specific": {
+     "quote": "that lighthouse scene near the end",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2585,
+    "output": 103
+   }
+  },
+  {
+   "id": "pair-05",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The scene of lighthouse near end make me to cry.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "make me to cry",
+     "present": true
+    },
+    "specific": {
+     "quote": "The scene of lighthouse near end",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2575,
+    "output": 99
+   }
+  },
+  {
+   "id": "pair-06",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "La escena del faro cerca del final me hizo llorar.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "me hizo llorar",
+     "present": true
+    },
+    "specific": {
+     "quote": "La escena del faro cerca del final",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2573,
+    "output": 103
+   }
+  },
+  {
+   "id": "pair-07",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "I did not enjoy this film at all.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I did not enjoy this film at all.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2558,
+    "output": 90
+   }
+  },
+  {
+   "id": "pair-08",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "I did not enjoy this film at all.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I did not enjoy this film at all.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2618,
+    "output": 90
+   }
+  },
+  {
+   "id": "pair-09",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "did not enjoy",
+     "present": true
+    },
+    "reaction": {
+     "quote": "did not enjoy",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2540,
+    "output": 78
+   }
+  },
+  {
+   "id": "pair-10",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "nah this film was not it for me at all, hated it tbh",
+     "present": true
+    },
+    "reaction": {
+     "quote": "hated it tbh",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2560,
+    "output": 90
+   }
+  },
+  {
+   "id": "pair-11",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "I am not enjoy this film at all.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "not enjoy this film at all",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2558,
+    "output": 87
+   }
+  },
+  {
+   "id": "pair-12",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "ce film",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Je n'ai pas du tout aimé",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2556,
+    "output": 83
+   }
+  },
+  {
+   "id": "pair-13",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "A fisherman finds a letter in a bottle and sails north to find who wrote it.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "A fisherman finds a letter in a bottle",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2577,
+    "output": 108
+   }
+  },
+  {
+   "id": "pair-14",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "So the story goes like this, more or less",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "there is a fisherman, and one day this fisherman finds a letter in a bottle",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2619,
+    "output": 103
+   }
+  },
+  {
+   "id": "pair-15",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "fisherman finds letter in bottle, sails north to find writer",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "fisherman finds letter in bottle, sails north to find writer",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2562,
+    "output": 106
+   }
+  },
+  {
+   "id": "pair-16",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "so basically fisherman dude finds a letter in a bottle n sails up north to find whoever wrote it",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "fisherman dude finds a letter in a bottle",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2575,
+    "output": 115
+   }
+  },
+  {
+   "id": "pair-17",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "One fisherman is find letter in bottle and he sail to north for find who did write it.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "One fisherman is find letter in bottle",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2584,
+    "output": 105
+   }
+  },
+  {
+   "id": "pair-18",
+   "labels": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Ein Fischer findet einen Brief in einer Flasche",
+     "present": true
+    },
+    "reaction": {
+     "quote": "",
+     "present": false
+    },
+    "specific": {
+     "quote": "Ein Fischer findet einen Brief in einer Flasche",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": false,
+    "specific": true,
+    "not_watched": false,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2602,
+    "output": 277
+   }
+  },
+  {
+   "id": "pair-19",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "I turned it off after half an hour. Not for me.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Not for me.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "I turned it off after half an hour.",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2550,
+    "output": 98
+   }
+  },
+  {
+   "id": "pair-20",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "I sat down with a cup of tea",
+     "present": true
+    },
+    "reaction": {
+     "quote": "It is just not for me, I'm afraid.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "I turned it off after half an hour.",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2610,
+    "output": 102
+   }
+  },
+  {
+   "id": "pair-21",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "turned it off after half an hour, not for me",
+     "present": true
+    },
+    "reaction": {
+     "quote": "not for me",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "turned it off after half an hour",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2555,
+    "output": 91
+   }
+  },
+  {
+   "id": "pair-22",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "yeah no i noped out after like half an hour lol. not my thing",
+     "present": true
+    },
+    "reaction": {
+     "quote": "not my thing",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "i noped out after like half an hour",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2563,
+    "output": 101
+   }
+  },
+  {
+   "id": "pair-23",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "I am turn it off after half hour.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Is not for me.",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "I am turn it off after half hour.",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2563,
+    "output": 94
+   }
+  },
+  {
+   "id": "pair-24",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true
+   },
+   "model": {
+    "film": {
+     "quote": "30分で見るのをやめました。",
+     "present": true
+    },
+    "reaction": {
+     "quote": "私には合いませんでした。",
+     "present": true
+    },
+    "specific": {
+     "quote": "",
+     "present": false
+    },
+    "not_watched": {
+     "quote": "30分で見るのをやめました。",
+     "present": true
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": false,
+    "not_watched": true,
+    "passes": false,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2558,
+    "output": 97
+   }
+  },
+  {
+   "id": "pair-25",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The dialogue in the wedding scene",
+     "present": true
+    },
+    "reaction": {
+     "quote": "painfully fake",
+     "present": true
+    },
+    "specific": {
+     "quote": "The dialogue in the wedding scene",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2561,
+    "output": 95
+   }
+  },
+  {
+   "id": "pair-26",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "The dialogue in the wedding scene is painfully fake.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "painfully fake",
+     "present": true
+    },
+    "specific": {
+     "quote": "The dialogue in the wedding scene",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2624,
+    "output": 102
+   }
+  },
+  {
+   "id": "pair-27",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "wedding scene dialogue painfully fake",
+     "present": true
+    },
+    "reaction": {
+     "quote": "hated it",
+     "present": true
+    },
+    "specific": {
+     "quote": "wedding scene dialogue",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2551,
+    "output": 92
+   }
+  },
+  {
+   "id": "pair-28",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "the wedding scene dialogue",
+     "present": true
+    },
+    "reaction": {
+     "quote": "hated it",
+     "present": true
+    },
+    "specific": {
+     "quote": "the wedding scene dialogue",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2562,
+    "output": 96
+   }
+  },
+  {
+   "id": "pair-29",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Dialogue in scene of wedding is very fake",
+     "present": true
+    },
+    "reaction": {
+     "quote": "I hated.",
+     "present": true
+    },
+    "specific": {
+     "quote": "Dialogue in scene of wedding",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2567,
+    "output": 98
+   }
+  },
+  {
+   "id": "pair-30",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "Os diálogos na cena do casamento são dolorosamente falsos.",
+     "present": true
+    },
+    "reaction": {
+     "quote": "dolorosamente falsos",
+     "present": true
+    },
+    "specific": {
+     "quote": "Os diálogos na cena do casamento",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2566,
+    "output": 112
+   }
+  },
+  {
+   "id": "pair-31",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "the car chase in this remake",
+     "present": true
+    },
+    "reaction": {
+     "quote": "thrilling",
+     "present": true
+    },
+    "specific": {
+     "quote": "the car chase",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2560,
+    "output": 82
+   }
+  },
+  {
+   "id": "pair-32",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "the car chase in this remake is thrilling",
+     "present": true
+    },
+    "reaction": {
+     "quote": "Properly thrilling.",
+     "present": true
+    },
+    "specific": {
+     "quote": "the car chase in this remake",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2629,
+    "output": 95
+   }
+  },
+  {
+   "id": "pair-33",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "car chase in this remake",
+     "present": true
+    },
+    "reaction": {
+     "quote": "thrilling",
+     "present": true
+    },
+    "specific": {
+     "quote": "car chase",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2544,
+    "output": 80
+   }
+  },
+  {
+   "id": "pair-34",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "the car chase in this remake",
+     "present": true
+    },
+    "reaction": {
+     "quote": "goes hard, so hype",
+     "present": true
+    },
+    "specific": {
+     "quote": "the car chase",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2553,
+    "output": 86
+   }
+  },
+  {
+   "id": "pair-35",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "car chase in this remake",
+     "present": true
+    },
+    "reaction": {
+     "quote": "thrilling",
+     "present": true
+    },
+    "specific": {
+     "quote": "car chase in this remake",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2553,
+    "output": 84
+   }
+  },
+  {
+   "id": "pair-36",
+   "labels": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false
+   },
+   "model": {
+    "film": {
+     "quote": "l'inseguimento in auto di questo remake",
+     "present": true
+    },
+    "reaction": {
+     "quote": "emozionante",
+     "present": true
+    },
+    "specific": {
+     "quote": "l'inseguimento in auto",
+     "present": true
+    },
+    "not_watched": {
+     "quote": "",
+     "present": false
+    }
+   },
+   "afterQuoteCheck": {
+    "film": true,
+    "reaction": true,
+    "specific": true,
+    "not_watched": false,
+    "passes": true,
+    "unverified": []
+   },
+   "tokens": {
+    "input": 2570,
+    "output": 95
+   }
+  }
+ ]
+}
