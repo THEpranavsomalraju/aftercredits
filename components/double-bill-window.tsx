@@ -9,7 +9,7 @@ import { Textarea } from "@/components/field";
 import { FilmPicker, focusStep, nameOf } from "@/components/film-picker";
 import { Poster } from "@/components/poster";
 import { DOUBLE_BILL_LINE_MAX_CHARS, DOUBLE_BILLS_MAX } from "@/lib/config";
-import { hasEveryBill, pairProblem, tidyLine, type DoubleBill } from "@/lib/double-bills/model";
+import { hasEveryBill, pairProblem, tidyLine, toPairedFilm, type DoubleBill, type PairedFilm } from "@/lib/double-bills/model";
 import { useDoubleBills } from "@/lib/double-bills/use-double-bills";
 import { formatCount } from "@/lib/format";
 import type { FilmToSave } from "@/lib/saved/model";
@@ -22,7 +22,7 @@ type ProgrammeWindowProps = {
   open: boolean;
   onClose: () => void;
   /** A film already in place as the one that plays first, when the window is opened from that film's page. */
-  startWith?: FilmToSave;
+  startWith?: PairedFilm;
   /** Called with the new bill's id and its two films once the bill is kept. The window then closes. */
   onAdded?: (billId: string, first: FilmToSave, second: FilmToSave) => void;
 };
@@ -34,8 +34,9 @@ type ProgrammeWindowProps = {
  */
 export function ProgrammeWindow({ open, onClose, startWith, onAdded }: ProgrammeWindowProps) {
   const { bills, add } = useDoubleBills();
-  const [first, setFirst] = useState<FilmToSave | null>(startWith ?? null);
-  const [second, setSecond] = useState<FilmToSave | null>(null);
+  // A film keeps its director when the search names one. The profile asks for the rest once the bill is on show.
+  const [first, setFirst] = useState<PairedFilm | null>(startWith ?? null);
+  const [second, setSecond] = useState<PairedFilm | null>(null);
   const [line, setLine] = useState("");
   // Decided once, as the window opens, so adding the last bill does not flash this message on the way out.
   const [full] = useState(hasEveryBill(bills));
@@ -67,7 +68,7 @@ export function ProgrammeWindow({ open, onClose, startWith, onAdded }: Programme
           </div>
         </div>
       ) : !first ? (
-        <FilmPicker key="first" label="Search for the film that plays first" intro="Plays first" onPick={setFirst} />
+        <FilmPicker key="first" label="Search for the film that plays first" intro="Plays first" onPick={(film, found) => setFirst(toPairedFilm(film, found.director))} />
       ) : !second ? (
         <>
           <div className="mt-1 mb-3.5 flex items-center gap-3">
@@ -93,7 +94,7 @@ export function ProgrammeWindow({ open, onClose, startWith, onAdded }: Programme
               if (problem === "already paired") return "already paired with it";
               return null;
             }}
-            onPick={setSecond}
+            onPick={(film, found) => setSecond(toPairedFilm(film, found.director))}
           />
         </>
       ) : (

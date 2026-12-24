@@ -1,9 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { FilmToSave } from "@/lib/saved/model";
 import { useInBrowser } from "@/lib/saved/use-saved";
-import { addBill, editLine, findBill, moveBill, moveBillBy, removeBill, swapFilms, type DoubleBill } from "./model";
+import { fillDetails, type FilmDetailsAnswer } from "./details";
+import { addBill, editLine, findBill, moveBill, moveBillBy, removeBill, swapFilms, type DoubleBill, type PairedFilm } from "./model";
 import { doubleBillsStore, NO_BILLS, type DoubleBillsStore } from "./store";
 
 /** A person's double bills, kept in step across every component and every tab. */
@@ -24,7 +24,7 @@ export function useDoubleBills(store: DoubleBillsStore = doubleBillsStore) {
     /** False until the bills have been read. */
     ready,
     /** Programmes a bill. Returns its id, or null when no bill was made. */
-    add(first: FilmToSave, second: FilmToSave, line: string): string | null {
+    add(first: PairedFilm, second: PairedFilm, line: string): string | null {
       const id = crypto.randomUUID();
       const after = change((all) => addBill(all, { id, first, second, line }, new Date().toISOString()));
       return findBill(after, id) ? id : null;
@@ -32,6 +32,8 @@ export function useDoubleBills(store: DoubleBillsStore = doubleBillsStore) {
     editLine: (billId: string, line: string) => void change((all) => editLine(all, billId, line)),
     swap: (billId: string) => void change((all) => swapFilms(all, billId)),
     remove: (billId: string) => void change((all) => removeBill(all, billId)),
+    /** Keeps the director and running time found for the films that were asked for, with every bill that shows one of them. */
+    fillDetails: (tmdbIds: number[], answer: FilmDetailsAnswer) => void change((all) => fillDetails(all, tmdbIds, answer)),
     /** Moves a bill to a position, counting from 0. */
     move: (billId: string, position: number) => void change((all) => moveBill(all, billId, position)),
     /** Moves a bill one place earlier (-1) or later (1). */

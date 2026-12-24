@@ -22,6 +22,7 @@ import { Runtime } from "@/components/runtime";
 import { YourTaste } from "@/components/your-taste";
 import { usualRatingOf } from "@/lib/calls/guess";
 import { ScoreBreakdownButton } from "@/components/score-breakdown";
+import { toPairedFilm } from "@/lib/double-bills/model";
 import { creditRows } from "@/lib/films/credits";
 import { getFilmAwards } from "@/lib/awards/film";
 import { recognition, wikidataSentence, type Recognition } from "@/lib/films/recognition";
@@ -111,7 +112,7 @@ async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) 
               </LogFilmButton>
               <WantToWatchButton film={filmToSave(film)} />
               <AddToListButton film={filmToSave(film)} />
-              <PairThisFilmButton film={filmToSave(film)} />
+              <PairThisFilmButton film={toPairedFilm(filmToSave(film), film.director)} />
             </div>
             <FavouriteButton film={filmToSave(film)} />
             {/* The person's own rating and logs of this film. Logging it again from here is a rewatch. */}

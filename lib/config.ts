@@ -766,6 +766,14 @@ export const DOUBLE_BILLS_SHOWN_PHONE = 1;
 export const DOUBLE_BILL_LINE_LARGE_MAX_CHARS = 64;
 /** The longest line on why two films belong together. One sentence, not a review. */
 export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
+/**
+ * A double bill names each film's director and adds up the two running times. A film found by search carries
+ * neither, so the profile asks for them once, by film, and keeps them with the bill (lib/double-bills/details.ts).
+ * One request may name this many films: both films of every bill a profile holds, so opening "Show all" is one request.
+ */
+export const FILM_DETAILS_BATCH_MAX = 2 * DOUBLE_BILLS_MAX;
+/** The longest director's line a bill keeps. Several directors are joined into one line, and a longer one is cut. */
+export const DOUBLE_BILL_DIRECTOR_MAX_CHARS = 200;
 
 /**
  * "Pick one for tonight" asks how much time there is. The short choice reuses RUNTIME_SHORT_UNDER_MINUTES.
@@ -1072,6 +1080,13 @@ export const RATE_LIMITS = {
    * second, kept up for a minute, is more than a person arranging FAVOURITES_MAX posters by hand.
    */
   "favourites-write": { max: 60, seconds: 60 },
+  /**
+   * Asking for the director and running time of the films on a person's double bills (/api/v1/films/details).
+   * A profile asks once for each film and then keeps the answer, so a visit is one request at most, and two with
+   * "Show all". One a second, kept up for a minute, is far more than that. The films a request would fetch from
+   * TMDB are counted toward "films-fetch" as well.
+   */
+  "film-details": { max: 60, seconds: 60 },
   /**
    * Films the site fetches from TMDB because a log, a film saved to Want to watch, a film put in a list or a favourite names one we do not have (lib/films/quick.ts). Counted in films,
    * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
