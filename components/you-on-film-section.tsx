@@ -23,7 +23,7 @@ export async function YouOnFilmSection() {
     );
   }
 
-  return <MeOnFilm card={mine.card} still={mine.still} stillIsCard={mine.stillIsCard} standIn={mine.standIn} />;
+  return <MeOnFilm card={mine.card} still={mine.still} stillIsCard={mine.stillIsCard} standIn={mine.standIn} owner={mine.owner} />;
 }
 
 /** A box where the button will be, so the links beside it do not jump when it arrives. */

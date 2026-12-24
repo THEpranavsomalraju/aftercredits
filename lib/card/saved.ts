@@ -50,6 +50,7 @@ export async function readCardRows(userId: string): Promise<CardRows> {
         title: films.title,
         year: films.year,
         accent: films.accentHex,
+        posterPath: films.posterPath,
         colour: sql<string | null>`${films.facts} ->> 'colour'`,
         countries: films.countries,
         directors: credited("director"),

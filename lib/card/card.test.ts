@@ -4,7 +4,7 @@ import { buildCard } from "./card";
 import { GREY, SILVER } from "./colour";
 import { filmsFromLogs, type CardFilmFacts, type CardLog } from "./films";
 import { filmAt, keyLines, layoutFront, lightOf, weightOf, type Measure } from "./layout";
-import { openDecade, openInk } from "./open";
+import { openDecade, openInk, openMetrics, smallType } from "./open";
 import { madeUpLog } from "./test-log";
 
 // Text is about half as wide as it is tall, which is near enough to seat captions in a test.
@@ -324,16 +324,69 @@ describe("laying the card out", () => {
     expect((performance.now() - dragStarted) / 2000).toBeLessThan(0.5);
   });
 
-  it("opens a decade with every title readable on its line, and wider lines for higher ratings", () => {
+  it("opens a decade as lines of one width with one gap, every title readable, the rating as a figure", () => {
     const card = cardOf(300);
     const layout = layoutFront(card, measure);
     const unit = layout.units.findIndex((one) => one.count === Math.max(...layout.units.map((each) => each.count)));
-    const open = openDecade(card, layout, unit);
+    const metrics = openMetrics(540);
+    const open = openDecade(card, layout, unit, metrics);
     expect(open.lines).toHaveLength(layout.units[unit].count);
     for (const line of open.lines) expect(line.contrast).toBeGreaterThanOrEqual(4.5);
-    const widthOf = (rating: number) => open.lines.find((line) => card.films[line.film].rating === rating)?.w ?? 0;
-    expect(widthOf(5) / widthOf(0.5 as number) || widthOf(5) / 4.2).toBeGreaterThan(2.2);
+    // One decade: every line starts one slot and one gap after the one before, whatever its rating or its year.
+    open.lines.forEach((line, n) => expect(line.left).toBeCloseTo(n * (metrics.slot + metrics.gap), 6));
+    expect(open.lines.every((line) => !line.first)).toBe(true);
+    expect(open.width).toBeCloseTo(open.lines.length * (metrics.slot + metrics.gap) - metrics.gap, 6);
     expect(open.jumps.length).toBeGreaterThan(1);
+    for (const line of open.lines) {
+      const rating = card.films[line.film].rating;
+      expect(line.figure).toBe(rating === null ? "–" : Number.isInteger(rating) ? String(rating) : `${Math.floor(rating) || ""}½`);
+    }
+    // A brighter line is a higher rating: it is the only thing that tells them apart.
+    const lightOfRating = (rating: number) => open.lines.find((line) => card.films[line.film].rating === rating && card.films[line.film].colour !== GREY)?.light ?? 0;
+    expect(lightOfRating(5)).toBeGreaterThan(lightOfRating(3));
+  });
+
+  it("lays three films out as it lays thirty: the same width, gap and start", () => {
+    const few = cardOf(12);
+    const fewLayout = layoutFront(few, measure);
+    const many = cardOf(300);
+    const manyLayout = layoutFront(many, measure);
+    const metrics = openMetrics(540);
+    const small = openDecade(few, fewLayout, 0, metrics);
+    const big = openDecade(many, manyLayout, manyLayout.units.findIndex((one) => one.count >= 30), metrics);
+    expect(small.slot).toBe(big.slot);
+    expect(small.gap).toBe(big.gap);
+    expect(small.lines[0].left).toBe(0);
+    expect(big.lines[0].left).toBe(0);
+    expect(small.box).toEqual(big.box);
+  });
+
+  it("keeps decades that open together apart, each its own block after a wider gap", () => {
+    const card = cardOf(300);
+    const layout = layoutFront(card, measure);
+    const metrics = openMetrics(540);
+    const grouped = layout.units.map((_, unit) => openDecade(card, layout, unit, metrics)).find((open) => open.lines.some((line) => line.first));
+    // The made-up log of 300 has narrow decades at its ends, which are named and opened together.
+    expect(grouped).toBeDefined();
+    const at = grouped!.lines.findIndex((line) => line.first);
+    expect(grouped!.lines[at].left - grouped!.lines[at - 1].left).toBeCloseTo(metrics.slot + metrics.between, 6);
+    expect(metrics.between).toBeGreaterThan(metrics.gap);
+  });
+
+  it("sizes an opened decade for the card it is on: a phone's lines are narrower, and small type is never under 12 pixels", () => {
+    // Sizes come back in hundredths of the card's width, so they are turned back into pixels here.
+    const px = (cardWidth: number, value: number) => (value * cardWidth) / 100;
+    expect(px(358, openMetrics(358).slot)).toBeCloseTo(27, 6);
+    expect(px(358, openMetrics(358).gap)).toBeCloseTo(2, 6);
+    expect(px(540, openMetrics(540).slot)).toBeCloseTo(32, 6);
+    expect(px(540, openMetrics(540).gap)).toBeCloseTo(3, 6);
+    expect(px(700, openMetrics(700).slot)).toBeCloseTo(40, 6);
+    expect(smallType(540)).toBe(3.1);
+    expect(px(358, smallType(358))).toBeCloseTo(12, 6);
+    expect(px(280, smallType(280))).toBeCloseTo(12, 6);
+  });
+
+  it("lights every title so it reads", () => {
     // The darkest and the palest line there could be both carry a title that reads.
     for (const colour of [SILVER, GREY, "#101010", "#ffffff", "#7a2238"]) {
       for (const rating of [null, 0.5, 2.5, 5]) expect(openInk(colour, rating).contrast).toBeGreaterThanOrEqual(4.5);

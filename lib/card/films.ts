@@ -32,6 +32,8 @@ export type CardFilmFacts = {
   directors: string[];
   cinematographers: string[];
   countries: string[];
+  /** Where the poster is on TMDB's image server: "/abc.jpg". Missing or null when the film has none we know of. */
+  posterPath?: string | null;
 };
 
 /** One film in a person's log, with what they made of it. */
@@ -47,6 +49,8 @@ export type LoggedFilm = {
   poster: string | "none" | null;
   /** True for a film in black and white, false for one in colour or in both, null when we do not know. */
   blackAndWhite: boolean | null;
+  /** Where the poster is on TMDB's image server: "/abc.jpg". Null when there is none. */
+  posterPath: string | null;
   directors: string[];
   cinematographers: string[];
   countries: string[];
@@ -56,6 +60,9 @@ export type LoggedFilm = {
   /** The newest moment any of its logs was made or changed. */
   changedAt: string;
 };
+
+/** A poster's place on TMDB's image server: one file name and nothing else, so it can only ever name a picture there. */
+const POSTER_PATH = /^\/[A-Za-z0-9_-]+\.(jpg|png)$/;
 
 /**
  * Who the card is for. "owner" is the person themself, and every log counts. "still" is the picture they can save
@@ -95,6 +102,7 @@ export function filmsFromLogs(logs: CardLog[], facts: CardFilmFacts[], audience:
       views: inOrder.length + (inOrder[0].rewatch ? 1 : 0),
       poster: film.accent === null ? null : film.accent.toLowerCase() === DEFAULT_ACCENT ? "none" : film.accent,
       blackAndWhite: film.colour === null || film.colour === "" ? null : film.colour === "Black and white",
+      posterPath: film.posterPath && POSTER_PATH.test(film.posterPath) ? film.posterPath : null,
       directors: film.directors,
       cinematographers: film.cinematographers,
       countries: film.countries,
