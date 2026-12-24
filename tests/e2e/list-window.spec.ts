@@ -16,11 +16,16 @@ const expectPicked = (page: Page, names: string[]) =>
   expect.poll(() => picked(page).evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")))).toEqual(names);
 const rows = (page: Page) => page.locator("[data-film]").getByRole("heading");
 
-/** Types a search and waits for its answer, so the films on screen are the ones asked for. */
+/** The films the search found. It is busy from a keystroke until the films for it are on screen. */
+const results = (page: Page) => page.getByRole("dialog").locator("[aria-busy]");
+
+/**
+ * Types a search and waits until its films are on screen. The answer reaching the browser is too early:
+ * the films of the search before are still drawn then.
+ */
 async function searchFor(page: Page, text: string) {
-  const answered = page.waitForResponse((response) => response.url().includes(`/api/v1/films?q=${encodeURIComponent(text)}`));
   await search(page).fill(text);
-  await answered;
+  await expect(results(page)).toHaveAttribute("aria-busy", "false");
 }
 
 test("a list is named and filled from the keyboard alone, in one window, and saved with Ctrl+Enter", async ({ page }) => {
@@ -46,9 +51,8 @@ test("a list is named and filled from the keyboard alone, in one window, and sav
   // What was typed is selected, so the next search replaces it without a key to clear it.
   expect(await search(page).evaluate((field: HTMLInputElement) => field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0))).toBe("pears");
 
-  const answered = page.waitForResponse((response) => response.url().includes("/api/v1/films?q=halogen"));
   await page.keyboard.type("halogen");
-  await answered;
+  await expect(results(page)).toHaveAttribute("aria-busy", "false");
   await expect(found(page, /^Halogen, 2022/)).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
@@ -87,6 +91,40 @@ test("a list is named and filled from the keyboard alone, in one window, and sav
   await page.goBack();
   await row.getByRole("link", { name: "Nine Pears", exact: true }).click();
   await expect(page).toHaveURL(address!);
+});
+
+test("the arrows and Enter wait for the films that answer what was typed, and never pick one left from the search before", async ({ page }) => {
+  await page.goto("/profile");
+  await lists(page).getByRole("button", { name: "New list" }).click();
+  // The first films, before anything is typed. Nine Pears is among them, and is not the first.
+  await expect(found(page, /^Nine Pears, 2015/)).toBeVisible();
+  await expect(results(page)).toHaveAttribute("aria-busy", "false");
+
+  // The answer to "pears" is held back, as a slow connection would hold it.
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route("**/api/v1/films?q=pears*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const asked = page.waitForRequest((request) => request.url().includes("/api/v1/films?q=pears"));
+  await search(page).fill("pears");
+
+  // Before the search has asked, and then while its answer is on its way, the first films are still on screen.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await asked;
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(results(page)).toHaveAttribute("aria-busy", "true");
+  await expect(picked(page)).toHaveCount(0);
+
+  letGo();
+  await expect(results(page)).toHaveAttribute("aria-busy", "false");
+  await expect(picked(page)).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expectPicked(page, ["Remove Nine Pears, 2015"]);
 });
 
 test("the same window adds films to a list that exists: its films are ticked when found, and a press takes one out", async ({ page }) => {
