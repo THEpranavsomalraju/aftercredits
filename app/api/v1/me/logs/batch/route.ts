@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { check, sentBody } from "@/lib/api/answers";
 import { requireUser } from "@/lib/auth/session";
+import { fillColoursOfLoggedFilms } from "@/lib/card/fill";
 import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLogs, refuseChangedAccount } from "@/lib/logs/answers";
 import { filmsToFetch } from "@/lib/logs/films";
@@ -30,6 +32,11 @@ export async function POST(request: Request) {
     const overFilms = await refuseOverLimit("films-fetch", user.id, { cost: await filmsToFetch(batch.add.map((log) => log.tmdbId)) });
     if (overFilms) return overFilms;
 
-    return Response.json((await saveBatch(user.id, batch)) satisfies BatchAnswer);
+    const saved = await saveBatch(user.id, batch);
+    // The films these logs named get their poster colour once the answer has gone out, so the person's card is
+    // in colour the first time they open it and the import waits for nothing.
+    const added = batch.add.map((log) => log.tmdbId);
+    if (added.length > 0) after(() => fillColoursOfLoggedFilms(added));
+    return Response.json(saved satisfies BatchAnswer);
   });
 }
