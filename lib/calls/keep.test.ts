@@ -24,7 +24,7 @@ function log(filmId: string, rating: number | undefined, more: Partial<MyLog> = 
 /** A store that keeps its value in memory. */
 function memory<Value>(start: Value) {
   let value = start;
-  return { read: () => value, write: vi.fn((next: Value) => void (value = next)), subscribe: () => () => {} };
+  return { read: () => value, write: vi.fn((next: Value) => void (value = next)), subscribe: () => () => {}, isReady: () => true, ready: async () => {} };
 }
 
 /** A server where every film usually gets `usuals[filmId]`, and films not named have no usual rating. */

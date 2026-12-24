@@ -2,14 +2,14 @@
 
 import { useSyncExternalStore } from "react";
 import type { FilmRef, LogFilm } from "@/lib/logs/mine";
-import { useInBrowser } from "@/lib/saved/use-saved";
 import { NO_ENTRIES, placeCall, takeBackCall, type Entry, type FrozenGuess } from "./model";
 import { recordStore, type RecordStore } from "./store";
 
 /** A person's record, kept in step across every component and every tab. */
 export function useRecord(store: RecordStore = recordStore) {
   const entries = useSyncExternalStore(store.subscribe, store.read, () => NO_ENTRIES);
-  const ready = useInBrowser();
+  // Not until it is known who is signed in: until then nothing kept is read (lib/person-store.ts).
+  const ready = useSyncExternalStore(store.subscribe, store.isReady, () => false);
 
   /** Runs one of the model's functions on the record as it is now, and keeps the result if anything changed. */
   function change(apply: (entries: Entry[]) => Entry[]) {
