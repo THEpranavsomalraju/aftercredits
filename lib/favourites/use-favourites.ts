@@ -21,9 +21,15 @@ export function useFavourites(store: FavouritesStore = favouritesStore) {
 
   /** Runs one of the model's functions on the favourites as they are now, and keeps the result if anything changed. */
   function change(apply: (favourites: Favourite[]) => Favourite[]) {
-    const before = store.read();
-    const after = apply(before);
-    if (after !== before) store.write(after);
+    const run = () => {
+      const before = store.read();
+      const after = apply(before);
+      if (after !== before) store.write(after);
+    };
+    // A press made before the favourites have been read waits for them, and is then made on what was read: the
+    // account takes a moment to answer, and a press in that moment is not lost. When they cannot be read, nothing is written.
+    if (store.isReady()) run();
+    else void store.ready().then(run, () => {});
   }
 
   return {
