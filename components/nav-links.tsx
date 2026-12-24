@@ -11,9 +11,13 @@ const links: { href: Route; label: string }[] = [
   { href: "/profile", label: "Profile" },
 ];
 
-/** True when `pathname` is the link's page or a page inside it. Home only matches itself. */
+/**
+ * True when `pathname` is the link's page or a page inside it. Home only matches itself.
+ * A person's profile ("/@mara") is a page of People, though its address does not start with it.
+ */
 export function isCurrentPage(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
+  if (href === "/people" && pathname.startsWith("/@")) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

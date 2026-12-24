@@ -80,11 +80,14 @@ export function shownLogs(logs: MyLog[], view: LogView): { logs: MyLog[]; total:
 }
 
 /** One month of a log. `month` is year-month, "2025-12", or "" for the logs with no watch date. */
-export type LogMonth = { month: string; logs: MyLog[] };
+export type LogMonth<Log = MyLog> = { month: string; logs: Log[] };
 
-/** Logs that are already newest first, split where the month changes. The logs with no watch date come last, together. */
-export function byMonth(logs: MyLog[]): LogMonth[] {
-  const months: LogMonth[] = [];
+/**
+ * Logs that are already newest first, split where the month changes. The logs with no watch date come last, together.
+ * Any log with a watch day will do: a person's own, or one of someone else's as a reader is shown it.
+ */
+export function byMonth<Log extends { watchedOn?: string }>(logs: Log[]): LogMonth<Log>[] {
+  const months: LogMonth<Log>[] = [];
   for (const log of logs) {
     const month = log.watchedOn?.slice(0, 7) ?? "";
     const last = months.at(-1);

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
 import { MyReview } from "@/components/my-review";
 import { PageTint } from "@/components/page-tint";
+import { PersonName } from "@/components/person-name";
 import { MoreReviews, ReviewLayout, ReviewLoading, reviewWordsClass } from "@/components/review-layout";
 import { ReviewPager } from "@/components/review-pager";
 import { FollowWriter, ReaderAndFilm, YouGaveIt } from "@/components/review-reader";
@@ -59,7 +60,7 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
           <Avatar name={review.author} color={author?.color} size="large" />
           <h1 className="mr-auto min-w-0 text-[clamp(26px,3vw,34px)] leading-[1.1] font-bold tracking-[-0.02em] wrap-anywhere">
             <span className="sr-only">Review of {film.title} by </span>
-            {review.author}
+            <PersonName name={review.author} hasPage={review.authorHasPage} />
           </h1>
           <FollowWriter name={review.author} following={reader?.following.includes(review.author) ?? false} />
         </div>

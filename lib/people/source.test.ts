@@ -54,7 +54,7 @@ describe("with a database", () => {
     const page = await getPeoplePage();
     expect(page.account).toBe(TESS);
     expect(page.following).toEqual(["mara_k"]);
-    expect(page.people).toEqual([{ person: { name: "mara_k", color: "var(--ink)" }, match: null, latest: null, recent: [] }]);
+    expect(page.people).toEqual([{ person: { name: "mara_k", color: "var(--ink)", hasPage: true }, match: null, latest: null, recent: [] }]);
   });
 
   it("never lists a made-up person, and never who someone else follows", async () => {

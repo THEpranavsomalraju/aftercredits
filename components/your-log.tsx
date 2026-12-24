@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/button";
 import { Select } from "@/components/field";
 import { LogFilmButton } from "@/components/log-film";
@@ -18,10 +18,11 @@ import { canBePublished, countFilms, publishAll, rewatchIds, type MyLog } from "
 import { byMonth, LOG_ORDERS, logDecades, logYears, shownLogs, type LogOrder } from "@/lib/logs/shown";
 import type { LogSurroundings } from "@/lib/logs/source";
 import { useLogsAround } from "@/lib/logs/use-logs-around";
-import { creditLine, shownFilm, type Catalogue } from "@/lib/logs/view";
+import { creditLine, shownFilm, type Catalogue, type ShownFilm } from "@/lib/logs/view";
 import { useMyProfile } from "@/lib/profile/use-profile";
 
-const quietLink =
+/** A link among the quiet words of a log's row. */
+export const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
 /** "1 log" or "1,560 logs". */
@@ -87,22 +88,7 @@ function LogOfYear({ around, year }: { around: LogSurroundings; year: number | n
         )}
       </div>
 
-      {ready && years.length > 0 && (
-        <nav aria-label="Year watched" className="mt-1 flex flex-wrap items-center gap-x-4 text-sm">
-          {[null, ...years.map((each) => each.year)].map((each) => (
-            <Link
-              key={each ?? "every"}
-              href={logAddress(each ?? undefined)}
-              aria-current={each === year ? "page" : undefined}
-              // Going from year to year keeps the place on the page.
-              scroll={false}
-              className={`inline-flex min-h-11 min-w-11 items-center rounded-xs tabular-nums sm:min-h-9 sm:min-w-0 ${each === year ? "font-semibold" : "text-soft hover:underline"}`}
-            >
-              {each ?? "Every year"}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {ready && <LogYearNav years={years.map((each) => each.year)} year={year} logHref={logAddress()} />}
 
       {failed ? (
         <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -202,6 +188,30 @@ function LogOfYear({ around, year }: { around: LogSurroundings; year: number | n
   );
 }
 
+/**
+ * The years a log can be narrowed to, as links, with "Every year" first. For a person's own log and for someone
+ * else's (/@username/log): `logHref` is the log's address, and a year is `?year=2025` on it. Nothing with no years.
+ */
+export function LogYearNav({ years, year, logHref }: { years: number[]; year: number | null; logHref: string }) {
+  if (years.length === 0) return null;
+  return (
+    <nav aria-label="Year watched" className="mt-1 flex flex-wrap items-center gap-x-4 text-sm">
+      {[null, ...years].map((each) => (
+        <Link
+          key={each ?? "every"}
+          href={(each === null ? logHref : `${logHref}?year=${each}`) as Route}
+          aria-current={each === year ? "page" : undefined}
+          // Going from year to year keeps the place on the page.
+          scroll={false}
+          className={`inline-flex min-h-11 min-w-11 items-center rounded-xs tabular-nums sm:min-h-9 sm:min-w-0 ${each === year ? "font-semibold" : "text-soft hover:underline"}`}
+        >
+          {each ?? "Every year"}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 /** Publishing every private review was not kept. The reviews are private again by the time this shows. */
 const NOT_PUBLISHED = "That didn’t save. Try again.";
 
@@ -266,16 +276,59 @@ function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: 
   );
 }
 
+/** One of the person's own logs as a row: everything they said about the viewing, because this is their own page. */
+function LogRow({ log, catalogue, rewatch, withYear = false }: { log: MyLog; catalogue: Catalogue; rewatch: boolean; withYear?: boolean }) {
+  const film = shownFilm(log.film, catalogue);
+  const status = logStatus(log);
+  const written = log.text.trim() !== "";
+
+  return (
+    <LogLine
+      film={film}
+      rewatch={rewatch}
+      // How they watched it, which cut, where and who with, only when they said.
+      details={watchDetailsLine(log)}
+      tags={log.tags}
+      rating={log.rating}
+      didNotFinish={log.didNotFinish}
+      watchedOn={log.watchedOn}
+      withYear={withYear}
+      status={
+        written ? (
+          <Link href={`/reviews/${log.id}` as Route} className={quietLink}>
+            {status}
+            <span className="sr-only">: read what you wrote about {film.title}</span>
+          </Link>
+        ) : (
+          status
+        )
+      }
+    />
+  );
+}
+
+type LogLineProps = {
+  film: ShownFilm;
+  rewatch: boolean;
+  /** The line of details and the tags. Only a person's own log has them: nobody else is ever given either. */
+  details?: string;
+  tags?: string[];
+  rating?: number;
+  didNotFinish?: boolean;
+  /** What stands between the rating and the day: what was written, as words or as a link to it. */
+  status?: ReactNode;
+  watchedOn?: string;
+  /** Out of its month, a day needs its year. */
+  withYear?: boolean;
+};
+
 /**
  * One logged film, set like a line in a cinema programme: a small poster, the
  * title, its credit and how it was watched, then the rating, what was written, and the day.
+ * A person's own log and someone else's (/@username/log) are both drawn with it.
  */
-function LogRow({ log, catalogue, rewatch, withYear = false }: { log: MyLog; catalogue: Catalogue; rewatch: boolean; withYear?: boolean }) {
-  const film = shownFilm(log.film, catalogue);
+export function LogLine({ film, rewatch, details, tags, rating, didNotFinish, status, watchedOn, withYear = false }: LogLineProps) {
   const credit = creditLine(film);
-  const details = watchDetailsLine(log);
-  const status = logStatus(log);
-  const written = log.text.trim() !== "";
 
   return (
     <li
@@ -299,29 +352,15 @@ function LogRow({ log, catalogue, rewatch, withYear = false }: { log: MyLog; cat
           )}
         </h4>
         {(credit || rewatch) && <p className="text-sm text-soft">{[credit, rewatch ? "Rewatch" : ""].filter(Boolean).join(" \u00b7 ")}</p>}
-        {/* How they watched it, which cut, where and who with, only when they said. This is their own page, so the line is the full one. */}
         {details && <p className="text-sm wrap-anywhere text-soft">{details}</p>}
-        {log.tags && log.tags.length > 0 && <p className="text-sm wrap-anywhere text-soft">Tags: {log.tags.join(", ")}</p>}
+        {tags && tags.length > 0 && <p className="text-sm wrap-anywhere text-soft">Tags: {tags.join(", ")}</p>}
       </div>
       <p className="max-sm:col-start-2 max-sm:row-start-2">
-        {log.rating !== undefined ? (
-          <Stars rating={log.rating} />
-        ) : (
-          <span className="text-sm text-soft">{log.didNotFinish ? "Did not finish" : "Not rated"}</span>
-        )}
+        {rating !== undefined ? <Stars rating={rating} /> : <span className="text-sm text-soft">{didNotFinish ? "Did not finish" : "Not rated"}</span>}
       </p>
-      <p className="text-sm text-soft max-sm:col-start-3 max-sm:row-start-2 max-sm:text-right">
-        {written ? (
-          <Link href={`/reviews/${log.id}` as Route} className={quietLink}>
-            {status}
-            <span className="sr-only">: read what you wrote about {film.title}</span>
-          </Link>
-        ) : (
-          status
-        )}
-      </p>
+      <p className="text-sm text-soft max-sm:col-start-3 max-sm:row-start-2 max-sm:text-right">{status}</p>
       <p className="text-right text-sm whitespace-nowrap text-soft tabular-nums max-sm:col-start-3 max-sm:row-start-1">
-        {log.watchedOn && <time dateTime={log.watchedOn}>{withYear ? formatDayAndYear(log.watchedOn) : formatDay(log.watchedOn)}</time>}
+        {watchedOn && <time dateTime={watchedOn}>{withYear ? formatDayAndYear(watchedOn) : formatDay(watchedOn)}</time>}
       </p>
     </li>
   );

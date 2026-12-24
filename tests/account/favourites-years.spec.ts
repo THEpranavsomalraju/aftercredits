@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { PROFILE_LOG_YEARS_SHOWN } from "../../lib/config";
+import { CARD_MIN_FILMS, PROFILE_LOG_YEARS_SHOWN } from "../../lib/config";
 
 // Arranging favourites by dragging, the years of "Your log" on the profile and the log's "Order by" (#296), with accounts and a
 // database. See playwright.account.config.ts. Every test uses people and films of its own, because they share
@@ -185,6 +185,30 @@ async function withFavourites(page: Page) {
 const posters = (page: Page) => page.locator("#favourites [data-favourite]");
 
 /**
+ * Presses "Arrange" once everything drawn above the favourites is there. The favourites are read from the browser,
+ * so they and "Arrange" are drawn before the person's name, their counts, the "You on film" line and the invitation
+ * to import, which are each asked for. As those arrive the favourites move down the page, by more than a poster's
+ * handle is tall. A place measured before then is not where the handle is when the pointer is pressed, and the
+ * press starts no drag. These four are all that a person who has just joined has above their favourites.
+ */
+async function arrange(page: Page) {
+  const side = page.locator(".profile-side");
+  await expect(side.getByRole("heading", { level: 1, name: "Someone" })).toBeVisible();
+  await expect(side.getByText(/logged, .+following/)).toBeVisible();
+  await expect(side.getByText(`You on film is printed from your first ${CARD_MIN_FILMS} films.`)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Import your films" })).toBeVisible();
+  await expect(posters(page)).toHaveCount(FAVOURITES.length);
+  await page.getByRole("button", { name: "Arrange" }).click();
+}
+
+/** The poster at `position` is the one being carried: the press on its handle began a drag. */
+const expectCarried = (page: Page, position: number) => expect(posters(page).nth(position)).toContainClass("z-10");
+
+/** Resolves with the answer to the next write of a list. A list is drawn as changed before the account has answered. */
+const nextListWrite = (page: Page, method: "POST" | "PUT") =>
+  page.waitForResponse((response) => response.url().includes("/api/v1/me/lists") && response.request().method() === method);
+
+/**
  * Call it once a poster is held. It starts writing down where every poster is headed, on each frame: the place
  * the page gave it, or for the one being carried, nothing. A new entry is made only when a poster is sent somewhere else, so the entries are
  * the times the posters changed places. A poster on its way between two places is not a change.
@@ -213,8 +237,7 @@ for (const screen of [
     await page.setViewportSize({ width: screen.width, height: screen.height });
     const kept = await withFavourites(page);
     await join(page, `arranger_${screen.width}@example.com`);
-    await expect(posters(page)).toHaveCount(5);
-    await page.getByRole("button", { name: "Arrange" }).click();
+    await arrange(page);
 
     const first = (await posters(page).nth(0).boundingBox())!;
     const second = (await posters(page).nth(1).boundingBox())!;
@@ -232,6 +255,7 @@ for (const screen of [
     kept.writes.length = 0;
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
+    await expectCarried(page, 0);
     const changes = await watchPlaces(page);
     // Up to the line between the two places, then back and forth across it, as a hand does.
     await glide(start.x, line - 3);
@@ -285,23 +309,30 @@ test("a favourite held at the bottom of the window stays under the pointer while
   await page.setViewportSize({ width: 1440, height: 700 });
   await withFavourites(page);
   await join(page, "arranger_short@example.com");
-  await page.getByRole("button", { name: "Arrange" }).click();
+  await arrange(page);
 
   const handle = (await posters(page).nth(0).locator('[title="Drag to reorder"]').boundingBox())!;
   const start = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 };
   const held = { x: start.x, y: 680 };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
+  await expectCarried(page, 0);
   await page.mouse.move(held.x, held.y, { steps: 20 });
 
   // The column scrolls to its end and stops there. The poster's handle never leaves the pointer.
   const column = page.locator(".profile-side");
   await expect.poll(() => column.evaluate((side) => side.scrollTop)).toBeGreaterThan(0);
-  await expect(async () => {
-    const before = await column.evaluate((side) => side.scrollTop + window.scrollY);
-    await page.waitForTimeout(300);
-    expect(await column.evaluate((side) => side.scrollTop + window.scrollY)).toBe(before);
-  }).toPass();
+  // While there is further to go it scrolls on every frame, so two frames with nothing scrolled are the end. A
+  // length of time would not say so: a busy machine can go that long between two frames.
+  await expect
+    .poll(() =>
+      column.evaluate((side) => {
+        const scrolled = () => side.scrollTop + window.scrollY;
+        const before = scrolled();
+        return new Promise<boolean>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(scrolled() === before))));
+      }),
+    )
+    .toBe(true);
   const under = (await posters(page).nth(0).locator('[title="Drag to reorder"]').boundingBox())!;
   expect(Math.abs(under.x + under.width / 2 - held.x)).toBeLessThan(2);
   expect(Math.abs(under.y + under.height / 2 - held.y)).toBeLessThan(2);
@@ -315,13 +346,14 @@ test("with less motion asked for, the others take their new places at once", asy
   await page.setViewportSize({ width: 1440, height: 900 });
   await withFavourites(page);
   await join(page, "arranger_still@example.com");
-  await page.getByRole("button", { name: "Arrange" }).click();
+  await arrange(page);
 
   const second = (await posters(page).nth(1).boundingBox())!;
   const first = (await posters(page).nth(0).boundingBox())!;
   const handle = (await posters(page).nth(0).locator('[title="Drag to reorder"]').boundingBox())!;
   await page.mouse.move(handle.x + 10, handle.y + 10);
   await page.mouse.down();
+  await expectCarried(page, 0);
   await page.mouse.move(handle.x + 10 + (second.x - first.x), handle.y + 10, { steps: 10 });
   // No movement to wait for: the second poster is already in the first place.
   expect(await posters(page).evaluateAll((items) => items.map((item) => item.style.transition))).toEqual(["", "", "", "", ""]);
@@ -334,8 +366,7 @@ test("a finger drags a favourite on a phone", async ({ browser }) => {
   const page = await context.newPage();
   const kept = await withFavourites(page);
   await join(page, "arranger_phone@example.com");
-  await expect(posters(page)).toHaveCount(5);
-  await page.getByRole("button", { name: "Arrange" }).click();
+  await arrange(page);
   await posters(page).nth(0).scrollIntoViewIfNeeded();
 
   const first = (await posters(page).nth(0).boundingBox())!;
@@ -348,6 +379,7 @@ test("a finger drags a favourite on a phone", async ({ browser }) => {
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0) =>
     touches.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: start.y }] });
   await touch("touchStart", start.x);
+  await expectCarried(page, 0);
   const changes = await watchPlaces(page);
   for (let step = 1; step <= 20; step++) await touch("touchMove", start.x + (across * step) / 20);
   for (let n = 0; n < 6; n++) {
@@ -373,12 +405,18 @@ test("a film of a list held on the middle of the next row stays put, and dragged
 
   await page.getByRole("region", { name: "Lists" }).getByRole("button", { name: "New list" }).click();
   await page.getByRole("dialog", { name: "New list" }).getByLabel("Name", { exact: true }).fill("Rows to drag");
+  // Each change is waited for until the account has answered. The page shows it at once, and opening another
+  // page before the answer would stop the request on its way: the list would be saved without that film.
+  let saved = nextListWrite(page, "POST");
   await page.getByRole("button", { name: "Create list" }).click();
+  expect((await saved).status()).toBe(201);
   await expect(page.getByRole("region", { name: "Lists" }).getByRole("link", { name: /Rows to drag/ })).toBeVisible();
   for (const film of films) {
     await page.goto(`/films/tmdb-${film.tmdb_id}`);
     await page.getByRole("button", { name: "Add to a list" }).click();
+    saved = nextListWrite(page, "PUT");
     await page.getByRole("checkbox", { name: "Rows to drag" }).check();
+    expect((await saved).status()).toBe(200);
     await expect(page.getByRole("button", { name: "In 1 list" })).toBeVisible();
   }
   await page.goto("/profile");
@@ -431,9 +469,12 @@ test("a film of a list held on the middle of the next row stays put, and dragged
   await glide(line + 2, line + 30);
   await glide(line + 30, line + 2);
   expect(writes).toEqual([]);
+  saved = nextListWrite(page, "PUT");
   await page.mouse.up();
   await expect(rows.getByRole("heading")).toHaveText(["Quarry Road", "Paper Lanterns", "Rain Check"]);
-  await expect.poll(() => writes).toEqual(["PUT /api/v1/me/lists/<id>/films"]);
+  // The account has answered before the page is loaded again, so what comes back is what it kept.
+  expect((await saved).status()).toBe(200);
+  expect(writes).toEqual(["PUT /api/v1/me/lists/<id>/films"]);
   await page.reload();
   await expect(rows.getByRole("heading")).toHaveText(["Quarry Road", "Paper Lanterns", "Rain Check"]);
 });

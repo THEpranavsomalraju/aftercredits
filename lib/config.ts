@@ -1024,6 +1024,12 @@ export const PROFILE_LISTS_SHOWN_PHONE = 3;
 /** How many years "Your log" shows on the profile, newest first, before "Earlier years": two rows on a wide screen. */
 export const PROFILE_LOG_YEARS_SHOWN = 8;
 
+// Another person's profile (#297).
+/** How many of a person's reviews their profile shows before "Show more". */
+export const PERSON_REVIEWS_SHOWN = 3;
+/** How many logs one page of another person's log holds, on the screen and from GET /people/:username/logs. */
+export const PERSON_LOGS_PAGE_SIZE = 50;
+
 /** When a random username such as "grainy_projector" is taken, it gets a number between these two at the end. */
 export const RANDOM_USERNAME_NUMBER_MIN = 10;
 export const RANDOM_USERNAME_NUMBER_MAX = 99;
@@ -1073,8 +1079,9 @@ export const RATE_LIMITS = {
    */
   "reviews-read": { max: 120, seconds: 60 },
   /**
-   * Reading what another person shows: one list by its id, a page of a person's public lists, and their
-   * favourites. A count of its own, so reading other people never uses up what reading your own account needs.
+   * Reading what another person shows: one list by its id, a page of a person's public lists, their favourites,
+   * a page of their log or of their reviews, and their profile page itself, which counts once however much it
+   * draws. A count of its own, so reading other people never uses up what reading your own account needs.
    * Two a second is more than a person opens profiles and lists, and it keeps one account from trying list ids
    * or usernames quickly to see which exist.
    */

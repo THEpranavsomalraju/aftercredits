@@ -1,13 +1,17 @@
 import { connection } from "next/server";
+import { cache } from "react";
 import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
 import { demoFollowing, demoMatches, demoPeople } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
 import { isLiveSite } from "@/lib/env";
 import { getDevFilms } from "@/lib/films/dev";
+import { overLimit } from "@/lib/limits";
 import { listFollowing } from "./follows";
+import { personFor, type PersonFound } from "./profile";
 import type { Reader } from "./reader";
 import { buildPeople, type PersonRow } from "./reviewers";
+import { personSchema } from "./shown";
 
 /** Who is signed in and who they follow, where follows are kept in the database. Null when nobody is signed in. */
 async function savedFollowing(): Promise<{ person: string; usernames: string[] } | null> {
@@ -68,7 +72,7 @@ export async function getPeoplePage(): Promise<PeoplePage> {
     const saved = await savedFollowing();
     if (!saved) return { people: [], following: [] };
     // The avatar's own plain color: a person has not chosen one. What they reviewed last is not read here yet.
-    const people = saved.usernames.map((name) => ({ person: { name, color: "var(--ink)" }, match: null, latest: null, recent: [] }));
+    const people = saved.usernames.map((name) => ({ person: { name, color: "var(--ink)", hasPage: true }, match: null, latest: null, recent: [] }));
     return { people, following: saved.usernames, account: saved.person };
   }
 
@@ -76,3 +80,38 @@ export async function getPeoplePage(): Promise<PeoplePage> {
   if (!reader) return { people: [], following: [] };
   return { people: buildPeople(demoPeople, await getDevFilms(), demoReviews, reader), following: reader.following };
 }
+
+/** What a person's profile page was given to draw. */
+export type PersonRead =
+  /** The person, as the reader may be shown them, and the reader's own id for the reads and the follow that come after. */
+  | (PersonFound & { readerId: string })
+  /** The reader opened more profiles in a short time than one account may (the "people-read" limit). */
+  | { waitSeconds: number }
+  /** Nobody to show. See below. */
+  | null;
+
+/**
+ * The person at /@username, for whoever is signed in. It is asked once for a page, however many parts of the page ask.
+ *
+ * Null is one answer for all of these, so the page can only draw one not-found: a username nobody has, text that
+ * could never be a username, a person a block stands between in either direction, a visitor who is not signed
+ * in, and a copy of the site with no database, which has nobody. This throws when the database does not answer,
+ * so the page says it did not load and never says a person is not there when they are.
+ */
+export const getPersonFor = cache(async (username: string): Promise<PersonRead> => {
+  // Next.js can draw a page before anybody opens it, for a link on screen. It never goes past this line then,
+  // so nothing is read, and nothing is counted, until a person opens the page.
+  await connection();
+  if (!databaseConfigured()) return null;
+  const reader = await requireUser();
+  if (reader instanceof Response) return null;
+  const asked = personSchema.safeParse({ username });
+  if (!asked.success) return null;
+
+  // Counted like the routes that read a person, so an account cannot try usernames quickly to see which exist.
+  const waitSeconds = await overLimit("people-read", reader.id);
+  if (waitSeconds !== null) return { waitSeconds };
+
+  const found = await personFor(reader.id, asked.data.username);
+  return found && { ...found, readerId: reader.id };
+});
