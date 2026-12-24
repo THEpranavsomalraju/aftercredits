@@ -314,10 +314,12 @@ test("a made-up download with lists puts them in the account, only for their own
   await expect(listsSection(page).getByRole("link", { name: /Road films/ })).toBeVisible();
   await expect(listsSection(page).getByRole("link", { name: /Cold ones/ })).toBeVisible();
 
-  // Undo takes out the two lists the import made, and nothing else.
+  // Undo, on the Account screen, takes out the two lists the import made, and nothing else.
+  await page.goto("/profile/account");
   await page.getByRole("button", { name: "Undo this import" }).click();
   await page.getByRole("button", { name: "Remove them" }).click();
   await expect.poll(async () => (await listsOf("vera_lists")).map((one) => one.name)).toEqual(["Her own list"]);
+  await page.goto("/profile");
   await expect(listsSection(page).getByRole("link", { name: /Her own list/ })).toBeVisible();
   await expect(listsSection(page).getByRole("link", { name: /Road films/ })).toHaveCount(0);
   await page.reload();

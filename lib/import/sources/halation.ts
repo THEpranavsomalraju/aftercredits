@@ -109,12 +109,12 @@ export function readHalationJson(text: string): ChosenFile {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new ImportError(`That ${APP_NAME} download couldn’t be read. Download it again from your profile.`);
+    throw new ImportError(`That ${APP_NAME} download couldn’t be read. Download it again from Account, on your profile.`);
   }
 
   const file = fileSchema.safeParse(data);
   if (!file.success) {
-    throw new ImportError(`That file isn’t a ${APP_NAME} download. Choose the zip from “Download everything” on your profile.`);
+    throw new ImportError(`That file isn’t a ${APP_NAME} download. Choose the zip from “Download everything” in Account, on your profile.`);
   }
   if (file.data.formatVersion > EXPORT_FORMAT_VERSION) {
     throw new ImportError(

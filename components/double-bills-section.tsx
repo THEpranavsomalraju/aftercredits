@@ -1,25 +1,24 @@
 "use client";
 
-import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, DotsSixVerticalIcon } from "@phosphor-icons/react";
+import { ArrowDownIcon, ArrowUpIcon, DotsSixVerticalIcon } from "@phosphor-icons/react";
 import type { Route } from "next";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/button";
-import { BillPair } from "@/components/double-bill-pair";
+import { DoubleBillLayout, type BillFilmShown } from "@/components/double-bill";
 import { EditBillWindow, ProgrammeWindow } from "@/components/double-bill-window";
-import { DOUBLE_BILLS_MAX, DOUBLE_BILLS_SHOWN } from "@/lib/config";
+import { quietAction, quietLink, SectionHead, sectionClass } from "@/components/profile-parts";
+import { DOUBLE_BILLS_MAX, DOUBLE_BILLS_SHOWN, DOUBLE_BILLS_SHOWN_PHONE } from "@/lib/config";
 import { hasEveryBill, type DoubleBill } from "@/lib/double-bills/model";
 import { useDoubleBills } from "@/lib/double-bills/use-double-bills";
 import { formatCount } from "@/lib/format";
-import type { FilmToSave } from "@/lib/saved/model";
+import type { LogSurroundings } from "@/lib/logs/source";
+import { useLogsAround } from "@/lib/logs/use-logs-around";
+import { isSameFilm, type FilmToSave } from "@/lib/saved/model";
 import { useDragOrder } from "@/lib/use-drag-order";
 
 /** The controls on a bill that focus can be sent to. */
-type BillControl = "edit" | "earlier" | "later";
+type BillControl = "edit" | "delete" | "earlier" | "later";
 
-const textControl =
-  "min-h-11 cursor-pointer rounded-xs text-sm text-soft underline decoration-line underline-offset-4 " +
-  "transition-colors duration-150 ease-out hover:text-ink sm:min-h-9";
+const textControl = quietLink;
 const arrowControl =
   "grid size-11 cursor-pointer place-items-center rounded-button text-soft transition-colors duration-150 ease-out " +
   "hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-30 sm:size-9";
@@ -29,14 +28,39 @@ function nameOf(bill: DoubleBill): string {
   return `${bill.first.title} and ${bill.second.title}`;
 }
 
+/** The two running times added up, in minutes, or 0 when either is not known. */
+function minutesOf(bill: DoubleBill): number {
+  return bill.first.runtime && bill.second.runtime ? bill.first.runtime + bill.second.runtime : 0;
+}
+
 /**
- * The person's double bills, on their profile: pairs of films they would show
- * together, each with one line on why. The first few show, and the rest open with "Show all". A bill can be moved with its "Move
- * earlier" and "Move later" buttons, or dragged by its handle with a mouse or a
- * finger. Every change is read out to a screen reader.
+ * The person's double bills, on their profile: pairs of films they would show together, each with one line on
+ * why, laid out as the Films page lays out its double bill of the day (components/double-bill.tsx). The first
+ * few show, and the rest open with "Show all". Each has "Edit" and "Delete", which asks once. A bill can be moved
+ * with its "Move earlier" and "Move later" buttons, or dragged by its handle with a mouse or a finger. Every
+ * change is read out to a screen reader.
+ *
+ * A bill keeps no director, so one is named when the film is in the catalogue or in the person's own log.
  */
-export function DoubleBillsSection() {
-  const { bills, ready, move, moveBy } = useDoubleBills();
+export function DoubleBillsSection({ around }: { around: LogSurroundings }) {
+  const { bills, ready, move, moveBy, remove } = useDoubleBills();
+  const { logs, catalogue } = useLogsAround(around);
+  // The bill "Delete" was pressed on, while it asks whether to.
+  const [asking, setAsking] = useState<string | null>(null);
+
+  function shownFilm(film: FilmToSave): BillFilmShown {
+    const director = catalogue.find(film)?.director || logs.find((log) => isSameFilm(log.film, film))?.film.director;
+    return {
+      id: film.filmId,
+      title: film.title,
+      year: film.year,
+      poster: film.poster,
+      accent: film.accent,
+      ...(director && { director }),
+      ...(film.inCatalogue && { href: `/films/${film.filmId}` as Route }),
+    };
+  }
+
   const count = bills.length;
   const full = hasEveryBill(bills);
 
@@ -52,7 +76,8 @@ export function DoubleBillsSection() {
   const [askedForAll, setAskedForAll] = useState(false);
   // A bill that must be on show whatever was asked: one just added, or one just moved past the first few.
   const [mustShow, setMustShow] = useState<string | null>(null);
-  const showingAll = askedForAll || bills.findIndex((bill) => bill.id === mustShow) >= DOUBLE_BILLS_SHOWN;
+  // A phone shows the fewest, so a bill past that many is what opens the rest.
+  const showingAll = askedForAll || bills.findIndex((bill) => bill.id === mustShow) >= DOUBLE_BILLS_SHOWN_PHONE;
   const shown = showingAll ? bills : bills.slice(0, DOUBLE_BILLS_SHOWN);
 
   const sectionRef = useRef<HTMLElement>(null);
@@ -91,7 +116,7 @@ export function DoubleBillsSection() {
     focusNext.current = { billId: bill.id, control };
   }
 
-  const { drag, handleProps } = useDragOrder(sectionRef, "data-bill", "grid", (from, to) => {
+  const { drag, handleProps } = useDragOrder(sectionRef, "data-bill", "rows", (from, to) => {
     const bill = shown[from];
     if (!bill) return;
     move(bill.id, to);
@@ -100,42 +125,20 @@ export function DoubleBillsSection() {
   const dragging = drag !== null;
 
   return (
-    <section ref={sectionRef} id="double-bills" aria-labelledby="double-bills-heading" className="mt-10 scroll-mt-20">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <div className="flex flex-wrap items-baseline gap-x-3">
-          <h2 id="double-bills-heading" className="text-xl leading-tight font-semibold">
-            Double bills
-          </h2>
-          {ready && count > 0 && (
-            <p className="text-sm text-soft tabular-nums">
-              {formatCount(count)} of {formatCount(DOUBLE_BILLS_MAX)}
-            </p>
-          )}
-        </div>
+    <section ref={sectionRef} id="double-bills" aria-labelledby="double-bills-heading" className={`${sectionClass} scroll-mt-20`}>
+      <SectionHead id="double-bills-heading" title="Double bills" note={ready && count > 1 ? `${formatCount(count)} of ${formatCount(DOUBLE_BILLS_MAX)}` : undefined}>
         {/* The bills live in the browser, so the server and the first moment in the browser draw only the heading. */}
-        {ready && count > 0 && (
-          <Button variant="quiet" data-programme disabled={full} onClick={openProgramme}>
+        {ready && (
+          <button type="button" data-programme disabled={full} onClick={openProgramme} className={quietAction}>
             Programme a double bill
-          </Button>
+          </button>
         )}
-      </div>
+      </SectionHead>
 
-      {ready && count === 0 && (
-        <>
-          <p className="mt-2 max-w-[52ch] text-soft">
-            Two films you’d show together, and a line on what links them.
-          </p>
-          <Button variant="quiet" data-programme onClick={openProgramme} className="mt-4">
-            Programme a double bill
-          </Button>
-        </>
-      )}
+      {ready && count === 0 && <p className="max-w-[52ch] text-soft">Two films you’d show together, and a line on what links them.</p>}
 
       {ready && count > 0 && (
-        <ul
-          id="double-bills-list"
-          className={`mt-4 grid gap-x-10 gap-y-8 min-[640px]:grid-cols-2 min-[980px]:grid-cols-3 ${dragging ? "select-none" : ""}`}
-        >
+        <ul id="double-bills-list" className={`border-t border-line ${dragging ? "select-none" : ""}`}>
           {shown.map((bill, at) => {
             const carried = drag?.from === at;
             const landsHere = drag !== null && drag.to === at && drag.to !== drag.from;
@@ -144,85 +147,122 @@ export function DoubleBillsSection() {
                 key={bill.id}
                 data-bill={bill.id}
                 aria-label={nameOf(bill)}
-                className={`relative rounded-button sm:max-w-[280px] ${carried ? "z-10 bg-raised outline-8 outline-raised" : ""} ${
+                className={`relative border-b border-line py-[22px] sm:py-[26px] ${
+                  // A phone shows fewer until the rest are asked for.
+                  !showingAll && at >= DOUBLE_BILLS_SHOWN_PHONE ? "max-sm:hidden" : ""
+                } ${carried ? "z-10 bg-raised outline-8 outline-raised" : ""} ${
                   // The place a carried bill would take is marked with a line around it.
-                  landsHere ? "outline-2 outline-offset-8 outline-ink" : ""
+                  landsHere ? "outline-2 outline-offset-4 outline-ink" : ""
                 }`}
               >
-                {/* On a phone the names sit beside the pair. From a tablet up they sit under it. */}
-                <div className="grid grid-cols-[136px_minmax(0,1fr)] items-start gap-x-4 sm:block">
-                  <BillPair first={bill.first} second={bill.second} sizes="(min-width: 640px) 140px, 68px" />
-                  <div className="sm:mt-2.5">
-                    <FilmName film={bill.first} />
-                    <FilmName film={bill.second} />
+                {/* The same layout as the double bill of the day on the Films page. The line is the person's own words, drawn as text. */}
+                <DoubleBillLayout films={[shownFilm(bill.first), shownFilm(bill.second)]} line={bill.line} minutes={minutesOf(bill)}>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4">
+                    <button
+                      type="button"
+                      data-control="edit"
+                      aria-label={`Edit the double bill of ${nameOf(bill)}`}
+                      onClick={() => {
+                        setEditing(bill);
+                        setEditOpening(editOpening + 1);
+                        setEditOpen(true);
+                      }}
+                      className={textControl}
+                    >
+                      Edit
+                    </button>
+                    {asking === bill.id ? (
+                      <>
+                        <span role="status" className="text-sm text-soft">
+                          Delete it?
+                        </span>
+                        <button
+                          type="button"
+                          data-control="delete"
+                          aria-label={`Delete the double bill of ${nameOf(bill)}`}
+                          onClick={() => {
+                            setAsking(null);
+                            remove(bill.id);
+                            setSaid(`${nameOf(bill)} deleted from your double bills.`);
+                            focusNext.current = "programme";
+                          }}
+                          className={textControl}
+                        >
+                          Delete
+                        </button>
+                        <button
+                          type="button"
+                          data-control="keep"
+                          onClick={() => {
+                            setAsking(null);
+                            focusNext.current = { billId: bill.id, control: "delete" };
+                          }}
+                          className={textControl}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        data-control="delete"
+                        aria-label={`Delete the double bill of ${nameOf(bill)}`}
+                        onClick={() => {
+                          setAsking(bill.id);
+                          focusNext.current = { billId: bill.id, control: "delete" };
+                        }}
+                        className={textControl}
+                      >
+                        Delete
+                      </button>
+                    )}
+                    {count > 1 && (
+                      <div className="ml-auto flex items-center">
+                        {/* Only a pointer uses the handle. The keyboard and screen readers have the two move buttons. */}
+                        <span
+                          aria-hidden="true"
+                          title="Drag to reorder"
+                          {...handleProps(at)}
+                          // touch-none keeps a finger on the handle from scrolling the page instead.
+                          className={`grid size-11 shrink-0 touch-none place-items-center text-soft select-none [-webkit-touch-callout:none] hover:text-ink sm:size-9 ${
+                            carried ? "cursor-grabbing text-ink" : "cursor-grab"
+                          }`}
+                        >
+                          <DotsSixVerticalIcon weight="bold" className="size-5" />
+                        </span>
+                        <button
+                          type="button"
+                          data-control="earlier"
+                          aria-label={`Move ${nameOf(bill)} earlier`}
+                          title="Move earlier"
+                          disabled={at === 0}
+                          onClick={() => step(bill, at, -1)}
+                          className={arrowControl}
+                        >
+                          <ArrowUpIcon aria-hidden="true" weight="bold" className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          data-control="later"
+                          aria-label={`Move ${nameOf(bill)} later`}
+                          title="Move later"
+                          disabled={at === count - 1}
+                          onClick={() => step(bill, at, 1)}
+                          className={arrowControl}
+                        >
+                          <ArrowDownIcon aria-hidden="true" weight="bold" className="size-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </div>
-                {/* The person's own words, always drawn as text. */}
-                <p className="mt-2.5 font-read text-[17px] leading-snug text-pretty [overflow-wrap:anywhere]">{bill.line}</p>
-
-                <div className="mt-1 flex items-center gap-x-1">
-                  {/* Only a pointer uses the handle. The keyboard and screen readers have the two move buttons. */}
-                  <span
-                    aria-hidden="true"
-                    title="Drag to reorder"
-                    {...handleProps(at)}
-                    // touch-none keeps a finger on the handle from scrolling the page instead.
-                    className={`-ml-2 grid size-11 shrink-0 touch-none place-items-center text-soft select-none [-webkit-touch-callout:none] hover:text-ink sm:size-9 ${
-                      carried ? "cursor-grabbing text-ink" : "cursor-grab"
-                    } ${count === 1 ? "hidden" : ""}`}
-                  >
-                    <DotsSixVerticalIcon weight="bold" className="size-5" />
-                  </span>
-                  <button
-                    type="button"
-                    data-control="edit"
-                    aria-label={`Edit the double bill of ${nameOf(bill)}`}
-                    onClick={() => {
-                      setEditing(bill);
-                      setEditOpening(editOpening + 1);
-                      setEditOpen(true);
-                    }}
-                    className={`${textControl} mr-auto`}
-                  >
-                    Edit
-                  </button>
-                  {count > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        data-control="earlier"
-                        aria-label={`Move ${nameOf(bill)} earlier`}
-                        title="Move earlier"
-                        disabled={at === 0}
-                        onClick={() => step(bill, at, -1)}
-                        className={arrowControl}
-                      >
-                        {/* On a phone the bills run down the page, so the arrows point up and down. */}
-                        <ArrowUpIcon aria-hidden="true" weight="bold" className="size-4 sm:hidden" />
-                        <ArrowLeftIcon aria-hidden="true" weight="bold" className="size-4 max-sm:hidden" />
-                      </button>
-                      <button
-                        type="button"
-                        data-control="later"
-                        aria-label={`Move ${nameOf(bill)} later`}
-                        title="Move later"
-                        disabled={at === count - 1}
-                        onClick={() => step(bill, at, 1)}
-                        className={arrowControl}
-                      >
-                        <ArrowDownIcon aria-hidden="true" weight="bold" className="size-4 sm:hidden" />
-                        <ArrowRightIcon aria-hidden="true" weight="bold" className="size-4 max-sm:hidden" />
-                      </button>
-                    </>
-                  )}
-                </div>
+                </DoubleBillLayout>
               </li>
             );
           })}
         </ul>
       )}
 
-      {ready && count > DOUBLE_BILLS_SHOWN && (
+      {ready && count > DOUBLE_BILLS_SHOWN_PHONE && (
         <button
           type="button"
           aria-expanded={showingAll}
@@ -231,14 +271,15 @@ export function DoubleBillsSection() {
             setAskedForAll(!showingAll);
             setMustShow(null);
           }}
-          className={`${textControl} mt-4 min-h-11! pointer-fine:min-h-9!`}
+          // A wide screen shows more to begin with, so it needs the button only past that many.
+          className={`${quietLink} mt-4 ${count > DOUBLE_BILLS_SHOWN ? "" : "sm:hidden"}`}
         >
-          {showingAll ? `Show the first ${formatCount(DOUBLE_BILLS_SHOWN)}` : `Show all ${formatCount(count)}`}
+          {showingAll ? "Show fewer" : `Show all ${formatCount(count)}`}
         </button>
       )}
 
       {ready && full && (
-        <p className="mt-2 max-w-[52ch] text-sm text-soft">
+        <p className="mt-3 max-w-[52ch] text-sm text-soft">
           That’s all {formatCount(DOUBLE_BILLS_MAX)}. Delete one to programme another.
         </p>
       )}
@@ -284,18 +325,3 @@ export function DoubleBillsSection() {
   );
 }
 
-/** One film's title and year. The title opens the film when it has a page here. */
-function FilmName({ film }: { film: FilmToSave }) {
-  return (
-    <p className="leading-snug [overflow-wrap:anywhere]">
-      {film.inCatalogue ? (
-        <Link href={`/films/${film.filmId}` as Route} className="rounded-xs font-semibold hover:underline">
-          {film.title}
-        </Link>
-      ) : (
-        <span className="font-semibold">{film.title}</span>
-      )}
-      {film.year !== undefined && <span className="text-sm text-soft tabular-nums"> {film.year}</span>}
-    </p>
-  );
-}

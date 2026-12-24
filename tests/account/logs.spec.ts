@@ -140,6 +140,26 @@ function logsInThisBrowser(): Promise<unknown> {
   });
 }
 
+/** The whole log, and the Account screen, which has the card about logs this browser holds from before. Each is beside the profile's side column, at its own address. */
+const LOG = "/profile/log";
+const ACCOUNT = "/profile/account";
+
+/** Looks for a film in the whole log, in a tab of its own, so the page under test stays as it is. */
+async function logHas(page: Page, title: string) {
+  const tab = await page.context().newPage();
+  await tab.goto(LOG);
+  await expect(yourLog(tab).getByRole("heading", { name: title }).first()).toBeVisible();
+  await tab.close();
+}
+
+/** The same, for a log with nothing in it. */
+async function logIsEmpty(page: Page) {
+  const tab = await page.context().newPage();
+  await tab.goto(LOG);
+  await expect(yourLog(tab).getByText("Nothing logged yet")).toBeVisible();
+  await tab.close();
+}
+
 /** The card about logs this browser holds from before. */
 const leftHere = (page: Page) => page.getByRole("region", { name: "Logs in this browser" });
 /** The line that shows once the server has said where the log is kept. The card, when there is one, is drawn by then. */
@@ -165,11 +185,15 @@ test("a logged film is there after a reload, and in a second browser", async ({ 
   // The film's own page shows the rating behind the window.
   await expect(page.getByRole("heading", { name: "Your rating" })).toBeVisible();
 
+  await page.goto(ACCOUNT);
+  await expect(page.getByText("Your log, profile, Want to watch and lists are kept in your account.")).toBeVisible();
+  // The profile leads with it, and the whole log has it.
   await page.goto("/profile");
+  await expect(page.getByRole("region", { name: "Recently watched" }).getByText("A Quiet Orbit").first()).toBeVisible();
+  await page.goto(LOG);
   await expect(yourLog(page).getByRole("heading", { name: "A Quiet Orbit" })).toBeVisible();
   await page.reload();
   await expect(yourLog(page).getByRole("heading", { name: "A Quiet Orbit" })).toBeVisible();
-  await expect(page.getByText("Your log, profile, Want to watch and lists are kept in your account.")).toBeVisible();
 
   // The review is the text that was typed, on its own screen.
   await yourLog(page).getByRole("link", { name: /Reviewed/ }).click();
@@ -177,7 +201,7 @@ test("a logged film is there after a reload, and in a second browser", async ({ 
 
   // Another browser that has never seen this person.
   const elsewhere = await (await browser.newContext()).newPage();
-  await signIn(elsewhere, "ines@example.com", "/profile");
+  await signIn(elsewhere, "ines@example.com", LOG);
   await expect(yourLog(elsewhere).getByRole("heading", { name: "A Quiet Orbit" })).toBeVisible();
   // The database holds one log, as this person's.
   expect(await sql`select review from logs where film_id = (select id from films where tmdb_id = 910001)`).toEqual([{ review: "Slow, and right to be." }]);
@@ -200,13 +224,13 @@ test("the log this browser kept before is counted, and never shown, copied or de
   await save(page);
   await expect(page.getByRole("heading", { name: "Saved to your log" })).toBeVisible();
 
-  // Every screen that draws logs: the film, the profile, a review, the import screen, home.
-  for (const path of ["/profile", "/import", "/", "/films", film]) {
+  // Every screen that draws logs: the film, the profile and its screens, a review, the import screen, home.
+  for (const path of ["/profile", LOG, ACCOUNT, "/import", "/", "/films", film]) {
     await page.goto(path);
     await expect(page.getByRole("button", { name: "Log a film" })).toBeVisible();
-    if (path === "/profile") await expect(yourLog(page).getByRole("heading", { name: "Halogen" })).toBeVisible();
-    // The profile and the import screen say how many there are and the newest day one was watched. Nothing else.
-    if (path === "/profile" || path === "/import") {
+    if (path === LOG) await expect(yourLog(page).getByRole("heading", { name: "Halogen" })).toBeVisible();
+    // The Account screen and the import screen say how many there are and the newest day one was watched. Nothing else.
+    if (path === ACCOUNT || path === "/import") {
       await expect(leftHere(page)).toContainText("This browser holds 2\u00a0logs from before accounts kept them. The newest was watched on 2 January 2026.");
       expect(await leftHere(page).innerText()).not.toMatch(/Somebody|Older|★|5 stars|1999|2001/);
     }
@@ -217,7 +241,7 @@ test("the log this browser kept before is counted, and never shown, copied or de
   await expect(page.getByRole("heading", { name: "Your rating" })).toBeVisible();
 
   // Only the two screens with the card opened the browser's log, each time for one read, and nothing was written.
-  expect(new Set(touched.filter(({ what }) => what === "open my-logs").map(({ path }) => path))).toEqual(new Set(["/profile", "/import"]));
+  expect(new Set(touched.filter(({ what }) => what === "open my-logs").map(({ path }) => path))).toEqual(new Set([ACCOUNT, "/import"]));
   expect(new Set(touched.map(({ what }) => what))).toEqual(new Set(["open my-logs", "transaction readonly", "get"]));
   expect(touched.filter(({ what }) => what === "get")).toHaveLength(2);
   // What the browser kept is exactly as it was.
@@ -295,10 +319,15 @@ test("a log that could not be read says so, never shows an empty log, and can be
   await expect(page.getByRole("heading", { name: "Saved to your log" })).toBeVisible();
 
   await page.route("**/api/v1/me/logs", (route) => route.fulfill({ status: 503, json: { error: "The site didn’t answer. Nothing was changed. Try again." } }));
+  // The profile says so where the years would be, and counts nothing.
   await page.goto("/profile");
   await expect(yourLog(page).getByText("Your log didn’t load.")).toBeVisible();
   await expect(page.getByText("Nothing logged yet")).toHaveCount(0);
   await expect(page.getByText(/logged,/)).toHaveCount(0);
+  // So does the whole log.
+  await page.goto(LOG);
+  await expect(yourLog(page).getByText("Your log didn’t load.")).toBeVisible();
+  await expect(page.getByText("Nothing logged yet")).toHaveCount(0);
 
   await page.unroute("**/api/v1/me/logs");
   await yourLog(page).getByRole("button", { name: "Try again" }).click();
@@ -311,14 +340,19 @@ test("two people on one browser never see each other's log", async ({ page }) =>
   await fillInLog(page, "");
   await save(page);
   await expect(page.getByRole("heading", { name: "Saved to your log" })).toBeVisible();
-  await page.goto("/profile");
+  await page.goto(LOG);
   await expect(yourLog(page).getByRole("heading", { name: "Salt Road" })).toBeVisible();
+  await page.goto(ACCOUNT);
   await page.getByRole("button", { name: "Sign out" }).click();
 
-  await join(page, "omar@example.com", "/profile");
+  await join(page, "omar@example.com", LOG);
   await expect(page.getByText("@omar")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit profile" })).toBeVisible();
-  await expect(yourLog(page).getByRole("heading", { name: "Salt Road" })).toHaveCount(0);
+  await expect(yourLog(page).getByText("Nothing logged yet")).toBeVisible();
+  await expect(page.getByText("Salt Road")).toHaveCount(0);
+  await page.goto("/profile");
+  await expect(yourLog(page).getByText("Nothing logged yet")).toBeVisible();
+  await expect(page.getByText("Salt Road")).toHaveCount(0);
 });
 
 test("a log changed after a save whose answer was lost is saved as the form holds it", async ({ page }) => {
@@ -348,7 +382,7 @@ test("a log changed after a save whose answer was lost is saved as the form hold
   expect(await sql`select review, rating::float as rating from logs where film_id = (select id from films where tmdb_id = 910007)`).toEqual([
     { review: "On reflection, no.", rating: 2 },
   ]);
-  await page.goto("/profile");
+  await page.goto(LOG);
   await yourLog(page).getByRole("link", { name: /Reviewed/ }).click();
   await expect(page.getByText("On reflection, no.")).toBeVisible();
 });
@@ -359,12 +393,12 @@ test("a tab forgets one person's log when another person signs in from a second 
   await fillInLog(page, "");
   await save(page);
   await expect(page.getByRole("heading", { name: "Saved to your log" })).toBeVisible();
-  await page.goto("/profile");
+  await page.goto(LOG);
   await expect(yourLog(page).getByRole("heading", { name: "Night Ferry" })).toBeVisible();
 
   // In a second tab of the same browser, the first person signs out and another signs in.
   const second = await context.newPage();
-  await second.goto("/profile");
+  await second.goto(ACCOUNT);
   await second.getByRole("button", { name: "Sign out" }).click();
   await join(second, "rosa@example.com", "/profile");
   await expect(second.getByText("@rosa")).toBeVisible();
@@ -404,7 +438,7 @@ test("the card shows a count and no title, and arrives with the person’s log",
       watcher.disconnect();
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
-  await join(page, "sunniva@example.com", "/profile");
+  await join(page, "sunniva@example.com", ACCOUNT);
 
   await expect(leftHere(page)).toHaveText(/^This browser holds 2\u00a0logs from before accounts kept them\. The newest was watched on 3 November 2025\. If they’re yours, add them to your account\./);
   await expect(leftHere(page).getByRole("button")).toHaveText(["Add them to my account", "They’re not mine"]);
@@ -417,7 +451,7 @@ test("the card shows a count and no title, and arrives with the person’s log",
   await expect(page.getByText("Paper Lanterns")).toHaveCount(0);
   await expect(page.getByText("The Understudy")).toHaveCount(0);
   await expect(page.getByText("Words nobody has been asked about.")).toHaveCount(0);
-  await expect(yourLog(page).getByText("Nothing logged yet")).toBeVisible();
+  await logIsEmpty(page);
   // The page did not move a second time to make room for it: it was drawn in the same pass as the line it follows.
   expect(await page.evaluate(() => (window as unknown as { cardCameWithLog: boolean }).cardCameWithLog)).toBe(true);
 
@@ -434,7 +468,7 @@ test("“They’re not mine” leaves the browser’s logs as they are, and the 
   await plant(page, kept);
   const touched = await watchBrowser(context);
   const batches = watchBatches(page);
-  await join(page, "tomas@example.com", "/profile");
+  await join(page, "tomas@example.com", ACCOUNT);
 
   await leftHere(page).getByRole("button", { name: "They’re not mine" }).click();
   await expect(leftHere(page)).toHaveCount(0);
@@ -472,7 +506,7 @@ test("“Add them” puts the logs in the account once, and the copy stays in th
   await page.evaluate((films) => localStorage.setItem("imported-films:v1", films), olderImport);
   const touched = await watchBrowser(context);
   const batches = watchBatches(page);
-  await join(page, "uma@example.com", "/profile");
+  await join(page, "uma@example.com", ACCOUNT);
 
   const card = leftHere(page);
   await expect(card).toContainText("This browser holds 3\u00a0logs");
@@ -484,7 +518,7 @@ test("“Add them” puts the logs in the account once, and the copy stays in th
   await expect(card).toBeFocused();
 
   // They are the person's own logs now, each as it was: when it was logged, its privacy, its import.
-  await expect(yourLog(page).getByRole("heading", { name: "Salt and Ember" })).toBeVisible();
+  await logHas(page, "Salt and Ember");
   const saved = () => sql`
     select f.title, l.rating::float as rating, l.review, l.only_me, l.review_private, l.watched_on::text as watched_on,
       to_char(l.created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS') as made, l.import_id is not null as imported
@@ -522,8 +556,9 @@ test("“Add them” puts the logs in the account once, and the copy stays in th
   expect(await saved()).toEqual(moved);
 
   await page.reload();
-  await expect(yourLog(page).getByRole("heading", { name: "Low Sun" })).toBeVisible();
+  await logIsRead(page);
   await expect(card).toHaveCount(0);
+  await logHas(page, "Low Sun");
 });
 
 test("a move that stops part of the way says how many were saved, deletes nothing, and then sends only the rest", async ({ page, context }) => {
@@ -533,7 +568,7 @@ test("a move that stops part of the way says how many were saved, deletes nothin
   const kept = Array.from({ length: 60 }, (_, at) => before(100 + at, 950007, "Sixty Evenings", { watchedOn: new Date(Date.UTC(2025, 0, 1 + at)).toISOString().slice(0, 10) }));
   await plant(page, kept);
   const touched = await watchBrowser(context);
-  await join(page, "viktor@example.com", "/profile");
+  await join(page, "viktor@example.com", ACCOUNT);
 
   // The first request is saved. The second gets no answer.
   let requests = 0;
@@ -567,7 +602,7 @@ test("a second person on the same browser is asked their own question, and gets 
   await plant(page, kept);
 
   // The first person says the logs are theirs, and leaves the copy in the browser.
-  await join(page, "wanda@example.com", "/profile");
+  await join(page, "wanda@example.com", ACCOUNT);
   await leftHere(page).getByRole("button", { name: "Add them to my account" }).click();
   await expect(leftHere(page)).toContainText("2 added to your account.");
   await leftHere(page).getByRole("button", { name: "Leave it" }).click();
@@ -575,11 +610,11 @@ test("a second person on the same browser is asked their own question, and gets 
   await page.getByRole("button", { name: "Sign out" }).click();
 
   // The second person is not told the logs are theirs, or that anything was added. They are asked.
-  await join(page, "xavier@example.com", "/profile");
+  await join(page, "xavier@example.com", ACCOUNT);
   await expect(leftHere(page)).toContainText("This browser holds 2\u00a0logs from before accounts kept them.");
   await expect(leftHere(page)).toContainText("If they’re yours, add them to your account.");
   await expect(page.getByText("The Ferryman’s Year")).toHaveCount(0);
-  await expect(yourLog(page).getByText("Nothing logged yet")).toBeVisible();
+  await logIsEmpty(page);
   expect(await logsOf("xavier")).toEqual([{ logs: 0 }]);
 
   // Even a yes gives them none of it: the account holds each log once, as the first person's. They are told that
@@ -605,15 +640,15 @@ test("a second person on the same browser is asked their own question, and gets 
 
   // The first person, back again, is not asked a second time.
   await page.getByRole("button", { name: "Sign out" }).click();
-  await signIn(page, "wanda@example.com", "/profile");
-  await expect(yourLog(page).getByRole("heading", { name: "The Ferryman’s Year" }).first()).toBeVisible();
+  await signIn(page, "wanda@example.com", ACCOUNT);
   await logIsRead(page);
+  await logHas(page, "The Ferryman’s Year");
   await expect(leftHere(page)).toHaveCount(0);
 });
 
 test("a browser that kept no log is left without one", async ({ page, context }) => {
   const touched = await watchBrowser(context);
-  await join(page, "ylva@example.com", "/profile");
+  await join(page, "ylva@example.com", ACCOUNT);
   await logIsRead(page);
   await expect(leftHere(page)).toHaveCount(0);
   await page.goto("/import");
@@ -630,7 +665,7 @@ test("a browser that cannot list its databases is still counted, and is not give
     delete (IDBFactory.prototype as { databases?: unknown }).databases;
   });
   const touched = await watchBrowser(context);
-  await join(page, "zofia@example.com", "/profile");
+  await join(page, "zofia@example.com", ACCOUNT);
   await logIsRead(page);
   await expect(leftHere(page)).toHaveCount(0);
   // It had to open to find out, and nothing came of it.

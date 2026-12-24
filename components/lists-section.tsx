@@ -7,7 +7,8 @@ import { Button } from "@/components/button";
 import { ListWindow } from "@/components/list-window";
 import { ListsNotSaved } from "@/components/lists-not-saved";
 import { Poster } from "@/components/poster";
-import { LIST_STACK_POSTERS, LISTS_MAX } from "@/lib/config";
+import { quietAction, quietLink, SectionHead, sectionClass } from "@/components/profile-parts";
+import { LIST_STACK_POSTERS, LISTS_MAX, PROFILE_LISTS_SHOWN, PROFILE_LISTS_SHOWN_PHONE } from "@/lib/config";
 import { formatCount, formatFilmCount } from "@/lib/format";
 import { hasEveryList, type FilmList } from "@/lib/lists/model";
 import { useLists } from "@/lib/lists/use-lists";
@@ -21,21 +22,33 @@ export function ListsSection() {
   const [making, setMaking] = useState(false);
   // Counts how many times the window has been opened. Each opening starts with empty fields.
   const [opening, setOpening] = useState(0);
+  // A profile shows the first few lists. The rest wait behind "Show all".
+  const [showingAll, setShowingAll] = useState(false);
 
   return (
-    <section aria-labelledby="lists" className="mt-10">
-      <div className="flex flex-wrap items-baseline gap-x-3">
-        <h2 id="lists" className="text-xl leading-tight font-semibold">
-          Lists
-        </h2>
-        {ready && lists.length > 0 && <p className="text-sm text-soft tabular-nums">{formatCount(lists.length)}</p>}
-      </div>
+    <section aria-labelledby="lists" className={sectionClass}>
+      <SectionHead id="lists" title="Lists" note={ready && lists.length > 1 ? formatCount(lists.length) : undefined}>
+        {/* The lists are read in the browser, so until then there is nothing to add to. */}
+        {ready && (
+          <button
+            type="button"
+            disabled={hasEveryList(lists)}
+            onClick={() => {
+              setOpening(opening + 1);
+              setMaking(true);
+            }}
+            className={quietAction}
+          >
+            New list
+          </button>
+        )}
+      </SectionHead>
 
       {/* While the window is open the reason stands in it, by its button. */}
-      {!making && <ListsNotSaved className="mt-2" />}
+      {!making && <ListsNotSaved className="mb-3" />}
 
       {failed ? (
-        <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-soft">Your lists didn’t load.</p>
           <Button variant="quiet" onClick={retry}>
             Try again
@@ -44,35 +57,32 @@ export function ListsSection() {
       ) : (
         !ready && (
           // The first row's height, so the page under it moves as little as it can when the lists arrive.
-          <div aria-busy="true" aria-label="Loading your lists" className="mt-3 h-[84px] rounded-button bg-raised" />
+          <div aria-busy="true" aria-label="Loading your lists" className="h-[84px] rounded-button bg-raised" />
         )
       )}
 
-      {ready && lists.length === 0 && (
-        <p className="mt-2 max-w-[52ch] text-soft">No lists yet</p>
-      )}
+      {ready && lists.length === 0 && <p className="max-w-[52ch] text-soft">No lists yet</p>}
 
       {ready && lists.length > 0 && (
-        <ul className="mt-3 grid gap-x-8 border-t border-line min-[720px]:grid-cols-2">
-          {lists.map((list) => (
-            <ListRow key={list.id} list={list} />
+        <ul id="lists-list" className="grid gap-x-8 border-t border-line min-[720px]:grid-cols-2">
+          {lists.map((list, at) => (
+            // The first few show. A phone shows fewer.
+            <ListRow key={list.id} list={list} className={showingAll || at < PROFILE_LISTS_SHOWN_PHONE ? "" : at < PROFILE_LISTS_SHOWN ? "max-sm:hidden" : "hidden"} />
           ))}
         </ul>
       )}
 
-      {/* Under the lists, on the left, where Favourites and Double bills keep theirs. The lists are read in the browser, so until then there is nothing to add to. */}
-      {ready && (
-        <Button
-          variant="quiet"
-          disabled={hasEveryList(lists)}
-          onClick={() => {
-            setOpening(opening + 1);
-            setMaking(true);
-          }}
-          className="mt-4"
+      {ready && lists.length > PROFILE_LISTS_SHOWN_PHONE && (
+        <button
+          type="button"
+          aria-expanded={showingAll}
+          aria-controls="lists-list"
+          onClick={() => setShowingAll(!showingAll)}
+          // A wide screen shows more to begin with, so it needs the button only past that many.
+          className={`${quietLink} mt-4 ${lists.length > PROFILE_LISTS_SHOWN ? "" : "sm:hidden"}`}
         >
-          New list
-        </Button>
+          {showingAll ? "Show fewer" : `Show all ${formatCount(lists.length)}`}
+        </button>
       )}
 
       {ready && hasEveryList(lists) && (
@@ -85,11 +95,11 @@ export function ListsSection() {
 }
 
 /** One list. The whole row is the link. */
-function ListRow({ list }: { list: FilmList }) {
+function ListRow({ list, className }: { list: FilmList; className: string }) {
   const first = list.entries.slice(0, LIST_STACK_POSTERS);
 
   return (
-    <li className="border-b border-line">
+    <li className={`border-b border-line ${className}`}>
       <Link
         href={`/lists/${list.id}` as Route}
         className="group flex min-h-[84px] items-center gap-4 rounded-xs py-3"

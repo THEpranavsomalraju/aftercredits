@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 
-// The order of a person's own profile, and where it says anything about importing (#271), with accounts and a
+// The order of a person's own profile in two columns (#291), and where it says anything about importing (#271), with accounts and a
 // database. See playwright.account.config.ts. Every test uses people and films of its own, because they share
 // one database. Every person and film is made up.
 
@@ -15,7 +15,6 @@ test.afterAll(() => sql.end());
 const INVITATION = "(the invitation to import)";
 const SIGN_OUT = "(sign out)";
 const DELETE = "(delete account)";
-const CARD = "(you on film)";
 
 type MadeUpFilm = { tmdbId: number; title: string; year: number };
 
@@ -67,49 +66,61 @@ async function importFilms(page: Page, films: MadeUpFilm[]) {
 }
 
 /**
- * The profile from top to bottom: every section heading, with the invitation to import, the Sign out button and
- * the Delete account button where they stand among them. A window's own heading is not part of the page's order,
- * and the "You on film" card is one part, whatever headings it has inside.
+ * A screen of the profile from top to bottom: every section heading, with the invitation to import, the Sign out
+ * button and the Delete account button where they stand among them. A window's own heading is not part of the
+ * page's order. The side column comes first in the page, so on a wide screen "Favourites" leads.
  */
 function outline(page: Page): Promise<string[]> {
   // The welcome step keeps a <main> of its own on the page, so the profile's is asked for by its place.
-  return page.locator("main").first().evaluate((main, [invitation, signOut, deleteAccount, card]) => {
-    const parts = main.querySelectorAll('h2, section[aria-label="Import your films"], section[aria-labelledby="yof-name"], form[action="/auth/sign-out"], button');
+  return page.locator("main").first().evaluate((main, [invitation, signOut, deleteAccount]) => {
+    const parts = main.querySelectorAll('h2, h3, section[aria-label="Import your films"], form[action="/auth/sign-out"], button');
     return [...parts].flatMap((part) => {
-      if (part.closest("dialog")) return [];
-      if (part.matches('section[aria-labelledby="yof-name"]')) return [card];
-      if (part.closest('section[aria-labelledby="yof-name"]')) return [];
-      if (part.tagName === "H2") return [(part.textContent ?? "").trim()];
+      // A screen the person came from is kept, hidden, so going back is instant. Only what is drawn counts.
+      if (part.closest("dialog") || !part.checkVisibility()) return [];
+      // A heading inside a section's own list ("Your calls", a month of the log) is not one of the page's sections.
+      if (part.tagName === "H3" && !part.closest('section[aria-labelledby="scores"], section[aria-labelledby="your-data"], section[aria-labelledby="import"]')) return [];
+      if (part.tagName === "H2" || part.tagName === "H3") return [(part.textContent ?? "").trim()];
       if (part.tagName === "FORM") return [signOut];
       if (part.tagName === "SECTION") return [invitation];
       return (part.textContent ?? "").trim() === "Delete account" ? [deleteAccount] : [];
     });
-  }, [INVITATION, SIGN_OUT, DELETE, CARD]);
+  }, [INVITATION, SIGN_OUT, DELETE]);
 }
 
 const profile = (page: Page) => page.locator("main").first();
 const invitation = (page: Page) => page.getByRole("region", { name: "Import your films", exact: true });
-/** The last section, once an import is on record. */
+/** On the Account screen, once an import is on record. */
 const importSection = (page: Page) => page.getByRole("region", { name: "Import", exact: true });
 const waysToImport = (page: Page) => profile(page).locator('a[href="/import"]');
 const undo = (page: Page) => page.getByRole("button", { name: "Undo this import" });
+const meOnFilm = (page: Page) => page.getByRole("button", { name: "Me on film" });
 
-/** What every profile ends with: the settings, the download, then the two ways out, deleting last. */
-const FOOT = ["Scores", "Your data", SIGN_OUT, DELETE];
-const NEW_PERSON = [INVITATION, "Favourites", "Lists", "Double bills", "Your log", ...FOOT];
+/** The Account screen: the settings, the download, then the two ways out, deleting last. */
+const ACCOUNT = ["Account", "Scores", "Your data", SIGN_OUT, DELETE];
+/** A new person's sections on a wide screen: the side column's favourites, then the invitation and what a thing is started from. */
+const NEW_PERSON = ["Favourites", INVITATION, "Lists", "Double bills", "Your log"];
 
 test("a new person's profile starts with the invitation to import, and has no heading with nothing under it", async ({ page }) => {
   await join(page, "bruna@example.com", "/profile");
   await expect.poll(() => outline(page)).toEqual(NEW_PERSON);
   // Every section that stayed is somewhere a thing is started.
   await expect(page.getByRole("region", { name: "Favourites" }).getByRole("button", { name: "Add a film" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Lists" }).getByRole("button")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Lists" }).getByRole("button", { name: "New list" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Double bills" }).getByRole("button", { name: "Programme a double bill" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your log" }).getByRole("button", { name: "Log a film" })).toBeVisible();
 
-  // Under the invitation, what the profile will make of their films is two quiet lines, and neither is a heading.
-  await expect(page.getByText("Your taste story appears after your first 3 films.")).toBeVisible();
+  // Where "Me on film" will be, one quiet line says when, and there is no button yet.
   await expect(page.getByText("You on film is printed from your first 10 films.")).toBeVisible();
+  await expect(meOnFilm(page)).toHaveCount(0);
+  await expect(page.getByText(/taste story/i)).toHaveCount(0);
+
+  // The settings and the ways out are on the Account screen, at its own address, with the side column still there.
+  await page.getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL("/profile/account");
+  await expect.poll(() => outline(page)).toEqual(["Favourites", ...ACCOUNT]);
+  await expect(page.getByText("@bruna")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/profile");
 
   // One way in, and it leads to the import screen.
   await expect(waysToImport(page)).toHaveCount(1);
@@ -123,12 +134,12 @@ test("a person with films who has never imported still gets the invitation first
   await join(page, "calla@example.com", `/films/tmdb-${film.tmdbId}`);
   await logThisFilm(page);
   await page.goto("/profile");
-  await expect.poll(() => outline(page)).toEqual([INVITATION, "Recently watched", ...NEW_PERSON.slice(1)]);
+  await expect.poll(() => outline(page)).toEqual(["Favourites", INVITATION, "Recently watched", ...NEW_PERSON.slice(2)]);
   await expect(waysToImport(page)).toHaveCount(1);
   await expect(undo(page)).toHaveCount(0);
 });
 
-test("after an import the sections are in the owner's order, importing is only at the bottom, and deleting the account is last", async ({ page, browser }) => {
+test("after an import the sections are in the owner's order, importing is only on the Account screen, and deleting the account is last", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const [own, wanted, called] = await addFilms(976_010, 3, "Her own film");
   // Enough films for the "You on film" card, so its place is in the order too.
@@ -143,22 +154,48 @@ test("after an import the sections are in the owner's order, importing is only a
   await page.evaluate((record) => localStorage.setItem("record:v1", record), JSON.stringify([call]));
   await importFilms(page, films);
 
-  const order = [CARD, "Recently watched", "Favourites", "Want to watch", "Lists", "Double bills", "On the record", "Your log", "Scores", "Your data", "Import", SIGN_OUT, DELETE];
+  const order = ["Favourites", "Recently watched", "Want to watch", "Lists", "Double bills", "On the record", "Your log"];
   await page.goto("/profile");
   await expect.poll(() => outline(page)).toEqual(order);
   await expect(invitation(page)).toHaveCount(0);
+  // Nothing about importing is among the sections, and the card is behind its button.
+  await expect(waysToImport(page)).toHaveCount(0);
+  await expect(undo(page)).toHaveCount(0);
+  await expect(meOnFilm(page)).toBeVisible();
+  await expect(page.locator(".yof-stage")).toHaveCount(0);
+
+  // On a phone it is one column, and the favourites are a row after "Recently watched".
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => outline(page)).toEqual(["Recently watched", "Favourites", ...order.slice(2)]);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(() => outline(page)).toEqual(order);
+
+  // The log's years open the log for that year, at its own address.
+  await page.getByRole("region", { name: "Your log" }).getByRole("link", { name: /^2021/ }).click();
+  await expect(page).toHaveURL("/profile/log?year=2021");
+  await expect(page.getByRole("heading", { name: "Imported film 1", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Her own film 1" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Every year" }).click();
+  await expect(page).toHaveURL("/profile/log");
+  await expect(page.getByRole("heading", { name: "Her own film 1" })).toBeVisible();
+
+  // The Account screen has the import's controls, above the ways out.
+  await page.goto("/profile/account");
+  await expect.poll(() => outline(page)).toEqual(["Favourites", "Account", "Scores", "Your data", "Import", SIGN_OUT, DELETE]);
   await expect(importSection(page).getByRole("button", { name: "Undo this import" })).toBeVisible();
   await expect(importSection(page).getByRole("link", { name: "Import more" })).toBeVisible();
   // Nowhere else on the page.
   await expect(waysToImport(page)).toHaveCount(1);
   await expect(undo(page)).toHaveCount(1);
 
-  // The account says so, not the browser: a browser that has never seen the import draws the same page.
+  // The account says so, not the browser: a browser that has never seen the import draws the same pages.
   const elsewhere = await (await browser.newContext({ extraHTTPHeaders: { "x-real-ip": "203.0.113.21" } })).newPage();
-  await signIn(elsewhere, "dmitri@example.com", "/profile");
+  await signIn(elsewhere, "dmitri@example.com", "/profile/account");
   await expect(importSection(elsewhere).getByRole("link", { name: "Import more" })).toBeVisible();
+  await elsewhere.goto("/profile");
   // The call was planted in the first browser only, so this one has no record to show.
   await expect.poll(() => outline(elsewhere)).toEqual(order.filter((part) => part !== "On the record"));
+  await expect(invitation(elsewhere)).toHaveCount(0);
   await elsewhere.context().close();
 });
 
@@ -167,7 +204,7 @@ test("the next person on the same browser sees nothing of the import before them
   const films = await addFilms(976_040, 4, "Someone else’s film");
   await join(page, "esme@example.com", "/import");
   await importFilms(page, films);
-  await page.goto("/profile");
+  await page.goto("/profile/account");
   await expect(undo(page)).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
 
@@ -176,9 +213,71 @@ test("the next person on the same browser sees nothing of the import before them
   await expect(undo(page)).toHaveCount(0);
   await expect(page.getByText("Import more")).toHaveCount(0);
   await expect(page.getByText("Someone else’s film")).toHaveCount(0);
+  await page.goto("/profile/account");
+  await expect.poll(() => outline(page)).toEqual(["Favourites", ...ACCOUNT]);
+  await expect(undo(page)).toHaveCount(0);
+  await expect(page.getByText("Import more")).toHaveCount(0);
 
   // Where other people are shown, nothing is said about importing.
   await page.goto("/people");
   await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
   await expect(page.locator("main").first().getByText(/import/i)).toHaveCount(0);
+});
+
+test("double bills are laid out like the double bill of the day, with edit and delete on each, and a phone shows one until asked", async ({ page }) => {
+  const [first, second, third, fourth] = await addFilms(976_060, 4, "Paired film");
+  await join(page, "greer@example.com", `/films/tmdb-${first.tmdbId}`);
+  // The first film is in her log, so its director could be named. This copy has no credits, so only the year is.
+  await logThisFilm(page);
+  const kept = (film: MadeUpFilm, runtime?: number) => ({ filmId: `tmdb-${film.tmdbId}`, tmdbId: film.tmdbId, title: film.title, inCatalogue: true, year: film.year, ...(runtime && { runtime }) });
+  const bills = [
+    { id: "bill-one", first: kept(first, 95), second: kept(second, 100), line: "Same director, same summer.", createdAt: "2026-12-01T10:00:00.000Z" },
+    { id: "bill-two", first: kept(third, 95), second: kept(fourth), line: "Two endings at one station.", createdAt: "2026-12-02T10:00:00.000Z" },
+  ];
+  await page.evaluate((planted) => localStorage.setItem("double-bills:v1", planted), JSON.stringify(bills));
+  await page.goto("/profile");
+
+  const section = page.getByRole("region", { name: "Double bills" });
+  const bill = section.getByRole("listitem", { name: "Paired film 1 and Paired film 2" });
+  // The line, each title with its year, and the two running times added up. No label from the Films page.
+  await expect(bill.getByText("Same director, same summer.")).toBeVisible();
+  await expect(bill.getByRole("term")).toHaveText(["Paired film 1", "Paired film 2"]);
+  await expect(bill.getByRole("definition")).toHaveText(["1960", "1961"]);
+  await expect(bill.getByText("3h 15m")).toBeVisible();
+  await expect(bill.getByRole("link", { name: "Paired film 1 (1960)" })).toBeVisible();
+  await expect(page.getByText("Double bill of the day")).toHaveCount(0);
+  // The line is set in the reading face, large, exactly as the Films page sets its own.
+  const line = await bill.getByText("Same director, same summer.").evaluate((el) => ({ size: getComputedStyle(el).fontSize, face: getComputedStyle(el).fontFamily }));
+  expect(line.size).toBe("30px");
+  expect(line.face).not.toBe(await section.getByRole("heading", { name: "Double bills" }).evaluate((el) => getComputedStyle(el).fontFamily));
+  // A running time is only said when both are known.
+  const other = section.getByRole("listitem", { name: "Paired film 3 and Paired film 4" });
+  await expect(other.getByText("Two endings at one station.")).toBeVisible();
+  await expect(other.getByText(/\dh \d+m/)).toHaveCount(0);
+
+  // Each has its controls, and the section has the way to programme another.
+  await expect(section.getByRole("button", { name: "Programme a double bill" })).toBeVisible();
+  await bill.getByRole("button", { name: "Edit the double bill of Paired film 1 and Paired film 2" }).click();
+  await expect(page.getByRole("dialog", { name: "Edit double bill" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Edit double bill" }).getByRole("button", { name: "Cancel" }).click();
+
+  // A phone shows one, and the rest when asked.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(bill).toBeVisible();
+  await expect(other).toBeHidden();
+  await section.getByRole("button", { name: "Show all 2" }).click();
+  await expect(other).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // "Delete" asks once, and "Cancel" keeps the bill.
+  const deleteIt = other.getByRole("button", { name: "Delete the double bill of Paired film 3 and Paired film 4" });
+  await deleteIt.click();
+  await expect(other.getByText("Delete it?")).toBeVisible();
+  await other.getByRole("button", { name: "Cancel" }).click();
+  await expect(other).toBeVisible();
+  await deleteIt.click();
+  await deleteIt.click();
+  await expect(other).toHaveCount(0);
+  await expect(bill).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("double-bills:v1")!).map((one: { id: string }) => one.id))).toEqual(["bill-one"]);
 });

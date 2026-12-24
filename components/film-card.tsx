@@ -1,4 +1,5 @@
 import type { Route } from "next";
+import type { ReactNode } from "react";
 import { Lean } from "@/components/lean";
 import { Poster } from "@/components/poster";
 
@@ -12,10 +13,12 @@ type FilmCardProps = {
   grows?: boolean;
   /** Tells the browser how wide the poster is drawn, so it picks the right image size. */
   sizes?: string;
+  /** One more quiet line under the title and year, such as a rating and a day. */
+  children?: ReactNode;
 };
 
 /** One film in a list of posters: the poster, which opens the film, and its title and year under it. */
-export function FilmCard({ film, grows = false, sizes = "(min-width: 640px) 180px, 45vw" }: FilmCardProps) {
+export function FilmCard({ film, grows = false, sizes = "(min-width: 640px) 180px, 45vw", children }: FilmCardProps) {
   return (
     <li>
       <Lean>
@@ -34,6 +37,7 @@ export function FilmCard({ film, grows = false, sizes = "(min-width: 640px) 180p
         <span className="truncate">{film.title}</span>
         <span className="ml-auto shrink-0 text-soft tabular-nums">{film.year}</span>
       </p>
+      {children}
     </li>
   );
 }

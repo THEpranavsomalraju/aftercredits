@@ -64,7 +64,7 @@ export function MyLogsOnFilm({ film, standIn }: { film: FilmRef; standIn: MyLog[
       {more > 0 && (
         <p className="border-t border-line pt-1.5 text-sm text-soft tabular-nums">
           and {formatCount(more)} more in{" "}
-          <Link href="/profile" className={quietLink}>
+          <Link href="/profile/log" className={quietLink}>
             your log
           </Link>
         </p>

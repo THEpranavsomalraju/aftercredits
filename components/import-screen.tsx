@@ -721,7 +721,7 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
             {counted && left > 0 && <Button onClick={onTryAgain}>Try again</Button>}
             {undoButton}
-            <Link href="/profile" className={quietLink}>
+            <Link href={counted && outcome.total > notSaved ? "/profile/log" : "/profile"} className={quietLink}>
               {counted && outcome.total > notSaved ? "See your log" : "Back to your profile"}
             </Link>
           </div>
@@ -760,7 +760,7 @@ function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
 
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
           {undoButton}
-          <Link href="/profile" className={quietLink}>
+          <Link href={summary.films.logs > 0 ? "/profile/log" : "/profile"} className={quietLink}>
             {summary.films.logs > 0 ? "See your log" : "Back to your profile"}
           </Link>
         </div>

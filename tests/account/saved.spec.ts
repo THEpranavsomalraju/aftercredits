@@ -49,7 +49,9 @@ async function savedBy(username: string): Promise<number[]> {
 
 const wantToWatch = (page: Page) => page.getByRole("button", { name: "Want to watch", exact: true });
 const section = (page: Page) => page.getByRole("region", { name: "Want to watch", exact: true });
-/** A film in the section on the profile: each has its own way out. */
+/** All of Want to watch, on its own screen beside the profile's side column. The profile has a row of the newest. */
+const ALL = "/profile/want-to-watch";
+/** A film on that screen: each has its own way out. */
 const onTheList = (page: Page, title: string) => section(page).getByRole("button", { name: `Remove ${title} from Want to watch` });
 
 /**
@@ -107,9 +109,15 @@ test("a saved film is there after a reload and in a second browser, and the list
 
   // The profile shows the one film the account holds, and nothing of what the browser kept.
   await page.goto("/profile");
+  await expect(section(page).getByRole("link", { name: "A Long Way Round" })).toBeVisible();
+  await expect(page.getByText("Somebody Else’s Film")).toHaveCount(0);
+  // Its row links to all of it, at its own address.
+  await section(page).getByRole("link", { name: /^All of Want to watch, 1\sfilm$/ }).click();
+  await expect(page).toHaveURL(ALL);
   await expect(onTheList(page, "A Long Way Round")).toBeVisible();
   await expect(section(page)).toContainText("1\u00a0film");
   await expect(page.getByText("Somebody Else’s Film")).toHaveCount(0);
+  await page.goto("/profile/account");
   await expect(page.getByText("Your log, profile, Want to watch and lists are kept in your account.")).toBeVisible();
   // So does the import screen, which lays a file over the list.
   await page.goto("/import");
@@ -117,12 +125,15 @@ test("a saved film is there after a reload and in a second browser, and the list
 
   // Another browser that has never seen this person.
   const elsewhere = await (await browser.newContext()).newPage();
-  await signIn(elsewhere, "greta@example.com", "/profile");
+  await signIn(elsewhere, "greta@example.com", ALL);
   await expect(onTheList(elsewhere, "A Long Way Round")).toBeVisible();
 
   // Taken off there, it is gone here after a reload, and from the database.
   await onTheList(elsewhere, "A Long Way Round").click();
+  await expect(section(elsewhere).getByText("Nothing here yet.")).toBeVisible();
   // With nothing on it, the profile leaves the section out (#271).
+  await elsewhere.goto("/profile");
+  await expect(elsewhere.getByRole("region", { name: "Lists" })).toBeVisible();
   await expect(section(elsewhere)).toHaveCount(0);
   await expect.poll(() => savedBy("greta")).toEqual([]);
   await page.goto(film);
@@ -177,7 +188,10 @@ test("a list that did not load says so with a way to try again, and is never sho
   await expect.poll(() => savedBy("marit")).toEqual([960003]);
 
   await page.route("**/api/v1/me/saved", (route) => route.abort());
+  // The profile's row says so, and so does the list's own screen.
   await page.goto("/profile");
+  await expect(section(page).getByText("Want to watch didn’t load.")).toBeVisible();
+  await page.goto(ALL);
   await expect(section(page).getByText("Want to watch didn’t load.")).toBeVisible();
   await expect(section(page).getByText("Nothing here yet.")).toHaveCount(0);
   await expect(onTheList(page, "Salt Road")).toHaveCount(0);
@@ -230,7 +244,7 @@ test("an import of a made-up download with Want to watch puts its films in the a
   await expect(page.getByText("That import is undone.")).toBeVisible();
   // Said only once the server has answered, so the database already holds exactly what she saved herself.
   expect(await savedBy("linnea")).toEqual([960010]);
-  await page.goto("/profile");
+  await page.goto(ALL);
   await expect(onTheList(page, "Her Own Pick")).toBeVisible();
   await expect(section(page)).toContainText("1\u00a0film");
 });

@@ -10,7 +10,7 @@ import { FAVOURITES_MAX } from "../../lib/config";
 // On GitHub the app runs without keys, so it is signed in and shows the demo
 // films. With keys in .env.local a signed-out browser is sent to the join page,
 // and the signed-in screens below are then checked as that page.
-const screens = ["/", "/films", "/films/pears", "/reviews/r0", "/people", "/profile", "/import", "/join", "/try", "/promises", "/welcome"];
+const screens = ["/", "/films", "/films/pears", "/reviews/r0", "/people", "/profile", "/profile/log", "/profile/want-to-watch", "/profile/account", "/import", "/join", "/try", "/promises", "/welcome"];
 
 // Without motion, nothing is measured halfway through a fade.
 test.use({ reducedMotion: "reduce" });

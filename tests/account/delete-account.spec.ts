@@ -7,7 +7,8 @@ test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.11" } });
 // Deleting an account, with accounts and a database. See playwright.account.config.ts.
 // Every test uses people and usernames of its own, because they share one database.
 
-async function signIn(page: Page, email: string, path = "/profile") {
+// "Delete account" is the last control of the Account screen, beside the profile's side column.
+async function signIn(page: Page, email: string, path = "/profile/account") {
   await page.goto(path);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("made-up-password");
@@ -67,7 +68,7 @@ test("a tab left open from before cannot delete the person who signed in since",
   await page.getByLabel("Type switcher to confirm").fill("switcher");
 
   const later = await context.newPage();
-  await later.goto("/profile");
+  await later.goto("/profile/account");
   await later.getByRole("button", { name: "Sign out" }).click();
   await expect(later).toHaveURL(/\/join/);
   await signIn(later, "arriver@example.com");

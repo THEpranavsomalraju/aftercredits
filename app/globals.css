@@ -247,6 +247,11 @@ body {
   scroll-margin-left: 16px;
 }
 
+/* On a phone the profile's rows are of smaller posters, so its page is shorter. */
+.film-strip-small > li {
+  flex-basis: 32%;
+}
+
 @media (min-width: 640px) {
   .film-strip {
     display: grid;
@@ -304,57 +309,6 @@ body {
 }
 
 /*
- * Taste story. components/taste-story.tsx sets --slide-time.
- * The bar for the slide on screen fills over that time, and the player moves on when it is full.
- * So with reduced motion, where the rule above stops every animation, nothing moves on by itself.
- */
-.story-fill {
-  width: 0;
-  animation: story-fill var(--slide-time) linear forwards;
-}
-
-.story-paused .story-fill {
-  animation-play-state: paused;
-}
-
-@keyframes story-fill {
-  to {
-    width: 100%;
-  }
-}
-
-/* With reduced motion the bar only shows where the person is: every slide up to this one is full. */
-@media (prefers-reduced-motion: reduce) {
-  .story-fill {
-    width: 100%;
-  }
-}
-
-/* The parts of a slide rise in one after another. */
-.story-in > * {
-  animation: story-up 0.5s both;
-}
-
-.story-in > :nth-child(2) {
-  animation-delay: 0.18s;
-}
-
-.story-in > :nth-child(3) {
-  animation-delay: 0.36s;
-}
-
-.story-in > :nth-child(4) {
-  animation-delay: 0.54s;
-}
-
-@keyframes story-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-/*
  * The film history page's read of a person's taste arrives once: each part rises in a little
  * after the one before. components/taste-read.tsx sets --step, the part's place in that order.
  * With reduced motion, where the rule above stops every animation, all of it is simply there.
@@ -362,6 +316,13 @@ body {
 .read-in {
   animation: story-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   animation-delay: calc(var(--step, 0) * 60ms);
+}
+
+@keyframes story-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 /*
@@ -413,6 +374,13 @@ body {
   aspect-ratio: 5 / 7;
   perspective: 1500px;
   touch-action: pan-y;
+}
+
+/* In the "Me on film" window (components/me-on-film.tsx): as wide as the card, and in the middle. */
+.yof-in-window {
+  width: max(280px, min(100%, calc((100vh / var(--page-scale) - 196px) * 5 / 7), 540px));
+  max-width: 100%;
+  margin-inline: auto;
 }
 
 .yof-tilt {
@@ -919,5 +887,68 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .yof-tilt {
     transform: none;
+  }
+}
+
+/*
+ * The profile's side column (app/(app)/profile/layout.tsx). From the width where there are two columns it
+ * stays put while the other column scrolls. In a window too short for it, it scrolls by itself, so nothing
+ * in it is ever cut off. vh is enlarged on a big screen, so it is divided back.
+ */
+@media (width >= 64rem) {
+  .profile-side {
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh / var(--page-scale) - 48px);
+    /* Room for a focus ring, which the scrolling would otherwise clip. */
+    margin: -6px;
+    padding: 6px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
+/*
+ * The years of a person's log on their profile (components/log-years.tsx). A phone has them in one row the
+ * thumb moves. A wider screen has four to a row, with a rule between neighbours.
+ */
+.log-years {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.log-years::-webkit-scrollbar {
+  display: none;
+}
+
+.log-years > li {
+  flex: 0 0 auto;
+  min-width: 112px;
+}
+
+.log-years > li + li {
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+
+@media (width >= 40rem) {
+  .log-years {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+    border-bottom: 0;
+  }
+
+  .log-years > li {
+    padding-left: 0;
+    border-bottom: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .log-years > li:not(:nth-child(4n + 1)) {
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
   }
 }

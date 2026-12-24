@@ -66,7 +66,7 @@ test("two people on one browser never see each other's profile, or one the brows
   await expect(page.getByLabel("Username")).toHaveValue("");
   await chooseName(page, "dora", "Dora");
   await expect(page).toHaveURL("/films");
-  await page.goto("/profile");
+  await page.goto("/profile/account");
   await page.getByRole("button", { name: "Sign out" }).click();
 
   await signIn(page, "elif@example.com");

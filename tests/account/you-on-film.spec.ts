@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { madeUpLog, type MadeUpTaste } from "../../lib/card/test-log";
 
-// "You on film" on a person's own profile, printed from the logs in their account. See playwright.account.config.ts.
+// "You on film" on a person's own profile, printed from the logs in their account, and opened with "Me on film". See playwright.account.config.ts.
 // Every log here is made up (lib/card/test-log.ts) and put straight into the database, because a real one would
 // need TMDB. Every test uses people of its own, because they share one database.
 
@@ -69,11 +69,11 @@ const IDLE = "Point at a line to read it. Pick a decade to open it.";
 /** The strip as it is drawn, so a test can tell whether anything on it changed. */
 const drawn = (page: Page) => page.locator("canvas.yof-print").evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
 
-/** Opens the profile and waits until the card has been printed and its words are showing. */
+/** Opens the profile, presses "Me on film", and waits until the card has been printed in its window and its words are showing. */
 async function openCard(page: Page) {
   await page.goto("/profile");
-  // The sections above the card arrive one by one and push it down. A test that measures the strip needs them all in.
   await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Me on film" }).click();
   await printed(page);
   await expect(readout(page)).toHaveText(IDLE);
 }
@@ -93,6 +93,52 @@ test("with too few films there is one line and no card", async ({ page }) => {
   await expect(page.getByText("You on film is printed from your first 10 films.")).toBeVisible();
   // One line: no heading of its own, and the way to the import screen is the profile's (#271).
   await expect(page.getByRole("heading", { name: "You on film" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Me on film" })).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
+});
+
+test("Me on film opens the card in a window that fills the screen, and Escape or Close hands focus back", async ({ page }) => {
+  await signIn(page, "wren@example.com", "wren", "Wren Abara");
+  await giveLog("wren", 30, { seed: 308 });
+  await page.goto("/profile");
+  const button = page.getByRole("button", { name: "Me on film" });
+  const window = page.getByRole("dialog", { name: "Me on film" });
+  // The card is not on the page, and "Play my taste" is gone.
+  await expect(button).toBeVisible();
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Play my taste" })).toHaveCount(0);
+
+  await button.click();
+  await expect(window).toBeVisible();
+  await expect(window.getByRole("heading", { name: "Wren on film" })).toBeVisible();
+  // It covers the whole screen, and the card is in the middle of it.
+  const screen = page.viewportSize()!;
+  const filled = (await window.boundingBox())!;
+  expect(Math.round(filled.width)).toBe(screen.width);
+  expect(Math.round(filled.height)).toBe(screen.height);
+  const placed = (await card(page).boundingBox())!;
+  expect(Math.abs(placed.x + placed.width / 2 - screen.width / 2)).toBeLessThan(2);
+  expect(placed.y + placed.height).toBeLessThanOrEqual(screen.height);
+
+  // Tab never reaches the page behind the window. Between its last control and its first, the browser's own bar has the keyboard.
+  for (let press = 0; press < 12; press++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement?.closest("dialog")))).toBe(true);
+  }
+
+  // With the card turned over, Escape turns it back first, and only the next one closes the window.
+  await window.getByRole("button", { name: "Turn over" }).click();
+  await page.keyboard.press("Escape");
+  await expect(window.getByRole("button", { name: "Turn over" })).toBeVisible();
+  await expect(window).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(window).toBeHidden();
+  await expect(button).toBeFocused();
+
+  await button.click();
+  await window.getByRole("button", { name: "Close" }).click();
+  await expect(window).toBeHidden();
+  await expect(button).toBeFocused();
   await expect(card(page)).toHaveCount(0);
 });
 
@@ -171,6 +217,8 @@ test("a decade opens to fill the strip with every title, and All years goes back
   await expect(page.locator(".yof-line").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".yof-line")).toHaveCount(0);
+  // That Escape closed the decade, and not the window the card is in.
+  await expect(page.getByRole("dialog", { name: "Me on film" })).toBeVisible();
 });
 
 test("the back has each finding with its count and its films, and the key", async ({ page }) => {
@@ -254,7 +302,8 @@ test("with reduced motion the card is the finished print: nothing is printed in 
   await signIn(page, "calm@example.com", "calm", "Calm");
   await giveLog("calm", 60, { seed: 306 });
   await page.goto("/profile");
-  // Before the card is scrolled to, it is already whole.
+  await page.getByRole("button", { name: "Me on film" }).click();
+  // As soon as the window is open, the card is already whole.
   await expect(readout(page)).toHaveText(IDLE);
   await expect(page.locator(".yof-front")).not.toHaveClass(/yof-setting/);
   await expect(page.getByRole("button", { name: "Play again" })).toHaveCount(0);
@@ -326,7 +375,10 @@ test("pictures of every state, for review", async ({ browser }) => {
       const show = async () => {
         await page.goto("/profile");
         if (person.name === "under-minimum") await page.getByText("You on film is printed from").evaluate((el) => el.scrollIntoView({ block: "center" }));
-        else await printed(page);
+        else {
+          await page.getByRole("button", { name: "Me on film" }).click();
+          await printed(page);
+        }
         await page.waitForTimeout(1500);
         if (person.name !== "under-minimum") await card(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
         await page.mouse.move(size.width * 0.5, size.height * 0.35);

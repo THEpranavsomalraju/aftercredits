@@ -2,16 +2,18 @@
 
 import { ArrowLeftIcon, ArrowRightIcon, DotsSixVerticalIcon, XIcon } from "@phosphor-icons/react";
 import type { Route } from "next";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import { FilmPicker } from "@/components/film-picker";
 import { Poster } from "@/components/poster";
+import { quietAction, SectionHead, sectionClass } from "@/components/profile-parts";
 import { FAVOURITES_MAX } from "@/lib/config";
 import { isFavourite, type Favourite } from "@/lib/favourites/model";
 import { useFavourites } from "@/lib/favourites/use-favourites";
 import { formatCount, formatFilmCount } from "@/lib/format";
 import { useDragOrder } from "@/lib/use-drag-order";
+import { useSideColumn } from "@/lib/use-side-column";
 
 /** The controls on a favourite that focus can be sent to. */
 type FavouriteControl = "earlier" | "later" | "remove";
@@ -23,16 +25,26 @@ const arrowControl =
 const cornerSpot = "absolute top-0 grid size-11 place-items-center pointer-fine:size-9";
 const cornerDisc = "grid size-7 place-items-center rounded-full bg-bg/85 text-ink inset-ring inset-ring-ink/25";
 
+/** Where on the profile the favourites are drawn: down the side column, or as a row among the sections. */
+type FavouritesPlace = "side" | "row";
+
 /**
- * The person's favourites, on their profile: a plain row of posters, as many or as few
+ * The person's favourites, on their profile: plain posters, as many or as few
  * as they like, in their own order. Nothing is asked about why.
+ *
+ * On a wide screen they are a block two posters across in the side column, so the first four make a square.
+ * On a narrower one they are a row among the sections, which a phone moves sideways. The profile draws this
+ * in both places and each draws only on its own kind of screen (lib/use-side-column.ts).
  *
  * The row is quiet until "Arrange" is pressed. Then each poster gets a way to remove it,
  * "Move earlier" and "Move later" buttons, and a handle to drag it by with a mouse or a
  * finger. Every change is read out to a screen reader.
  */
-export function FavouritesSection() {
+export function FavouritesSection({ place }: { place: FavouritesPlace }) {
   const { favourites, ready, isFull, move, moveBy, remove } = useFavourites();
+  // Drawn in one place only: the side column where there is one, and among the sections where there is not.
+  const sideColumn = useSideColumn();
+  const side = place === "side";
   const count = favourites.length;
 
   const [arranging, setArranging] = useState(false);
@@ -109,41 +121,36 @@ export function FavouritesSection() {
   // With nothing left to arrange, the row goes back to how it starts.
   const arrangingNow = arranging && count > 0;
 
+  if (sideColumn === null || sideColumn !== side) return null;
+
+  // A strip of posters with their names, like the rows beside it. While arranging it is a grid, so every poster has room for its buttons.
+  const strip = !side && !arrangingNow;
+
   return (
-    <section ref={sectionRef} id="favourites" aria-labelledby="favourites-heading" className="mt-10 scroll-mt-20">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <h2 id="favourites-heading" className="text-xl leading-tight font-semibold">
-          Favourites
-        </h2>
+    <section ref={sectionRef} id="favourites" aria-labelledby="favourites-heading" className={`film-layer scroll-mt-20 ${side ? "mt-9" : sectionClass}`}>
+      <SectionHead id="favourites-heading" title="Favourites" small={side}>
         {/* The favourites live in the browser, so the server and the first moment in the browser draw only the heading. */}
         {ready && count > 0 && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant={arrangingNow ? "white" : "quiet"} data-arrange aria-pressed={arrangingNow} onClick={() => setArranging(!arrangingNow)}>
-              {arrangingNow ? "Done" : "Arrange"}
-            </Button>
-            <Button variant="quiet" data-add disabled={isFull} onClick={openAdd}>
-              Add a film
-            </Button>
-          </div>
+          <button type="button" data-arrange aria-pressed={arrangingNow} onClick={() => setArranging(!arrangingNow)} className={`${quietAction} ${arrangingNow ? "text-ink!" : ""}`}>
+            {arrangingNow ? "Done" : "Arrange"}
+          </button>
         )}
-      </div>
-
-      {ready && count === 0 && (
-        <Button variant="quiet" data-add onClick={openAdd} className="mt-3">
-          Add a film
-        </Button>
-      )}
+        {ready && (
+          <button type="button" data-add disabled={isFull} onClick={openAdd} className={quietAction}>
+            Add a film
+          </button>
+        )}
+      </SectionHead>
 
       {ready && count > 0 && (
         <ul
-          // Four to a row on a phone, three while arranging so the buttons have room. On a wide screen every one fits in a single row.
-          // Between the two, a touch screen needs posters wide enough for two full-size buttons while arranging.
-          className={`mt-4 grid gap-2.5 lg:grid-cols-[repeat(var(--most),minmax(0,1fr))] ${
-            arrangingNow
-              ? "grid-cols-3 sm:grid-cols-[repeat(auto-fill,96px)] sm:pointer-fine:grid-cols-[repeat(auto-fill,84px)]"
-              : "grid-cols-4 sm:grid-cols-[repeat(auto-fill,84px)]"
+          className={`${
+            strip
+              ? "film-strip film-strip-small"
+              : side
+                ? "grid grid-cols-2 gap-2.5"
+                : "grid grid-cols-3 gap-2.5 sm:grid-cols-[repeat(auto-fill,96px)] sm:pointer-fine:grid-cols-[repeat(auto-fill,84px)]"
           } ${drag ? "select-none" : ""}`}
-          style={{ "--most": FAVOURITES_MAX } as CSSProperties}
         >
           {favourites.map((film, at) => {
             const carried = drag?.from === at;
@@ -164,8 +171,15 @@ export function FavouritesSection() {
                   color={film.accent}
                   // While arranging, a poster is something to move, not a link to follow.
                   href={film.inCatalogue && !arrangingNow ? (`/films/${film.filmId}` as Route) : undefined}
-                  sizes="(min-width: 640px) 84px, 30vw"
+                  sizes={strip ? "(min-width: 640px) 180px, 32vw" : "(min-width: 1024px) 130px, 30vw"}
                 />
+                {strip && (
+                  // The poster's link already says both, so a screen reader is not told twice.
+                  <p aria-hidden="true" className="mt-2 flex items-baseline gap-2 text-sm leading-snug">
+                    <span className="truncate">{film.title}</span>
+                    <span className="ml-auto shrink-0 text-soft tabular-nums">{film.year}</span>
+                  </p>
+                )}
 
                 {arrangingNow && (
                   <>

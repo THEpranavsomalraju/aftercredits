@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { ImportLine } from "@/components/import-line";
+import { sectionClass } from "@/components/profile-parts";
 import { importPlace, type ImportPlace } from "@/lib/import/place";
 import { useImport } from "@/lib/import/use-import";
 import { useMyLogs } from "@/lib/logs/use-my-logs";
 
 // Where the profile says anything about importing. A person with no films, or who has never imported, gets the
-// invitation first. Once an import is on record, the line that undoes it and imports more is the last thing on
-// the page. Which it is: importPlace in lib/import/place.ts.
+// invitation first, at the top of the profile's sections. Once an import is on record, the line that undoes it
+// and imports more is on the Account screen (/profile/account). Which it is: importPlace in lib/import/place.ts.
 
 /**
  * Both places, or null while it is not known: the logs are read in the browser, a moment after the page is drawn.
@@ -24,13 +25,13 @@ function useImportPlace(recorded: boolean | null): (ImportPlace & { ownLogs: num
   return { ...importPlace({ recorded, ownLogs, accountLogFromImport, undoable: latest !== null }), ownLogs };
 }
 
-/** The invitation to import, first on the profile. It only leads to the import screen. */
+/** The invitation to import, first among the profile's sections. It only leads to the import screen. */
 export function ImportFirst({ recorded }: { recorded: boolean | null }) {
   const place = useImportPlace(recorded);
   if (!place?.first) return null;
 
   return (
-    <section aria-label="Import your films" className="mt-6 flex max-w-[760px] flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-button border border-line p-4">
+    <section aria-label="Import your films" className={`${sectionClass} flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-button border border-line p-4`}>
       <p className="text-soft">Already keep a log somewhere else?</p>
       {/* The main button for a person with nothing here yet. Quieter once they have films of their own. */}
       <Link href="/import" className={buttonClass(place.ownLogs === 0 ? "white" : "quiet")}>
@@ -41,7 +42,7 @@ export function ImportFirst({ recorded }: { recorded: boolean | null }) {
 }
 
 /**
- * The line that undoes the last import and imports more, last on the profile. When the logs could not be read
+ * The line that undoes the last import and imports more, on the Account screen. When the logs could not be read
  * nothing is known about the person's films, so the line stays here, where it draws the plain way in.
  */
 export function ImportLast({ recorded }: { recorded: boolean | null }) {
@@ -50,10 +51,10 @@ export function ImportLast({ recorded }: { recorded: boolean | null }) {
   if (!failed && !place?.last) return null;
 
   return (
-    <section aria-labelledby="import" className="mt-14 max-w-[760px]">
-      <h2 id="import" className="text-xl leading-tight font-semibold">
+    <section aria-labelledby="import" className="mt-10">
+      <h3 id="import" className="text-xl leading-tight font-semibold">
         Import
-      </h2>
+      </h3>
       <ImportLine />
     </section>
   );

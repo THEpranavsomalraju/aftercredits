@@ -20,6 +20,8 @@ type YouOnFilmProps = {
   stillIsCard: boolean;
   /** True when the card is of the made-up log a laptop shows. It then steps aside for a log the browser keeps. */
   standIn: boolean;
+  /** How the card is placed in what holds it. Without one it stands under what is above it on a page. */
+  className?: string;
 };
 
 /**
@@ -81,7 +83,7 @@ function hint(isOpen: boolean): string {
 /** What is needed to lay out and draw, once the browser has the card's fonts. */
 type Tools = { measure: Measure; faces: Faces; palette: Palette; leadLines: (text: string) => string[] };
 
-function CardOnPage({ card, still, stillIsCard }: Omit<YouOnFilmProps, "standIn">) {
+function CardOnPage({ card, still, stillIsCard, className = "mt-14" }: Omit<YouOnFilmProps, "standIn">) {
   const stageRef = useRef<HTMLDivElement>(null);
   const frontRef = useRef<HTMLDivElement>(null);
   const printRef = useRef<HTMLCanvasElement>(null);
@@ -511,7 +513,16 @@ function CardOnPage({ card, still, stillIsCard }: Omit<YouOnFilmProps, "standIn"
   const most = Math.max(1, ...card.report.flatMap((row) => row.chart ?? []));
 
   return (
-    <section aria-labelledby="yof-name" className="mt-14" onKeyDown={(event) => event.key === "Escape" && turned && turn()}>
+    <section
+      aria-labelledby="yof-name"
+      className={className}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !turned) return;
+        // Inside a window, Escape turns the card back first, and only then closes the window.
+        event.preventDefault();
+        turn();
+      }}
+    >
       <div ref={stageRef} className="yof-stage">
         <div className="yof-tilt">
           <div className={`yof-flip${turned ? " yof-turned" : ""}`}>

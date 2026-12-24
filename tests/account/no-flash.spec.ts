@@ -53,6 +53,8 @@ test("a person who is not signed in is answered with a redirect, and never gets 
   for (const [path, join] of [
     ["/", "/join"],
     ["/profile", "/join?next=%2Fprofile"],
+    ["/profile/account", "/join?next=%2Fprofile%2Faccount"],
+    ["/profile/log?year=2025", "/join?next=%2Fprofile%2Flog%3Fyear%3D2025"],
     ["/films?sort=newest", "/join?next=%2Ffilms%3Fsort%3Dnewest"],
     ["/welcome", "/join?next=%2Fwelcome"],
   ]) {
