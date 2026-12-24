@@ -17,7 +17,8 @@ export async function YouOnFilmSection() {
     // One quiet line where the button will be. A new person has the invitation to import beside it, so it
     // carries no heading and no second way to the import screen.
     return (
-      <p className="max-w-[46ch] text-sm text-soft">
+      // Down the side column it is as tall as the button it stands in for, and as the box that stood in for both.
+      <p className="max-w-[46ch] text-sm text-soft lg:flex lg:min-h-11 lg:items-center">
         You on film is printed from your first {CARD_MIN_FILMS} films.
       </p>
     );

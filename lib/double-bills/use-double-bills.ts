@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { useInBrowser } from "@/lib/saved/use-saved";
 import { fillDetails, type FilmDetailsAnswer } from "./details";
 import { addBill, editLine, findBill, moveBill, moveBillBy, removeBill, swapFilms, type DoubleBill, type PairedFilm } from "./model";
 import { doubleBillsStore, NO_BILLS, type DoubleBillsStore } from "./store";
@@ -9,7 +8,8 @@ import { doubleBillsStore, NO_BILLS, type DoubleBillsStore } from "./store";
 /** A person's double bills, kept in step across every component and every tab. */
 export function useDoubleBills(store: DoubleBillsStore = doubleBillsStore) {
   const bills = useSyncExternalStore(store.subscribe, store.read, () => NO_BILLS);
-  const ready = useInBrowser();
+  // Not until it is known who is signed in: until then nothing kept is read (lib/person-store.ts).
+  const ready = useSyncExternalStore(store.subscribe, store.isReady, () => false);
 
   /** Runs one of the model's functions on the bills as they are now, and keeps the result if anything changed. */
   function change(apply: (bills: DoubleBill[]) => DoubleBill[]): DoubleBill[] {
