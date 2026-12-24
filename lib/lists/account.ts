@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SIGNED_IN_AS_HEADER, SIGNED_IN_AS_SOMEONE_ELSE } from "@/lib/api/signed-in-as";
-import { LIST_SAVE_TRIES, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_WAIT_MAX_MS, LOG_SAVE_WAITS_MAX, LOGGED_AT_EARLIEST } from "@/lib/config";
+import { KEEPALIVE_BODY_MAX_BYTES, LIST_SAVE_TRIES, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_WAIT_MAX_MS, LOG_SAVE_WAITS_MAX, LOGGED_AT_EARLIEST } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import type { DetailsToSend, FilmToSend, ListChanges } from "./changes";
 import { filmsToSend } from "./changes";
@@ -74,13 +74,17 @@ function retryAfterMs(header: string | null): number | null {
  */
 async function ask(method: Method, route: string, sent: { person?: string; body?: unknown } = {}): Promise<Answer> {
   try {
+    const text = sent.body === undefined ? undefined : JSON.stringify(sent.body);
     const response = await fetch(route, {
       method,
       headers: {
-        ...(sent.body !== undefined && { "Content-Type": "application/json" }),
+        ...(text !== undefined && { "Content-Type": "application/json" }),
         ...(sent.person !== undefined && { [SIGNED_IN_AS_HEADER]: sent.person }),
       },
-      ...(sent.body !== undefined && { body: JSON.stringify(sent.body) }),
+      ...(text !== undefined && { body: text }),
+      // A list is drawn as changed before the account has answered. A person who opens another page in that
+      // moment must not lose the change, so the browser is told to finish sending it after the page has gone (#304).
+      ...(outlivesThePage(method, text) && { keepalive: true }),
     });
     // A refusal to slow down or a timeout may come from in front of our routes, with a body that is not JSON.
     const body = response.status === 429 || response.status === 408 ? await response.json().catch(() => null) : await response.json();
@@ -88,6 +92,15 @@ async function ask(method: Method, route: string, sent: { person?: string; body?
   } catch {
     return { answered: false };
   }
+}
+
+/**
+ * True for a write the browser can go on sending after the page that made it is gone. A browser refuses to start
+ * one with a body over its limit, so a list long enough to be over it is sent the ordinary way.
+ */
+function outlivesThePage(method: Method, body: string | undefined): boolean {
+  if (method === "GET") return false;
+  return body === undefined || new TextEncoder().encode(body).length <= KEEPALIVE_BODY_MAX_BYTES;
 }
 
 /** The line a route refused with, or null when it gave none we can show. */

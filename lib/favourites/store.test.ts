@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Reader } from "@/lib/logs/reader";
 import type { Favourite } from "./model";
 import { createFavouritesStore, FAVOURITES_KEY, NO_FAVOURITES } from "./store";
 
@@ -55,5 +56,24 @@ describe("the favourites store", () => {
     stop();
     store.write([]);
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  // Two people who share a browser (#284). Each is a page opened while that person is signed in.
+  it("never shows the next person to sign in on this browser what the person before kept", async () => {
+    const items = browser();
+    const signedIn = (id: string): Reader => ({ now: async () => id, watch: () => () => {} });
+
+    const adas = createFavouritesStore(true, signedIn("ada"));
+    await adas.ready();
+    adas.write(favourites);
+
+    const bens = createFavouritesStore(true, signedIn("ben"));
+    await bens.ready();
+    expect(bens.read()).toBe(NO_FAVOURITES);
+    // Hers is still there for her, under her own id.
+    expect([...items.keys()]).toEqual(["favourites:v1:ada"]);
+    const again = createFavouritesStore(true, signedIn("ada"));
+    await again.ready();
+    expect(again.read()).toEqual(favourites);
   });
 });

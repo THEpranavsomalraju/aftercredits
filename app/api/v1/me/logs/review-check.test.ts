@@ -30,6 +30,8 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 // Work for after the answer is kept here. A test runs it when it wants to, as Next does once the answer has gone.
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (work: () => unknown) => void test.after.push(work) }));
+// No poster is fetched here.
+vi.mock("@/lib/tmdb/poster-color", () => ({ posterAccent: async () => null }));
 vi.mock("@/lib/reviews/check/ask", async (original) => ({ ...(await original<typeof import("@/lib/reviews/check/ask")>()), askModel: vi.fn() }));
 
 const TESS = "11111111-1111-4111-8111-111111111111";
@@ -202,7 +204,8 @@ describe("logs that come in a batch", () => {
   it("are saved and not checked here: a file can hold thousands, so the admins' catch-up asks about them", async () => {
     const answer = await batch(new Request(`${LOGS}/batch`, write("POST", { add: [{ id: id(1), tmdbId: 1398, text: REVIEW }] })));
     expect(answer.status).toBe(200);
-    expect(test.after).toEqual([]);
+    // What a batch leaves for after its answer is reading its films' poster colours (lib/card/fill.ts), and no check.
+    for (const work of test.after.splice(0)) await work();
     expect(asked).not.toHaveBeenCalled();
   });
 

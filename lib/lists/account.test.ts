@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SIGNED_IN_AS_HEADER, SIGNED_IN_AS_SOMEONE_ELSE } from "@/lib/api/signed-in-as";
-import { LIST_SAVE_TRIES, LOG_SAVE_RETRY_WAIT_MS } from "@/lib/config";
+import { KEEPALIVE_BODY_MAX_BYTES, LIST_FILMS_MAX, LIST_NOTE_MAX_CHARS, LIST_SAVE_TRIES, LOG_SAVE_RETRY_WAIT_MS } from "@/lib/config";
 import { filmsDidNotLoad, filmsNotFound, LIST_NOT_SAVED, listsKeeper, NO_ANSWER } from "./account";
 import { listChangesBetween, type ListChanges } from "./changes";
 import type { FilmList, ListEntry } from "./model";
@@ -120,6 +120,36 @@ describe("sending changes", () => {
     expect(changeListSchema.safeParse(sentBody(0)).success).toBe(true);
     expect(sentBody(1).films.map((film: { tmdbId: number }) => film.tmdbId)).toEqual([6, 5]);
     expect(outcome).toEqual({ ok: true, saved: new Map([[id(1), after[0]]]) });
+  });
+
+  it("sends every write so the browser finishes it after the page has gone, and reads the ordinary way", async () => {
+    const made = list(2, [entry(5)]);
+    server
+      .mockResolvedValueOnce(Response.json({ keptIn: "account", person: TESS, lists: [], next: null }))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(Response.json({ list: row({ ...made, entries: [] }) }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ list: row(made), notSaved: [] }))
+      .mockResolvedValueOnce(Response.json({ list: row({ ...made, name: "Renamed" }) }));
+
+    await keeper.load();
+    await keeper.send(TESS, changes({ made: [made], removed: [id(1)] }));
+    await keeper.send(TESS, listChangesBetween([made], [{ ...made, name: "Renamed" }]));
+
+    expect(sent()).toEqual([`GET ${ROUTE}`, `DELETE ${ROUTE}/${id(1)}`, `POST ${ROUTE}`, `PUT ${ROUTE}/${id(2)}/films`, `PATCH ${ROUTE}/${id(2)}`]);
+    expect(server.mock.calls.map(([, init]) => init.keepalive === true)).toEqual([false, true, true, true, true]);
+  });
+
+  it("sends a list too long for that the ordinary way, because a browser would refuse to send it at all", async () => {
+    // The longest list there can be, every film with the longest note, in letters that take two bytes each.
+    const long = list(1, Array.from({ length: LIST_FILMS_MAX }, (_, n) => entry(1000 + n, "é".repeat(LIST_NOTE_MAX_CHARS))));
+    server.mockResolvedValueOnce(Response.json({ list: row(long), notSaved: [] }));
+
+    const outcome = await keeper.send(TESS, listChangesBetween([list(1)], [long]));
+
+    expect(outcome.ok).toBe(true);
+    const [, init] = server.mock.calls[0];
+    expect(new TextEncoder().encode(init.body as string).length).toBeGreaterThan(KEEPALIVE_BODY_MAX_BYTES);
+    expect(init.keepalive).toBeUndefined();
   });
 
   it("deletes first, and a list that is not there is done", async () => {

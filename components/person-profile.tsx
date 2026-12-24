@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { buttonClass } from "@/components/button";
+import { CardOrLine } from "@/components/card-did-not-draw";
 import { FavouritesOf } from "@/components/favourites-section";
 import { PersonActions } from "@/components/person-actions";
 import { PersonOnFilm } from "@/components/person-on-film";
@@ -58,7 +59,11 @@ export async function PersonProfile({ username, children }: PersonProfileProps) 
             <p className="mt-2.5 text-soft tabular-nums">{formatFilmCount(person.filmsLogged)} logged</p>
           )}
           <PersonActions account={readerId} username={person.username} following={following} />
-          {card && <PersonOnFilm card={card} />}
+          {card && (
+            <CardOrLine className="mt-2">
+              <PersonOnFilm card={card} />
+            </CardOrLine>
+          )}
         </>
       }
     >
