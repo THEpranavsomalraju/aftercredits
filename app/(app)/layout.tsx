@@ -3,11 +3,12 @@ import { AppHeader } from "@/components/app-header";
 import { buttonClass } from "@/components/button";
 import { HideScoresProvider } from "@/components/hide-scores";
 import { KeepRecord } from "@/components/keep-record";
+import { SiteFooter } from "@/components/site-footer";
 import { WelcomeGate } from "@/components/welcome-gate";
 import { readHideScores } from "@/lib/preferences/source";
 
 // The shell around every signed-in page: the header on top, and on phones the
-// link bar at the bottom. The join page sits outside this folder, so it has neither.
+// link bar at the bottom, and under every page the footer. The join page sits outside this folder, so it has neither.
 export default function AppLayout({ children }: LayoutProps<"/">) {
   // Not awaited, so the pages stay prerendered. Each score waits for the answer on its own.
   const hideScores = readHideScores();
@@ -28,6 +29,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       {/* The bottom padding keeps content clear of the phone link bar. */}
       <div id="content" tabIndex={-1} className="flex flex-1 flex-col max-sm:pb-[84px]">
         {children}
+        <SiteFooter />
       </div>
       <KeepRecord />
     </HideScoresProvider>

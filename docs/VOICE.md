@@ -63,14 +63,16 @@ Where each fact is said:
 | What leaves the browser when a file is chosen | Above the file button, on the history page and on the import screen |
 | Where a person's log is kept | The import's result, and "Not built yet" on the promises page |
 | What happens to a log a browser kept before accounts | The card on the Account screen and the import screen, and the promises page |
-| Taste data is never sold, and the age to join | The join page |
+| Taste data is never sold, and the age to join | The join page, and the privacy and terms pages |
+| What is kept about a person, who can see it and where it is sent | The privacy page |
+| The rules for using the site | The terms page |
 | Everything else that is promised | The promises page |
 
 The download's readme repeats where the log is kept, because the file travels without the site.
 
 ## Required credits
 
-These stay wherever the thing they credit is shown: TMDB, Wikipedia (CC BY-SA 4.0), Wikidata.
+These stay wherever the thing they credit is shown: TMDB, Wikipedia (CC BY-SA 4.0), Wikidata. The TMDB credit is in the footer of every page (`components/site-footer.tsx`).
 
 ## Accessible names
 
