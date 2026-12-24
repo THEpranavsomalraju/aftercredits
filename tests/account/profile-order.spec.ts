@@ -303,7 +303,7 @@ test("a double bill made from films found by search names each director and adds
     if (request.url().includes("/api/v1/films/details")) asked.push(new URL(request.url()).searchParams.get("ids") ?? "");
   });
 
-  await join(page, "hollis@example.com", "/profile");
+  await join(page, "ottoline_bills@example.com", "/profile");
   const section = page.getByRole("region", { name: "Double bills" });
   await section.getByRole("button", { name: "Programme a double bill" }).click();
   const window = page.getByRole("dialog", { name: "Programme a double bill" });
