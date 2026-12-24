@@ -36,3 +36,29 @@ export async function sendFollow(person: string, username: string, on: boolean):
   if (!on && response.status === 404) return { ok: true };
   return { ok: false, reason: reasonIn(body) ?? FOLLOW_NO_ANSWER };
 }
+
+/** The line for a block that got no answer. It may or may not be saved, so it does not say which. */
+export const BLOCK_NO_ANSWER = FOLLOW_NO_ANSWER;
+
+/**
+ * Blocks or unblocks one person through the routes. `person` is the id the server gave when the page was made:
+ * it is sent back so a page that still shows someone else's things cannot write into this account.
+ * Never throws: a lost connection, or an answer that is not JSON, is no answer.
+ */
+export async function sendBlock(person: string, username: string, on: boolean): Promise<FollowSent> {
+  let response: Response;
+  let body: unknown;
+  try {
+    response = await fetch(`/api/v1/people/${encodeURIComponent(username)}/block`, {
+      method: on ? "PUT" : "DELETE",
+      headers: { [SIGNED_IN_AS_HEADER]: person },
+    });
+    body = await response.json();
+  } catch {
+    return { ok: false, reason: BLOCK_NO_ANSWER };
+  }
+  if (response.ok) return { ok: true };
+  // Unblocking someone whose account is gone is done already: their block went with them.
+  if (!on && response.status === 404) return { ok: true };
+  return { ok: false, reason: reasonIn(body) ?? BLOCK_NO_ANSWER };
+}

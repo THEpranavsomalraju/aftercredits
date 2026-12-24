@@ -295,11 +295,11 @@ test("following and unfollowing from the profile is kept, asks nothing, and the 
   await expect(button).toHaveAttribute("aria-pressed", "false");
   await page.unroute("**/api/v1/people/pp_followed/follow");
 
-  // The menu has "Copy link" and nothing else yet. The keyboard opens it, and Escape closes it.
+  // The menu has "Copy link" first, then "Report" and "Block" (tests/account/block-report.spec.ts). The keyboard opens it, and Escape closes it.
   const more = page.getByRole("button", { name: "More", exact: true });
   await more.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem")).toHaveText(["Copy link"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Copy link", "Report", "Block"]);
   await expect(page.getByRole("menuitem", { name: "Copy link" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);

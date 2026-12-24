@@ -18,11 +18,14 @@ type DialogProps = {
    * the bottom of the screen, under the thumb.
    */
   sheet?: boolean;
+  /** A narrower window, for a question with one answer or a short form. */
+  small?: boolean;
   /** Sets the accent color for everything inside, as `--accent`. */
   style?: CSSProperties;
 };
 
 const windowShape = "w-[min(620px,calc(100%-24px))] rounded-dialog border p-[22px]";
+const smallShape = "w-[min(440px,calc(100%-24px))] rounded-dialog border p-[22px]";
 
 const sheetShape =
   "tint sheet w-[min(540px,calc(100%-24px))] rounded-dialog border px-[26px] pt-[18px] pb-[22px] " +
@@ -34,7 +37,7 @@ const sheetShape =
  * A window on top of the page. It uses the browser's own <dialog>, which
  * keeps keyboard focus inside while open and hands it back when closed.
  */
-export function Dialog({ open, onClose, title, children, head, sheet = false, style }: DialogProps) {
+export function Dialog({ open, onClose, title, children, head, sheet = false, small = false, style }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -53,7 +56,7 @@ export function Dialog({ open, onClose, title, children, head, sheet = false, st
       aria-labelledby={head === undefined ? titleId : undefined}
       aria-label={head === undefined ? undefined : title}
       style={style}
-      className={`m-auto max-h-[calc(100%-32px)] overflow-auto border-line bg-bg text-base text-ink backdrop:bg-backdrop ${sheet ? sheetShape : windowShape}`}
+      className={`m-auto max-h-[calc(100%-32px)] overflow-auto border-line bg-bg text-base text-ink backdrop:bg-backdrop ${sheet ? sheetShape : small ? smallShape : windowShape}`}
     >
       <div className={`flex items-center justify-between gap-3 ${sheet ? "" : "mb-1.5"}`}>
         {head ?? (

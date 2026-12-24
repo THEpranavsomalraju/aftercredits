@@ -30,11 +30,17 @@ const PROFILE: LegalLine = {
   meaning: "A username, and if you add them a name, pronouns, a few lines about yourself and a link.",
 };
 
-/** The columns of `logs`, and the tables saved_films, lists, list_films, favourites and follows (lib/db/schema.ts). */
+/** The columns of `logs`, and the tables saved_films, lists, list_films, favourites, follows and blocks (lib/db/schema.ts). */
 const LOGS: LegalLine = {
   statement: "What you log.",
   meaning:
-    "Each film with its watch date, rating, review and tags, and what you say about how and where you watched it and who with. Want to watch, your lists and their notes, your favourites and who you follow are kept too.",
+    "Each film with its watch date, rating, review and tags, and what you say about how and where you watched it and who with. Want to watch, your lists and their notes, your favourites, who you follow and who you’ve blocked are kept too.",
+};
+
+/** The `reports` table, written by saveReport in lib/reports/saved.ts and read by openReports in lib/admin/saved.ts. Nothing else reads it. */
+const REPORTS: LegalLine = {
+  statement: "A review or a person you report.",
+  meaning: "The review or person, the reason you gave, and that it came from your account. The people who run the site read it. The person reported isn’t told.",
 };
 
 /** The file is parsed in the browser (lib/letterboxd). What finds the films and what is then saved: lib/logs/account.ts, lib/lists/account.ts. The `imports` row: lib/import/recorded.ts. */
@@ -93,7 +99,17 @@ const SIGNED_IN: LegalLine = {
 const ONLY_YOU: LegalLine = {
   statement: "Only you.",
   meaning:
-    "Any log marked “Only you can see this”, a private review, your tags, how and where you watched a film and who with, Want to watch, a list you haven’t made public, and who you follow. Nobody is shown who follows them, as names or as a number.",
+    "Any log marked “Only you can see this”, a private review, your tags, how and where you watched a film and who with, Want to watch, a list you haven’t made public, who you follow and who you’ve blocked. Nobody is shown who follows them, as names or as a number.",
+};
+
+/**
+ * personCanBeReadBy in lib/people/readable.ts and mayRead in lib/reviews/saved.ts, in both directions. Signed
+ * out there is no account for a block to apply to: PERSON_IS_PUBLIC in the same file. The list: lib/people/blocks.ts.
+ */
+const BLOCKED: LegalLine = {
+  statement: "Someone you’ve blocked.",
+  meaning:
+    "While they’re signed in they can’t open your page, your reviews or your lists, and you can’t open theirs. Neither of you follows the other. Signed out, they see what anyone with the link sees. They aren’t told.",
 };
 
 /** countedRatings in lib/logs/saved.ts. The same line as PRIVATE_LOG_IN_ACCOUNT on the promises page. */
@@ -152,7 +168,7 @@ const DOWNLOAD: LegalLine = {
 const DELETE: LegalLine = {
   statement: "Delete your account.",
   meaning:
-    "From Account, on your profile, once you have a username. Your sign-in, profile, log, reviews, imports and follows are deleted together, with Want to watch, your lists and your favourites, and anything you sent with “Report a problem”. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
+    "From Account, on your profile, once you have a username. Your sign-in, profile, log, reviews, imports, follows and blocks are deleted together, with Want to watch, your lists and your favourites, and anything you sent with “Report a problem”. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
 };
 
 const AGE: LegalLine = { statement: `You need to be ${MINIMUM_AGE} or older to join.` };
@@ -162,9 +178,9 @@ export default function PrivacyPage() {
   const inAccount = logsKeptInAccount();
 
   const sections: LegalSection[] = [
-    { heading: "What’s kept", lines: [EMAIL, PROFILE, LOGS, IMPORTS, REPORTED, IN_BROWSER, NO_TRACKING] },
+    { heading: "What’s kept", lines: [EMAIL, PROFILE, LOGS, IMPORTS, REPORTS, REPORTED, IN_BROWSER, NO_TRACKING] },
     { heading: "Where it’s kept", lines: [WHERE, LIMITS] },
-    { heading: "Who can see what", lines: [ANYONE, SIGNED_IN, ONLY_YOU, PRIVATE_RATING, WHO_RUNS_IT] },
+    { heading: "Who can see what", lines: [ANYONE, SIGNED_IN, BLOCKED, ONLY_YOU, PRIVATE_RATING, WHO_RUNS_IT] },
     { heading: "What leaves the site", lines: [NEVER_SOLD, ...(reviewCheckConfigured() ? [SENT_TO_ANTHROPIC] : []), FILM_LOOKUPS] },
     { heading: "Yours to take or delete", lines: [DOWNLOAD, DELETE] },
     { heading: "Age", lines: [AGE] },
