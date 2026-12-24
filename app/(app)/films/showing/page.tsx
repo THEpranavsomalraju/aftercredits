@@ -1,5 +1,4 @@
 import type { Metadata, Route } from "next";
-import Image from "next/image";
 import { Suspense } from "react";
 import { FilmCard } from "@/components/film-card";
 import { TryAgain } from "@/components/film-filters";
@@ -46,11 +45,6 @@ async function Showing() {
           <FilmCard key={film.id} film={{ ...film, href: `/films/${film.id}` as Route }} grows />
         ))}
       </ul>
-      {/* TMDB's terms ask for their logo next to this notice. */}
-      <p className="mt-14 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-soft">
-        <Image src="/tmdb.svg" alt="TMDB" width={77} height={10} className="shrink-0" />
-        <span>Film details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
-      </p>
     </>
   );
 }

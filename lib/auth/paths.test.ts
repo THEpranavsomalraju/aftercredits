@@ -10,6 +10,8 @@ describe("isPublicPath", () => {
 
   it("lets signed-out visitors read what we promise", () => {
     expect(isPublicPath("/promises")).toBe(true);
+    expect(isPublicPath("/privacy")).toBe(true);
+    expect(isPublicPath("/terms")).toBe(true);
   });
 
   it("lets signed-out visitors see their film history before joining", () => {
@@ -17,7 +19,7 @@ describe("isPublicPath", () => {
   });
 
   it("protects everything else", () => {
-    for (const path of ["/", "/films", "/profile", "/join/extra", "/promises/extra", "/try/extra", "/import", "/api/v1/films", "/auth/other"]) {
+    for (const path of ["/", "/films", "/profile", "/join/extra", "/promises/extra", "/privacy/extra", "/terms/extra", "/try/extra", "/import", "/api/v1/films", "/auth/other"]) {
       expect(isPublicPath(path)).toBe(false);
     }
   });
