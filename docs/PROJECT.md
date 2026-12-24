@@ -487,6 +487,7 @@ Each film page takes its color from the poster. When a film is added:
 | `review_appeals` | log_id, text_hash, status (`open`, `kept`, `moved`), asked_at, decided_at. A writer's "This is a review" and what a person decided |
 | `review_watched` | log_id, text_hash, said_at. A writer's "I watched it" |
 | `reports` | id, reporter_id, target_type (`review`, `person`), target_id, reason, status (`open`, `closed`), created_at |
+| `feedback` | id, user_id, kind (`broken`, `change`, or empty), message (plain text, kept trimmed), page (the address it was sent from, from the first `/`), created_at. What people send with "Report a problem". Only admins read it, at `/admin/feedback`, and it goes when its sender's account does |
 | `taste_matches` | user_id, match_id, similarity, shared_count, computed_at |
 | `user_film_scores` | user_id, film_id, taste_avg, taste_count |
 | `rate_limits` | name (a key of `RATE_LIMITS`), key (a hash of a person's id or of a network address, never either as it is), count, expires_at. Unique on name and key. One row is one count that is running |
@@ -628,6 +629,7 @@ Keep scoring and matching on the server so the iOS app can reuse them. Start wit
 | `PUT /me/profile/visitors` | Hide your profile, favourites and lists from visitors without an account, or show them again. Takes `{ hiddenFromVisitors }` and answers with what was saved |
 | `GET /me/taste` | Taste card and story data |
 | `POST /reports` | Report a review (by its id) or a person (by username), with a reason in plain text. Reporting the same one again while the first report is open saves nothing new. The answer is the same whether or not the review or person can be found, so a report tells nobody what exists. Refused on yourself and your own review. The person reported is never told |
+| `POST /feedback` | "Report a problem", at the foot of every signed-in page: one message in plain text, up to `FEEDBACK_MAX_CHARS`, with the page it was sent from and, if the person says, whether something is broken or they would change something. Kept in the database and sent nowhere else. Admins read it at `/admin/feedback`, the newest first |
 | `GET /admin/reports` | Admins only. The oldest open reports, with who reported and what each is about. Never words their writer keeps private: such a log is named with its writer and no words |
 | `POST /admin/reviews/:id/remove` | Admins only. Take a review's words down, so only its writer reads them, whatever they change the words to later. The log and its rating stay, and the Everyone score does not change |
 | `GET /admin/review-checks` and `POST /admin/review-checks/run` | Admins only. The newest checks with their answers, and the catch-up: it asks about public reviews with no answers, the oldest first, `REVIEW_CHECK_CATCH_UP_MAX` at a time, and stops at the day's cap leaving the rest as they were. Reviews that came in a file are checked this way |

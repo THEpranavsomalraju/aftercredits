@@ -130,7 +130,7 @@ const LOG_IN_ACCOUNT: Commitment = { statement: "Your log and Want to watch are 
 const ACCOUNT_CAN_BE_DELETED: Commitment = {
   statement: "You can delete your account.",
   meaning:
-    "Do it from Account, on your profile, once you have a username. Your profile, log, reviews, imports, follows and blocks are deleted, with any Want to watch, lists and favourites your account holds. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
+    "Do it from Account, on your profile, once you have a username. Your profile, log, reviews, imports, follows and blocks are deleted, with any Want to watch, lists and favourites your account holds, and anything you sent with “Report a problem”. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
 };
 
 /**
