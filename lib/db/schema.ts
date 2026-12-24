@@ -102,6 +102,8 @@ export const logs = pgTable(
     versionNote: text("version_note"),
     place: text(),
     watchedWith: text("watched_with"),
+    // Where and how they watched it, as they wrote it. Never shown to anyone but the author. See lib/logs/details.ts.
+    detailsLine: text("details_line"),
     didNotFinish: boolean("did_not_finish").default(false).notNull(),
     onlyMe: boolean("only_me").default(false).notNull(),
     tags: text().array().default([]).notNull(),

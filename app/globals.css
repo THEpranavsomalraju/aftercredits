@@ -308,6 +308,20 @@ body {
   }
 }
 
+/* The log window on a phone is a sheet that rises from the bottom of the screen. See `sheet` in components/dialog.tsx. */
+@media (max-width: 519px) {
+  .sheet[open] {
+    animation: sheet-up 0.2s ease-out both;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
 /*
  * The film history page's read of a person's taste arrives once: each part rises in a little
  * after the one before. components/taste-read.tsx sets --step, the part's place in that order.

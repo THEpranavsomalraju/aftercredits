@@ -137,6 +137,48 @@ func TestReviewsHaveAMaximum(t *testing.T) {
 	}
 }
 
+// The database's own copy of the details line's limit (LOG_DETAILS_LINE_MAX_CHARS in lib/config.ts).
+func TestDetailsLineHasAMaximumAndIsNeverEmpty(t *testing.T) {
+	conn := migratedDatabase(t)
+	person, film := addPerson(t, conn), addFilm(t, conn)
+	most, err := strconv.Atoi(configNumber(t, "LOG_DETAILS_LINE_MAX_CHARS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const save = `insert into logs (user_id, film_id, details_line) values ($1, $2, $3)`
+	const tooLong = "logs_details_line_not_too_long"
+
+	// A log made before the column, or brought from a file, has no line.
+	if by := refusedBy(t, conn, `insert into logs (user_id, film_id) values ($1, $2)`, person, film); by != "" {
+		t.Errorf("a log with no details line was refused by %s", by)
+	}
+	var withoutLine int
+	if err := conn.QueryRow(t.Context(), `select count(*) from logs where details_line is null`).Scan(&withoutLine); err != nil {
+		t.Fatal(err)
+	}
+	if withoutLine != 1 {
+		t.Errorf("a log saved without a details line should hold null, found %d such logs", withoutLine)
+	}
+
+	if by := refusedBy(t, conn, save, person, film, strings.Repeat("a", most)); by != "" {
+		t.Errorf("a details line of %d characters was refused by %s. %s", most, by, numbersDiffer)
+	}
+	// An emoji is one character here, whatever JavaScript makes of it.
+	if by := refusedBy(t, conn, save, person, film, strings.Repeat("🎬", most)); by != "" {
+		t.Errorf("a details line of %d emoji was refused by %s. %s", most, by, numbersDiffer)
+	}
+	if by := refusedBy(t, conn, save, person, film, strings.Repeat("a", most+1)); by != tooLong {
+		t.Errorf("a details line of %d characters should be refused by %s, got %q. %s", most+1, tooLong, by, numbersDiffer)
+	}
+	if by := refusedBy(t, conn, save, person, film, ""); by != "logs_details_line_not_empty" {
+		t.Errorf("an empty details line should be refused by logs_details_line_not_empty, got %q", by)
+	}
+	// Changing a saved line is checked as well.
+	if by := refusedBy(t, conn, `update logs set details_line = $1 where details_line is null`, strings.Repeat("a", most+1)); by != tooLong {
+		t.Errorf("changing a details line to %d characters should be refused by %s, got %q", most+1, tooLong, by)
+	}
+}
+
 func TestSpoilersNeedWords(t *testing.T) {
 	conn := migratedDatabase(t)
 	person, film := addPerson(t, conn), addFilm(t, conn)

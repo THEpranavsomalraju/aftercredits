@@ -43,6 +43,7 @@ const LOG_COLUMNS = {
   versionNote: logs.versionNote,
   place: logs.place,
   watchedWith: logs.watchedWith,
+  detailsLine: logs.detailsLine,
   didNotFinish: logs.didNotFinish,
   onlyMe: logs.onlyMe,
   tags: logs.tags,
@@ -94,6 +95,7 @@ function toMyLog(row: LogRow): MyLog {
     ...(row.versionNote && { versionNote: row.versionNote }),
     ...(row.place && { where: row.place }),
     ...(row.watchedWith && { watchedWith: row.watchedWith }),
+    ...(row.detailsLine && { detailsLine: row.detailsLine }),
     ...(row.didNotFinish && { didNotFinish: true as const }),
     ...(row.onlyMe && { onlyMe: true as const }),
     ...(row.spoilers && { spoilers: true as const }),
@@ -190,9 +192,12 @@ async function roomOf(transaction: Transaction, userId: string): Promise<Room> {
  */
 const charsOf = (review: string) => review.length;
 
-/** A log to add: one from the log window, or one from a batch, which may carry the four things only a file has. */
+/**
+ * A log to add: one from the log window, which may carry its details line, or one from a batch, which may carry
+ * the four things only a file has and never has a line.
+ */
 type LogToAdd = Omit<BatchAdd, "rewatch" | "tags" | "importId" | "loggedAt"> &
-  Partial<Pick<BatchAdd, "rewatch" | "tags" | "importId" | "loggedAt">>;
+  Partial<Pick<BatchAdd, "rewatch" | "tags" | "importId" | "loggedAt">> & { detailsLine?: string };
 
 type NotSaved = { id: string; reason: NotSavedReason };
 
@@ -282,6 +287,7 @@ async function addMany(transaction: Transaction, userId: string, toAdd: LogToAdd
         versionNote: log.versionNote ?? null,
         place: log.where ?? null,
         watchedWith: log.watchedWith ?? null,
+        detailsLine: log.detailsLine ?? null,
         didNotFinish: log.didNotFinish,
         onlyMe: log.onlyMe,
         tags: log.tags ?? [],
@@ -343,6 +349,7 @@ const CHANGEABLE_COLUMNS = {
   versionNote: logs.versionNote,
   place: logs.place,
   watchedWith: logs.watchedWith,
+  detailsLine: logs.detailsLine,
   didNotFinish: logs.didNotFinish,
   onlyMe: logs.onlyMe,
   tags: logs.tags,
@@ -375,6 +382,8 @@ export function withChange(stored: Changeable, change: Change): Changeable {
     versionNote: sentOr(change.versionNote, stored.versionNote),
     place: sentOr(change.where, stored.place),
     watchedWith: sentOr(change.watchedWith, stored.watchedWith),
+    // The person's own words. A change to the columns alone (a batch, or the API) leaves them as they were written.
+    detailsLine: sentOr(change.detailsLine, stored.detailsLine),
     didNotFinish: sentOr(change.didNotFinish, stored.didNotFinish),
     onlyMe: sentOr(change.onlyMe, stored.onlyMe),
     tags: sentOr(change.tags, stored.tags),
@@ -442,6 +451,7 @@ async function changeOne(transaction: Transaction, userId: string, id: string, c
       versionNote: next.versionNote,
       place: next.place,
       watchedWith: next.watchedWith,
+      detailsLine: next.detailsLine,
       didNotFinish: next.didNotFinish,
       onlyMe: next.onlyMe,
       tags: next.tags,

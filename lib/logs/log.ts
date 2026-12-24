@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   FILM_CUTS,
   HOW_WATCHED,
+  LOG_DETAILS_LINE_MAX_CHARS,
   LOG_VERSION_NOTE_MAX_CHARS,
   LOG_WATCHED_WITH_MAX_CHARS,
   LOG_WHERE_MAX_CHARS,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/config";
 import { canPublish, isValidRating } from "@/lib/reviews";
 import type { Film, ListedFilm } from "@/lib/films/types";
+import { DETAIL_SLOTS, readDetails, type DetailsFix } from "./details";
 
 /** The few film details the log window needs. It leaves the scores out, because they stay hidden until the person rates. */
 export type PickedFilm = ListedFilm;
@@ -57,6 +59,51 @@ export const SHORT_DETAILS = {
   watchedWith: ["Who you saw it with", LOG_WATCHED_WITH_MAX_CHARS],
 } as const;
 
+/** A newline in the details line becomes a space. The log window's line cannot hold one, but a paste can. */
+function onOneLine(line: string): string {
+  return line.replace(/\s*[\r\n]+\s*/g, " ");
+}
+
+/** The words of a details line: where and how they watched it, as they wrote it. See lib/logs/details.ts. */
+export function detailsLineText() {
+  return shortText("The details", LOG_DETAILS_LINE_MAX_CHARS).overwrite(onOneLine);
+}
+
+/**
+ * What a person corrected by hand in what the log window understood of their details line (DetailsFix).
+ * Strict, so a key that is not one of these is refused. Whether it fits the line is checked with the line.
+ */
+export const detailsFixSchema = z.strictObject({
+  howWatched: howWatchedSchema.nullable().optional(),
+  cut: cutSchema.nullable().optional(),
+  rewatch: z.literal(false).optional(),
+  // A line has at most a few written parts, and each can be moved once.
+  moved: z
+    .array(z.strictObject({ text: logText().min(1).max(LOG_DETAILS_LINE_MAX_CHARS), to: z.enum(DETAIL_SLOTS) }))
+    .max(LOG_DETAILS_LINE_MAX_CHARS)
+    .optional(),
+});
+
+/** The line a person reads when a correction does not fit the line it came with. The log window never sends one. */
+export const DETAILS_NOT_SAVED = "The details didn’t save. Check them and try again.";
+
+/**
+ * The details line and its corrections, as a new log carries them. When a log has a line, the server sorts it
+ * into how, cut, version note, where, who with and rewatch, and whatever was sent for those is not used.
+ */
+export const detailsFields = {
+  detailsLine: detailsLineText()
+    .optional()
+    .transform((value) => value || undefined),
+  detailsFix: detailsFixSchema.optional(),
+};
+
+/** True when the corrections fit the line they came with. Corrections with no line fit nothing. */
+export function fixFitsLine(line: string | null | undefined, fix: DetailsFix | undefined): boolean {
+  if (fix === undefined) return true;
+  return typeof line === "string" && line !== "" && !readDetails(line, fix).stale;
+}
+
 /** The line a person reads when a finished film has no rating. */
 export const RATING_NEEDED = "Pick a rating.";
 
@@ -78,29 +125,61 @@ export const logFields = {
   didNotFinish: z.boolean().default(false),
   /** The whole log is kept to the person who wrote it. */
   onlyMe: z.boolean().default(false),
-  /** What they wrote gives away the plot, so readers see it covered until they ask. */
+  /** What they wrote is marked as a spoiler, so readers see it covered until they ask. */
   spoilers: z.boolean().default(false),
 };
 
-/** What the two closing rules read. */
-type RuledLog = { rating?: number; text: string; didNotFinish: boolean; spoilers: boolean };
+/** What the closing rules read. */
+type RuledLog = {
+  rating?: number;
+  text: string;
+  didNotFinish: boolean;
+  spoilers: boolean;
+  howWatched?: HowWatched;
+  cut?: FilmCut;
+  versionNote?: string;
+  where?: string;
+  watchedWith?: string;
+  detailsLine?: string;
+  detailsFix?: DetailsFix;
+};
 
 /**
- * Adds the two rules that look at more than one field, to any schema that has the fields above:
- * a rating unless they did not finish, and the spoiler mark only with words.
+ * The details of a log as they are saved. With a details line, they are sorted from the line here, on the server,
+ * and what the browser showed as understood was only a preview. Without one, they are whatever was sent, and
+ * the log is not marked a rewatch.
+ */
+function sortedFromLine(log: RuledLog): Pick<RuledLog, "howWatched" | "cut" | "versionNote" | "where" | "watchedWith"> & { rewatch?: boolean } {
+  if (log.detailsLine === undefined) return {};
+  const sorted = readDetails(log.detailsLine, log.detailsFix).sorted;
+  return {
+    howWatched: sorted.howWatched ?? undefined,
+    cut: sorted.cut ?? undefined,
+    versionNote: sorted.versionNote || undefined,
+    where: sorted.where || undefined,
+    watchedWith: sorted.watchedWith || undefined,
+    rewatch: sorted.rewatch,
+  };
+}
+
+/**
+ * Adds the rules that look at more than one field, to any schema that has the fields above:
+ * a rating unless they did not finish, corrections that fit the details line, the details sorted from
+ * that line, and the spoiler mark only with words.
  */
 export function withLogRules<Schema extends z.ZodType<RuledLog>>(fields: Schema) {
   return (
     fields
       // A rating may be left out only for a film they did not finish.
       .refine((log) => log.didNotFinish || log.rating !== undefined, { path: ["rating"], message: RATING_NEEDED })
+      .refine((log) => fixFitsLine(log.detailsLine, log.detailsFix), { path: ["detailsFix"], message: DETAILS_NOT_SAVED })
       // With nothing written there is nothing to cover.
-      .transform((log) => ({ ...log, spoilers: marksSpoilers(log) }))
+      .transform((log) => ({ ...log, ...sortedFromLine(log), spoilers: marksSpoilers(log) }))
   );
 }
 
 /** What a person sends when they save a log in the log window. The server checks every part. */
-export const logSchema = withLogRules(z.object({ filmId: z.string().min(1).max(64), ...logFields }));
+export const logSchema = withLogRules(z.object({ filmId: z.string().min(1).max(64), ...logFields, ...detailsFields }));
 
 export type LogInput = z.infer<typeof logSchema>;
 
@@ -143,24 +222,17 @@ export function whoCanSee(log: LogChoices): LogAudience {
 }
 
 /**
- * A log as anyone but its author may see it: the same log without who they saw it with.
+ * A log as anyone but its author may see it: the same log without who they saw it with, and without the
+ * details line, which can say who that was.
  * Who someone was with is theirs alone, even on a log that is otherwise public.
  * Anything that shows a log to other people (a film page, the review screen,
  * the home page, the People page) must pass it through here first.
  */
-export function detailsForOthers<T extends { watchedWith?: string | null }>(log: T): Omit<T, "watchedWith"> {
-  const { watchedWith, ...rest } = log;
+export function detailsForOthers<T extends { watchedWith?: string | null; detailsLine?: string | null }>(log: T): Omit<T, "watchedWith" | "detailsLine"> {
+  const { watchedWith, detailsLine, ...rest } = log;
   void watchedWith;
+  void detailsLine;
   return rest;
-}
-
-/**
- * The line under the review box: "Optional" while the box is empty, and nothing once something is written.
- * Empty for a private log as well. The tick that made it private already says who can see it.
- */
-export function reviewHint(text: string, choices: LogChoices = {}): string {
-  if (whoCanSee(choices) === "only you") return "";
-  return text.trim() === "" ? "Optional" : "";
 }
 
 /**
@@ -239,15 +311,15 @@ export function seenLine(log: WatchDetails & { rewatch?: boolean; didNotFinish?:
 }
 
 /**
- * Everything chosen behind "Add details" as one quiet line, shown while it is folded shut:
- * "On 70mm, director’s cut; Prism Cinema; Did not finish; Only you can see this; Gives away the plot".
+ * A log the person just saved, as one quiet line for them alone, under the film in the log window:
+ * "On 35mm, director’s cut; the Prism; With Maya; Rewatch; Only you can see this".
  */
-export function chosenDetailsLine(log: LogChoices & WatchDetails & { spoilers?: boolean }): string {
+export function savedDetailsLine(log: LogChoices & WatchDetails & { rewatch?: boolean }): string {
   const parts = [
     watchDetailsLine(log),
+    log.rewatch ? "Rewatch" : "",
     log.didNotFinish ? "Did not finish" : "",
     log.onlyMe ? "Only you can see this" : "",
-    log.spoilers ? "Gives away the plot" : "",
   ];
   return parts.filter(Boolean).join("; ");
 }

@@ -119,7 +119,7 @@ function PersonListRow({ row, following, onFollow }: { row: PersonRow; following
           >
             {/* Read out before the words, which are also part of the link's name, so voice control can use what is on screen. */}
             <span className="sr-only">Read what {person.name} wrote: </span>
-            {/* Review text is always rendered as text, never as HTML. One that gives away the plot shows a short line instead. */}
+            {/* Review text is always rendered as text, never as HTML. One that is marked as a spoiler shows a short line instead. */}
             <span className="line-clamp-2 font-read text-[17px] leading-normal [overflow-wrap:anywhere]">{openingWords(latest.review)}</span>
             <span className="mt-1 block text-sm">On {latest.film.title}</span>
           </Link>

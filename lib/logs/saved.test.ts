@@ -513,6 +513,7 @@ describe("changeLog", () => {
       versionNote: "4K",
       place: "Prism Cinema",
       watchedWith: "Maya",
+      detailsLine: "4K, at Prism Cinema, with Maya",
       didNotFinish: false,
       onlyMe: true,
       tags: ["35mm"],
@@ -526,6 +527,71 @@ describe("changeLog", () => {
       tags: [],
     });
     expect(withChange(stored, { text: "" })).toEqual({ ...stored, review: "", spoilers: false });
+  });
+});
+
+describe("the details line", () => {
+  const line = "on 35mm at the Prism with Maya, director’s cut, again";
+  const details = () => sql("select details_line, how_watched, cut, version_note, place, watched_with, rewatch from logs order by id");
+
+  it("is saved as written with a new log, beside the columns it sorts into, and read back", async () => {
+    const saved = await addLog(TESS, windowLog(1, { detailsLine: line }));
+    expect(saved).toMatchObject({
+      log: { detailsLine: line, howWatched: "35mm", cut: "directors", where: "the Prism", watchedWith: "Maya", rewatch: true },
+    });
+    expect(await details()).toEqual([
+      { details_line: line, how_watched: "35mm", cut: "directors", version_note: null, place: "the Prism", watched_with: "Maya", rewatch: true },
+    ]);
+    const { log } = saved as { log: unknown };
+    expect(myLogSchema.parse(log)).toEqual(log);
+    expect((await listLogs(TESS)).logs).toEqual([log]);
+  });
+
+  it("is empty, not '', for a log with no line, and for every log of a batch", async () => {
+    await addLog(TESS, windowLog(1, { howWatched: "cinema", detailsLine: "  " }));
+    // A batch drops a line that is sent with a log to add: a file has none.
+    await saveBatch(TESS, batch({ add: [{ ...fileLog(2), detailsLine: "at home" }] }));
+    expect(await details()).toEqual([
+      { details_line: null, how_watched: "cinema", cut: null, version_note: null, place: null, watched_with: null, rewatch: false },
+      { details_line: null, how_watched: null, cut: null, version_note: null, place: null, watched_with: null, rewatch: false },
+    ]);
+    expect((await listLogs(TESS)).logs[0]).not.toHaveProperty("detailsLine");
+  });
+
+  it("is replaced by a change, and everything it sorts into with it", async () => {
+    await addLog(TESS, windowLog(1, { detailsLine: line }));
+    const changed = await changeLog(TESS, id(1), change({ detailsLine: "Netflix at home", detailsFix: { howWatched: "disc" } }));
+    expect(changed).toMatchObject({ detailsLine: "Netflix at home", howWatched: "disc", versionNote: "Netflix" });
+    expect(await details()).toEqual([
+      { details_line: "Netflix at home", how_watched: "disc", cut: null, version_note: "Netflix", place: null, watched_with: null, rewatch: false },
+    ]);
+  });
+
+  it("stays as written when a change touches something else, and goes with null", async () => {
+    await addLog(TESS, windowLog(1, { detailsLine: line }));
+    expect(await changeLog(TESS, id(1), change({ rating: 2 }))).toMatchObject({ detailsLine: line, rating: 2, watchedWith: "Maya" });
+    await saveBatch(TESS, batch({ change: [{ id: id(1), unpublished: true }] }));
+    expect((await details())[0]).toMatchObject({ details_line: line, watched_with: "Maya" });
+
+    const without = await changeLog(TESS, id(1), change({ detailsLine: null }));
+    expect(without).not.toHaveProperty("detailsLine");
+    // Taking the line away leaves what was sorted from it.
+    expect((await details())[0]).toMatchObject({ details_line: null, how_watched: "35mm", watched_with: "Maya" });
+  });
+
+  it("is given to an existing log that had none", async () => {
+    await saveBatch(TESS, batch({ add: [fileLog(1, { howWatched: "cinema", where: "Prism Cinema", rewatch: true })] }));
+    await changeLog(TESS, id(1), change({ detailsLine: "in a cinema, at Prism Cinema, rewatch" }));
+    expect(await details()).toEqual([
+      { details_line: "in a cinema, at Prism Cinema, rewatch", how_watched: "cinema", cut: null, version_note: null, place: "Prism Cinema", watched_with: null, rewatch: true },
+    ]);
+  });
+
+  it("never reaches another person's log", async () => {
+    await addLog(MARA, windowLog(1, { detailsLine: "at home" }));
+    const before = await rowOf(id(1));
+    expect(await changeLog(TESS, id(1), change({ detailsLine: "with Tess" }))).toBeNull();
+    expect(await rowOf(id(1))).toBe(before);
   });
 });
 

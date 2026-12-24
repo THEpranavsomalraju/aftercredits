@@ -92,7 +92,7 @@ export type MoreReview = {
   id: string;
   film: { title: string; year?: number; poster?: string; accent?: string };
   rating?: number;
-  /** The opening words, already safe to show: one that gives away the plot has the short line instead. */
+  /** The opening words, already safe to show: one that is marked as a spoiler has the short line instead. */
   opening: string;
 };
 

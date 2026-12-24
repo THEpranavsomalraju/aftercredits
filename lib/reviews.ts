@@ -8,12 +8,12 @@ export function canPublish(text: string): boolean {
   return text.trim() !== "";
 }
 
-/** The line shown in place of a review whose writer said it gives away the plot. */
-export const SPOILER_NOTICE = "This review gives away the plot.";
+/** The line shown in place of a review its writer marked as a spoiler. */
+export const SPOILER_NOTICE = "This review contains spoilers.";
 
 /**
  * The words to show where only the start of a review fits.
- * A review that gives away the plot shows the short line instead of its own words.
+ * A review marked as a spoiler shows the short line instead of its own words.
  */
 export function openingWords(review: { text: string; spoilers?: boolean }): string {
   return review.spoilers ? SPOILER_NOTICE : review.text;
