@@ -856,14 +856,14 @@ export const FAVOURITES_MAX = 12;
  * Double bills: two films a person programmes together, with one line on why.
  * A profile holds only a few, so they stay a selection and not a collection.
  */
-/** The most double bills one profile holds. */
+/** The most double bills one profile holds. The database has its own copy (double_bills_position_in_row). */
 export const DOUBLE_BILLS_MAX = 12;
 /** How many double bills the profile shows before "Show all": on a wide screen, and on a phone. */
 export const DOUBLE_BILLS_SHOWN = 2;
 export const DOUBLE_BILLS_SHOWN_PHONE = 1;
 /** A linking line longer than this many characters is set a size smaller, so a long one does not fill the page. */
 export const DOUBLE_BILL_LINE_LARGE_MAX_CHARS = 64;
-/** The longest line on why two films belong together. One sentence, not a review. */
+/** The longest line on why two films belong together. One sentence, not a review. The database has its own copy (double_bills_line_not_too_long). */
 export const DOUBLE_BILL_LINE_MAX_CHARS = 140;
 /**
  * A double bill names each film's director and adds up the two running times. A film found by search carries
@@ -960,9 +960,16 @@ export const TMDB_AVERAGE_MIN_VOTES = 50;
 
 /**
  * The most entries one person's record holds: guesses kept beside ratings, and calls. When it is full the oldest
- * settled entry makes room. It keeps the browser's storage small until the database exists (#4).
+ * settled entry makes room. In the account the server holds the limit, and in a browser it keeps the storage small.
  */
 export const RECORD_MAX = 500;
+
+/**
+ * The most entries one request may keep in or take off a person's record (POST /api/v1/me/record/batch). A call is
+ * one entry. A file that settles many open calls at once is sent this many at a time. The same as SAVED_BATCH_MAX,
+ * because it is how many films we do not have yet can be fetched from TMDB inside FILMS_FOR_LOGS_BUDGET_MS.
+ */
+export const RECORD_BATCH_MAX = 50;
 
 /** The site says how far off its guesses have been only once this many have been answered by a rating. */
 export const RECORD_MIN_GUESSES = 10;
@@ -1260,6 +1267,18 @@ export const RATE_LIMITS = {
    */
   "favourites-write": { max: 60, seconds: 60 },
   /**
+   * Setting double bills. Every bill made, changed, removed or moved is one request that carries all of them, as
+   * for favourites. One a second, kept up for a minute, is more than a person arranging DOUBLE_BILLS_MAX bills by hand.
+   */
+  "double-bills-write": { max: 60, seconds: 60 },
+  /**
+   * Keeping the record: a call made, changed or taken back, and a call settled by a rating. Each is one request
+   * of at most RECORD_BATCH_MAX entries. Two a second, kept up for a minute: a person dragging the stars of a call
+   * about stays under it, and a file that settles every open call of a full record is RECORD_MAX / RECORD_BATCH_MAX
+   * = 10 requests.
+   */
+  "record-write": { max: 120, seconds: 60 },
+  /**
    * Asking for the director and running time of the films on a person's double bills (/api/v1/films/details).
    * A profile asks once for each film and then keeps the answer, so a visit is one request at most, and two with
    * "Show all". One a second, kept up for a minute, is far more than that. The films a request would fetch from
@@ -1267,7 +1286,7 @@ export const RATE_LIMITS = {
    */
   "film-details": { max: 60, seconds: 60 },
   /**
-   * Films the site fetches from TMDB because a log, a film saved to Want to watch, a film put in a list or a favourite names one we do not have (lib/films/quick.ts). Counted in films,
+   * Films the site fetches from TMDB because a log, a film saved to Want to watch, a film put in a list, a favourite, a double bill or a call names one we do not have (lib/films/quick.ts). Counted in films,
    * not requests: a batch can name LOG_BATCH_MAX new ones. A person's whole log cannot name more than LOGS_MAX films,
    * so nobody importing a real history reaches it, and a film we already have costs nothing. At the limit one
    * account asks TMDB under six questions a second, averaged over the hour.

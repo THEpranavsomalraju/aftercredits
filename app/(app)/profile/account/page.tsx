@@ -46,8 +46,8 @@ export default function ProfileAccountPage() {
         <WhereKept />
         <LogsLeftHere className="mt-4 mb-4" />
         <p className="mt-2 max-w-[52ch] text-soft">
-          The download is one zip of your log and reviews, Want to watch and your lists, in files other tools can
-          read. Private logs and private reviews are in it.
+          The download is one zip of your log and reviews, Want to watch, your lists, your favourites, your double
+          bills and your calls, in files other tools can read. Private logs and private reviews are in it.
         </p>
         {/* The button waits for the logs, so a press always gets all of them. */}
         <Suspense

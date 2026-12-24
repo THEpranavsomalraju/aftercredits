@@ -148,42 +148,47 @@ test("a long log shows its newest years, with the rest behind â€œEarlier yearsâ€
 
 // Favourites are kept in the browser (lib/favourites/store.ts), so five are put there before the page loads.
 const FAVOURITES = ["Ash Wednesday", "Borrowed Light", "Cold Harbour", "Dry Season", "Early Train"].map((title, n) => ({
-  filmId: `tmdb-${978_000 + n}`,
   tmdbId: 978_000 + n,
   title,
-  inCatalogue: false,
   year: 1970 + n,
   accent: ["#7a3b2e", "#2e5a7a", "#4f7a2e", "#7a2e6b", "#7a6b2e"][n],
 }));
 
 /**
- * Puts the favourites in the browser, and counts every time they are saved from then on and every request that
- * writes to the server: a drag saves once, when the poster is let go.
+ * Gives the person these favourites, in their account, the first time the page asks for them: who the person is
+ * is not known until they have signed in. From then on it writes down every time the favourites are saved, and
+ * every request that writes to the server: a drag saves once, when the poster is let go.
  */
 async function withFavourites(page: Page) {
-  await page.addInitScript((favourites) => {
-    // The browser keeps them under the person's id (lib/person-store.ts), which is not known until they have
-    // signed in. So they are put there the first time the site reads that key and finds nothing.
-    const mine = (key: string) => key.startsWith("favourites:v1:");
-    const saves: string[] = [];
-    (window as unknown as { saves: string[] }).saves = saves;
-    const { getItem, setItem } = Storage.prototype;
-    Storage.prototype.getItem = function (key: string) {
-      if (mine(key) && getItem.call(this, key) === null) setItem.call(this, key, JSON.stringify(favourites));
-      return getItem.call(this, key);
-    };
-    Storage.prototype.setItem = function (key: string, value: string) {
-      if (mine(key)) saves.push(value);
-      return setItem.call(this, key, value);
-    };
-  }, FAVOURITES);
+  const rows = FAVOURITES.map((film) => ({ tmdb_id: film.tmdbId, title: film.title, year: film.year, release_date: `${film.year}-05-25`, runtime: 95, accent_hex: film.accent }));
+  await sql`insert into films ${sql(rows)} on conflict (tmdb_id) do nothing`;
+  const titles = new Map(FAVOURITES.map((film) => [film.tmdbId, film.title]));
+
+  let given = false;
+  await page.route("**/api/v1/me/favourites", async (route) => {
+    if (route.request().method() !== "GET" || given) return route.continue();
+    const first = await route.fetch();
+    const answer = (await first.json()) as { person?: string };
+    // Not signed in yet: the answer names nobody, and it goes on as it is.
+    if (!first.ok() || !answer.person) return route.fulfill({ response: first });
+    given = true;
+    for (const [position, film] of FAVOURITES.entries()) {
+      await sql`insert into favourites (user_id, film_id, position) select ${answer.person}, id, ${position} from films where tmdb_id = ${film.tmdbId}`;
+    }
+    return route.fulfill({ response: await route.fetch() });
+  });
+
+  const saves: string[][] = [];
   const writes: string[] = [];
   page.on("request", (request) => {
-    if (request.method() !== "GET") writes.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    if (request.method() === "GET") return;
+    const path = new URL(request.url()).pathname;
+    writes.push(`${request.method()} ${path}`);
+    if (path === "/api/v1/me/favourites") saves.push((request.postDataJSON() as { films: number[] }).films.map((tmdbId) => titles.get(tmdbId) ?? String(tmdbId)));
   });
   return {
     /** The titles in the order of each save since the page loaded. */
-    saves: () => page.evaluate(() => (window as unknown as { saves: string[] }).saves.map((text) => (JSON.parse(text) as { title: string }[]).map((film) => film.title))),
+    saves: () => saves,
     writes,
   };
 }
@@ -293,12 +298,13 @@ for (const screen of [
     await expect.poll(changes).toBe(3);
 
     // Nothing is saved while the poster is in the air.
-    expect(await kept.saves()).toEqual([]);
+    expect(kept.saves()).toEqual([]);
+    expect(kept.writes).toEqual([]);
     await page.mouse.up();
     await expect(page.locator("#favourites").getByText("Ash Wednesday moved to position 2 of 5.")).toBeAttached();
-    expect(await kept.saves()).toEqual([["Borrowed Light", "Ash Wednesday", "Cold Harbour", "Dry Season", "Early Train"]]);
-    // Favourites are kept in this browser, so nothing is sent to the server either.
-    expect(kept.writes).toEqual([]);
+    // Favourites are kept in the account: the whole row is sent once, in its new order.
+    await expect.poll(kept.saves).toEqual([["Borrowed Light", "Ash Wednesday", "Cold Harbour", "Dry Season", "Early Train"]]);
+    expect(kept.writes).toEqual(["PUT /api/v1/me/favourites"]);
 
     // Every poster is back where the page draws it, in the new order.
     await expect(async () => {
@@ -485,7 +491,7 @@ test("a finger drags a favourite on a phone", async ({ browser }) => {
   expect(Math.abs(carried.y - first.y)).toBeLessThan(2);
   await touch("touchEnd");
 
-  expect(await kept.saves()).toEqual([["Borrowed Light", "Ash Wednesday", "Cold Harbour", "Dry Season", "Early Train"]]);
+  await expect.poll(kept.saves).toEqual([["Borrowed Light", "Ash Wednesday", "Cold Harbour", "Dry Season", "Early Train"]]);
   await context.close();
 });
 

@@ -2,6 +2,7 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DATABASE_RECONNECT_SECONDS,
+  DOUBLE_BILLS_MAX,
   EVERYONE_FALLBACK_MEAN,
   EVERYONE_START_RATINGS,
   FAVOURITES_MAX,
@@ -15,6 +16,7 @@ import {
   LOGS_TOTAL_CHARS_MAX,
   MORE_FROM_WRITER_COUNT,
   RATE_LIMITS,
+  RECORD_MAX,
   REPORTS_OPEN_MAX,
   REVIEWS_PAGE_SIZE,
   RATER_MIN_WEIGHT,
@@ -22,6 +24,10 @@ import {
 } from "@/lib/config";
 import { closeReport, openReports, removeReview } from "@/lib/admin/saved";
 import { deleteAccount } from "@/lib/auth/delete-account";
+import { listRecord, saveRecordBatch } from "@/lib/calls/database";
+import { recordBatchSchema } from "@/lib/calls/wire";
+import { listBills, setBills } from "@/lib/double-bills/database";
+import { billsToKeepSchema } from "@/lib/double-bills/wire";
 import { listFavourites, setFavourites } from "@/lib/favourites/database";
 import { openFilm } from "@/lib/films/database";
 import { countAgain, overLimit, sweepEnded } from "@/lib/limits";
@@ -992,6 +998,99 @@ describe.skipIf(!address)("the driver the live site uses", () => {
         const places = await getDatabase().$client`select position from favourites where user_id = ${tess} order by position`;
         expect(places.map((place) => place.position)).toEqual(order.map((_, position) => position));
       }
+    });
+  });
+
+  describe("double bills", () => {
+    /** Stands in for TMDB. It has every film, and nothing here reaches the real one. */
+    const tmdb = testTmdb();
+    /** Bills of film n with film n + 1, as a request carries them. */
+    const billsOf = (ids: string[], firstFilm: number) =>
+      billsToKeepSchema.parse({ bills: ids.map((id, at) => ({ id, first: firstFilm + 2 * at, second: firstFilm + 2 * at + 1, line: `Bill ${at}`, createdAt: "2026-03-01T10:00:00.000Z" })) }).bills;
+    const idsOf = async (userId: string) => (await listBills(userId)).map((bill) => bill.id);
+    const someIds = (count: number) => Array.from({ length: count }, () => crypto.randomUUID());
+
+    beforeAll(async () => {
+      await getDatabase().$client`insert into films (tmdb_id, title) select 850000 + n, 'Paired ' || n from generate_series(1, 60) n`;
+      vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+      vi.stubGlobal("fetch", tmdb.fetch);
+    });
+    afterAll(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("keeps the same bills once when the same write arrives many times at the same moment", async () => {
+      // No profile row yet, so the first of them also has to make it.
+      const tess = await person();
+      const bills = billsOf(someIds(DOUBLE_BILLS_MAX), 850001);
+      const answers = await Promise.all(Array.from({ length: 8 }, () => setBills(tess, bills)));
+      for (const answer of answers) expect(answer.bills.map((bill) => bill.id)).toEqual(bills.map((bill) => bill.id));
+      expect(await idsOf(tess)).toEqual(bills.map((bill) => bill.id));
+      // The moment a bill says it was programmed, as the screens read a moment.
+      expect((await listBills(tess))[0].createdAt).toBe("2026-03-01T10:00:00.000Z");
+    });
+
+    it("leaves one of the two sets, never a mix, when two writes arrive at the same moment", async () => {
+      const tess = await person();
+      const ids = someIds(DOUBLE_BILLS_MAX);
+      const first = billsOf(ids, 850001);
+      // The other way round, without some of the bills, and over films the first set pairs differently.
+      const second = billsOf([...ids].reverse().slice(0, DOUBLE_BILLS_MAX - 2), 850002);
+      await setBills(tess, first.slice(0, 5));
+
+      for (let round = 0; round < 5; round++) {
+        await Promise.all([setBills(tess, first), setBills(tess, second)]);
+        const order = await idsOf(tess);
+        expect([first.map((bill) => bill.id), second.map((bill) => bill.id)]).toContainEqual(order);
+        const places = await getDatabase().$client`select position from double_bills where user_id = ${tess} order by position`;
+        expect(places.map((place) => place.position)).toEqual(order.map((_, position) => position));
+      }
+    });
+  });
+
+  describe("the record", () => {
+    /** Stands in for TMDB. It has every film, and nothing here reaches the real one. */
+    const tmdb = testTmdb();
+    const MADE = "2026-03-01T10:00:00.000Z";
+    const RATED = "2026-03-09T21:30:00.000Z";
+
+    beforeAll(async () => {
+      await getDatabase().$client`insert into films (tmdb_id, title) select 860000 + n, 'Called ' || n from generate_series(1, ${RECORD_MAX + 10}) n`;
+      vi.stubEnv("TMDB_READ_TOKEN", "test-token");
+      vi.stubGlobal("fetch", tmdb.fetch);
+    });
+    afterAll(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("keeps one entry when the same call arrives many times at the same moment, and gives it as the screens read it", async () => {
+      // No profile row yet, so the first of them also has to make it.
+      const tess = await person();
+      const batch = recordBatchSchema.parse({ keep: [{ tmdbId: 860001, mine: 4.5, site: { value: 4.3, usual: 4.1, from: "everyone" }, madeAt: MADE }, { tmdbId: 860002, mine: 2 }] });
+      const answers = await Promise.all(Array.from({ length: 8 }, () => saveRecordBatch(tess, batch)));
+      for (const answer of answers) expect(answer.entries).toHaveLength(2);
+
+      const settled = await saveRecordBatch(tess, recordBatchSchema.parse({ keep: [{ tmdbId: 860001, mine: 1, settled: { gave: 4, at: RATED } }] }));
+      expect(settled.entries).toEqual([
+        { film: { filmId: "tmdb-860001", tmdbId: 860001, title: "Called 1" }, site: { value: 4.3, usual: 4.1, from: "everyone" }, mine: 1, madeAt: MADE, settled: { gave: 4, at: RATED } },
+      ]);
+      // Settled, it never changes again.
+      await saveRecordBatch(tess, recordBatchSchema.parse({ keep: [{ tmdbId: 860001, mine: 5, settled: { gave: 0.5, at: MADE } }] }));
+      const record = await listRecord(tess);
+      expect(record).toHaveLength(2);
+      expect(record.find((entry) => entry.film.tmdbId === 860001)).toEqual(settled.entries[0]);
+    });
+
+    it(`never holds more than ${RECORD_MAX} entries, however many requests arrive at the same moment`, async () => {
+      const tess = await person();
+      await getDatabase().$client`insert into profiles (id) values (${tess}) on conflict do nothing`;
+      await getDatabase().$client`insert into record_entries (user_id, film_id, mine) select ${tess}, id, 3 from films where tmdb_id between 860011 and ${860010 + RECORD_MAX - 3}`;
+
+      // Eight requests, each with a film of its own, and room for three.
+      const answers = await Promise.all(Array.from({ length: 8 }, (_, i) => saveRecordBatch(tess, recordBatchSchema.parse({ keep: [{ tmdbId: 860001 + i, mine: 4 }] }))));
+      expect(answers.filter((answer) => answer.entries.length === 1)).toHaveLength(3);
+      expect(answers.filter((answer) => answer.notSaved[0]?.reason === "full")).toHaveLength(5);
+      expect(await listRecord(tess)).toHaveLength(RECORD_MAX);
     });
   });
 

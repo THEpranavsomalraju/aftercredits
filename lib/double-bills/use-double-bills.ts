@@ -8,7 +8,7 @@ import { doubleBillsStore, NO_BILLS, type DoubleBillsStore } from "./store";
 /** A person's double bills, kept in step across every component and every tab. */
 export function useDoubleBills(store: DoubleBillsStore = doubleBillsStore) {
   const bills = useSyncExternalStore(store.subscribe, store.read, () => NO_BILLS);
-  // Not until it is known who is signed in: until then nothing kept is read (lib/person-store.ts).
+  // Not until they have been read: from the person's account, or from this browser once it is known who is signed in.
   const ready = useSyncExternalStore(store.subscribe, store.isReady, () => false);
 
   /** Runs one of the model's functions on the bills as they are now, and keeps the result if anything changed. */

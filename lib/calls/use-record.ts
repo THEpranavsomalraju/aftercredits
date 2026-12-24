@@ -8,7 +8,7 @@ import { recordStore, type RecordStore } from "./store";
 /** A person's record, kept in step across every component and every tab. */
 export function useRecord(store: RecordStore = recordStore) {
   const entries = useSyncExternalStore(store.subscribe, store.read, () => NO_ENTRIES);
-  // Not until it is known who is signed in: until then nothing kept is read (lib/person-store.ts).
+  // Not until it has been read: from the person's account, or from this browser once it is known who is signed in.
   const ready = useSyncExternalStore(store.subscribe, store.isReady, () => false);
 
   /** Runs one of the model's functions on the record as it is now, and keeps the result if anything changed. */

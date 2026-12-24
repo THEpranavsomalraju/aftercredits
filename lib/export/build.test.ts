@@ -371,9 +371,33 @@ describe("buildExportFiles", () => {
     expect(listsToo).toContain("Your log and your lists come from your account. Want to watch comes from");
     expect(listsToo).not.toContain("your lists come from\n  the browser");
 
-    const allFromAccount = buildExportFiles({ ...empty, logsKeptIn: "account", wantToWatchKeptIn: "account", listsKeptIn: "account" })["README.txt"];
+    const allFromAccount = buildExportFiles({ ...empty, logsKeptIn: "account", wantToWatchKeptIn: "account", listsKeptIn: "account", profilePartsKeptIn: "account" })["README.txt"];
     expect(allFromAccount).toContain("Your log, Want to watch and your lists come from your account.");
+    expect(allFromAccount).toContain("Your favourites, double bills and calls come from your account.");
     expect(allFromAccount).not.toContain("browser");
+  });
+
+  it("says in the README where the favourites, double bills and calls came from, and that only the JSON file has them", () => {
+    const fromBrowser = readmeText("2026-12-22T19:30:00.000Z");
+    expect(fromBrowser).toContain("Your favourites, double bills and calls come from the browser you\n  downloaded this in, the only place they're kept.");
+    expect(fromBrowser).toContain("Your favourites, your\n  double bills and your calls are in this file and no other.");
+    // Each follows whether the copy has a database, whatever keeps the log.
+    const mixed = readmeText("2026-12-22T19:30:00.000Z", "account", "account", "account");
+    expect(mixed).toContain("Your favourites, double bills and calls come from the browser you");
+  });
+
+  it("puts the favourites, the double bills and the record in the JSON file, as they are kept, and empty when there are none", () => {
+    const film = { filmId: "tmdb-1398", tmdbId: 1398, title: "Stalker", inCatalogue: true };
+    const other = { filmId: "tmdb-593", tmdbId: 593, title: "Solaris", inCatalogue: true };
+    const bill = { id: "aaaaaaaa-0000-4000-8000-000000000001", first: film, second: other, line: "Two rooms nobody leaves.", createdAt: "2026-12-01T10:00:00.000Z" };
+    const call = { film: { filmId: "tmdb-593", tmdbId: 593, title: "Solaris" }, mine: 4, madeAt: "2026-12-01T10:00:00.000Z" };
+    const empty = { logs: [], wantToWatch: [], lists: [], exportedAt: "2026-12-22T19:30:00.000Z" };
+
+    const read = JSON.parse(exportJson({ ...empty, favourites: [film, other], doubleBills: [bill], record: [call] }));
+    expect(read.favourites).toEqual([film, other]);
+    expect(read.doubleBills).toEqual([bill]);
+    expect(read.record).toEqual([call]);
+    expect(JSON.parse(exportJson(empty))).toMatchObject({ favourites: [], doubleBills: [], record: [] });
   });
 });
 
