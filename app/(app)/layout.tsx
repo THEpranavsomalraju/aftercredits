@@ -29,7 +29,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       {/* The bottom padding keeps content clear of the phone link bar. */}
       <div id="content" tabIndex={-1} className="flex flex-1 flex-col max-sm:pb-[84px]">
         {children}
-        <SiteFooter />
+        {/* Only signed-in people reach these pages, so the footer here has "Report a problem" among its links. */}
+        <SiteFooter reportAProblem />
       </div>
       <KeepRecord />
     </HideScoresProvider>

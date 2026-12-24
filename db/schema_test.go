@@ -604,6 +604,64 @@ func TestUsernamesFollowTheRules(t *testing.T) {
 	}
 }
 
+// The database's own rules for a message sent with "Report a problem", and its copies of FEEDBACK_MAX_CHARS and
+// FEEDBACK_PAGE_MAX_CHARS in lib/config.ts.
+func TestFeedbackIsWordsFromAPageOfTheSite(t *testing.T) {
+	conn := migratedDatabase(t)
+	person := addPerson(t, conn)
+	most, err := strconv.Atoi(configNumber(t, "FEEDBACK_MAX_CHARS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pageMost, err := strconv.Atoi(configNumber(t, "FEEDBACK_PAGE_MAX_CHARS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const save = `insert into feedback (user_id, kind, message, page) values ($1, $2, $3, $4)`
+	longestPage := "/" + strings.Repeat("a", pageMost-1)
+
+	kept := map[string][]any{
+		"no kind":                {nil, "The poster is missing.", "/films"},
+		"something broken":       {"broken", "The poster is missing.", "/films/tmdb-1398?tab=thoughts"},
+		"something to change":    {"change", "A darker page.\n\nAnd bigger posters.", "/"},
+		"the longest message":    {nil, strings.Repeat("a", most), "/films"},
+		"the longest, in emoji":  {nil, strings.Repeat("🎬", most), "/films"},
+		"the longest page":       {nil, "a", longestPage},
+		"markup, which is words": {nil, "<script>alert(1)</script>", "/films"},
+	}
+	for name, values := range kept {
+		if by := refusedBy(t, conn, save, append([]any{person}, values...)...); by != "" {
+			t.Errorf("%s: refused by %s. %s", name, by, numbersDiffer)
+		}
+	}
+
+	refused := map[string]struct {
+		values []any
+		by     string
+	}{
+		"a kind that is not one of the two": {[]any{"praise", "a", "/films"}, "feedback_kind_known"},
+		"no words":                          {[]any{nil, "", "/films"}, "feedback_message_has_words"},
+		"nothing but spaces":                {[]any{nil, javaScriptSpaces, "/films"}, "feedback_message_trimmed"},
+		"a space before":                    {[]any{nil, " a", "/films"}, "feedback_message_trimmed"},
+		"a line break after":                {[]any{nil, "a\n", "/films"}, "feedback_message_trimmed"},
+		"one character too many":            {[]any{nil, strings.Repeat("a", most+1), "/films"}, "feedback_message_not_too_long"},
+		"a page that is not an address":     {[]any{nil, "a", "films"}, "feedback_page_is_an_address"},
+		"a page on another site":            {[]any{nil, "a", "https://example.com/films"}, "feedback_page_is_an_address"},
+		"no page":                           {[]any{nil, "a", ""}, "feedback_page_is_an_address"},
+		"a page one character too long":     {[]any{nil, "a", longestPage + "a"}, "feedback_page_is_an_address"},
+	}
+	for name, one := range refused {
+		if by := refusedBy(t, conn, save, append([]any{person}, one.values...)...); by != one.by {
+			t.Errorf("%s: should be refused by %s, got %q. %s", name, one.by, by, numbersDiffer)
+		}
+	}
+
+	// Nobody sends one without an account.
+	if by := refusedBy(t, conn, `insert into feedback (user_id, message, page) values (gen_random_uuid(), 'a', '/films')`); by != "feedback_user_id_fkey" {
+		t.Errorf("a message from nobody should be refused by feedback_user_id_fkey, got %q", by)
+	}
+}
+
 // fillEveryTable puts at least one row in every table. It gives back two people:
 // one with a row in every table that can hold one, and one who only knows the first.
 func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
@@ -616,6 +674,8 @@ func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
 	testdb.MustExec(t, conn, `insert into invites (code, created_by) values ('MADE-BY-PERSON', $1)`, person)
 	testdb.MustExec(t, conn, `insert into invites (code, created_by, used_by, used_at) values ('USED-BY-PERSON', $1, $2, now())`, other, person)
 	testdb.MustExec(t, conn, `insert into reports (reporter_id, target_type, target_id, reason) values ($1, 'person', $2, 'Rude')`, person, other)
+	// Each sent a message with "Report a problem".
+	testdb.MustExec(t, conn, `insert into feedback (user_id, kind, message, page) values ($1, 'broken', 'The poster is missing', '/films'), ($2, null, 'A darker page', '/profile')`, person, other)
 	// A count for a rate limit. It names nobody: the app stores a hash.
 	testdb.MustExec(t, conn, `insert into rate_limits (name, key, count, expires_at) values ('logs-write', 'a-made-up-hash', 1, now() + interval '1 minute')`)
 
@@ -659,7 +719,7 @@ func TestDeletingAnAccount(t *testing.T) {
 		"profiles": 1, "logs": 2, "review_checks": 1, "review_appeals": 1, "review_watched": 1, "imports": 1,
 		"saved_films": 1, "lists": 1, "list_films": 1, "favourites": 1,
 		"follows": 0, "blocks": 0,
-		"reports": 1, "invites": 2, "films": 1,
+		"reports": 1, "feedback": 1, "invites": 2, "films": 1,
 		"rate_limits": 1,
 	}
 	for table, want := range rowsLeft {
@@ -668,7 +728,7 @@ func TestDeletingAnAccount(t *testing.T) {
 		}
 	}
 	// The deleted person's logs point at their imports, and both go in the one statement.
-	for _, table := range []string{"logs", "imports", "saved_films", "lists", "favourites"} {
+	for _, table := range []string{"logs", "imports", "saved_films", "lists", "favourites", "feedback"} {
 		if left := testdb.List[string](t, conn, `select distinct user_id::text from `+table); !slices.Equal(left, []string{other}) {
 			t.Errorf("%s should hold only the other person's rows, got rows of %v", table, left)
 		}
@@ -699,7 +759,7 @@ func TestEveryTableIsLocked(t *testing.T) {
 	for _, table := range []string{
 		"profiles", "invites", "films", "people_credits", "film_genres", "logs",
 		"saved_films", "lists", "list_films", "favourites",
-		"follows", "blocks", "reports", "imports", "rate_limits", "review_checks", "review_appeals", "review_watched", "goose_db_version",
+		"follows", "blocks", "reports", "imports", "rate_limits", "review_checks", "review_appeals", "review_watched", "feedback", "goose_db_version",
 	} {
 		if !slices.Contains(tables, table) {
 			t.Errorf("there is no table named %s", table)

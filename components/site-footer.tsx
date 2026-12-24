@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ReportAProblem } from "@/components/report-a-problem";
 import { APP_NAME } from "@/lib/config";
+import { supabaseConfigured } from "@/lib/supabase/env";
 
 const link = "tap-room rounded-xs underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink hover:decoration-ink";
 
@@ -22,8 +24,10 @@ export function TmdbCredit() {
  * column of text, where the footer keeps to that column.
  *
  * It reads nothing about who is asking, so the pages for signed-out visitors (app/visitor) can draw it too.
+ * `reportAProblem` adds "Report a problem" to the links. Only the signed-in shell (app/(app)/layout.tsx) asks for
+ * it, because a message needs a sender. It is left out on a copy of the site with no sign-in.
  */
-export function SiteFooter({ narrow = false }: { narrow?: boolean }) {
+export function SiteFooter({ narrow = false, reportAProblem = false }: { narrow?: boolean; reportAProblem?: boolean }) {
   return (
     <footer className={`mx-auto mt-auto w-full px-4 ${narrow ? "max-w-[60ch]" : "max-w-[1120px]"}`}>
       <div className={`flex flex-col gap-4 border-t border-line pt-5 pb-8 text-sm text-soft ${narrow ? "" : "md:flex-row md:items-start md:justify-between md:gap-10"}`}>
@@ -44,6 +48,11 @@ export function SiteFooter({ narrow = false }: { narrow?: boolean }) {
                 Terms
               </Link>
             </li>
+            {reportAProblem && supabaseConfigured && (
+              <li>
+                <ReportAProblem className={link} />
+              </li>
+            )}
           </ul>
         </nav>
         <TmdbCredit />
