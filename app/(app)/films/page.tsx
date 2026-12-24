@@ -1,5 +1,4 @@
 import type { Metadata, Route } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { buttonClass } from "@/components/button";
@@ -113,7 +112,6 @@ async function FilmsBrowser({ searchParams }: Pick<PageProps<"/films">, "searchP
         </div>
       )}
 
-      {found.fromTmdb && <TmdbNotice />}
     </FilmFilters>
   );
 }
@@ -139,16 +137,6 @@ function FilmsDidNotLoad() {
         <TryAgain />
       </div>
     </div>
-  );
-}
-
-/** TMDB's terms ask for their logo next to this notice. */
-function TmdbNotice() {
-  return (
-    <p className="mt-14 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-soft">
-      <Image src="/tmdb.svg" alt="TMDB" width={77} height={10} className="shrink-0" />
-      <span>Film details and images come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
-    </p>
   );
 }
 

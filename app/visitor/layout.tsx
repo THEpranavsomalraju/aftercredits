@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { buttonClass } from "@/components/button";
+import { SiteFooter } from "@/components/site-footer";
 
 // The pages drawn for a visitor who is not signed in (#297): for now, the public parts of a person's profile.
 // Nobody opens an address under /visitor by name. The sign-in gate (proxy.ts) hands a signed-out visitor's
@@ -23,6 +24,7 @@ export default function VisitorLayout({ children }: LayoutProps<"/visitor">) {
         Skip to content
       </a>
       {children}
+      <SiteFooter />
     </>
   );
 }
