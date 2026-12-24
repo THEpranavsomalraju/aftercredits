@@ -83,6 +83,10 @@ export async function follow(userId: string, username: string): Promise<FollowOu
     await ensureProfileRow(userId, transaction);
     // Held, so two of this person's follows never count at the same moment and both fit under the limit.
     await holdPerson(transaction, userId);
+    // Asked again now that this person is held: a block between the two made since they were found above has
+    // finished by here (block in lib/people/blocks.ts holds both people), and a follow never outlives a block.
+    const [still] = await transaction.select({ id: profiles.id }).from(profiles).where(and(eq(profiles.id, them.id), canBeFollowedBy(userId)));
+    if (!still) return "not-found";
 
     const mine = eq(follows.followerId, userId);
     const thisPerson = and(mine, eq(follows.followeeId, them.id));

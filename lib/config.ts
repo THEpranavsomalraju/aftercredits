@@ -797,6 +797,12 @@ export const SAVED_TITLE_MAX_CHARS = 300;
 export const FOLLOWS_MAX = 2_000;
 
 /**
+ * The most people one person can have blocked at once. Far more than anyone blocks by hand, and it bounds the
+ * list on the Account screen, which is read in one go.
+ */
+export const BLOCKS_MAX = 1_000;
+
+/**
  * A person's own lists. They live in the browser until the database exists (#4),
  * so these also keep its storage small.
  */
@@ -1222,6 +1228,11 @@ export const RATE_LIMITS = {
    * time, and this keeps a script from following and unfollowing the whole site to see what the route answers.
    */
   "follows-write": { max: 60, seconds: 60 },
+  /**
+   * Blocking and unblocking. One every two seconds, kept up for a minute. Blocking is done by hand, one person at
+   * a time, and this keeps a script from blocking usernames one after another to see what the route answers.
+   */
+  "blocks-write": { max: 30, seconds: 60 },
   /**
    * Searching for a person by name or username. A person typing pauses SEARCH_TYPING_PAUSE_MS before each one, so
    * this is the same number as the film search. It is one read of our own database, and at PEOPLE_SEARCH_PAGE_SIZE
