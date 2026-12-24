@@ -5,6 +5,7 @@ import type { Route } from "next";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Avatar } from "@/components/avatar";
 import { FollowButton } from "@/components/follow-button";
+import { PersonName } from "@/components/person-name";
 import { Poster } from "@/components/poster";
 import { Stars } from "@/components/star-rating";
 import { MATCH_MIN_SHARED_FILMS, PEOPLE_RECENT_FILMS } from "@/lib/config";
@@ -103,7 +104,9 @@ function PersonListRow({ row, following, onFollow }: { row: PersonRow; following
         <div className="flex items-center gap-3">
           <Avatar name={person.name} color={person.color} size="large" />
           <div>
-            <h3 className="text-lg leading-snug font-semibold">{person.name}</h3>
+            <h3 className="text-lg leading-snug font-semibold">
+              <PersonName name={person.name} hasPage={person.hasPage} />
+            </h3>
             {/* Gray, like every figure that is not the Your taste score. */}
             {match !== null && <p className="text-sm text-soft tabular-nums">{match}% match</p>}
           </div>

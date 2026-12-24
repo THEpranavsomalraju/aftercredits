@@ -31,10 +31,6 @@ export function LogYears({ around }: { around: LogSurroundings }) {
   const { logs, ready, failed, retry } = useLogsAround(around);
   const years = useMemo(() => logYears(logs), [logs]);
   const films = useMemo(() => countFilms(logs), [logs]);
-  const [everyYear, setEveryYear] = useState(false);
-  const yearsId = useId();
-  const shown = everyYear ? years : years.slice(0, PROFILE_LOG_YEARS_SHOWN);
-
   return (
     <section aria-labelledby="your-log" className={sectionClass}>
       <SectionHead id="your-log" title="Your log" note={ready && logs.length > 0 ? formatFilmCount(films) : undefined}>
@@ -62,26 +58,40 @@ export function LogYears({ around }: { around: LogSurroundings }) {
           </div>
         </>
       ) : (
-        years.length > 0 && (
-          <>
-            <ul id={yearsId} className="log-years">
-              {shown.map(({ year, films: inYear }) => (
-                <li key={year}>
-                  <Link href={logAddress(year)} className="group block rounded-xs py-3.5 pr-2 sm:pr-4">
-                    <span className="block text-xl leading-tight font-semibold tabular-nums group-hover:underline group-hover:underline-offset-4">{year}</span>
-                    <span className="block text-sm text-soft tabular-nums">{formatFilmCount(inYear)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {years.length > PROFILE_LOG_YEARS_SHOWN && (
-              <button type="button" aria-expanded={everyYear} aria-controls={yearsId} onClick={() => setEveryYear(!everyYear)} className={`${quietLink} mt-3`}>
-                {everyYear ? "Fewer years" : "Earlier years"}
-              </button>
-            )}
-          </>
-        )
+        <LogYearsGrid years={years} logHref={logAddress()} />
       )}
     </section>
+  );
+}
+
+/**
+ * The grid of years, for a person's own profile and for someone else's (/@username). Each year opens `logHref`
+ * narrowed to it (`?year=2025`). A year whose count is null is drawn without one: the person keeps their counts
+ * to themselves. With no years it draws nothing.
+ */
+export function LogYearsGrid({ years, logHref }: { years: { year: number; films: number | null }[]; logHref: string }) {
+  const [everyYear, setEveryYear] = useState(false);
+  const yearsId = useId();
+  const shown = everyYear ? years : years.slice(0, PROFILE_LOG_YEARS_SHOWN);
+  if (years.length === 0) return null;
+
+  return (
+    <>
+      <ul id={yearsId} className="log-years">
+        {shown.map(({ year, films: inYear }) => (
+          <li key={year}>
+            <Link href={`${logHref}?year=${year}` as Route} className="group block rounded-xs py-3.5 pr-2 sm:pr-4">
+              <span className="block text-xl leading-tight font-semibold tabular-nums group-hover:underline group-hover:underline-offset-4">{year}</span>
+              {inYear !== null && <span className="block text-sm text-soft tabular-nums">{formatFilmCount(inYear)}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {years.length > PROFILE_LOG_YEARS_SHOWN && (
+        <button type="button" aria-expanded={everyYear} aria-controls={yearsId} onClick={() => setEveryYear(!everyYear)} className={`${quietLink} mt-3`}>
+          {everyYear ? "Fewer years" : "Earlier years"}
+        </button>
+      )}
+    </>
   );
 }

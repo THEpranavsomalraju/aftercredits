@@ -28,6 +28,56 @@ const cornerDisc = "grid size-7 place-items-center rounded-full bg-bg/85 text-in
 /** Where on the profile the favourites are drawn: down the side column, or as a row among the sections. */
 type FavouritesPlace = "side" | "row";
 
+/** How the posters are set: a strip with their names, two across down the side column, or a grid with room for buttons. */
+function favouritesListClass(strip: boolean, side: boolean): string {
+  if (strip) return "film-strip film-strip-small";
+  return side ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-3 gap-2.5 sm:grid-cols-[repeat(auto-fill,96px)] sm:pointer-fine:grid-cols-[repeat(auto-fill,84px)]";
+}
+
+const favouriteSizes = (strip: boolean) => (strip ? "(min-width: 640px) 180px, 32vw" : "(min-width: 1024px) 130px, 30vw");
+
+/** A favourite's title and year under its poster, in a strip. The poster's link already says both, so a screen reader is not told twice. */
+function FavouriteName({ film }: { film: Pick<Favourite, "title" | "year"> }) {
+  return (
+    <p aria-hidden="true" className="mt-2 flex items-baseline gap-2 text-sm leading-snug">
+      <span className="truncate">{film.title}</span>
+      <span className="ml-auto shrink-0 text-soft tabular-nums">{film.year}</span>
+    </p>
+  );
+}
+
+/**
+ * Someone else's favourites, on their profile (/@username): the same posters in the same two places, in the
+ * order they chose, and nothing to press but the films. With none it draws nothing.
+ */
+export function FavouritesOf({ favourites, place }: { favourites: Favourite[]; place: FavouritesPlace }) {
+  // Drawn in one place only: the side column where there is one, and among the sections where there is not.
+  const sideColumn = useSideColumn();
+  const side = place === "side";
+  if (favourites.length === 0 || sideColumn === null || sideColumn !== side) return null;
+
+  return (
+    <section aria-labelledby="favourites-heading" className={`film-layer ${side ? "mt-9" : sectionClass}`}>
+      <SectionHead id="favourites-heading" title="Favourites" small={side} />
+      <ul className={favouritesListClass(!side, side)}>
+        {favourites.map((film) => (
+          <li key={film.filmId} className="relative rounded-poster">
+            <Poster
+              title={film.title}
+              year={film.year}
+              src={film.poster}
+              color={film.accent}
+              href={film.inCatalogue ? (`/films/${film.filmId}` as Route) : undefined}
+              sizes={favouriteSizes(!side)}
+            />
+            {!side && <FavouriteName film={film} />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /**
  * The person's favourites, on their profile: plain posters, as many or as few
  * as they like, in their own order. Nothing is asked about why.
@@ -144,13 +194,7 @@ export function FavouritesSection({ place }: { place: FavouritesPlace }) {
 
       {ready && count > 0 && (
         <ul
-          className={`${
-            strip
-              ? "film-strip film-strip-small"
-              : side
-                ? "grid grid-cols-2 gap-2.5"
-                : "grid grid-cols-3 gap-2.5 sm:grid-cols-[repeat(auto-fill,96px)] sm:pointer-fine:grid-cols-[repeat(auto-fill,84px)]"
-          } ${drag ? "select-none" : ""}`}
+          className={`${favouritesListClass(strip, side)} ${drag ? "select-none" : ""}`}
         >
           {favourites.map((film, at) => {
             const carried = drag?.from === at;
@@ -164,15 +208,9 @@ export function FavouritesSection({ place }: { place: FavouritesPlace }) {
                   color={film.accent}
                   // While arranging, a poster is something to move, not a link to follow.
                   href={film.inCatalogue && !arrangingNow ? (`/films/${film.filmId}` as Route) : undefined}
-                  sizes={strip ? "(min-width: 640px) 180px, 32vw" : "(min-width: 1024px) 130px, 30vw"}
+                  sizes={favouriteSizes(strip)}
                 />
-                {strip && (
-                  // The poster's link already says both, so a screen reader is not told twice.
-                  <p aria-hidden="true" className="mt-2 flex items-baseline gap-2 text-sm leading-snug">
-                    <span className="truncate">{film.title}</span>
-                    <span className="ml-auto shrink-0 text-soft tabular-nums">{film.year}</span>
-                  </p>
-                )}
+                {strip && <FavouriteName film={film} />}
 
                 {arrangingNow && (
                   <>
