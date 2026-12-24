@@ -24,6 +24,11 @@ type DoubleBillProps = {
   minutes: number;
   /** What stands over the line: the Films page names its double bill of the day here. */
   lead?: ReactNode;
+  /**
+   * How the words sit beside the posters on a wide screen. One bill alone is centred on its posters. In a list
+   * of bills each starts at the top of its posters, so every bill has the same top edge however long its line.
+   */
+  align?: "centre" | "top";
   /** What stands under the running time: a person's own controls for the bill. */
   children?: ReactNode;
 };
@@ -36,11 +41,11 @@ type DoubleBillProps = {
  * It sits on the grid the walls of posters use (columns of 136 pixels with 14 between), so its posters line up
  * with a row of films above or below it. What it stands in gives it its rules and its space.
  */
-export function DoubleBillLayout({ films, line, minutes, lead, children }: DoubleBillProps) {
+export function DoubleBillLayout({ films, line, minutes, lead, align = "centre", children }: DoubleBillProps) {
   // The line of the day is a few words. A person's own may run to a sentence, which is set a size smaller.
   const long = line.length > DOUBLE_BILL_LINE_LARGE_MAX_CHARS;
   return (
-    <div className="grid-cols-[repeat(auto-fill,minmax(136px,1fr))] items-center gap-x-3.5 sm:grid">
+    <div className={`grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-3.5 sm:grid ${align === "top" ? "items-start" : "items-center"}`}>
       <ul className="col-span-2 grid grid-cols-2 gap-3.5">
         {films.map((film) => (
           <li key={film.id}>

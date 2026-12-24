@@ -110,6 +110,8 @@ test("Me on film opens the card in a window that fills the screen, and Escape or
 
   await button.click();
   await expect(window).toBeVisible();
+  // "Play again" strikes the print once more. It is a working button in the window, not a disabled one.
+  await expect(window.getByRole("button", { name: "Play again" })).toBeEnabled();
   await expect(window.getByRole("heading", { name: "Wren on film" })).toBeVisible();
   // It covers the whole screen, and the card is in the middle of it.
   const screen = page.viewportSize()!;

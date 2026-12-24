@@ -126,7 +126,7 @@ export function DoubleBillsSection({ around }: { around: LogSurroundings }) {
 
   return (
     <section ref={sectionRef} id="double-bills" aria-labelledby="double-bills-heading" className={`${sectionClass} scroll-mt-20`}>
-      <SectionHead id="double-bills-heading" title="Double bills" note={ready && count > 1 ? `${formatCount(count)} of ${formatCount(DOUBLE_BILLS_MAX)}` : undefined}>
+      <SectionHead id="double-bills-heading" title="Double bills" note={ready && count > 1 ? formatCount(count) : undefined}>
         {/* The bills live in the browser, so the server and the first moment in the browser draw only the heading. */}
         {ready && (
           <button type="button" data-programme disabled={full} onClick={openProgramme} className={quietAction}>
@@ -156,7 +156,7 @@ export function DoubleBillsSection({ around }: { around: LogSurroundings }) {
                 }`}
               >
                 {/* The same layout as the double bill of the day on the Films page. The line is the person's own words, drawn as text. */}
-                <DoubleBillLayout films={[shownFilm(bill.first), shownFilm(bill.second)]} line={bill.line} minutes={minutesOf(bill)}>
+                <DoubleBillLayout films={[shownFilm(bill.first), shownFilm(bill.second)]} line={bill.line} minutes={minutesOf(bill)} align="top">
                   <div className="mt-2 flex flex-wrap items-center gap-x-4">
                     <button
                       type="button"
