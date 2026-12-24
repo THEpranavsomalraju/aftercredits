@@ -49,6 +49,24 @@ jobs:
       # The Vercel CLI reads VERCEL_TOKEN from the environment, so the token is never on a command line.
       - name: Get the project's settings
         run: vercel pull --yes --environment=${{ env.LIVE == 'true' && 'production' || 'preview' }}
+      # Before the live site changes: is its database ready for this code? See CONTRIBUTING, "Migrations and the live database".
+      # The address is the one Vercel just handed over for the live site, read from the file "vercel pull" wrote.
+      # It is never on a command line or in the log.
+      - uses: actions/setup-go@v5
+        if: env.LIVE == 'true'
+        with:
+          go-version-file: db/go.mod
+          cache-dependency-path: db/go.sum
+      - name: Check the live database is ready
+        if: env.LIVE == 'true'
+        run: |
+          if ! grep -Eq '^DATABASE_URL="?[^"[:space:]]' .vercel/.env.production.local; then
+            line="The live database was not checked. Vercel did not hand over DATABASE_URL, which happens when it is marked Sensitive there. Run \"npm run db:check\" against it by hand."
+            echo "::warning::$line"
+            echo "$line" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npm run --silent db:check -- -env-file ../.vercel/.env.production.local
       - name: Build
         run: vercel build ${{ env.LIVE == 'true' && '--prod' || '' }}
       - name: Deploy

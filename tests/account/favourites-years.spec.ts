@@ -162,12 +162,18 @@ const FAVOURITES = ["Ash Wednesday", "Borrowed Light", "Cold Harbour", "Dry Seas
  */
 async function withFavourites(page: Page) {
   await page.addInitScript((favourites) => {
-    if (localStorage.getItem("favourites:v1") === null) localStorage.setItem("favourites:v1", JSON.stringify(favourites));
+    // The browser keeps them under the person's id (lib/person-store.ts), which is not known until they have
+    // signed in. So they are put there the first time the site reads that key and finds nothing.
+    const mine = (key: string) => key.startsWith("favourites:v1:");
     const saves: string[] = [];
     (window as unknown as { saves: string[] }).saves = saves;
-    const setItem = Storage.prototype.setItem;
+    const { getItem, setItem } = Storage.prototype;
+    Storage.prototype.getItem = function (key: string) {
+      if (mine(key) && getItem.call(this, key) === null) setItem.call(this, key, JSON.stringify(favourites));
+      return getItem.call(this, key);
+    };
     Storage.prototype.setItem = function (key: string, value: string) {
-      if (key === "favourites:v1") saves.push(value);
+      if (mine(key)) saves.push(value);
       return setItem.call(this, key, value);
     };
   }, FAVOURITES);

@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "db:migrate": "cd db && go run .",
+    "db:check": "cd db && go run ./check",
     "db:test": "cd db && go test -count=1 ./...",
     "test:account": "cd db && go test -count=1 -v -run TestAppAccounts . -browser",
     "seed": "cd db && go run ./seed",

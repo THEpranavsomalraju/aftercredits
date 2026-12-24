@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from "react";
 import type { FilmRef } from "@/lib/saved/model";
-import { useInBrowser } from "@/lib/saved/use-saved";
 import {
   addFavourite,
   hasEveryFavourite,
@@ -17,7 +16,8 @@ import { favouritesStore, NO_FAVOURITES, type FavouritesStore } from "./store";
 /** A person's favourites, kept in step across every component and every tab. */
 export function useFavourites(store: FavouritesStore = favouritesStore) {
   const favourites = useSyncExternalStore(store.subscribe, store.read, () => NO_FAVOURITES);
-  const ready = useInBrowser();
+  // Not until it is known who is signed in: until then nothing kept is read (lib/person-store.ts).
+  const ready = useSyncExternalStore(store.subscribe, store.isReady, () => false);
 
   /** Runs one of the model's functions on the favourites as they are now, and keeps the result if anything changed. */
   function change(apply: (favourites: Favourite[]) => Favourite[]) {

@@ -41,6 +41,7 @@ This is a film logging and review site built by four students. Favor clear code 
 | `npm run test:watch` | Re-run tests as you edit |
 | `npm run test:e2e` | Run the browser tests in `tests/e2e/` |
 | `npm run db:test` | Test the Go programs and migrations in `db/`, and the database driver the app uses, on a temporary Postgres. Needs Go |
+| `npm run db:check` | Say whether the database in `DATABASE_URL` is ready for this code: migrations, tables and columns, the app's role, row security. It only reads. The Deploy workflow runs it before the live site changes. Needs Go |
 | `npm run test:account` | Run the signed-in browser tests in `tests/account/`, on a temporary Postgres and a made-up sign-in. Needs Go |
 | `npm run db:migrate` | Run new migrations on the database in `DATABASE_URL`. The team shares it, so ask before you run this |
 | `npm run seed` | Add the demo's made-up data to the database in `DATABASE_URL`. The team shares it, so ask before you run this |
