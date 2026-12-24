@@ -7,11 +7,14 @@ import {
   FILMS_DIRECTOR_SHOWN,
   FILMS_IN_CINEMAS_REGION,
   FILMS_ROW_SIZE,
+  FIRST_VISIT_CINEMA_PAGES,
+  FIRST_VISIT_MIN_VOTES,
+  HOME_CAROUSEL_SIZE,
 } from "@/lib/config";
 import { toTmdbFilm } from "@/lib/tmdb/client";
 import type { TmdbDatedFilm } from "@/lib/tmdb/lists";
 import { madeUpTmdbFilm } from "@/lib/tmdb/test-tmdb";
-import { directorFeatures, getEverythingShowing, getFilmLayers, showingOn } from "./layers";
+import { bestInCinemas, directorFeatures, getEverythingShowing, getFilmLayers, getFirstVisitLayers, showingOn } from "./layers";
 import { programmeFor } from "./programme";
 
 // Outside Next.js there is no cache to set a lifetime on.
@@ -266,5 +269,85 @@ describe("directorFeatures", () => {
     expect(found?.films).toHaveLength(FILMS_DIRECTOR_SHOWN);
     expect(found?.films[0].tmdbId).toBe(FILMS_DIRECTOR_SHOWN);
     expect(found?.films[FILMS_DIRECTOR_SHOWN - 1].tmdbId).toBe(1);
+  });
+});
+
+describe("getFirstVisitLayers", () => {
+  it("gives the best rated films in cinemas, each with its director and TMDB's average, and the double bill of the day", async () => {
+    answers["/movie/now_playing"] = (params) => ({
+      // The later pages hold the better rated films: the carousel is not the first films of the list.
+      results: films(100 * Number(params.get("page")), 20, { vote_average: 5 + Number(params.get("page")) }),
+      total_pages: 9,
+    });
+    answers["/movie/"] = (_params, path) => madeUpTmdbFilm(Number(path.split("/")[2]), { vote_average: 8.2, vote_count: 900 });
+    const layers = await getFirstVisitLayers(NOW);
+    expect(layers?.inCinemas).toHaveLength(HOME_CAROUSEL_SIZE);
+    const lastPage = 100 * FIRST_VISIT_CINEMA_PAGES;
+    for (const film of layers?.inCinemas ?? []) {
+      expect(film.tmdbId).toBeGreaterThanOrEqual(lastPage);
+      expect(film.tmdbId).toBeLessThan(lastPage + 20);
+      expect(film.director).toBe("Ana Reyes");
+      expect(film.tmdbRating).toEqual({ average: 8.2, votes: 900 });
+    }
+    expect(asked.filter((path) => path === "/movie/now_playing")).toHaveLength(FIRST_VISIT_CINEMA_PAGES);
+    expect(layers?.bill?.line).toBe(programme.bill.line);
+    expect(layers?.bill?.films.map((film) => film.tmdbId)).toEqual(programme.bill.films.map((film) => film.id));
+    // Nothing else of the Films page is asked for.
+    expect(asked).not.toContain("/discover/movie");
+    expect(asked).not.toContain(`/person/${director}/movie_credits`);
+  });
+
+  it("shows a film TMDB cannot say more about without a director or an average", async () => {
+    answers["/movie/"] = (_params, path) => (programme.bill.films.some((film) => path === `/movie/${film.id}`) ? madeUpTmdbFilm(Number(path.split("/")[2])) : "down");
+    const layers = await getFirstVisitLayers(NOW);
+    expect(layers?.inCinemas).toHaveLength(HOME_CAROUSEL_SIZE);
+    expect(layers?.inCinemas?.every((film) => film.director === "" && film.tmdbRating === undefined)).toBe(true);
+    expect(layers?.bill).not.toBeNull();
+  });
+
+  it("goes on with the first page when a later one fails, and has no carousel when there are too few films", async () => {
+    answers["/movie/now_playing"] = (params) => (params.get("page") === "1" ? { results: films(100, 20), total_pages: 3 } : "down");
+    expect((await getFirstVisitLayers(NOW))?.inCinemas).toHaveLength(HOME_CAROUSEL_SIZE);
+
+    answers["/movie/now_playing"] = () => ({ results: films(100, HOME_CAROUSEL_SIZE - 1), total_pages: 1 });
+    const few = await getFirstVisitLayers(NOW);
+    expect(few?.inCinemas).toBeNull();
+    expect(few?.bill).not.toBeNull();
+  });
+
+  it("is null with no TMDB token", async () => {
+    vi.stubEnv("TMDB_READ_TOKEN", "");
+    expect(await getFirstVisitLayers(NOW)).toBeNull();
+  });
+});
+
+describe("bestInCinemas", () => {
+  const dated = (tmdbId: number, more: Partial<TmdbDatedFilm> = {}): TmdbDatedFilm => ({
+    tmdbId,
+    title: `Film ${tmdbId}`,
+    year: 2026,
+    posterPath: `/${tmdbId}.jpg`,
+    votes: FIRST_VISIT_MIN_VOTES,
+    released: "2026-12-01",
+    average: 7,
+    ...more,
+  });
+
+  it("puts the highest average first, and leaves out what few people voted on, what has no poster and what is not showing", () => {
+    const best = bestInCinemas("2026-12-23", [
+      dated(1, { average: 6 }),
+      dated(2, { average: 8.5 }),
+      dated(3, { average: 9.9, votes: FIRST_VISIT_MIN_VOTES - 1 }),
+      dated(4, { average: 9.8, posterPath: null }),
+      dated(5, { average: 9.7, released: "2027-01-10" }),
+      dated(6, { average: 7.2 }),
+    ]);
+    expect(best.map((film) => film.tmdbId)).toEqual([2, 6, 1]);
+  });
+
+  it("counts a film on two pages once, and gives no more than the carousel holds", () => {
+    const many = Array.from({ length: 30 }, (_, n) => dated(n + 1));
+    expect(bestInCinemas("2026-12-23", [...many, ...many])).toHaveLength(HOME_CAROUSEL_SIZE);
+    expect(new Set(bestInCinemas("2026-12-23", [dated(1), dated(1)]).map((film) => film.tmdbId)).size).toBe(1);
   });
 });

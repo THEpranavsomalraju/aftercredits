@@ -372,10 +372,15 @@ export function LensStage({ slides, onChange, onOpen, ref }: LensStageProps) {
       return picture;
     });
 
-    stepBy.current = (by) => {
-      target = Math.round(target) + by;
+    // THE ONE WAY THE ROW IS SENT TO A POSTER (#277). The arrow buttons and the arrow keys (through `step`) and
+    // a click on a neighbouring poster all come here, so all three move alike: the spring in `tick` carries the
+    // row there, or with reduced motion it is there on the next frame.
+    const settleOn = (poster: number) => {
+      target = poster;
       wake();
     };
+
+    stepBy.current = (by) => settleOn(Math.round(target) + by);
 
     // Where the pointer is across the window, in the same pixels as the sizes above.
     const pointerX = (event: PointerEvent) => event.clientX / scale;
@@ -413,8 +418,7 @@ export function LensStage({ slides, onChange, onOpen, ref }: LensStageProps) {
         const pressed = Math.round(position + fromMiddle / stride);
         const onAPoster = Math.abs(fromMiddle - (pressed - position) * stride) < cardWidth / 2;
         if (onAPoster && pressed === Math.round(position)) reportOpen(wrapIndex(pressed, count));
-        else if (onAPoster) target = pressed;
-        else target = Math.round(position);
+        else settleOn(onAPoster ? pressed : Math.round(position));
       } else {
         target = restAfterFlick(position, flick);
         speed = flick;

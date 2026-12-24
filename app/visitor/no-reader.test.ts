@@ -24,8 +24,9 @@ async function codeOf(file: string): Promise<string> {
 }
 
 describe("the pages for visitors who are not signed in", () => {
-  it("are the layout, a person's page, their not-found and one list, and nothing else", async () => {
+  it("are the layout, the home page, a person's page, their not-found and one list, and nothing else", async () => {
     expect((await visitorFiles()).sort()).toEqual([
+      "app/visitor/home/page.tsx",
       "app/visitor/layout.tsx",
       "app/visitor/people/[username]/layout.tsx",
       "app/visitor/people/[username]/lists/[id]/page.tsx",

@@ -537,6 +537,15 @@ export const LOVED_MIN_RATING = 4;
 /** How many films the home page carousel holds. */
 export const HOME_CAROUSEL_SIZE = 7;
 
+/**
+ * The carousel on the home page a visitor who is not signed in gets (#261): the best rated films in cinemas.
+ * It reads this many pages of TMDB's list of what is showing, each one a request, and takes the films with at
+ * least this many votes on TMDB, so a film a handful of people voted on does not lead the page. The highest
+ * averages among them are shown, HOME_CAROUSEL_SIZE of them.
+ */
+export const FIRST_VISIT_CINEMA_PAGES = 3;
+export const FIRST_VISIT_MIN_VOTES = 50;
+
 /** How many reviews the home page shows. */
 export const HOME_REVIEWS_SHOWN = 4;
 
