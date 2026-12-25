@@ -19,6 +19,8 @@ import { getFirstVisit } from "@/lib/home/first-visit";
 // - The Everyone score: lib/scores/measures.ts, with its numbers in lib/config.ts.
 // - "You on film": lib/card/card.ts, and CARD_MIN_FILMS.
 // - The import: lib/letterboxd/parse.ts and lib/letterboxd/extras.ts read the files named here.
+// - In progress: none of it is built. Each is an open issue: the Your taste score (#214, TASTE_SCORE_SHOWN is
+//   false), people who rate like you (#51), replies (#215), a year's look back (#288). It names no date.
 
 export const metadata: Metadata = {
   title: APP_NAME,
@@ -45,10 +47,13 @@ export default function FirstVisitHome() {
       <main id="content" tabIndex={-1} className="flex-1 pb-16 sm:pb-24">
         <section className={`${column} pt-5 pb-9 sm:pt-12 sm:pb-12`}>
           <h1 className="text-[clamp(44px,7vw,76px)] leading-[0.95] font-bold tracking-[-0.035em]">You’re early</h1>
-          <p className="mt-5 max-w-[50ch] text-[17px] text-pretty text-soft sm:text-lg">
-            {APP_NAME} is for logging films and writing about what each one was going for. It’s in beta, and hardly anyone has written here
-            yet. Import your history or review a few films, and you’re among the first.
-          </p>
+          <div className="mt-5 max-w-[56ch] space-y-3 text-[17px] text-pretty text-soft sm:text-lg">
+            <p>
+              You open a film’s reviews to see what people made of it, and the first ten are one-line jokes. Here those are one tab over,
+              in Thoughts, and Reviews holds the ones that say something about the film.
+            </p>
+            <p>It’s in beta and hardly anyone has written yet. Import your history or review a few films, and you’re among the first.</p>
+          </div>
           <div className="mt-6 flex gap-3 max-sm:flex-col sm:flex-wrap">
             <Link href="/join" className={buttonClass("accent")}>
               Create account
@@ -83,14 +88,14 @@ export default function FirstVisitHome() {
 
             <Part
               heading="Reviews and Thoughts"
-              words="An automated check reads each public review when it’s published and asks three things: is it about the film, does it say what you thought, does it point to something in it. Three yeses and it’s in Reviews. Anything else is in Thoughts, one tab over. Nothing is hidden, and if it gets yours wrong, a person decides."
+              words="An automated check reads each public review when it’s published and asks three things: is it about the film, does it say what you thought, does it point to something in it. Three yeses and it’s in Reviews. Anything else is in Thoughts. Nothing is hidden, and if it gets yours wrong, a person decides."
             >
               <SortedSpecimen />
             </Part>
 
             <Part
               heading="The Everyone score"
-              words={`One gray number per film. A few ratings at one extreme barely move it, an account that has rated almost nothing counts for less, and a sudden rush of ratings waits before it joins. Until ${EVERYONE_MIN_RATINGS} people here have rated a film, it shows TMDB’s average and says so.`}
+              words={`One gray number per film, built to stand up to review bombing. A few ratings at one extreme barely move it, an account that has rated almost nothing counts for less, and a sudden rush of ratings waits before it joins. Until ${EVERYONE_MIN_RATINGS} people here have rated a film, it shows TMDB’s average and says so.`}
             >
               <Suspense fallback={<div className="h-[136px]" />}>
                 <ScoreSpecimen />
@@ -119,12 +124,19 @@ export default function FirstVisitHome() {
             >
               <ExportSpecimen />
             </Part>
+
+            <Part
+              heading="In progress"
+              words="Some of what’s planned only works once enough people are here: a score from people whose taste runs like yours, and a way to find them. Replies under reviews and a look back at your year are planned too. Each gets built as the numbers grow, and a few people try it first."
+            >
+              <PlannedSpecimen />
+            </Part>
           </div>
         </section>
 
         <section className={`${column} mt-12 sm:mt-16`}>
           <p className="max-w-[44ch] text-[clamp(20px,2.2vw,24px)] leading-[1.35] font-semibold tracking-[-0.01em] text-pretty">
-            {APP_NAME} is made by four students. No ads, and everything you put in can be downloaded.
+            Made by four students, for people who take films as more than entertainment.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Link href="/join" className={buttonClass("accent")}>
@@ -155,16 +167,16 @@ function Part({ heading, words, after, children }: { heading: string; words: str
 }
 
 async function Films() {
-  const { films, inCinemas } = await firstVisit();
+  const { films, real } = await firstVisit();
   if (films.length === 0) return null;
-  return <FirstVisitCarousel heading={inCinemas ? "In cinemas" : "Made-up films"} films={films} />;
+  // The day's films stand under no heading. Only the made-up films of a copy with no TMDB token are named.
+  return <FirstVisitCarousel heading={real ? undefined : "Made-up films"} films={films} />;
 }
 
 /** Gray boxes in the same places as the carousel, so nothing jumps when it arrives. */
 function CarouselLoading() {
   return (
     <div aria-busy="true" aria-label="Loading films">
-      <div className="mx-auto h-6 w-32 rounded-button bg-raised" />
       <div className="mt-3 flex h-[462px] items-center justify-center gap-[18px] overflow-hidden max-sm:h-[380px]">
         {[0, 1, 2, 3, 4].map((box) => (
           <div key={box} className="aspect-[2/3] w-[clamp(176px,23vw,258px)] flex-none rounded-poster bg-raised" />
@@ -201,8 +213,8 @@ function BillLoading() {
 
 /**
  * What a writer sees on their own review when the check put it in Thoughts, in the words of
- * components/my-review-check.tsx and with the tabs of a film page. A picture of the screen, so it is not read out
- * and nothing in it can be pressed.
+ * components/my-review-check.tsx and with the tabs of a film page. The review is an example written for this
+ * picture: nobody's, and of no film. A picture of the screen, so it is not read out and nothing in it can be pressed.
  */
 function SortedSpecimen() {
   return (
@@ -211,14 +223,15 @@ function SortedSpecimen() {
         <span className="-mb-px flex min-h-11 items-center border-b-2 border-transparent font-semibold text-soft">Reviews</span>
         <span className="-mb-px flex min-h-11 items-center border-b-2 border-ink font-semibold">Thoughts</span>
       </div>
-      <p className="mt-5 text-[15px] font-semibold">In Thoughts</p>
+      <p className="mt-5 font-read text-[19px] leading-[1.5]">Cinema is back.</p>
+      <p className="mt-4 text-[15px] font-semibold">In Thoughts</p>
       <p className="mt-1 text-soft">It doesn’t point to anything in the film.</p>
       <span className="mt-4 inline-flex min-h-11 items-center rounded-button bg-raised px-5 font-semibold">This is a review</span>
     </div>
   );
 }
 
-/** One film in cinemas with the number its page shows today, in the words its page uses. Always gray. */
+/** One of the day's films with the number its page shows today, in the words its page uses. Always gray. */
 async function ScoreSpecimen() {
   const { score } = await firstVisit();
   if (!score) return null;
@@ -235,8 +248,8 @@ async function ScoreSpecimen() {
 }
 
 async function CardInPosterColours() {
-  const { films, inCinemas } = await firstVisit();
-  return <CardSpecimen colours={inCinemas ? films.map((film) => film.accent) : []} />;
+  const { films, real } = await firstVisit();
+  return <CardSpecimen colours={real ? films.map((film) => film.accent) : []} />;
 }
 
 // The strip on the card below: how wide each line is and how brightly it is printed, in turn. The numbers are
@@ -244,7 +257,7 @@ async function CardInPosterColours() {
 const STRIP = [3, 1, 2, 5, 1, 1, 3, 2, 1, 4, 1, 2, 2, 6, 1, 3, 1, 1, 2, 4, 1, 2, 3, 1, 5, 2, 1, 1, 3, 2, 1, 4, 2, 1, 2, 3, 1, 1, 5, 2, 3, 1, 2, 1, 4, 1, 2, 3];
 
 /**
- * A drawing of the "You on film" card: the paper, and a strip of lines. With films in cinemas above, the lines take
+ * A drawing of the "You on film" card: the paper, and a strip of lines. With TMDB's films above, the lines take
  * those posters' colours, as a card's lines take the colours of the posters in a log. It names nobody and counts
  * nothing, because there is no log behind it.
  */
@@ -282,5 +295,28 @@ function ExportSpecimen() {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** What is planned and not built, and what each one waits on. A plain list: there is nothing of these to show yet. */
+function PlannedSpecimen() {
+  const rows: [string, string][] = [
+    ["Your taste score", "More ratings here"],
+    ["People who rate like you", "More people here"],
+    ["Replies under a review", "Reviews to reply to"],
+    ["Your year", "A year of your log"],
+  ];
+  return (
+    <div className="max-w-[460px] text-[15px]">
+      <p className="text-sm text-soft">Not built yet</p>
+      <dl className="mt-1 grid gap-x-6 sm:grid-cols-[auto_1fr]">
+        {rows.map(([planned, waitsOn]) => (
+          <div key={planned} className="contents">
+            <dt className="pt-2 sm:py-2">{planned}</dt>
+            <dd className="border-b border-line pb-2 text-soft sm:border-0 sm:py-2">{waitsOn}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

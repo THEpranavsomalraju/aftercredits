@@ -29,13 +29,17 @@ describe("the first visitor's home page", () => {
   it("says they are early, that the site is in beta, and how to be among the first", () => {
     expect(html).toContain("<h1");
     expect(words).toContain("You’re early");
-    expect(words).toContain("It’s in beta, and hardly anyone has written here yet.");
+    expect(words).toContain("the first ten are one-line jokes");
+    expect(words).toContain("Here those are one tab over, in Thoughts, and Reviews holds the ones that say something about the film.");
+    expect(words).toContain("It’s in beta and hardly anyone has written yet.");
     expect(words).toContain("Import your history or review a few films, and you’re among the first.");
   });
 
-  it("names the five things that are different here", () => {
+  it("names the five things that are different here, and last what is not built yet", () => {
     const headings = [...html.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map(([, heading]) => heading);
-    expect(headings).toEqual(["Double bills", "Reviews and Thoughts", "The Everyone score", "You on film", "Your Letterboxd history"]);
+    expect(headings).toEqual(["Double bills", "Reviews and Thoughts", "The Everyone score", "You on film", "Your Letterboxd history", "In progress"]);
+    expect(words).toContain("Not built yet");
+    expect(words).toContain("built to stand up to review bombing");
   });
 
   it("links to the join page, to seeing a history first and to the promises, and to nothing that needs an account", () => {
@@ -65,6 +69,11 @@ describe("the first visitor's home page", () => {
     // Letterboxd is named only as where an export comes from, and "watchlist" only as the name of its file.
     expect(words.match(/Letterboxd/g)).toHaveLength(1);
     expect(words.replace("watchlist.csv", "")).not.toMatch(/watchlist|diary entry|\blikes\b/i);
+  });
+
+  it("closes on who makes it, and claims nothing about when anything is built", () => {
+    expect(words).toContain("Made by four students, for people who take films as more than entertainment.");
+    expect(words).not.toMatch(/\b(soon|next (week|month|year)|coming|by (January|February|March|spring|summer))\b/i);
   });
 
   it("is a page search engines may list, under the layout that asks them to leave people's pages out", async () => {
