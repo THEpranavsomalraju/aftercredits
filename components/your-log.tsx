@@ -295,7 +295,7 @@ function LogRow({ log, catalogue, rewatch, withYear = false }: { log: MyLog; cat
       withYear={withYear}
       status={
         written ? (
-          <Link href={`/reviews/${log.id}` as Route} className={quietLink}>
+          <Link href={`/reviews/${log.id}` as Route} className={`tap-room ${quietLink}`}>
             {status}
             <span className="sr-only">: read what you wrote about {film.title}</span>
           </Link>

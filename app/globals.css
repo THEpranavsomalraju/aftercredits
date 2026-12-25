@@ -58,6 +58,8 @@ body {
   color: var(--ink);
   font-family: var(--font-hanken), system-ui, sans-serif;
   line-height: 1.55;
+  /* A phone held sideways has a notch at one side. Nothing on the page goes under it. Zero everywhere else. */
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
 /*
@@ -475,6 +477,20 @@ body {
   width: max(280px, min(100%, calc((100vh / var(--page-scale) - 196px) * 5 / 7), 540px));
   max-width: 100%;
   margin-inline: auto;
+}
+
+/*
+ * On a phone vh is the screen with the browser's bars put away, so while they show, a card sized by it runs under
+ * them. dvh is the part of the screen that shows now. On a laptop the two are the same.
+ */
+@supports (height: 100dvh) {
+  .yof-stage {
+    --yof-width: min(100%, calc((100dvh / var(--page-scale) - 196px) * 5 / 7), 540px);
+  }
+
+  .yof-in-window {
+    width: max(280px, min(100%, calc((100dvh / var(--page-scale) - 196px) * 5 / 7), 540px));
+  }
 }
 
 .yof-tilt {

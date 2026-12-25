@@ -199,7 +199,11 @@ export function MeOnFilmWindow({ open, onClose, covered = false, onSkip, over, l
       // The browser gives a dialog its own most width and height, so both are taken off for it to fill the screen.
       className="m-0 size-full max-h-none max-w-none overflow-auto bg-bg text-ink outline-none"
     >
-      <div className="flex min-h-full flex-col px-4 pb-8" inert={covered}>
+      {/* The window is the whole screen, so it keeps clear of a phone's notch and home bar itself. */}
+      <div
+        className="flex min-h-full flex-col pr-[max(16px,env(safe-area-inset-right))] pb-[max(32px,env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))]"
+        inert={covered}
+      >
         <div className="sticky top-0 z-10 flex justify-end">
           <button type="button" onClick={onClose} className="min-h-11 min-w-11 cursor-pointer rounded-xs px-1 text-soft transition-colors duration-150 ease-out hover:text-ink">
             Close

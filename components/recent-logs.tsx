@@ -62,7 +62,8 @@ export function RecentLogsRow({ logs, logHref }: { logs: RecentLog[]; logHref?: 
           return (
             <FilmCard key={log.id} film={{ id: log.id, title: film.title, year: film.year, poster: film.poster, accent: film.accent, href: film.href as Route | undefined }} sizes="(min-width: 640px) 180px, 32vw">
               <p
-                className="mt-0.5 flex items-center justify-between gap-2 text-sm text-soft"
+                // On a phone the posters are too narrow for the stars and the day on one line, so the day goes under.
+                className="mt-0.5 flex items-center justify-between gap-2 text-sm text-soft max-sm:flex-col max-sm:items-start max-sm:gap-0"
                 // Stars take the film's own color, when we know it.
                 style={film.accent ? ({ "--accent": film.accent } as CSSProperties) : undefined}
               >

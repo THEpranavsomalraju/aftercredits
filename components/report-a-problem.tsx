@@ -91,7 +91,7 @@ export function ReportAProblem({ className }: { className: string }) {
                   onClick={() => setKind(kind === one ? null : one)}
                   disabled={step === "sending"}
                   // A little smaller on a phone, where the two would not fit one row.
-                  className={`min-h-10 cursor-pointer rounded-button px-3 text-sm max-[420px]:px-2.5 max-[420px]:text-[13px] inset-ring transition-colors duration-150 ease-out disabled:pointer-events-none disabled:opacity-40 ${
+                  className={`min-h-11 cursor-pointer rounded-button px-3 text-sm sm:min-h-10 max-[420px]:px-2.5 max-[420px]:text-[13px] max-[379px]:px-1.5 inset-ring transition-colors duration-150 ease-out disabled:pointer-events-none disabled:opacity-40 ${
                     kind === one ? "bg-line text-ink inset-ring-line" : "text-soft inset-ring-line hover:text-ink"
                   }`}
                 >

@@ -54,9 +54,19 @@ export default function FilmPage({ params, searchParams }: PageProps<"/films/[id
 }
 
 // On a narrow screen the words are taller than the poster, so both start at the top and no gap opens above the poster.
+// On a phone the grid has a second row, for the buttons (see heroWideClass), and no gap above it.
 const heroClass =
   "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
-  "gap-[clamp(18px,4vw,44px)] px-4 pt-[clamp(28px,7vw,88px)] max-sm:items-start";
+  "gap-[clamp(18px,4vw,44px)] px-4 pt-[clamp(28px,7vw,88px)] max-sm:items-start max-[559px]:gap-y-0";
+
+// On a phone the column beside the poster is too narrow for the buttons, which stood one under another and left
+// the space under the poster empty. As in the demo, they and what follows them run the whole width there, under
+// the poster: the words beside the poster step aside (heroWordsClass) so this is a row of the grid.
+const heroWordsClass = "max-[559px]:contents";
+const heroWideClass = "max-[559px]:col-span-2";
+// The four buttons: two to a row on a phone, each as wide as its half. A line about a press that failed has a row.
+const heroActionsClass =
+  "mt-5 flex flex-wrap gap-3 max-[559px]:grid max-[559px]:grid-cols-2 max-[559px]:[&>button]:w-full max-[559px]:[&>p]:col-span-2";
 
 // A director's name is set like a credit on a title card: the reading serif in italic, a step larger than the line
 // it sits in, and in the ink color. "Directed by" and the year around it stay as they are.
@@ -65,7 +75,7 @@ const directorClass = "font-read text-[1.2em] leading-none text-ink italic";
 // Under a still: the poster starts a little above the still's lower edge, and the words start below it.
 const heroUnderStillClass =
   "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
-  "gap-[clamp(18px,4vw,44px)] px-4 pt-[calc(var(--still-height)-var(--still-overlap))] max-sm:items-start";
+  "gap-[clamp(18px,4vw,44px)] px-4 pt-[calc(var(--still-height)-var(--still-overlap))] max-sm:items-start max-[559px]:gap-y-0";
 
 async function FilmDetail({ params, searchParams }: PageProps<"/films/[id]">) {
   const { id } = await params;
@@ -96,32 +106,36 @@ async function FilmDetail({ params, searchParams }: PageProps<"/films/[id]">) {
             transitionName={`poster-${film.id}`}
             decorative
           />
-          {/* Under a still the words never start above its lower edge, however many lines they are. */}
-          <div className={still ? "pt-(--still-overlap)" : undefined}>
-            <h1 className="text-[clamp(30px,5.4vw,56px)] leading-[1.05] font-bold tracking-tight text-balance">
-              {film.title}
-            </h1>
-            <p className="mt-2.5 text-soft">
-              {film.year}, directed by{" "}
-              {/* A demo film has only the director's name, with no person to open. */}
-              {film.directors && film.directors.length > 0 ? (
-                <CrewNames people={film.directors} role="director" separator=" and " nameClass={directorClass} />
-              ) : (
-                <span className={directorClass}>{film.director}</span>
-              )}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <LogFilmButton film={toPickedFilm(film)} variant="accent">
-                Log this film
-              </LogFilmButton>
-              <WantToWatchButton film={filmToSave(film)} />
-              <AddToListButton film={filmToSave(film)} />
-              <PairThisFilmButton film={toPairedFilm(filmToSave(film), film.director)} />
+          <div className={heroWordsClass}>
+            {/* Under a still the words never start above its lower edge, however many lines they are. */}
+            <div className={still ? "pt-(--still-overlap)" : undefined}>
+              <h1 className="text-[clamp(30px,5.4vw,56px)] leading-[1.05] font-bold tracking-tight text-balance">
+                {film.title}
+              </h1>
+              <p className="mt-2.5 text-soft">
+                {film.year}, directed by{" "}
+                {/* A demo film has only the director's name, with no person to open. */}
+                {film.directors && film.directors.length > 0 ? (
+                  <CrewNames people={film.directors} role="director" separator=" and " nameClass={directorClass} />
+                ) : (
+                  <span className={directorClass}>{film.director}</span>
+                )}
+              </p>
             </div>
-            <FavouriteButton film={filmToSave(film)} />
-            {/* The person's own rating and logs of this film. Logging it again from here is a rewatch. */}
-            <MyLogsOnFilm film={filmRef} standIn={logsOfFilm(await getStandInLogs(), filmRef)} />
-            <PairedWithLine film={filmToSave(film)} />
+            <div className={heroWideClass}>
+              <div className={heroActionsClass}>
+                <LogFilmButton film={toPickedFilm(film)} variant="accent">
+                  Log this film
+                </LogFilmButton>
+                <WantToWatchButton film={filmToSave(film)} />
+                <AddToListButton film={filmToSave(film)} />
+                <PairThisFilmButton film={toPairedFilm(filmToSave(film), film.director)} />
+              </div>
+              <FavouriteButton film={filmToSave(film)} />
+              {/* The person's own rating and logs of this film. Logging it again from here is a rewatch. */}
+              <MyLogsOnFilm film={filmRef} standIn={logsOfFilm(await getStandInLogs(), filmRef)} />
+              <PairedWithLine film={filmToSave(film)} />
+            </div>
           </div>
         </div>
       </div>
@@ -265,7 +279,7 @@ function RecognitionBlock({ recognition: { rows, credits } }: { recognition: Rec
               <AwardLines lines={row.lines} together={row.quiet} />
               {row.more && (
                 <details className="group open:flex open:flex-col">
-                  <summary className={`w-fit cursor-pointer list-none group-open:order-last text-sm text-soft min-[480px]:leading-6 [&::-webkit-details-marker]:hidden ${quietLinkClass}`}>
+                  <summary className={`w-fit cursor-pointer list-none group-open:order-last text-sm text-soft max-sm:py-3 min-[480px]:leading-6 [&::-webkit-details-marker]:hidden ${quietLinkClass}`}>
                     <span className="group-open:hidden">{row.more.summary}</span>
                     <span className="hidden group-open:inline">Show fewer</span>
                   </summary>
@@ -410,11 +424,16 @@ function FilmLoading() {
         <div className={heroUnderStillClass}>
           <div className="aspect-[2/3] rounded-poster bg-raised" />
           {/* The title, the line under it, the row of buttons and the favourite link, each as tall as the real one. */}
-          <div className="pt-(--still-overlap)">
-            <div className="h-[clamp(32px,5.67vw,59px)] w-[min(420px,80%)] rounded-button bg-raised" />
-            <div className="mt-2.5 h-6 w-48 max-w-[60%] rounded-button bg-raised" />
-            <div className="mt-5 h-11 w-[min(520px,100%)] rounded-button bg-raised max-sm:h-[212px] max-sm:w-40" />
-            <div className="mt-3 h-[33px]" />
+          <div className={heroWordsClass}>
+            <div className="pt-(--still-overlap)">
+              <div className="h-[clamp(32px,5.67vw,59px)] w-[min(420px,80%)] rounded-button bg-raised" />
+              <div className="mt-2.5 h-6 w-48 max-w-[60%] rounded-button bg-raised" />
+            </div>
+            {/* On a phone the buttons are two rows of two, the whole width. */}
+            <div className={heroWideClass}>
+              <div className="mt-5 h-11 w-[min(520px,100%)] rounded-button bg-raised max-sm:h-[100px] max-sm:w-[348px] max-[559px]:w-full" />
+              <div className="mt-3 h-[33px]" />
+            </div>
           </div>
         </div>
       </div>

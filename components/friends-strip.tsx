@@ -29,7 +29,8 @@ export function FriendsStrip({ watches, real }: FriendsStripProps) {
             sizes="(min-width: 640px) 180px, 32vw"
           >
             <p
-              className="mt-0.5 flex items-center justify-between gap-2 text-sm text-soft"
+              // On a phone the posters are too narrow for the stars and the day on one line, so the day goes under.
+              className="mt-0.5 flex items-center justify-between gap-2 text-sm text-soft max-sm:flex-col max-sm:items-start max-sm:gap-0"
               // Stars take the film's own color, when we know it.
               style={watch.film.accent ? ({ "--accent": watch.film.accent } as CSSProperties) : undefined}
             >

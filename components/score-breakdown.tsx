@@ -38,7 +38,9 @@ const panelClass =
   "m-auto max-h-[calc(100%-32px)] w-[min(600px,calc(100%-24px))] overflow-auto rounded-dialog border border-line " +
   "bg-bg p-[22px] text-left text-base leading-[1.55] font-normal tracking-normal text-ink backdrop:bg-backdrop " +
   "max-[479px]:mb-0 max-[479px]:w-full max-[479px]:max-w-full max-[479px]:rounded-b-none " +
-  "max-[479px]:border-x-0 max-[479px]:border-b-0 max-[479px]:px-4";
+  "max-[479px]:border-x-0 max-[479px]:border-b-0 max-[479px]:px-4 " +
+  // Clear of the home bar on a phone that has one.
+  "max-[479px]:pb-[max(22px,env(safe-area-inset-bottom))]";
 
 /**
  * The Everyone score as a button. Pressing it opens a closer look at the ratings behind the score:
