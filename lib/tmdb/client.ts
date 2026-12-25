@@ -135,6 +135,26 @@ function releasesOf(releaseDates: z.infer<typeof filmSchema>["release_dates"]): 
   });
 }
 
+let codesByName: Map<string, string> | null = null;
+
+/**
+ * The two-letter code of a language from its English name, as languageName gives it: "French" gives "fr".
+ * "" for a name that is no language's. Our database keeps a film's language by its name, and TMDB's lists are asked by code.
+ */
+export function languageCode(name: string): string {
+  if (!codesByName) {
+    codesByName = new Map();
+    const letters = "abcdefghijklmnopqrstuvwxyz";
+    for (const first of letters) {
+      for (const second of letters) {
+        const known = languageName(first + second);
+        if (known && !codesByName.has(known)) codesByName.set(known, first + second);
+      }
+    }
+  }
+  return codesByName.get(name) ?? "";
+}
+
 /** A language code as an English name: "fr" gives "French". "" for a code that is not a known language. */
 export function languageName(code: string): string {
   try {

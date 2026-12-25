@@ -55,7 +55,7 @@ const logsOf = (username: string) =>
     select logs.rating::float8 as rating, logs.review, logs.watched_on, films.tmdb_id from logs
     join films on films.id = logs.film_id join profiles on profiles.id = logs.user_id where username = ${username}`;
 
-test("a new account gets the page of films, rates one from a row, is asked what it was going for, and gets the ordinary home after a follow", async ({ page, browser }) => {
+test("a new account gets the page of films, rates one from a row, is asked what it was going for, and keeps the page after a follow, with a way to what the person they follow watched", async ({ page, browser }) => {
   const [first] = FILMS;
   const othersPage = await (await browser.newContext({ extraHTTPHeaders: { "x-real-ip": "203.0.113.94" } })).newPage();
   await join(othersPage, "seen_followed", "/people");
@@ -63,7 +63,9 @@ test("a new account gets the page of films, rates one from a row, is asked what 
   await join(page, "seen_new");
   await expect(heading(page)).toBeVisible();
   // The import and the card, each in one quiet line, and nothing made up.
-  await expect(page.getByRole("link", { name: "Import your films" })).toHaveAttribute("href", "/import");
+  // The top line says what the page is for, with how many films are left, and the import is a link in it.
+  await expect(page.getByRole("link", { name: "import your history" })).toHaveAttribute("href", "/import");
+  await expect(page.getByRole("main").getByRole("status").filter({ hasText: "to go" })).toHaveText(`${CARD_MIN_FILMS} to go`);
   await expect(page.getByText(`You on film is printed from your first ${CARD_MIN_FILMS} films.`)).toBeVisible();
   await expect(page.getByText(MADE_UP)).toHaveCount(0);
   await expect(page.getByText("Nothing here yet")).toHaveCount(0);
@@ -95,14 +97,15 @@ test("a new account gets the page of films, rates one from a row, is asked what 
   await expect(canon(page).getByRole("button", { name: `Rate ${FILMS[1].title} (${FILMS[1].year})` })).toBeVisible();
   await expect(canon(page).getByRole("button", { name: `Rate ${first.title} (${first.year})` })).toHaveCount(0);
 
-  // Once they follow someone, Home is the ordinary one, with one quiet way back.
+  // A follow does not change the page while they have fewer films than Home is made from (#345). It gains one
+  // link to what the people they follow watched, and /seen is the same page.
+  await expect(page.getByRole("link", { name: "What people you follow watched" })).toHaveCount(0);
   expect(await followByRoute(page, "seen_followed")).toBe(201);
   await page.goto("/");
-  await expect(page.getByRole("navigation", { name: "Main" }).first()).toBeVisible();
-  await expect(heading(page)).toHaveCount(0);
+  await expect(heading(page)).toBeVisible();
   await expect(page.getByText(MADE_UP)).toHaveCount(0);
-  await page.getByRole("main").getByRole("link", { name: "Seen any of these?" }).click();
-  await expect(page).toHaveURL("/seen");
+  await expect(page.getByRole("link", { name: "What people you follow watched" })).toHaveAttribute("href", "/people");
+  await page.goto("/seen");
   await expect(heading(page)).toBeVisible();
   await expect(canon(page)).toBeVisible();
 });
@@ -132,7 +135,8 @@ test("with enough films the page says once that the card is printed, and the row
   await sql`insert into films ${sql(films.map((film) => ({ id: film.id, title: film.title, year: film.year, accent_hex: film.accent })))} on conflict (id) do nothing`;
   await sql`insert into logs ${sql(logs.map((log) => ({ user_id: person, film_id: log.filmId, rating: log.rating, watched_on: log.watchedOn, created_at: log.loggedAt, updated_at: log.changedAt })))}`;
 
-  await page.goto("/");
+  // With this many films "/" is their own home (#345), so the rows are at /seen.
+  await page.goto("/seen");
   await expect(heading(page)).toBeVisible();
   const news = page.getByRole("region", { name: "You on film" });
   await expect(news.getByText("You on film is printed.")).toBeVisible();

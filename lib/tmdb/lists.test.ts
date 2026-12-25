@@ -194,3 +194,21 @@ describe("the filter choices", () => {
     ]);
   });
 });
+
+describe("bestRatedPath", () => {
+  it("asks for the best rated films of the years, with a floor of votes and of minutes, in one language when given", async () => {
+    const { bestRatedPath } = await import("./lists");
+    const all = new URL(`https://tmdb.example${bestRatedPath(300, 60, { from: 2000, to: 2003 })}`);
+    expect(all.pathname).toBe("/discover/movie");
+    expect(Object.fromEntries(all.searchParams)).toEqual({
+      include_adult: "false",
+      include_video: "false",
+      sort_by: "vote_average.desc",
+      "vote_count.gte": "300",
+      "with_runtime.gte": "60",
+      "primary_release_date.gte": "2000-01-01",
+      "primary_release_date.lte": "2003-12-31",
+    });
+    expect(new URL(`https://tmdb.example${bestRatedPath(300, 60, { from: 2000, to: 2003 }, "ko")}`).searchParams.get("with_original_language")).toBe("ko");
+  });
+});

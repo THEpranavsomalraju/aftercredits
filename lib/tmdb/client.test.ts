@@ -454,3 +454,12 @@ describe("the public average", () => {
     expect(url).toBe("https://api.themoviedb.org/3/movie/101");
   });
 });
+
+describe("languageCode", () => {
+  it("gives the code a language's name came from, and nothing for a name that is no language's", async () => {
+    const { languageCode, languageName } = await import("./client");
+    for (const code of ["fr", "ko", "ja", "zh", "pt", "en", "fa"]) expect(languageCode(languageName(code))).toBe(code);
+    expect(languageCode("")).toBe("");
+    expect(languageCode("Klingonish")).toBe("");
+  });
+});

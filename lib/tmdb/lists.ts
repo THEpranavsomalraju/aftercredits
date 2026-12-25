@@ -130,6 +130,24 @@ export function mostSeenPath(minVotes: number, page: number, years?: { from: num
   return `/discover/movie?${mostSeen({ ...between, page: String(page) }, minVotes)}`;
 }
 
+/**
+ * The best rated films that came out from one year to another, among those with at least `minVotes` votes and
+ * at least `minMinutes` long, the best first. With a language, a two-letter code, only films made in it.
+ */
+export function bestRatedPath(minVotes: number, minMinutes: number, years: { from: number; to: number }, language?: string): string {
+  const query = new URLSearchParams({
+    include_adult: "false",
+    include_video: "false",
+    sort_by: "vote_average.desc",
+    "vote_count.gte": String(minVotes),
+    "with_runtime.gte": String(minMinutes),
+    "primary_release_date.gte": `${years.from}-01-01`,
+    "primary_release_date.lte": `${years.to}-12-31`,
+  });
+  if (language) query.set("with_original_language", language);
+  return `/discover/movie?${query}`;
+}
+
 function mostSeen(narrowedBy: Record<string, string>, minVotes: number): URLSearchParams {
   return new URLSearchParams({
     include_adult: "false",
@@ -215,12 +233,23 @@ export function toDirectedFilms(answer: unknown): TmdbListedFilm[] {
  * Throws when the answer is not a person's films.
  */
 export function toDirectedReleased(answer: unknown, today: string): TmdbDatedFilm[] {
-  const directed = new Map<number, TmdbDatedFilm>();
+  return toCreditedReleased(answer, ["Director"], today);
+}
+
+const anyJobSchema = z.object({ job: z.string() });
+
+/**
+ * The films a person did one of these jobs on (TMDB's own names for them, as in JOBS_BY_ROLE in lib/tmdb/client.ts)
+ * that are out by `today`, best known first, each once. Throws when the answer is not a person's films.
+ */
+export function toCreditedReleased(answer: unknown, jobs: readonly string[], today: string): TmdbDatedFilm[] {
+  const credited = new Map<number, TmdbDatedFilm>();
   for (const credit of creditsSchema.parse(answer).crew) {
-    const film = jobSchema.safeParse(credit).success ? toDatedFilm(credit) : null;
-    if (film && film.released <= today && !directed.has(film.tmdbId)) directed.set(film.tmdbId, film);
+    const job = anyJobSchema.safeParse(credit);
+    const film = job.success && jobs.includes(job.data.job) ? toDatedFilm(credit) : null;
+    if (film && film.released <= today && !credited.has(film.tmdbId)) credited.set(film.tmdbId, film);
   }
-  return [...directed.values()].sort((a, b) => b.votes - a.votes);
+  return [...credited.values()].sort((a, b) => b.votes - a.votes);
 }
 
 /** What a filtered list is narrowed by. Each is TMDB's own id or code, or missing for no filter. */

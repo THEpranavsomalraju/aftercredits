@@ -4,6 +4,7 @@ import { buttonClass } from "@/components/button";
 import { FriendsStrip } from "@/components/friends-strip";
 import { LovedCarousel } from "@/components/loved-carousel";
 import { HomeReviews } from "@/components/home-reviews";
+import { PersonalHome } from "@/components/personal-home";
 import { quietAction, quietLink } from "@/components/profile-parts";
 import { ReviewPreview } from "@/components/review-preview";
 import { SeenHome, SeenLoading } from "@/components/seen-home";
@@ -12,8 +13,9 @@ import { getHomeReader } from "@/lib/home/seen-source";
 import { getHomeFeed } from "@/lib/home/source";
 
 // The home page. Which one a person gets is decided in one place (whichHome in lib/home/which.ts):
-// - "Seen any of these?" (#336), films to rate, for a person who follows nobody yet;
-// - what the people they follow just watched, from the first follow on;
+// - "Seen any of these?" (#336), films to rate, for a person who has logged fewer than CARD_MIN_FILMS films;
+// - their own page (#345) from then on: the carousel and layers drawn from their log, with what the people they
+//   follow watched and wrote once they follow someone;
 // - the demo's made-up feed, only on a laptop or a preview link with no database, where nobody has an account.
 export default function Home() {
   return (
@@ -37,12 +39,16 @@ async function HomeFor() {
       </Suspense>
     );
   }
+  if (reader.which.page === "personal" && reader.userId !== null) return <PersonalHome userId={reader.userId} follows={reader.which.follows} />;
   return (
     <Suspense fallback={<HomeLoading />}>
       <HomeFeed />
     </Suspense>
   );
 }
+
+// What is under here is drawn only where there is no database: the demo's made-up feed on a laptop or a preview
+// link, and "Nothing here yet" on a live site that has none. A person with an account never gets it.
 
 async function HomeFeed() {
   const feed = await getHomeFeed();

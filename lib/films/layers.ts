@@ -18,13 +18,14 @@ import {
   TMDB_LISTED_MIN_VOTES,
   TMDB_POSTER_SIZE,
 } from "@/lib/config";
-import { tmdbGet, tmdbImageUrl, tmdbToken, toTmdbFilm, type TmdbFilm } from "@/lib/tmdb/client";
+import { JOBS_BY_ROLE, tmdbGet, tmdbImageUrl, tmdbToken, toTmdbFilm, type TmdbFilm } from "@/lib/tmdb/client";
 import { posterAccent } from "@/lib/tmdb/poster-color";
 import {
   nowPlayingPath,
   personFilmsPath,
   placePath,
   rankedRow,
+  toCreditedReleased,
   toDatedFilmPage,
   toDirectedReleased,
   yearPath,
@@ -173,11 +174,12 @@ export async function getFirstVisitLayers(moment: Date): Promise<{ films: ShelfF
 /**
  * The films of a list kept by hand that a day shows: the next HOME_CAROUSEL_SIZE along from where the day before
  * stopped, going round the list. The same for everyone on the same day, and a list no longer than that is shown whole.
+ * A person's own home page turns its rows over the same way, a row of `size` at a time (lib/home/personal.ts).
  */
-export function shelfOfDay(shelf: readonly number[], day: number): number[] {
-  if (shelf.length <= HOME_CAROUSEL_SIZE) return [...shelf];
-  const start = (day * HOME_CAROUSEL_SIZE) % shelf.length;
-  return Array.from({ length: HOME_CAROUSEL_SIZE }, (_, place) => shelf[(start + place) % shelf.length]);
+export function shelfOfDay<Item = number>(shelf: readonly Item[], day: number, size: number = HOME_CAROUSEL_SIZE): Item[] {
+  if (shelf.length <= size) return [...shelf];
+  const start = (day * size) % shelf.length;
+  return Array.from({ length: size }, (_, place) => shelf[(start + place) % shelf.length]);
 }
 
 /** Everything showing in cinemas on the day a moment falls on, best known first, or `ok: false` when TMDB could not be asked. */
@@ -217,15 +219,23 @@ export function directorFeatures(
   directed: TmdbDatedFilm[],
   details: (TmdbFilm | null)[],
 ): { films: TmdbFilm[]; every: boolean } | null {
-  const features = details.filter((film): film is TmdbFilm => {
-    if (!film || film.adult || film.runtime < FEATURE_MIN_MINUTES) return false;
-    return film.directors.length <= FEATURE_MAX_DIRECTORS && film.directors.some((director) => director.id === personId);
-  });
+  const features = featuresAmong(personId, details);
   if (features.length < FILMS_DIRECTOR_MIN_FEATURES) return null;
 
   const allChecked = directed.length <= FILMS_DIRECTOR_CHECKED && details.every((film) => film !== null);
   const films = features.slice(0, FILMS_DIRECTOR_SHOWN).sort((a, b) => a.releaseDate.localeCompare(b.releaseDate));
   return { films, every: allChecked && features.length <= FILMS_DIRECTOR_SHOWN };
+}
+
+/**
+ * The features one person directed among films TMDB described in full, in the order given. A feature is long
+ * enough, has few enough directors (see lib/config.ts) and is not marked adult. A film that could not be read is null.
+ */
+export function featuresAmong(personId: number, details: (TmdbFilm | null)[]): TmdbFilm[] {
+  return details.filter((film): film is TmdbFilm => {
+    if (!film || film.adult || film.runtime < FEATURE_MIN_MINUTES) return false;
+    return film.directors.length <= FEATURE_MAX_DIRECTORS && film.directors.some((director) => director.id === personId);
+  });
 }
 
 /** A row, or an error when it has too few films to be one: a thin row is left out, never filled. */
@@ -292,6 +302,13 @@ export async function cachedDirected(personId: number, today: string): Promise<T
   "use cache";
   cacheLife(FILMS_PROGRAMME_CACHE);
   return toDirectedReleased(await tmdbGet(personFilmsPath(personId), tmdbToken(), `the films of person ${personId}`), today);
+}
+
+/** The films a person shot, as director of photography, that were out by a day, best known first. Throws when TMDB fails. */
+export async function cachedShotBy(personId: number, today: string): Promise<TmdbDatedFilm[]> {
+  "use cache";
+  cacheLife(FILMS_PROGRAMME_CACHE);
+  return toCreditedReleased(await tmdbGet(personFilmsPath(personId), tmdbToken(), `the films person ${personId} shot`), JOBS_BY_ROLE.cinematography, today);
 }
 
 /** One film with its runtime and its directors, which no list gives. Throws when TMDB fails or the film cannot be read. */

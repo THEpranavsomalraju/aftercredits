@@ -46,6 +46,10 @@ export type ReaderAtHome = {
   which: WhichHome;
   /** What they have logged. Nothing where the browser keeps the log: the browser takes those films out itself. */
   logged: LoggedSoFar;
+  /** How many people they follow. */
+  following: number;
+  /** The id the sign-in gave. Null when nobody is signed in, and on a copy with no database. */
+  userId: string | null;
 };
 
 const NOTHING_LOGGED: LoggedSoFar = { keys: new Set(), films: 0, newest: [] };
@@ -58,7 +62,7 @@ const NOTHING_LOGGED: LoggedSoFar = { keys: new Set(), films: 0, newest: [] };
  */
 export async function getHomeReader(): Promise<ReaderAtHome> {
   const liveSite = isLiveSite();
-  if (!databaseConfigured()) return { which: whichHome({ database: false, liveSite, following: 0, films: 0 }), logged: NOTHING_LOGGED };
+  if (!databaseConfigured()) return { which: whichHome({ database: false, liveSite, following: 0, films: 0 }), logged: NOTHING_LOGGED, following: 0, userId: null };
 
   // Next.js can draw a page before anybody opens it. It never goes past this line then, so who is reading is only
   // ever asked for a person who opened the page.
@@ -66,12 +70,12 @@ export async function getHomeReader(): Promise<ReaderAtHome> {
   try {
     const user = await requireUser();
     // proxy.ts hands a visitor who is not signed in another page, so this is a session that ended a moment ago.
-    if (user instanceof Response) return { which: { page: "ordinary" }, logged: NOTHING_LOGGED };
+    if (user instanceof Response) return { which: { page: "ordinary" }, logged: NOTHING_LOGGED, following: 0, userId: null };
     const [following, logged] = await Promise.all([listFollowing(user.id), readLoggedSoFar(user.id)]);
-    return { which: whichHome({ database: true, liveSite, following: following.length, films: logged.films }), logged };
+    return { which: whichHome({ database: true, liveSite, following: following.length, films: logged.films }), logged, following: following.length, userId: user.id };
   } catch (error) {
     logDatabaseFailure(error);
-    return { which: whichHome({ database: true, liveSite, following: 0, films: 0 }), logged: NOTHING_LOGGED };
+    return { which: whichHome({ database: true, liveSite, following: 0, films: 0 }), logged: NOTHING_LOGGED, following: 0, userId: null };
   }
 }
 
@@ -140,7 +144,7 @@ const ASKED_AT_ONCE = 12;
  * asked of TMDB, a few at a time, and one TMDB does not have, cannot be reached for, marks as adult or has no
  * poster for is left out.
  */
-async function keptByHand(tmdbIds: readonly number[], ours: Map<number, ListedFilm>): Promise<ListedFilm[]> {
+export async function keptByHand(tmdbIds: readonly number[], ours: Map<number, ListedFilm>): Promise<ListedFilm[]> {
   const saved = databaseConfigured() ? await savedFilmsByTmdbId(tmdbIds).catch((error) => (logDatabaseFailure(error), new Map<number, ListedFilm>())) : new Map<number, ListedFilm>();
   const found = new Map<number, ListedFilm>();
   for (const tmdbId of tmdbIds) {

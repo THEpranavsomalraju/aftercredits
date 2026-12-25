@@ -16,6 +16,9 @@ export const quietAction =
   "tap-room cursor-pointer rounded-xs text-sm whitespace-nowrap text-soft transition-colors duration-150 ease-out " +
   "hover:text-ink disabled:pointer-events-none disabled:opacity-40";
 
+/** A link in a sentence, at the size of the words around it. */
+export const sentenceLink = "rounded-xs whitespace-nowrap text-ink underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:decoration-ink";
+
 /** The same, underlined: for a control that stands in a line of its own. */
 export const quietLink = `${quietAction} underline decoration-line underline-offset-4`;
 

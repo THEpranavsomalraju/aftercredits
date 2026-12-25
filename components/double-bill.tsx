@@ -14,6 +14,8 @@ export type BillFilmShown = {
   accent?: string;
   /** The film's page, when it has one. */
   href?: Route;
+  /** What stands after the director and the year, as a sentence of its own: the rating a person gave the half they have seen. */
+  note?: ReactNode;
 };
 
 type DoubleBillProps = {
@@ -69,7 +71,10 @@ export function DoubleBillLayout({ films, line, minutes, minutesPending = false,
             <div key={film.id}>
               <dt className="font-read text-[17px] leading-[1.45] italic wrap-anywhere">{film.title}</dt>
               {/* The line keeps its height with nothing on it, so a director who arrives later moves nothing. */}
-              <dd className="min-h-[1.45em] text-[15px] leading-[1.45] text-soft tabular-nums">{[film.director, film.year].filter(Boolean).join(", ")}</dd>
+              <dd className="min-h-[1.45em] text-[15px] leading-[1.45] text-soft tabular-nums">
+                {[film.director, film.year].filter(Boolean).join(", ")}
+                {film.note && <>. {film.note}</>}
+              </dd>
             </div>
           ))}
         </dl>

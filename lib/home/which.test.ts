@@ -1,27 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { CARD_MIN_FILMS, HOME_ORDINARY_FROM_FOLLOWS } from "@/lib/config";
+import { CARD_MIN_FILMS, HOME_FOLLOWS_LAYERS_FROM } from "@/lib/config";
 import { seenStage, whichHome, type HomeReader } from "./which";
 
 const account = (more: Partial<HomeReader> = {}): HomeReader => ({ database: true, liveSite: true, following: 0, films: 0, ...more });
 
 describe("whichHome", () => {
-  it("gives a new account the films to rate", () => {
-    expect(whichHome(account())).toEqual({ page: "seen", stage: "starting" });
-    expect(whichHome(account({ films: CARD_MIN_FILMS - 1 }))).toEqual({ page: "seen", stage: "starting" });
+  it("gives an account with too few films the films to rate, whoever they follow", () => {
+    expect(whichHome(account())).toEqual({ page: "seen", stage: "starting", follows: false });
+    expect(whichHome(account({ films: CARD_MIN_FILMS - 1 }))).toEqual({ page: "seen", stage: "starting", follows: false });
+    expect(whichHome(account({ films: CARD_MIN_FILMS - 1, following: HOME_FOLLOWS_LAYERS_FROM }))).toEqual({ page: "seen", stage: "starting", follows: true });
+    expect(whichHome(account({ following: 40 }))).toEqual({ page: "seen", stage: "starting", follows: true });
   });
 
-  it("says the card is printed from the film that makes one, and keeps the page", () => {
-    expect(whichHome(account({ films: CARD_MIN_FILMS }))).toEqual({ page: "seen", stage: "printed" });
+  it("gives their own page from CARD_MIN_FILMS films, picked or imported, without waiting for a follow", () => {
+    expect(whichHome(account({ films: CARD_MIN_FILMS }))).toEqual({ page: "personal", follows: false });
     // An import brings thousands of films and nobody to read.
-    expect(whichHome(account({ films: 4_000 }))).toEqual({ page: "seen", stage: "printed" });
+    expect(whichHome(account({ films: 4_000 }))).toEqual({ page: "personal", follows: false });
   });
 
-  it("gives the ordinary home from the first follow, whatever they have logged", () => {
-    for (const films of [0, CARD_MIN_FILMS - 1, CARD_MIN_FILMS, 4_000]) {
-      expect(whichHome(account({ following: HOME_ORDINARY_FROM_FOLLOWS, films }))).toEqual({ page: "ordinary" });
+  it("keeps the same page after a follow, and says the person follows someone", () => {
+    for (const films of [CARD_MIN_FILMS, 4_000]) {
+      expect(whichHome(account({ following: HOME_FOLLOWS_LAYERS_FROM, films }))).toEqual({ page: "personal", follows: true });
     }
-    expect(whichHome(account({ following: 40 }))).toEqual({ page: "ordinary" });
-    expect(whichHome(account({ following: HOME_ORDINARY_FROM_FOLLOWS - 1 })).page).toBe("seen");
+    expect(whichHome(account({ following: HOME_FOLLOWS_LAYERS_FROM - 1, films: CARD_MIN_FILMS }))).toEqual({ page: "personal", follows: false });
   });
 
   it("never gives the made-up feed where there is a database, on the live site or off it", () => {
