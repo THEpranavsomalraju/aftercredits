@@ -35,8 +35,12 @@ function placedInWords({ films, want, lists }: { films: number; want: number; li
   ]);
 }
 
-/** What a file has ready to keep, said before it is kept: "37 films for your log, 9 for Want to watch and 2 lists". "" when all are 0. */
+/**
+ * What a file has ready to keep, said before it is kept: "37 films for your log, 9 for Want to watch and 2 lists".
+ * Films with nothing beside them need no place: "12 films". "" when all are 0.
+ */
 export function readyInWords(counts: { films: number; want: number; lists: number }): string {
+  if (counts.want === 0 && counts.lists === 0) return counts.films > 0 ? count(counts.films, "film") : "";
   return placedInWords(counts, "for");
 }
 
@@ -47,7 +51,7 @@ export function readyInWords(counts: { films: number; want: number; lists: numbe
  */
 export function undoQuestion({ films, want, lists, putBack }: Pick<ImportCounts, "films" | "want" | "lists" | "putBack">): { question: string; button: string } {
   const added = placedInWords({ films, want, lists }, "from");
-  if (added !== "") return { question: `Remove the ${added} your last import added?`, button: "Remove them" };
+  if (added !== "") return { question: `Remove what your last import added: ${added}?`, button: "Remove them" };
   if (putBack > 0) return { question: `Take back the watch ${putBack === 1 ? "date" : "dates"} your last import gave ${count(putBack, "log")}?`, button: "Undo it" };
   return { question: "Undo your last import?", button: "Undo it" };
 }
