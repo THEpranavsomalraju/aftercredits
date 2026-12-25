@@ -146,6 +146,13 @@ export const PASSWORD_MIN_CHARS = 8;
 /** The longest password. Supabase hashes with bcrypt, which reads no further than this. */
 export const PASSWORD_MAX_CHARS = 72;
 
+/**
+ * How long after a person opens the link in a "forgot password" email they may set a new password without the
+ * old one. After that the link has to be asked for again. Long enough to think of a password, and short enough
+ * that a browser left open does not keep the way in.
+ */
+export const RECOVERY_SESSION_MINUTES = 15;
+
 /** Letterboxd import limits. They protect the server from huge or hostile files. */
 export const IMPORT_MAX_ZIP_BYTES = 20 * 1024 * 1024;
 export const IMPORT_MAX_UNZIPPED_BYTES = 60 * 1024 * 1024;
@@ -1213,6 +1220,27 @@ export const RATE_LIMITS = {
    * An address can be a whole campus, so it is not tight.
    */
   "sign-in": { max: 60, seconds: 10 * 60 },
+  /**
+   * Asking for a "forgot password" email, by network address. Every one may send an email, and an address can be a
+   * whole campus, so it is more than one person needs and far fewer than a script that tries a list of emails.
+   */
+  "password-reset-address": { max: 20, seconds: HOUR },
+  /**
+   * Asking for a "forgot password" email, for each email typed, whether or not it has an account: it is counted
+   * under a hash of the email. A person who did not get the first one asks once or twice more, and nobody's inbox
+   * can be filled by someone else.
+   */
+  "password-reset-email": { max: 3, seconds: HOUR },
+  /**
+   * Setting a new password after opening the emailed link, by network address and again by person. A person
+   * does it once, and a few more times when a password is refused.
+   */
+  "password-set": { max: 10, seconds: 10 * 60 },
+  /**
+   * Changing the password from Account, by network address and again by person. Each try checks the current
+   * password, so this is also how many guesses at it a browser left signed in gets.
+   */
+  "password-change": { max: 5, seconds: 10 * 60 },
   /** Reading your own logs and profile. A full log is LOGS_MAX / LOGS_API_PAGE_SIZE = 40 pages, read up to twice per page load. */
   "me-read": { max: 600, seconds: 60 },
   /**

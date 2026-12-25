@@ -36,3 +36,15 @@ export async function createClient() {
     },
   });
 }
+
+/**
+ * Supabase with no session and no cookies, for asking it a question that must not change who is signed in here:
+ * whether a password is the right one for an email (changing a password from Account). Whatever sign-in it makes
+ * is kept nowhere.
+ */
+export function createClientWithoutSession() {
+  return createServerClient(supabaseUrl, supabaseKey, {
+    cookies: { getAll: () => [], setAll: () => {} },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}

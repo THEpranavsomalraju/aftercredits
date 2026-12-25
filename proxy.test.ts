@@ -8,6 +8,8 @@ import { proxy } from "./proxy";
 
 const test = vi.hoisted(() => ({
   signedInAs: null as string | null,
+  /** How the session began, as Supabase writes it into the claims. */
+  amr: undefined as unknown,
   named: true as boolean | "no database" | "database down",
   asked: 0,
 }));
@@ -15,7 +17,7 @@ const test = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/env", () => ({ supabaseConfigured: true, supabaseUrl: "https://project.invalid", supabaseKey: "key" }));
 vi.mock("@supabase/ssr", () => ({
   createServerClient: () => ({
-    auth: { getClaims: async () => ({ data: test.signedInAs ? { claims: { sub: test.signedInAs } } : null, error: null }) },
+    auth: { getClaims: async () => ({ data: test.signedInAs ? { claims: { sub: test.signedInAs, amr: test.amr } } : null, error: null }) },
   }),
 }));
 
@@ -47,7 +49,7 @@ function redirectedTo(response: Response): string | null {
 }
 
 beforeEach(() => {
-  Object.assign(test, { signedInAs: MARA, named: true, asked: 0 });
+  Object.assign(test, { signedInAs: MARA, amr: undefined, named: true, asked: 0 });
   vi.stubEnv("ADMIN_USER_IDS", ADA);
 });
 
@@ -325,6 +327,41 @@ describe("a person's page, at the gate", () => {
       for (const address of ["/visitor", "/visitor/people/mara", "/visitor/people/mara/lists/00000000-0000-4000-8000-000000000001"]) {
         for (const method of ["GET", "POST"]) expect(sentTo(await ask(address, method)), address).toBe(NOWHERE);
       }
+    }
+  });
+});
+
+describe("“Set a new password”, at the gate (#340)", () => {
+  const now = () => Math.floor(Date.now() / 1000);
+
+  it("opens for a sign-in that began from the emailed link, with or without a username", async () => {
+    test.amr = [{ method: "otp", timestamp: now() }];
+    for (const named of [true, false]) {
+      test.named = named;
+      const response = await ask("/join/new-password?next=%2Ffilms");
+      expect(response.status).toBe(200);
+      expect(redirectedTo(response)).toBeNull();
+    }
+  });
+
+  it("sends a person who is simply signed in to Account, which asks for the current password", async () => {
+    for (const amr of [undefined, [{ method: "password", timestamp: now() }], [{ method: "oauth", timestamp: now() }], [{ method: "otp", timestamp: now() - 24 * 60 * 60 }]]) {
+      test.amr = amr;
+      expect(redirectedTo(await ask("/join/new-password"))).toBe("/profile/account");
+    }
+  });
+
+  it("sends a person who is not signed in to the join page", async () => {
+    test.signedInAs = null;
+    expect(redirectedTo(await ask("/join/new-password"))).toBe("/join");
+  });
+
+  it("opens the same screen saying a link has expired for anyone", async () => {
+    for (const signedInAs of [null, MARA]) {
+      test.signedInAs = signedInAs;
+      const response = await ask("/join/new-password?link=expired");
+      expect(response.status).toBe(200);
+      expect(redirectedTo(response)).toBeNull();
     }
   });
 });

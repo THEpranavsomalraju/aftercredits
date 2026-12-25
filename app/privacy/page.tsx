@@ -17,7 +17,7 @@ const LAST_CHANGED = "December 2026";
 // its line was read from. Change the line when that code changes, and never add one for something not built.
 // Where this page and "What you can count on" (app/promises/page.tsx) say the same thing, change both together.
 
-/** Sign-in is Supabase's: app/join/actions.ts and components/sign-in-button.tsx hand it the email and password, or send the person to Google. Our own tables hold neither (lib/db/schema.ts), and no code reads the email or what Google sent. */
+/** Sign-in is Supabase's: app/join/actions.ts and components/sign-in-button.tsx hand it the email and password, or send the person to Google. Our own tables hold neither (lib/db/schema.ts), and no code reads what Google sent. The email is read from the session only to hand it back to Supabase with a password (changing one from Account, and signing in after a reset), and is shown to nobody. */
 const EMAIL: LegalLine = {
   statement: "Your email address.",
   meaning:
@@ -75,10 +75,10 @@ const WHERE: LegalLine = {
   meaning: "The site itself runs on Vercel. Both handle every request, so both see the network address it comes from.",
 };
 
-/** lib/limits/who.ts: the key is a keyed hash, and the rate_limits table holds nothing else about a person. */
+/** lib/limits/who.ts: the key is a keyed hash, and the rate_limits table holds nothing else about a person. The email is the one typed into "Forgot password?" (askForResetLink in app/join/actions.ts), whether or not it has an account. */
 const LIMITS: LegalLine = {
   statement: "Requests are counted, to stop floods of them.",
-  meaning: "The count is kept against a scrambled form of your account id, or of your network address when you aren’t signed in. Neither is stored as it is.",
+  meaning: "The count is kept against a scrambled form of your account id, or of your network address when you aren’t signed in, and of an email typed into “Forgot password?”. None of them is stored as it is.",
 };
 
 /** visitorPagePath in lib/auth/paths.ts, lib/people/public.ts, favouritesForVisitors, listsForVisitors. "The latest films" are PROFILE_RECENT_LOGS logs. The request for search engines: proxy.ts and app/visitor/layout.tsx. The switch: PERSON_IS_PUBLIC in lib/people/readable.ts (#321). */
