@@ -670,6 +670,27 @@ export const LOG_VERSION_NOTE_MAX_CHARS = 80;
  */
 export const LOG_DETAILS_LINE_MAX_CHARS = 200;
 
+/**
+ * Reading a details line into settled parts (lib/watching/read.ts). A name this long or longer may have this many
+ * wrong letters and still be read as itself. Stricter than film search above, because nobody checks the answer, and
+ * the short names are too close to each other: MUBI and Tubi are one letter apart.
+ */
+export const WATCHING_TYPO_MIN_LETTERS = 6;
+export const WATCHING_TYPO_MAX_EDITS = 1;
+
+/**
+ * How good that reading must be on the labelled lines (lib/watching/lines.test-data.ts), or the tests fail: the share
+ * of what it reports that is right, and the share of what is there that it finds. The first is higher on purpose:
+ * a wrong reading is worse than none. The set must hold at least this many lines.
+ */
+export const WATCHING_MIN_RIGHT_SHARE = 0.98;
+export const WATCHING_MIN_FOUND_SHARE = 0.9;
+export const WATCHING_MIN_LABELLED_LINES = 400;
+
+/** How long reading this many lines may take in a test, in milliseconds. */
+export const WATCHING_SPEED_LINES = 10_000;
+export const WATCHING_SPEED_MAX_MS = 1000;
+
 /** TMDB image sizes. The names are TMDB's own: "w500" is 500 pixels wide. */
 export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";
