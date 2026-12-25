@@ -691,6 +691,50 @@ export const WATCHING_MIN_LABELLED_LINES = 400;
 export const WATCHING_SPEED_LINES = 10_000;
 export const WATCHING_SPEED_MAX_MS = 1000;
 
+/**
+ * What is typical of how one person watches, from their details lines (lib/watching/habits.ts). Every number here is
+ * a starting guess, picked by reasoning and not from real logs. Set them again once real people have written lines.
+ */
+
+/** Nothing is said under this many logs that say how they were watched. The same as CARD_MIN_FILMS, for the same reason: a few films are not a habit. */
+export const WATCHING_MIN_LOGS = 10;
+
+/** A way of watching is named from this share of those logs. Under half, because people mix ways, and well over what a person with no habit would reach. */
+export const WATCHING_MIN_SHARE = 0.4;
+
+/** Two ways this close in share are both named. With 20 logs this is one log, too little to call a winner on. */
+export const WATCHING_TIE_MARGIN = 0.05;
+
+/**
+ * "Mostly" may only be said when more than half of the logs that say how agree, and at least this share of all the
+ * logs a person made here say how. People write a line when something was unusual, so 12 lines about 35mm among
+ * 300 films do not make it mostly 35mm.
+ */
+export const WATCHING_MOSTLY_MIN_COVERAGE = 0.5;
+
+/**
+ * A second part joins the first ("Netflix" and "at home") when it holds for at least this share of the logs it is
+ * judged on, and in at least this many logs. Six in ten is clearly most of them, and three is as many as a proof needs.
+ */
+export const WATCHING_PAIR_MIN_SHARE = 0.6;
+export const WATCHING_PAIR_MIN_LOGS = 3;
+
+/** "At home" gives way to "Netflix" when at least this share of the home logs are Netflix. Half, so the narrower one is true of most of them. */
+export const WATCHING_NARROWER_MIN_SHARE = 0.5;
+
+/** Lately is this many days, counted back from the newest watch date and not from today, because the card reads no clock. About half a year, long enough to hold WATCHING_MIN_LOGS. */
+export const WATCHING_RECENT_DAYS = 180;
+
+/** Lately is only told apart when its way of watching has grown by at least this share. A fifth is more than chance moves ten or twenty logs. */
+export const WATCHING_RECENT_MIN_CHANGE = 0.2;
+
+/** Each finding names this many different films that show it. With fewer than the least it is left out. */
+export const WATCHING_PROOF_MIN_FILMS = 3;
+export const WATCHING_PROOF_MAX_FILMS = 5;
+
+/** How long the habits of a log of 3,000 films may take in a test, in milliseconds. The card is worked out while a page loads. */
+export const WATCHING_HABITS_MAX_MS = 200;
+
 /** TMDB image sizes. The names are TMDB's own: "w500" is 500 pixels wide. */
 export const TMDB_POSTER_SIZE = "w500";
 export const TMDB_BACKDROP_SIZE = "w1280";
