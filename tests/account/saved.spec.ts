@@ -252,7 +252,7 @@ test("an import of a made-up download with Want to watch puts its films in the a
 test("a film saved just before the page is left is in the account", async ({ page }) => {
   const film = await addFilm(960_020, "Saved On The Way Out");
   const next = await addFilm(960_021, "The Page After");
-  await join(page, "ottilie@example.com", film);
+  await join(page, "sunniva_leaves@example.com", film);
   await expect(wantToWatch(page)).toHaveAttribute("aria-pressed", "false");
 
   // The request is slow to leave the browser, as on a poor connection, and she opens another page before it has.
@@ -269,7 +269,7 @@ test("a film saved just before the page is left is in the account", async ({ pag
   left();
 
   // The browser sends it all the same, so the film is saved.
-  await expect.poll(() => savedBy("ottilie")).toEqual([960_020]);
+  await expect.poll(() => savedBy("sunniva_leaves")).toEqual([960_020]);
   await page.goto(film);
   await expect(wantToWatch(page)).toHaveAttribute("aria-pressed", "true");
 });
