@@ -121,6 +121,15 @@ export function placePath(country: string, from: number, to: number, minVotes: n
   return `/discover/movie?${mostSeen({ with_origin_country: country, ...between }, minVotes)}`;
 }
 
+/**
+ * One page of the most seen films that came out from one year to another, among those with at least `minVotes`
+ * votes. With no years it is the most seen films there are.
+ */
+export function mostSeenPath(minVotes: number, page: number, years?: { from: number; to: number }): string {
+  const between: Record<string, string> = years ? { "primary_release_date.gte": `${years.from}-01-01`, "primary_release_date.lte": `${years.to}-12-31` } : {};
+  return `/discover/movie?${mostSeen({ ...between, page: String(page) }, minVotes)}`;
+}
+
 function mostSeen(narrowedBy: Record<string, string>, minVotes: number): URLSearchParams {
   return new URLSearchParams({
     include_adult: "false",

@@ -1156,3 +1156,139 @@ body {
     border-left: 1px solid var(--line);
   }
 }
+
+/*
+ * "Seen any of these?", the home page of a new account (components/seen-screen.tsx).
+ *
+ * A row is a wall of posters with no words under them, close together, so a person can run an eye over many
+ * films. It is not the Films page's row, which is one line of posters with their titles. On a wide screen the
+ * row's heading stands down the side, and on a narrow one it is over the wall.
+ *
+ * The wall shows its first lines, and "Show more" shows the rest (data-all). How many posters make a line is
+ * set here, so the lines are always whole: three on a phone, up to seven on a wide screen. A poster that is not
+ * shown is not there at all, so the keyboard never lands on stars nobody can see.
+ */
+.seen-row {
+  margin-top: 38px;
+}
+
+.seen-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 12px;
+}
+
+.seen-wall {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.seen-wall[data-all] ~ .seen-more {
+  display: none;
+}
+
+@media (max-width: 479px) {
+  .seen-wall:not([data-all]) > li:nth-child(n + 10),
+  .seen-wall:not(:has(> li:nth-child(10))) ~ .seen-more {
+    display: none;
+  }
+}
+
+@media (min-width: 480px) and (max-width: 639px) {
+  .seen-wall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .seen-wall:not([data-all]) > li:nth-child(n + 9),
+  .seen-wall:not(:has(> li:nth-child(9))) ~ .seen-more {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 899px) {
+  .seen-wall {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .seen-wall:not([data-all]) > li:nth-child(n + 11),
+  .seen-wall:not(:has(> li:nth-child(11))) ~ .seen-more {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1023px) {
+  .seen-wall {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .seen-wall:not([data-all]) > li:nth-child(n + 13),
+  .seen-wall:not(:has(> li:nth-child(13))) ~ .seen-more {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .seen-row {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr);
+    column-gap: 28px;
+    margin-top: 46px;
+  }
+
+  .seen-row-head {
+    display: block;
+    margin-bottom: 0;
+  }
+
+  .seen-wall {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .seen-wall:not([data-all]) > li:nth-child(n + 15),
+  .seen-wall:not(:has(> li:nth-child(15))) ~ .seen-more {
+    display: none;
+  }
+}
+
+/*
+ * One poster of the wall. Its title and its stars lie over the foot of it. They show when the pointer or the
+ * keyboard is on the poster, and stay once the film is rated. Where nothing hovers (a phone), a press goes
+ * through them to the poster, which opens the film's window: its stars are the size a finger needs.
+ */
+.seen-tile {
+  position: relative;
+}
+
+.seen-tile-rate {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: grid;
+  gap: 1px;
+  padding: 30px 7px 3px;
+  border-radius: 0 0 var(--radius-poster) var(--radius-poster);
+  background: linear-gradient(to top, color-mix(in oklch, var(--bg) 94%, transparent) 52%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease-out;
+}
+
+.seen-tile:focus-within .seen-tile-rate,
+.seen-tile[data-rated] .seen-tile-rate {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .seen-tile-rate {
+    pointer-events: auto;
+  }
+
+  .seen-tile:hover .seen-tile-rate {
+    opacity: 1;
+  }
+}

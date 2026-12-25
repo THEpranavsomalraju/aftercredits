@@ -385,3 +385,33 @@ describe("adding one log where the browser keeps it", () => {
     expect(store.status()).toBe("ready");
   });
 });
+
+describe("writing a review on a log this browser keeps", () => {
+  it("keeps the log with the words, checked as the account's route checks them", async () => {
+    const keeper = fakeKeeper([log("a"), log("b", halogen, { spoilers: true, onlyMe: true, text: "Before." })]);
+    const store = createLogStore(keeper);
+
+    const written = await store.writeReview("b", { text: "  The lamp is the film.  ", spoilers: false, onlyMe: false });
+    expect(written).toEqual({ ok: true, log: log("b", halogen, { text: "The lamp is the film." }) });
+    expect(keeper.stored).toEqual([log("a"), log("b", halogen, { text: "The lamp is the film." })]);
+    expect(keeper.announced).toBe(1);
+  });
+
+  it("keeps nothing for a log it does not have, or for words that are too long", async () => {
+    const keeper = fakeKeeper([log("a")]);
+    const store = createLogStore(keeper);
+
+    expect((await store.writeReview("z", { text: "Words.", spoilers: false, onlyMe: false })).ok).toBe(false);
+    expect((await store.writeReview("a", { text: "a".repeat(10_001), spoilers: false, onlyMe: false })).ok).toBe(false);
+    expect(keeper.saves).toEqual([]);
+  });
+
+  it("says so when the browser refuses to keep it", async () => {
+    const keeper = fakeKeeper([log("a")]);
+    const store = createLogStore(keeper);
+    await store.ready();
+    keeper.failSave = true;
+
+    expect(await store.writeReview("a", { text: "Words.", spoilers: false, onlyMe: false })).toEqual({ ok: false, reason: "Your review didn’t save. Try again." });
+  });
+});

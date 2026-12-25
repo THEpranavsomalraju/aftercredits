@@ -256,7 +256,7 @@ async function orLeftOut<Layer>(what: string, make: () => Promise<Layer>): Promi
 }
 
 /** A film TMDB described in full as a page lists it, under "tmdb-" and its TMDB id. */
-function listed(film: TmdbFilm): ListedFilm {
+export function listed(film: TmdbFilm): ListedFilm {
   return {
     id: `tmdb-${film.tmdbId}`,
     tmdbId: film.tmdbId,
@@ -292,21 +292,21 @@ async function cachedNowPlaying(region: string, page: number): Promise<{ films: 
 }
 
 /** The first page of a list that comes most seen first. Throws when TMDB fails. */
-async function cachedMostSeen(path: string): Promise<TmdbDatedFilm[]> {
+export async function cachedMostSeen(path: string): Promise<TmdbDatedFilm[]> {
   "use cache";
   cacheLife(FILMS_PROGRAMME_CACHE);
   return toDatedFilmPage(await tmdbGet(path, tmdbToken(), "a row of films")).films;
 }
 
 /** The films a person directed that were out by a day, best known first. Throws when TMDB fails. */
-async function cachedDirected(personId: number, today: string): Promise<TmdbDatedFilm[]> {
+export async function cachedDirected(personId: number, today: string): Promise<TmdbDatedFilm[]> {
   "use cache";
   cacheLife(FILMS_PROGRAMME_CACHE);
   return toDirectedReleased(await tmdbGet(personFilmsPath(personId), tmdbToken(), `the films of person ${personId}`), today);
 }
 
 /** One film with its runtime and its directors, which no list gives. Throws when TMDB fails or the film cannot be read. */
-async function cachedFilmFacts(tmdbId: number): Promise<TmdbFilm> {
+export async function cachedFilmFacts(tmdbId: number): Promise<TmdbFilm> {
   "use cache";
   cacheLife(FILMS_PROGRAMME_CACHE);
   return toTmdbFilm(await tmdbGet(`/movie/${tmdbId}?append_to_response=credits`, tmdbToken(), `film ${tmdbId}`));

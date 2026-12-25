@@ -11,17 +11,19 @@ type Asked = { q: string; page: number };
  * The film search behind the log window and the film pickers. It asks /api/v1/films, the same search
  * the Films page uses.
  *
- * It opens with a first set of films before anything is typed. Typing asks again after a short pause,
+ * It opens with a first set of films before anything is typed, unless `opensWithFilms` is false: a search
+ * that sits on a page, and not in a window somebody opened to search, then asks nothing until it is used.
+ * Typing asks again after a short pause,
  * and a question still on its way is dropped, so an old answer never replaces a newer one. The films
  * already shown stay until the next ones arrive. From a keystroke until those arrive, `stale` is true:
  * the films on screen answer what was typed before, and the keyboard must not pick one of them.
  */
-export function useFilmSearch() {
+export function useFilmSearch({ opensWithFilms = true }: { opensWithFilms?: boolean } = {}) {
   // null means the first films have not arrived yet.
   const [films, setFilms] = useState<ListedFilm[] | null>(null);
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(opensWithFilms);
   // True from a keystroke until the films for it arrive, the pause before asking included.
   const [stale, setStale] = useState(false);
   const asked = useRef<Asked>({ q: "", page: 1 });
@@ -72,12 +74,12 @@ export function useFilmSearch() {
 
   // The first films, before anything is typed. "loading" starts out true for them.
   useEffect(() => {
-    fetchFilms({ q: "", page: 1 }).then(arrived, didNotArrive);
+    if (opensWithFilms) fetchFilms({ q: "", page: 1 }).then(arrived, didNotArrive);
     return () => {
       clearTimeout(typingTimer.current);
       request.current?.abort();
     };
-  }, []);
+  }, [opensWithFilms]);
 
   return {
     films,
