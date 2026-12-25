@@ -1760,6 +1760,17 @@ export const PERSONAL_COUNTRY_POOL = 3 * PERSONAL_ROW_SIZE;
 export const PERSONAL_COUNTRY_CHECKED = 4 * PERSONAL_ROW_SIZE;
 
 /**
+ * ANIMATED FILMS IN THE YEARS AND THE COUNTRY ROWS. TMDB's best rated films of Japan, and of many years, are
+ * mostly animated, whoever is asking. A row holds animated films in the share the person's own films from that
+ * country, or those years, are animated, and no more (animatedAtMost in lib/home/personal.ts): one animated film
+ * of their three gives at most three of a row of seven, and none of theirs gives none.
+ *
+ * When that leaves less than a row, this many more pages of TMDB's list are read for films that are not
+ * animated, one question each, before the row is left short or out.
+ */
+export const PERSONAL_ROW_MORE_PAGES = 1;
+
+/**
  * "Written lately, across Halation": reviews of films watched in the last this many days, one a person, at most
  * this many, out of the newest this many read. Thirty days, because a young site has few reviews in a week.
  */

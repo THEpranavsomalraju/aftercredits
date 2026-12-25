@@ -31,6 +31,8 @@ const KOREA = ["South Korea"];
 const FROM_KOREA = ["Quiet Tide", "The Persimmon Tree", "Ninth Floor", "A Good Umbrella"].map((title, index) => ({ tmdb_id: 945_401 + index, title, year: 1996 + index * 7 }));
 /** Made by South Korea with the United States, which counts for the United States, and one listed under France first: neither is put forward. */
 const NOT_KOREA = [{ tmdb_id: 945_411, title: "Two Flags", year: 2015, countries: ["South Korea", "United States"] }, { tmdb_id: 945_412, title: "Second Billing", year: 2016, countries: ["France", "South Korea"] }];
+/** Animated, from South Korea and from the years. Nobody in these tests logs an animated film, so neither row may put one forward. */
+const ANIMATED = [{ tmdb_id: 945_421, title: "The Paper Fox", year: 2020, countries: KOREA }, { tmdb_id: 945_422, title: "Ink and Tide", year: 2001, countries: ["Canada"] }];
 /** Films with nothing in common, to make up a log of ten. */
 const OTHERS = ["Lantern Hill", "Dry Season", "The Understudy", "Cold Harbour Lane", "Half Light", "A Borrowed Coat", "Signal Box", "The Night Clerk", "Field Notes", "Stone Fruit"].map(
   (title, index) => ({ tmdb_id: 945_201 + index, title, year: 1990 + index * 3 }),
@@ -62,7 +64,8 @@ test.beforeAll(async () => {
   // None has a poster: a made-up one would be asked of TMDB's image server, which does not have it.
   const all = [...HERS, ...OF_THE_YEARS, ...OTHERS, ...WANTED, ...CANON_TO_RATE, ...CANON_OLDER, ...BILL_FILMS, ...FROM_KOREA, NORTH_PIER, GREY_HERON, ...BY_BRANDT, ...SHOT_BY_REINER, ...SHOT_BY_OKAFOR, ...SECOND_BILL_FILMS];
   await sql`insert into films ${sql(all)} on conflict (tmdb_id) do nothing`;
-  await sql`insert into films ${sql(NOT_KOREA)} on conflict (tmdb_id) do nothing`;
+  await sql`insert into films ${sql([...NOT_KOREA, ...ANIMATED])} on conflict (tmdb_id) do nothing`;
+  await sql`insert into film_genres (film_id, genre, position) select id, 'Animation', 0 from films where tmdb_id in ${sql(ANIMATED.map((film) => film.tmdb_id))} on conflict do nothing`;
   await sql`update films set countries = ${KOREA} where tmdb_id in ${sql([...OF_THE_YEARS.slice(0, 4), ...FROM_KOREA].map((film) => film.tmdb_id))}`;
   await sql`
     insert into people_credits (film_id, role, position, name, tmdb_person_id)
@@ -181,6 +184,8 @@ test("under ten films is “Seen any of these?” with what is left, the tenth r
   const years = layer(page, "2001 to 2002");
   await expect(years.getByText("Four of your ten films are from these two years.")).toBeVisible();
   expect(await years.getByRole("listitem").count()).toBeGreaterThanOrEqual(PERSONAL_LAYER_MIN_FILMS);
+  // None of their four films of these years is animated, so no animated film is put forward.
+  await expect(years.getByRole("link", { name: new RegExp(ANIMATED[1].title) })).toHaveCount(0);
 
   // The country the log leans to: the four films of the years are from South Korea, counted from the log.
   const country = layer(page, "From South Korea");
@@ -188,6 +193,8 @@ test("under ten films is “Seen any of these?” with what is left, the tenth r
   expect(await country.getByRole("listitem").count()).toBeGreaterThanOrEqual(PERSONAL_LAYER_MIN_FILMS);
   // Never a film the United States made too, or one that lists another country first.
   for (const film of NOT_KOREA) await expect(country.getByRole("link", { name: new RegExp(film.title) })).toHaveCount(0);
+  // Nor an animated one: none of their four films from South Korea is animated.
+  await expect(country.getByRole("link", { name: new RegExp(ANIMATED[0].title) })).toHaveCount(0);
 
   // Older than the log: the oldest film logged is one of the two rated a moment ago.
   const older = layer(page, "Older than your log");
@@ -227,6 +234,64 @@ test("under ten films is “Seen any of these?” with what is left, the tenth r
   await page.getByRole("main").getByRole("link", { name: "Seen any of these?" }).click();
   await expect(page).toHaveURL("/seen");
   await expect(seenHeading(page)).toBeVisible();
+});
+
+test("the ninth and tenth films rated one straight after the other: Home waits for the tenth to be in the account, and then arrives", async ({ page }) => {
+  await join(page, "home_two_at_once");
+  await giveLogs("home_two_at_once", EIGHT);
+  await page.reload();
+  await expect(toGo(page)).toHaveText("2 to go");
+
+  // Every write to the account is held here until the test lets it go, so the order of things is the test's own.
+  const held: (() => void)[] = [];
+  await page.route("**/api/v1/me/logs/batch", async (route) => {
+    await new Promise<void>((letGo) => held.push(letGo));
+    await route.continue();
+  });
+  // Each time the page asks the server for Home again. A link's own early fetch of the page is not one.
+  const askedAgain: string[] = [];
+  page.on("request", (request) => {
+    const headers = request.headers();
+    if (new URL(request.url()).pathname === "/" && request.method() === "GET" && headers.rsc && !Object.keys(headers).some((name) => name.includes("prefetch"))) askedAgain.push(request.url());
+  });
+  const saved = async () => (await sql<{ logs: number }[]>`select count(*)::int as logs from logs join profiles on profiles.id = logs.user_id where username = 'home_two_at_once'`)[0].logs;
+
+  const canon = page.getByRole("region", { name: "The usual canon" });
+  const rate = async (film: { title: string; year: number }, stars: string) => {
+    await canon.getByRole("button", { name: `Rate ${film.title} (${film.year})` }).hover();
+    await canon.getByRole("group", { name: `Your rating of ${film.title} (${film.year})` }).getByRole("radio", { name: stars, exact: true }).check({ force: true });
+  };
+
+  // Both are rated before the server has answered for either. The count on screen follows the presses.
+  await rate(CANON_TO_RATE[0], "4 stars");
+  await expect(toGo(page)).toHaveText("1 to go");
+  await rate(CANON_TO_RATE[1], "3 stars");
+  await expect(toGo(page)).toHaveText("0 to go");
+  await expect.poll(() => held.length).toBe(1);
+  expect(await saved()).toBe(EIGHT.length);
+
+  // The ninth is saved, and the row that goes with it is asked for and answered. The tenth is sent, and held.
+  const ninthSaved = page.waitForResponse((response) => response.url().endsWith("/api/v1/me/logs/batch"));
+  const rowAnswered = page.waitForResponse((response) => response.request().method() === "POST" && Boolean(response.request().headers()["next-action"]));
+  held[0]();
+  await ninthSaved;
+  await rowAnswered;
+  await expect.poll(() => held.length).toBe(2);
+  // One more question to the server and its answer, so anything the page meant to ask on the ninth has been asked.
+  expect(await page.evaluate(async () => (await fetch("/api/v1/me/following")).status)).toBe(200);
+  expect(await saved()).toBe(EIGHT.length + 1);
+
+  // The account holds nine, so the server would answer with this page again. It has not been asked.
+  expect(askedAgain).toEqual([]);
+  await expect(seenHeading(page)).toBeVisible();
+
+  // The tenth is saved, and only now is the server asked. Home arrives, at the same address.
+  held[1]();
+  await expect(homeHeading(page)).toBeAttached();
+  await expect(seenHeading(page)).toHaveCount(0);
+  await expect(page).toHaveURL("/");
+  expect(await saved()).toBe(CARD_MIN_FILMS);
+  expect(askedAgain).toHaveLength(1);
 });
 
 test("following someone adds what they watched and what they wrote under the carousel, and reviews written lately come last", async ({ page, browser }) => {

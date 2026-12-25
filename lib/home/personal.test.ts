@@ -18,14 +18,20 @@ import {
   PERSONAL_YEARS_MIN_SHARE,
   PERSONAL_YEARS_SPAN,
 } from "@/lib/config";
+import { shelfOfDay } from "@/lib/films/layers";
 import type { PoolBill } from "@/lib/films/programme-pools";
 import type { ListedFilm } from "@/lib/films/types";
 import {
+  animatedAtMost,
   counting,
   countryLeanedTo,
   countryOf,
   directorsLogged,
   earliestYear,
+  filmsOfCountry,
+  filmsOfYears,
+  pooled,
+  rowOfDay,
   halfSeen,
   halfSeenBills,
   hasEvidence,
@@ -61,7 +67,7 @@ let made = 0;
 function logged(more: Partial<LoggedFilm> = {}): LoggedFilm {
   made++;
   const tmdbId = more.tmdbId === undefined ? 9000 + made : more.tmdbId;
-  return { key: tmdbId === null ? `id:row-${made}` : `tmdb:${tmdbId}`, tmdbId, title: `Film ${made}`, year: 2000, rating: 5, finished: true, language: "", countries: [], directors: [], shotBy: [], ...more };
+  return { key: tmdbId === null ? `id:row-${made}` : `tmdb:${tmdbId}`, tmdbId, title: `Film ${made}`, year: 2000, rating: 5, finished: true, language: "", countries: [], animated: false, directors: [], shotBy: [], ...more };
 }
 
 function listed(tmdbId: number, year = 2000): ListedFilm {
@@ -333,6 +339,102 @@ describe("countryLeanedTo", () => {
   });
 });
 
+describe("animatedAtMost", () => {
+  const own = (animated: number, of: number) => Array.from({ length: of }, (_, at) => ({ animated: at < animated }));
+
+  it("is the share of the person’s own films that are animated, of a row, rounded up", () => {
+    expect(PERSONAL_ROW_SIZE).toBe(7);
+    // One of three is a third of seven, which is two and a third: three.
+    expect(animatedAtMost(own(1, 3))).toBe(3);
+    expect(animatedAtMost(own(1, 12))).toBe(1);
+    expect(animatedAtMost(own(2, 7))).toBe(2);
+    expect(animatedAtMost(own(1, 2))).toBe(4);
+    expect(animatedAtMost(own(3, 3))).toBe(PERSONAL_ROW_SIZE);
+  });
+
+  it("is none when none of theirs is animated, and when they have no films there", () => {
+    expect(animatedAtMost(own(0, 3))).toBe(0);
+    expect(animatedAtMost(own(0, 40))).toBe(0);
+    expect(animatedAtMost([])).toBe(0);
+  });
+
+  it("counts the films the page counts, from the country or the years", () => {
+    const log = [
+      logged({ year: 1961, countries: ["Japan"] }),
+      logged({ year: 2001, countries: ["Japan"], animated: true }),
+      logged({ year: 2001, countries: ["Japan", "United States"], animated: true }),
+      logged({ year: 2002, countries: ["France"] }),
+      logged({ year: 2001, countries: ["Japan"], animated: true, finished: false }),
+    ];
+    expect(filmsOfCountry(log, "Japan")).toHaveLength(2);
+    expect(animatedAtMost(filmsOfCountry(log, "Japan"))).toBe(4);
+    expect(filmsOfYears(log, { from: 2001, to: 2002 })).toHaveLength(3);
+    expect(animatedAtMost(filmsOfYears(log, { from: 2001, to: 2002 }))).toBe(5);
+  });
+});
+
+describe("rowOfDay", () => {
+  // Twenty films, best first. The even ones are animated, as the top of TMDB's list of a country can be.
+  const films = Array.from({ length: 20 }, (_, at) => at + 1);
+  const key = (film: number) => String(film);
+  const held = (atMost: number) => ({ films: new Set(films.filter((film) => film % 2 === 0).map(key)), atMost });
+  const animatedIn = (row: number[]) => row.filter((film) => film % 2 === 0).length;
+
+  it("turns a row over as the day does when nothing is held, and shows a short list whole", () => {
+    for (const day of [0, 1, 2, 3, 20_811]) expect(rowOfDay(films, day, 7)).toEqual(shelfOfDay(films, day, 7));
+    expect(rowOfDay([1, 2, 3], 5, 7)).toEqual([1, 2, 3]);
+    expect(rowOfDay([], 5, 7)).toEqual([]);
+  });
+
+  it("holds no animated film when the person has none, and fills the row from the others", () => {
+    for (const day of [0, 1, 2]) {
+      const row = rowOfDay(films, day, 7, held(0), key);
+      expect(row).toHaveLength(7);
+      expect(animatedIn(row)).toBe(0);
+    }
+    expect(rowOfDay(films, 0, 7, held(0), key)).toEqual([1, 3, 5, 7, 9, 11, 13]);
+  });
+
+  it("holds animated films up to the number allowed, in the order the list gives them, and no film twice", () => {
+    expect(rowOfDay(films, 0, 7, held(3), key)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(rowOfDay(films, 0, 7, held(1), key)).toEqual([1, 2, 3, 5, 7, 9, 11]);
+    for (let day = 0; day < 30; day++) {
+      for (const atMost of [0, 1, 2, 3, 7]) {
+        const row = rowOfDay(films, day, 7, held(atMost), key);
+        expect(animatedIn(row)).toBeLessThanOrEqual(atMost);
+        expect(new Set(row).size).toBe(row.length);
+        expect(row).toHaveLength(7);
+      }
+    }
+  });
+
+  it("is short, and never filled with animated films, when there are too few of the others", () => {
+    const mostly = { films: new Set(["1", "2", "3", "4", "5", "6", "7", "8"]), atMost: 1 };
+    expect(rowOfDay([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0, 7, mostly, key)).toEqual([1, 9, 10]);
+    expect(rowOfDay([1, 2, 3, 4, 5, 6, 7, 8], 0, 7, { ...mostly, atMost: 0 }, key)).toEqual([]);
+  });
+
+  it("is the same row on one day and a different one the next", () => {
+    expect(rowOfDay(films, 4, 7, held(2), key)).toEqual(rowOfDay(films, 4, 7, held(2), key));
+    expect(rowOfDay(films, 5, 7, held(2), key)).not.toEqual(rowOfDay(films, 4, 7, held(2), key));
+  });
+});
+
+describe("pooled", () => {
+  const list = [true, true, true, true, false, true, false, false, true, false].map((animated, at) => ({ id: at + 1, animated }));
+
+  it("keeps the films that are not animated, and animated ones only up to what the rows of the pool may hold", () => {
+    expect(pooled(list, 21, 0).map((film) => film.id)).toEqual([5, 7, 8, 10]);
+    // One to a row, and a pool of two rows: the two best animated films, in their places.
+    expect(pooled(list, 2 * PERSONAL_ROW_SIZE, 1).map((film) => film.id)).toEqual([1, 2, 5, 7, 8, 10]);
+    expect(pooled(list, 21, PERSONAL_ROW_SIZE)).toEqual(list);
+  });
+
+  it("holds no more than its size", () => {
+    expect(pooled(list, 3, 0).map((film) => film.id)).toEqual([5, 7, 8]);
+  });
+});
+
 describe("isConcertFilm", () => {
   it("is a film TMDB files under both music and documentary, and no other", () => {
     expect(isConcertFilm(["Music", "Documentary"])).toBe(true);
@@ -441,6 +543,30 @@ describe("layOutLayers", () => {
     expect(idsOf(layOutLayers([long], none, [], 101)[0])).not.toEqual(today);
     // A short row is shown whole every day.
     expect(idsOf(layOutLayers([row("years", [1, 2, 3])], none, [], 100)[0])).toEqual(idsOf(layOutLayers([row("years", [1, 2, 3])], none, [], 101)[0]));
+  });
+
+  it("holds a row to the animated films it may have, fills it from the rest, and hands on no mark of which they were", () => {
+    const animated = new Set([1, 2, 3, 4, 5].map((id) => seenKey(listed(id))));
+    const ids = Array.from({ length: 14 }, (_, at) => at + 1);
+    const [none] = layOutLayers([row("country", ids, { animation: { films: animated, atMost: 0 } })], new Set<string>(), [], 0);
+    expect(idsOf(none)).toEqual([6, 7, 8, 9, 10, 11, 12]);
+    expect(none).not.toHaveProperty("animation");
+    const [some] = layOutLayers([row("years", ids, { animation: { films: animated, atMost: 3 } })], new Set<string>(), [], 0);
+    expect(idsOf(some)).toEqual([1, 2, 3, 6, 7, 8, 9]);
+    // Every day of a fortnight: never more than it may hold.
+    for (let day = 0; day < 14; day++) {
+      const [layer] = layOutLayers([row("country", ids, { animation: { films: animated, atMost: 1 } })], new Set<string>(), [], day);
+      expect(idsOf(layer).filter((id) => id! <= 5).length).toBeLessThanOrEqual(1);
+      expect(layer.films).toHaveLength(PERSONAL_ROW_SIZE);
+    }
+  });
+
+  it("leaves out a row that holding back animated films leaves too thin, and counts a film taken above as gone", () => {
+    const animated = new Set([1, 2, 3, 4, 5, 6].map((id) => seenKey(listed(id))));
+    expect(layOutLayers([row("country", [1, 2, 3, 4, 5, 6, 7, 8], { animation: { films: animated, atMost: 0 } })], new Set<string>(), [], 0)).toEqual([]);
+    const three = row("country", [1, 2, 3, 4, 5, 6, 7, 8, 9], { animation: { films: animated, atMost: 0 } });
+    expect(layOutLayers([three], new Set<string>(), [], 0).map(idsOf)).toEqual([[7, 8, 9]]);
+    expect(layOutLayers([three], new Set<string>(), [seenKey(listed(9))], 0)).toEqual([]);
   });
 
   it("puts a row in order of year when asked, and otherwise keeps the order it was given", () => {
@@ -566,7 +692,7 @@ describe("no reason twice, over many made-up logs", () => {
       const director = PEOPLE[next(4)];
       // One film in three is shot by its own director.
       const shooter = next(3) === 0 ? director : PEOPLE[next(PEOPLE.length)];
-      return { key: `tmdb:${tmdbId}`, tmdbId, title: `Title ${at % 12}`, year: 1990 + next(20), rating: RATINGS[next(RATINGS.length)], finished: next(10) > 0, language: "", countries: [], directors: [director], shotBy: next(5) === 0 ? [] : [shooter] };
+      return { key: `tmdb:${tmdbId}`, tmdbId, title: `Title ${at % 12}`, year: 1990 + next(20), rating: RATINGS[next(RATINGS.length)], finished: next(10) > 0, language: "", countries: [], animated: false, directors: [director], shotBy: next(5) === 0 ? [] : [shooter] };
     });
   }
 

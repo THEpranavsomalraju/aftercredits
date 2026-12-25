@@ -61,7 +61,7 @@ describe("readMyLog", () => {
     await log(TESS, film, { rating: 5, watchedOn: "2024-01-01" });
 
     expect(await readMyLog(TESS)).toEqual([
-      { key: "tmdb:101", tmdbId: 101, title: "Harbour Lights", year: 1999, language: "", countries: [], rating: 5, finished: true, directors: [{ id: 7, name: "Ana Reyes" }], shotBy: [{ id: 8, name: "Jun Sato" }] },
+      { key: "tmdb:101", tmdbId: 101, title: "Harbour Lights", year: 1999, language: "", countries: [], animated: false, rating: 5, finished: true, directors: [{ id: 7, name: "Ana Reyes" }], shotBy: [{ id: 8, name: "Jun Sato" }] },
     ]);
   });
 
@@ -99,6 +99,16 @@ describe("readMyLog", () => {
     expect(countryLeanedTo(tess)).toEqual({ name: "Italy", films: 3, of: 5 });
   });
 
+  it("says which of the person’s films our database files under Animation", async () => {
+    const drawn = await addFilm(database, 121, { year: 2001 });
+    const filmed = await addFilm(database, 122, { year: 2002 });
+    await sql("insert into film_genres (film_id, genre, position) values ($1, 'Animation', 0), ($1, 'Fantasy', 1), ($2, 'Drama', 0)", [drawn, filmed]);
+    await log(TESS, drawn);
+    await log(TESS, filmed);
+    const tess = await readMyLog(TESS);
+    expect(tess.map((film) => [film.tmdbId, film.animated]).sort()).toEqual([[121, true], [122, false]]);
+  });
+
   it("says when a film was never finished, and gives no rating then", async () => {
     const film = await addFilm(database, 104, { year: 2003 });
     await log(TESS, film, { rating: 4, didNotFinish: true });
@@ -132,6 +142,10 @@ describe("the films our database stands in with", () => {
     await film(406, null, ["South Korea"], 100);
     await film(407, 2005, ["United States of America"], 100);
     expect((await savedFilmsOfCountry("South Korea")).map((found) => found.tmdbId)).toEqual([402, 401]);
+    // Each says whether it is animated, so the row can hold its share of those.
+    await sql("insert into film_genres (film_id, genre, position) select id, 'Animation', 0 from films where tmdb_id = 401");
+    expect((await savedFilmsOfCountry("South Korea")).map((found) => [found.tmdbId, found.animated])).toEqual([[402, false], [401, true]]);
+    expect((await savedFilmsOfYears(2003, 2003)).map((found) => [found.tmdbId, found.animated])).toEqual([[401, true]]);
     expect((await savedFilmsOfCountry("France")).map((found) => found.tmdbId)).toEqual([403]);
     expect(await savedFilmsOfCountry("Japan")).toEqual([]);
     expect(await savedFilmsOfCountry("United States of America")).toEqual([]);

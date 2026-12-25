@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PERSONAL_BILLS_TRIED, PERSONAL_COUNTRY_CHECKED, PERSONAL_COUNTRY_MIN_VOTES, PERSONAL_COUNTRY_PAGES, PERSONAL_COUNTRY_POOL, FILMS_DIRECTOR_CHECKED, HOME_CAROUSEL_SIZE, HOME_MOST_WATCHED_MIN_PEOPLE, HOME_FRIENDS_SHOWN, PERSONAL_FEATURE_MIN_MINUTES, PERSONAL_FILMS_CHECKED, PERSONAL_LAYER_MIN_FILMS, PERSONAL_ONE_LEFT_TRIED, PERSONAL_PEOPLE_TRIED, PERSONAL_ROW_SIZE, PERSONAL_YEARS_MIN_VOTES } from "@/lib/config";
+import { PERSONAL_ROW_MORE_PAGES, PERSONAL_BILLS_TRIED, PERSONAL_COUNTRY_CHECKED, PERSONAL_COUNTRY_MIN_VOTES, PERSONAL_COUNTRY_PAGES, PERSONAL_COUNTRY_POOL, FILMS_DIRECTOR_CHECKED, HOME_CAROUSEL_SIZE, HOME_MOST_WATCHED_MIN_PEOPLE, HOME_FRIENDS_SHOWN, PERSONAL_FEATURE_MIN_MINUTES, PERSONAL_FILMS_CHECKED, PERSONAL_LAYER_MIN_FILMS, PERSONAL_ONE_LEFT_TRIED, PERSONAL_PEOPLE_TRIED, PERSONAL_ROW_SIZE, PERSONAL_YEARS_MIN_VOTES } from "@/lib/config";
 import { DOUBLE_BILLS } from "@/lib/films/programme-pools";
 import type { ListedFilm } from "@/lib/films/types";
 import { madeUpTmdbFilm } from "@/lib/tmdb/test-tmdb";
@@ -53,7 +53,7 @@ const listedFilm = (tmdbId: number, year = 2000): ListedFilm => ({ id: `tmdb-${t
 let made = 0;
 function logged(tmdbId: number, more: Partial<LoggedFilm> = {}): LoggedFilm {
   made++;
-  return { key: `tmdb:${tmdbId}`, tmdbId, title: `Logged ${tmdbId}`, year: 1990 + (made % 3) * 10, rating: 3, finished: true, language: "", countries: [], directors: [], shotBy: [], ...more };
+  return { key: `tmdb:${tmdbId}`, tmdbId, title: `Logged ${tmdbId}`, year: 1990 + (made % 3) * 10, rating: 3, finished: true, language: "", countries: [], animated: false, directors: [], shotBy: [], ...more };
 }
 
 const US = ["United States"];
@@ -309,6 +309,117 @@ describe("getPersonalLayers", () => {
     expect(new Set(all).size).toBeGreaterThan(PERSONAL_ROW_SIZE);
   });
 
+  // TMDB's best rated films of a country, with the animated ones where its voters put them: at the top.
+  const animatedFirst = (plainOnPage: (page: number) => number) => (params: URLSearchParams) => {
+    // The years ask the same address, with no country: they get nothing here, so only the country's row is under test.
+    if (!params.has("with_origin_country")) return { results: [] };
+    ofCountry.push(params);
+    const page = Number(params.get("page"));
+    const plain = plainOnPage(page);
+    return { results: Array.from({ length: 20 }, (_, at) => inList(600 + page * 20 + at, { release_date: `${1960 + at}-06-01`, genre_ids: at < 20 - plain ? [16, 18] : [18] })) };
+  };
+  const japan = (animated: number, of: number) => [
+    ...Array.from({ length: of }, (_, at) => logged(900 + at, { year: 1950 + at * 11, countries: ["Japan"], animated: at < animated })),
+    ...[950, 951, 952, 953].map((id) => logged(id, { year: 1999, countries: US })),
+  ];
+  const animatedIds = (layer: PersonalLayer) => layer.films.map((film) => film.tmdbId!).filter((id) => (id - 600) % 20 < 14);
+
+  it("ANIMATION: a person with no animated films from the country gets none in its row, on any day, and none is even asked about", async () => {
+    // Fourteen of the twenty best on each page are animated, and six are not.
+    answers["/discover/movie"] = animatedFirst(() => 6);
+    saved.readMyLog.mockResolvedValue(japan(0, 3));
+    for (const moment of [NOW, NEXT_DAY]) {
+      const country = of(await getPersonalLayers(TESS, moment), "country")!;
+      expect(country.heading).toBe("From Japan");
+      expect(animatedIds(country)).toEqual([]);
+      expect(country.films).toHaveLength(PERSONAL_ROW_SIZE);
+    }
+    // Two pages give twelve that are not animated, which is a row and more, so no third page is read.
+    expect(new Set(ofCountry.map((params) => params.get("page")))).toEqual(new Set(["1", "2"]));
+    const lookedUp = asked.filter((path) => /^\/movie\/6\d\d$/.test(path)).map((path) => Number(path.split("/")[2]));
+    expect(lookedUp.filter((id) => (id - 600) % 20 < 14)).toEqual([]);
+  });
+
+  it("ANIMATION: one animated film of their three gives at most three of the seven, and the rest are the best that are not", async () => {
+    answers["/discover/movie"] = animatedFirst(() => 6);
+    saved.readMyLog.mockResolvedValue(japan(1, 3));
+    const days = [NOW, NEXT_DAY, new Date("2026-12-25T10:00:00Z"), new Date("2026-12-26T10:00:00Z")];
+    const counts: number[] = [];
+    for (const moment of days) {
+      const country = of(await getPersonalLayers(TESS, moment), "country")!;
+      expect(country.films).toHaveLength(PERSONAL_ROW_SIZE);
+      counts.push(animatedIds(country).length);
+      // Nothing about which films are animated is handed to the page.
+      expect(country).not.toHaveProperty("animation");
+    }
+    for (const count of counts) expect(count).toBeLessThanOrEqual(3);
+    expect(Math.max(...counts)).toBeGreaterThan(0);
+  });
+
+  it("ANIMATION: a person whose films from the country are all animated gets the list as TMDB orders it", async () => {
+    answers["/discover/movie"] = animatedFirst(() => 6);
+    saved.readMyLog.mockResolvedValue(japan(3, 3));
+    const country = of(await getPersonalLayers(TESS, new Date("1970-01-01T10:00:00Z")), "country")!;
+    expect(animatedIds(country)).toHaveLength(PERSONAL_ROW_SIZE);
+  });
+
+  it("ANIMATION: when holding animated films back leaves less than a row, one more page is read before the row is left short", async () => {
+    // Two films a page that are not animated: four from the first two pages, and six with the third.
+    answers["/discover/movie"] = animatedFirst(() => 2);
+    saved.readMyLog.mockResolvedValue(japan(0, 3));
+    const country = of(await getPersonalLayers(TESS, NOW), "country")!;
+    expect(PERSONAL_ROW_MORE_PAGES).toBe(1);
+    expect(ofCountry.map((params) => params.get("page")).sort()).toEqual(["1", "2", "3"]);
+    expect(country.films.map((film) => film.tmdbId).sort()).toEqual([638, 639, 658, 659, 678, 679]);
+    expect(animatedIds(country)).toEqual([]);
+
+    // With none that are not animated on any page, there is no row, and nothing stands in for it.
+    answers["/discover/movie"] = animatedFirst(() => 0);
+    expect(of(await getPersonalLayers(TESS, NOW), "country")).toBeUndefined();
+  });
+
+  it("ANIMATION: the years hold animated films to the share of the person’s own films of those years, and read one more page when short", async () => {
+    // The best rated of the years, twenty a page: the first sixteen animated.
+    answers["/discover/movie"] = (params) => {
+      discovered.push(params);
+      const page = Number(params.get("page") ?? 1);
+      return { results: Array.from({ length: 20 }, (_, at) => inList(600 + page * 20 + at, { release_date: "2001-06-01", genre_ids: at < 16 ? [16] : [18] })) };
+    };
+    const ofTheYears = (animated: number) => [0, 1, 2, 3, 4].map((at) => logged(900 + at, { year: 2000 + (at % 3), animated: at < animated }));
+
+    saved.readMyLog.mockResolvedValue(ofTheYears(0));
+    const none = of(await getPersonalLayers(TESS, NOW), "years")!;
+    expect(none.heading).toBe("2000 to 2002");
+    // Four on the first page are not animated, which is under a row, so the second page is read: eight.
+    expect(discovered.map((params) => params.get("page"))).toEqual([null, "2"]);
+    const plain = [636, 637, 638, 639, 656, 657, 658, 659];
+    expect(none.films).toHaveLength(PERSONAL_ROW_SIZE);
+    expect(none.films.every((film) => plain.includes(film.tmdbId!))).toBe(true);
+
+    // One of their five is animated: a fifth of seven, rounded up, is two.
+    discovered = [];
+    saved.readMyLog.mockResolvedValue(ofTheYears(1));
+    for (const moment of [NOW, NEXT_DAY]) {
+      const some = of(await getPersonalLayers(TESS, moment), "years")!;
+      expect(some.films).toHaveLength(PERSONAL_ROW_SIZE);
+      expect(some.films.filter((film) => (film.tmdbId! - 600) % 20 < 16).length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("leaves films of a concert out of the years, as it does out of a country’s row", async () => {
+    answers["/discover/movie"] = (params) => {
+      if (params.has("with_origin_country")) return { results: [] };
+      return { results: Array.from({ length: 20 }, (_, at) => inList(600 + at, { release_date: "2001-06-01", genre_ids: at < 5 ? [10402, 99] : at < 8 ? [99] : [18] })) };
+    };
+    saved.readMyLog.mockResolvedValue([0, 1, 2, 3, 4].map((at) => logged(900 + at, { year: 2000 + (at % 3) })));
+    for (const moment of [NOW, NEXT_DAY, new Date("2026-12-25T10:00:00Z")]) {
+      const years = of(await getPersonalLayers(TESS, moment), "years")!;
+      expect(years.films).toHaveLength(PERSONAL_ROW_SIZE);
+      // The five filed under Music and Documentary are never shown. A documentary that is not about music may be.
+      expect(years.films.filter((film) => film.tmdbId! < 605)).toEqual([]);
+    }
+  });
+
   it("asks TMDB’s own list for the code of a country that is gone, and says the name as it is kept", async () => {
     saved.readMyLog.mockResolvedValue([...[1, 2, 3].map((id) => logged(id, { year: 1970 + id * 9, countries: ["Soviet Union"] })), logged(4, { year: 1999, countries: US }), logged(5, { year: 2010, countries: US })]);
     const country = of(await getPersonalLayers(TESS, NOW), "country")!;
@@ -422,6 +533,12 @@ describe("getPersonalLayers", () => {
     expect(of(withCountry, "country")).toMatchObject({ heading: "From South Korea", why: "Three of your six films are from South Korea." });
     expect(saved.savedFilmsOfCountry).toHaveBeenCalledWith("South Korea");
     expect(asked).toEqual([]);
+
+    // Our own films are held to the same share of animated ones: none of this person's Korean films is animated.
+    saved.savedFilmsOfCountry.mockResolvedValue([91, 92, 93, 94, 95].map((id) => ({ ...listedFilm(id), animated: id < 93 })));
+    const held = of(await getPersonalLayers(TESS, NOW), "country")!;
+    expect(held.films.map((film) => film.tmdbId)).toEqual([93, 94, 95]);
+    expect(held.films[0]).not.toHaveProperty("animated");
   });
 
   it("when TMDB fails leaves out the layers that need it, and the rest stand", async () => {

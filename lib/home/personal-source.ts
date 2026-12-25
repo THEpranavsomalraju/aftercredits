@@ -12,6 +12,7 @@ import {
   PERSONAL_FILMS_CHECKED,
   PERSONAL_LAYER_MIN_FILMS,
   PERSONAL_ONE_LEFT_TRIED,
+  PERSONAL_ROW_MORE_PAGES,
   PERSONAL_PEOPLE_TRIED,
   PERSONAL_ROW_SIZE,
   PERSONAL_YEARS_MIN_VOTES,
@@ -35,11 +36,14 @@ import { listSavedFilms } from "@/lib/saved/database";
 import { languageCode, tmdbToken } from "@/lib/tmdb/client";
 import { bestOfCountryPath, bestRatedPath, type TmdbDatedFilm } from "@/lib/tmdb/lists";
 import {
+  animatedAtMost,
   counting,
   countryLeanedTo,
   defaultMade,
   directorsLogged,
   earliestYear,
+  filmsOfCountry,
+  filmsOfYears,
   halfSeen,
   halfSeenBills,
   inTurn,
@@ -51,11 +55,13 @@ import {
   oneLeftOf,
   peopleWithEvidence,
   personName,
+  pooled,
   ratedBy,
   reasonsUsed,
   standsAlone,
   turnedTo,
   yearsWatchedMost,
+  type AnimationHeld,
   type HalfSeenBill,
   type LaidOut,
   type LayerToFill,
@@ -165,16 +171,16 @@ export async function getPersonalLayers(userId: string, moment: Date, taken: Ite
       const years = yearsWatchedMost(log);
       if (!years) return [];
       const languages = languagesOfYears(log, years).flatMap((name) => languageCode(name) || []);
-      const films = await bestOfYears(years, languages, today, loggedIds, shown);
-      return [{ kind: "years", heading: yearsHeading(years), reason: counting(yearsReason(years)), films, total: films.length, byYear: true }];
+      const row = await bestOfYears(years, languages, animatedAtMost(filmsOfYears(log, years)), today, loggedIds, shown);
+      return [{ kind: "years", heading: yearsHeading(years), reason: counting(yearsReason(years)), ...row, total: row.films.length, byYear: true }];
     }),
 
     orLeftOut("the country", async (): Promise<Candidate[]> => {
       const lean = countryLeanedTo(log);
       if (!lean) return [];
-      const films = await bestOfCountry(lean.name, today, loggedIds, shown);
+      const row = await bestOfCountry(lean.name, animatedAtMost(filmsOfCountry(log, lean.name)), today, loggedIds, shown);
       const name = countryShown(lean.name);
-      return [{ kind: "country", heading: countryHeading(name), reason: counting(countryReason({ ...lean, name })), films, total: films.length, byYear: true }];
+      return [{ kind: "country", heading: countryHeading(name), reason: counting(countryReason({ ...lean, name })), ...row, total: row.films.length, byYear: true }];
     }),
 
     orLeftOut("older than the log", async (): Promise<Candidate[]> => {
@@ -237,68 +243,115 @@ export async function getPersonalLayers(userId: string, moment: Date, taken: Ite
   return layOut([...rated, ...bills.flat(), ...(await counted).flat(), ...oneLeft]);
 }
 
+/** The films a row turns over through, and how many animated ones a day's row may hold of them. */
+type RowFilms = { films: ListedFilm[]; animation?: AnimationHeld };
+
+/**
+ * A row's films with its animated ones marked, for layOutLayers to hold to the person's share (animatedAtMost
+ * in lib/home/personal.ts). A row that may be all animated is not marked: there is nothing to hold it to.
+ */
+function withAnimationHeld<Film extends { animated?: boolean }>(films: readonly Film[], atMost: number, shown: (film: Film) => ListedFilm): RowFilms {
+  const listed = films.map(shown);
+  if (atMost >= PERSONAL_ROW_SIZE) return { films: listed };
+  return { films: listed, animation: { films: new Set(listed.filter((_, at) => films[at].animated).map(seenKey)), atMost } };
+}
+
+/** True when these films can fill a row that holds at most `atMost` animated ones. */
+function fillsARow(films: readonly { animated?: boolean }[], atMost: number): boolean {
+  const animated = films.filter((film) => film.animated).length;
+  return films.length - animated + Math.min(animated, atMost) >= PERSONAL_ROW_SIZE;
+}
+
+/** Every film of these lists once, in the order the lists give them. */
+const once = (films: readonly TmdbDatedFilm[]) => inTurn([films], Number.MAX_SAFE_INTEGER);
+
 /**
  * The best rated films from one country, by the name our database keeps, that are out, have a poster and are
- * not in the log. PERSONAL_COUNTRY_POOL at most, the best first.
+ * not in the log. PERSONAL_COUNTRY_POOL at most, the best first, with no more animated films than `atMost` for
+ * each row the pool holds (pooled), so a country whose best rated films are mostly animated still gives the others.
  *
  * TMDB is asked by the country's two-letter code (countryCode in lib/films/country.ts, and TMDB's own list of
  * countries for a name that has none, as "Soviet Union"). Its list says nothing of who else made a film or how
  * many directed it, so the first PERSONAL_COUNTRY_CHECKED are each asked about, and one is kept when it stands
  * alone (standsAlone), PERSONAL_COUNTRY_DEFAULT had no hand in it (defaultMade, the rule the log is counted by)
- * and it is not a concert film. A film that cannot be read is left out rather than guessed at.
+ * and it is not a concert film. A film that cannot be read is left out rather than guessed at. When that is
+ * less than a row, PERSONAL_ROW_MORE_PAGES more pages are read the same way.
  * Our own database's films of that country when TMDB cannot be asked, or does not know the name.
  */
-async function bestOfCountry(name: string, today: string, loggedIds: ReadonlySet<number>, shown: (film: TmdbDatedFilm) => ListedFilm): Promise<ListedFilm[]> {
+async function bestOfCountry(name: string, atMost: number, today: string, loggedIds: ReadonlySet<number>, shown: (film: TmdbDatedFilm) => ListedFilm): Promise<RowFilms> {
   if (tmdbToken() !== "") {
     try {
       const code = countryCode(name) || (await getFilmChoices())?.countries.find((country) => country.label === name)?.value;
       if (code) {
-        const pages = await Promise.all(
-          Array.from({ length: PERSONAL_COUNTRY_PAGES }, (_, at) => cachedMostSeen(bestOfCountryPath(code, PERSONAL_COUNTRY_MIN_VOTES, PERSONAL_FEATURE_MIN_MINUTES, at + 1))),
-        );
-        const checked = inTurn([pages.flat().filter((film) => film.posterPath !== null && film.released <= today && !loggedIds.has(film.tmdbId))], PERSONAL_COUNTRY_CHECKED);
-        const facts = await Promise.all(checked.map((film) => cachedFilmFacts(film.tmdbId).catch(() => null)));
-        const fits = (film: (typeof facts)[number]) => film !== null && standsAlone(film, null) && !isConcertFilm(film.genres) && !defaultMade(film.details?.countries ?? []);
-        return checked
-          .filter((_, at) => fits(facts[at]))
-          .slice(0, PERSONAL_COUNTRY_POOL)
-          .map(shown);
+        const page = async (number: number) => {
+          const films = await cachedMostSeen(bestOfCountryPath(code, PERSONAL_COUNTRY_MIN_VOTES, PERSONAL_FEATURE_MIN_MINUTES, number));
+          return films.filter((film) => film.posterPath !== null && film.released <= today && !film.concert && !loggedIds.has(film.tmdbId));
+        };
+        /** The films of these that are films of the country to sit down to, each asked about once. */
+        const sifted = async (films: readonly TmdbDatedFilm[]) => {
+          const checked = pooled(films, PERSONAL_COUNTRY_CHECKED, atMost);
+          const facts = await Promise.all(checked.map((film) => cachedFilmFacts(film.tmdbId).catch(() => null)));
+          const fits = (film: (typeof facts)[number]) => film !== null && standsAlone(film, null) && !isConcertFilm(film.genres) && !defaultMade(film.details?.countries ?? []);
+          return checked.filter((_, at) => fits(facts[at]));
+        };
+        const first = await Promise.all(Array.from({ length: PERSONAL_COUNTRY_PAGES }, (_, at) => page(at + 1)));
+        let found = await sifted(once(first.flat()));
+        for (let more = 1; more <= PERSONAL_ROW_MORE_PAGES && !fillsARow(found, atMost); more++) {
+          const known = new Set(found.map((film) => film.tmdbId));
+          found = [...found, ...(await sifted((await page(PERSONAL_COUNTRY_PAGES + more)).filter((film) => !known.has(film.tmdbId))))];
+        }
+        return withAnimationHeld(pooled(found, PERSONAL_COUNTRY_POOL, atMost), atMost, shown);
       }
     } catch (error) {
       console.warn(`TMDB did not give the films of ${name}. Our own are shown.`, error);
     }
   }
-  return savedFilmsOfCountry(name);
+  return withAnimationHeld(await savedFilmsOfCountry(name), atMost, withoutMark);
+}
+
+/** A film our database stands in with, as a row lists it. */
+function withoutMark(film: ListedFilm & { animated: boolean }): ListedFilm {
+  const { animated, ...listed } = film;
+  void animated;
+  return listed;
 }
 
 /**
- * The best rated films of a run of years that are out, have a poster and are not in the log, for the years
+ * The best rated films of a run of years that are out, have a poster, are not films of a concert and are not in the log, for the years
  * layer: first from the languages the person's films of those years are in, each language giving its next
- * best film in turn, and from every language when those give less than a row. PERSONAL_YEARS_POOL at most.
+ * best film in turn, and from every language when those give less than a row. PERSONAL_YEARS_POOL at most, with
+ * no more animated films than `atMost` for each row the pool holds (pooled). When that is still less than a row,
+ * PERSONAL_ROW_MORE_PAGES more pages of every language's list are read.
  * Our own database's films of those years when TMDB cannot be asked.
  */
 async function bestOfYears(
   years: { from: number; to: number },
   languages: readonly string[],
+  atMost: number,
   today: string,
   loggedIds: ReadonlySet<number>,
   shown: (film: TmdbDatedFilm) => ListedFilm,
-): Promise<ListedFilm[]> {
+): Promise<RowFilms> {
   if (tmdbToken() !== "") {
     try {
-      const best = async (language?: string) => {
-        const films = await cachedMostSeen(bestRatedPath(PERSONAL_YEARS_MIN_VOTES, PERSONAL_FEATURE_MIN_MINUTES, years, language));
-        return films.filter((film) => film.posterPath !== null && film.released <= today && !loggedIds.has(film.tmdbId));
+      const best = async (language?: string, page?: number) => {
+        const films = await cachedMostSeen(bestRatedPath(PERSONAL_YEARS_MIN_VOTES, PERSONAL_FEATURE_MIN_MINUTES, years, language, page));
+        // No film of a concert, as in the country's row: TMDB's best rated of many years start with them.
+        return films.filter((film) => film.posterPath !== null && film.released <= today && !film.concert && !loggedIds.has(film.tmdbId));
       };
-      const fitting = inTurn(await Promise.all(languages.map((language) => best(language))), PERSONAL_YEARS_POOL);
+      const pool = (films: readonly TmdbDatedFilm[]) => pooled(once(films), PERSONAL_YEARS_POOL, atMost);
+      const inLanguages = inTurn(await Promise.all(languages.map((language) => best(language))), Number.MAX_SAFE_INTEGER);
+      let films = pool(inLanguages);
       // Too few in their languages for a row, or no language known: the best of the years in any language after them.
-      const films = fitting.length >= PERSONAL_ROW_SIZE ? fitting : inTurn([[...fitting, ...(await best())]], PERSONAL_YEARS_POOL);
-      return films.map(shown);
+      for (let page = 1; page <= 1 + PERSONAL_ROW_MORE_PAGES && !fillsARow(films, atMost); page++) {
+        films = pool([...films, ...(await best(undefined, page === 1 ? undefined : page))]);
+      }
+      return withAnimationHeld(films, atMost, shown);
     } catch (error) {
       console.warn(`TMDB did not give the films of ${years.from} to ${years.to}. Our own are shown.`, error);
     }
   }
-  return savedFilmsOfYears(years.from, years.to);
+  return withAnimationHeld(await savedFilmsOfYears(years.from, years.to), atMost, withoutMark);
 }
 
 /**

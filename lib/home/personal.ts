@@ -16,7 +16,6 @@ import {
   PERSONAL_YEARS_SPAN,
 } from "@/lib/config";
 import type { CrewMember } from "@/lib/films/crew";
-import { shelfOfDay } from "@/lib/films/layers";
 import type { PoolBill } from "@/lib/films/programme-pools";
 import type { ListedFilm } from "@/lib/films/types";
 import { oneLeftReason, ratedReason, seedsNamed, type Seed, type YearsSpan } from "./reasons";
@@ -31,7 +30,7 @@ import { seenKey } from "./seen-rows";
 // The rules, each in one place below:
 // - A film the person has logged is never put forward, and a film is in one layer only (layOutLayers).
 // - A person's layer needs evidence (hasEvidence): one film they rated low is never a reason for anything.
-// - The layers keep their order (LAYER_ORDER). What a layer holds turns over with the day (turnedTo, shelfOfDay).
+// - The layers keep their order (LAYER_ORDER). What a layer holds turns over with the day (turnedTo, rowOfDay).
 // - No reason is given twice (#356, layOutLayers): a film of the log, or a person, that one layer's line names
 //   is not named by a layer under it, and no line is on the page twice.
 // - Where two choices are equal, the order is stated and fixed, so a tie never flips between two visits.
@@ -51,6 +50,8 @@ export type LoggedFilm = {
   language: string;
   /** The countries that made it, by the names our database keeps, in the order TMDB lists them. None when it is not known. */
   countries: string[];
+  /** True when our database files it under Animation (ANIMATION_GENRE in lib/tmdb/lists.ts). False when it does not, or knows no genre for it. */
+  animated: boolean;
   directors: CrewMember[];
   /** Its directors of photography. */
   shotBy: CrewMember[];
@@ -253,10 +254,63 @@ export function countryLeanedTo(log: LoggedFilm[]): CountryLean | null {
   return first[1].films / films.length >= PERSONAL_COUNTRY_MIN_SHARE - Number.EPSILON ? { name: first[0], films: first[1].films, of: films.length } : null;
 }
 
+/** The person's films, as the page counts them, that count for one country (countryOf). */
+export function filmsOfCountry(log: LoggedFilm[], name: string): LoggedFilm[] {
+  return counted(log).filter((film) => countryOf(film.countries) === name);
+}
+
+/** The person's films, as the page counts them, from a run of years. */
+export function filmsOfYears(log: LoggedFilm[], years: { from: number; to: number }): LoggedFilm[] {
+  return counted(log).filter((film) => film.year >= years.from && film.year <= years.to);
+}
+
+/**
+ * HOW MANY ANIMATED FILMS A ROW MAY HOLD (#356): the share of the person's own films from that country, or
+ * those years, that are animated, of a row of `size`, rounded up. None of theirs animated is none in the row,
+ * one of their three is three of seven, and all of theirs is the whole row. None for no films at all.
+ */
+export function animatedAtMost(own: readonly Pick<LoggedFilm, "animated">[], size: number = PERSONAL_ROW_SIZE): number {
+  const animated = own.filter((film) => film.animated).length;
+  return own.length === 0 ? 0 : Math.ceil((size * animated) / own.length);
+}
+
+/** The films of a row that are animated, by key (seenKey), and how many of them one day's row may hold (animatedAtMost). */
+export type AnimationHeld = { films: ReadonlySet<string>; atMost: number };
+
+/**
+ * The films a row shows on one day: `size` of them, from where the day before stopped and going round, as
+ * shelfOfDay turns a row, and a list no longer than a row whole. With `held`, an animated film is passed over
+ * once the row has as many as it may hold, and the next film that is not animated takes its place, so the row
+ * is short only when there are too few of those. `keyOf` gives a film's key.
+ */
+export function rowOfDay<Film>(films: readonly Film[], day: number, size: number, held?: AnimationHeld, keyOf?: (film: Film) => string): Film[] {
+  const start = films.length <= size ? 0 : (day * size) % films.length;
+  const row: Film[] = [];
+  let animated = 0;
+  for (let at = 0; at < films.length && row.length < size; at++) {
+    const film = films[(start + at) % films.length];
+    if (held && keyOf && held.films.has(keyOf(film))) {
+      if (animated >= held.atMost) continue;
+      animated++;
+    }
+    row.push(film);
+  }
+  return row;
+}
+
+/**
+ * The films a row turns over through, from a list that comes best first: at most `size`, with no more animated
+ * films than `rows` rows may hold between them, so that animated films never push the others out of the pool.
+ */
+export function pooled<Film extends { animated?: boolean }>(films: readonly Film[], size: number, atMost: number, rows: number = Math.ceil(size / PERSONAL_ROW_SIZE)): Film[] {
+  let animated = 0;
+  return films.filter((film) => !film.animated || animated++ < atMost * rows).slice(0, size);
+}
+
 /** The genres TMDB files a concert film under, both at once. */
 const CONCERT_GENRES = ["Music", "Documentary"];
 
-/** True for a film of a concert, which a row of a country's films leaves out: TMDB's best rated list of a country starts with them. */
+/** True for a film of a concert, which the rows of a country's films and of the years leave out: TMDB's best rated lists start with them. */
 export function isConcertFilm(genres: readonly string[]): boolean {
   return CONCERT_GENRES.every((genre) => genres.includes(genre));
 }
@@ -372,10 +426,12 @@ export type LayerToFill<Kind extends LayerKind = LayerKind> = {
   byYear?: boolean;
   /** What it says it is drawn from, once it is known what the layers above it said. */
   reason: ReasonFor;
+  /** Which of its films are animated, and how many of them a day's row may hold. Left out for a row that may hold any number. */
+  animation?: AnimationHeld;
 };
 
 /** A layer as the page shows it: with the films of the day, and the reason it gives in place of how to make one. */
-export type LaidOut<Layer> = Layer extends unknown ? Omit<Layer, "reason"> & Reason : never;
+export type LaidOut<Layer> = Layer extends unknown ? Omit<Layer, "reason" | "animation"> & Reason : never;
 
 const ROWS: ReadonlySet<LayerKind> = new Set(["want", "director", "shot-by", "years", "country", "older"]);
 
@@ -386,8 +442,9 @@ const ROWS: ReadonlySet<LayerKind> = new Set(["want", "director", "shot-by", "ye
  * - Of several of one kind (two directors, say) the first that can be shown is, and the rest are not.
  * - A film the person has logged is in no layer. A film is on the page once, in the first layer that has it:
  *   `taken` holds the films something higher up the page already shows.
- * - A row shows PERSONAL_ROW_SIZE films, the day's turn of what it has (shelfOfDay), and a row left with fewer
- *   than PERSONAL_LAYER_MIN_FILMS is left out. Nothing is added to fill it.
+ * - A row shows PERSONAL_ROW_SIZE films, the day's turn of what it has (rowOfDay), and a row left with fewer
+ *   than PERSONAL_LAYER_MIN_FILMS is left out. Nothing is added to fill it. A row holds no more animated films
+ *   than its `animation` allows (rowOfDay), and one left short by that is left out as any thin row is.
  * - NO REASON TWICE. Each layer is asked for its reason with what the layers above it used (reasonsUsed). One
  *   that can only name a film or a person named above, or whose line is on the page already, is passed over
  *   for the next of its kind, and when there is none the layer is left out. The layer higher up always keeps
@@ -410,14 +467,16 @@ export function layOutLayers<Layer extends LayerToFill>(layers: Layer[], logged:
         return true;
       });
       const row = ROWS.has(kind);
-      if (free.length < (row ? PERSONAL_LAYER_MIN_FILMS : Math.max(layer.films.length, 1))) continue;
+      const todays = row ? rowOfDay(free, day, PERSONAL_ROW_SIZE, layer.animation, seenKey) : free;
+      if (todays.length < (row ? PERSONAL_LAYER_MIN_FILMS : Math.max(layer.films.length, 1))) continue;
 
       const used = reasonsUsed(laidOut);
       const { reason: reasonFor, ...rest } = layer;
+      // Which films are animated is for this function only, and is not handed to the page.
+      delete rest.animation;
       const reason = reasonFor(used);
       if (!reason || (reason.why !== "" && used.has(lineSaid(reason.why)))) continue;
 
-      const todays = row ? shelfOfDay(free, day, PERSONAL_ROW_SIZE) : free;
       const films = layer.byYear ? [...todays].sort((a, b) => a.year - b.year) : todays;
       for (const film of films) onPage.add(seenKey(film));
       laidOut.push({ ...rest, films, why: reason.why, names: reason.names } as unknown as LaidOut<Layer>);
