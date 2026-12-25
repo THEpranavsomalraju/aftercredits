@@ -26,8 +26,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense>
         <WelcomeGate />
       </Suspense>
-      {/* The bottom padding keeps content clear of the phone link bar. */}
-      <div id="content" tabIndex={-1} className="flex flex-1 flex-col max-sm:pb-[84px]">
+      {/* The bottom padding keeps content clear of the phone link bar, which is taller on a phone with a home bar. */}
+      <div id="content" tabIndex={-1} className="flex flex-1 flex-col max-sm:pb-[calc(84px+env(safe-area-inset-bottom,0px))]">
         {children}
         {/* Only signed-in people reach these pages, so the footer here has "Report a problem" among its links. */}
         <SiteFooter reportAProblem />

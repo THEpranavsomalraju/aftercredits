@@ -12,8 +12,8 @@ import {
   FILMS_NOW_CACHE,
   FILMS_PROGRAMME_CACHE,
   FILMS_ROW_SIZE,
-  FIRST_VISIT_CINEMA_PAGES,
-  FIRST_VISIT_MIN_VOTES,
+  FIRST_VISIT_FILMS,
+  FIRST_VISIT_MIN_FILMS,
   HOME_CAROUSEL_SIZE,
   TMDB_LISTED_MIN_VOTES,
   TMDB_POSTER_SIZE,
@@ -30,7 +30,7 @@ import {
   yearPath,
   type TmdbDatedFilm,
 } from "@/lib/tmdb/lists";
-import { isShowingNow, programmeFor, type Programme } from "./programme";
+import { isShowingNow, programmeFor, utcDay, type Programme } from "./programme";
 import type { PoolPlace } from "./programme-pools";
 import { fromTmdb, ourFilmsByTmdbId } from "./search";
 import type { ListedFilm, TmdbRating } from "./types";
@@ -131,64 +131,53 @@ export async function getFilmLayers(moment: Date): Promise<FilmLayers | null> {
   return { inCinemas, director, bill, anniversary, place };
 }
 
-/** A film in cinemas as the first visitor's home page shows it: with its director, its poster's colour and TMDB's average. */
-export type ShowingFilm = ListedFilm & { tmdbRating?: TmdbRating };
+/** A film as the first visitor's home page shows it: with its director, its poster's colour and TMDB's average. */
+export type ShelfFilm = ListedFilm & { tmdbRating?: TmdbRating };
 
 /**
- * What the home page for a visitor who is not signed in (#261) takes from the day's layers: films in cinemas, and
- * the double bill of the day, from the same kept answers as the Films page.
+ * What the home page for a visitor who is not signed in (#261, #335) shows of TMDB's: the day's films from the
+ * list kept by hand in lib/config.ts (FIRST_VISIT_FILMS), and the double bill of the day, from the same kept
+ * answer as the Films page.
  *
- * The Films page shows the best known films in cinemas. This shows the best rated: of the first
- * FIRST_VISIT_CINEMA_PAGES pages of the list, the films enough people voted on, highest average first
- * (bestInCinemas). Each of them is asked about once more, for its director and TMDB's average, and its poster is
- * read once for its colour. A film that cannot be asked about is shown without them.
+ * Each film is asked about once, for its title, year, director, poster and TMDB's average, and its poster is read
+ * once for its colour. A film that cannot be asked about, or has no poster, is left out.
  * Null, and a null layer, mean what they mean in getFilmLayers.
  */
-export async function getFirstVisitLayers(moment: Date): Promise<{ inCinemas: ShowingFilm[] | null; bill: BillLayer | null } | null> {
+export async function getFirstVisitLayers(moment: Date): Promise<{ films: ShelfFilm[] | null; bill: BillLayer | null } | null> {
   if (tmdbToken() === "") return null;
 
   const programme = programmeFor(moment);
   const ours = await ourFilmsByTmdbId();
 
-  const [inCinemas, bill] = await Promise.all([
-    orLeftOut("what is in cinemas", async () => {
-      const first = await cachedNowPlaying(FILMS_IN_CINEMAS_REGION, 1);
-      const pagesAfter = Math.min(first.pages, FIRST_VISIT_CINEMA_PAGES) - 1;
-      // A later page that fails is left out: the first page alone is enough to choose from.
-      const rest = await Promise.all(
-        Array.from({ length: Math.max(pagesAfter, 0) }, (_, index) => cachedNowPlaying(FILMS_IN_CINEMAS_REGION, index + 2).catch(() => null)),
-      );
-      const films = bestInCinemas(programme.date, [first, ...rest].flatMap((page) => page?.films ?? []));
-      if (films.length < HOME_CAROUSEL_SIZE) throw new Error(`Only ${films.length} films, and the carousel needs ${HOME_CAROUSEL_SIZE}.`);
-      return Promise.all(
-        films.map(async (film): Promise<ShowingFilm> => {
-          const [facts, accent] = await Promise.all([
-            cachedFilmFacts(film.tmdbId).catch(() => null),
-            film.posterPath ? cachedPosterAccent(film.posterPath) : null,
-          ]);
-          const known = ours.get(film.tmdbId) ?? fromTmdb(film);
-          return {
-            ...known,
-            director: known.director || (facts?.director ?? ""),
-            accent: accent ?? known.accent,
-            ...(facts?.rating && { tmdbRating: facts.rating }),
-          };
+  const [films, bill] = await Promise.all([
+    orLeftOut("the first visitor's films", async () => {
+      const found = await Promise.all(
+        shelfOfDay(FIRST_VISIT_FILMS, utcDay(moment)).map(async (tmdbId): Promise<ShelfFilm | null> => {
+          const facts = await cachedFilmFacts(tmdbId).catch(() => null);
+          if (!facts?.posterPath) return null;
+          const accent = await cachedPosterAccent(facts.posterPath);
+          const known = ours.get(tmdbId) ?? listed(facts);
+          return { ...known, director: known.director || facts.director, accent: accent ?? known.accent, ...(facts.rating && { tmdbRating: facts.rating }) };
         }),
       );
+      const shown = found.filter((film) => film !== null);
+      if (shown.length < FIRST_VISIT_MIN_FILMS) throw new Error(`Only ${shown.length} films, and the carousel needs ${FIRST_VISIT_MIN_FILMS}.`);
+      return shown;
     }),
     orLeftOut("the double bill of the day", () => billOfTheDay(programme, ours)),
   ]);
 
-  return { inCinemas, bill };
+  return { films, bill };
 }
 
 /**
- * The best rated films showing on a day, from any number of pages of TMDB's "now playing" list: each film once,
- * with a poster and at least FIRST_VISIT_MIN_VOTES votes, highest average first, HOME_CAROUSEL_SIZE at most.
+ * The films of a list kept by hand that a day shows: the next HOME_CAROUSEL_SIZE along from where the day before
+ * stopped, going round the list. The same for everyone on the same day, and a list no longer than that is shown whole.
  */
-export function bestInCinemas(today: string, films: TmdbDatedFilm[]): TmdbDatedFilm[] {
-  const once = [...new Map(films.map((film) => [film.tmdbId, film])).values()];
-  return rankedRow(showingOn(today, once).filter((film) => film.votes >= FIRST_VISIT_MIN_VOTES), HOME_CAROUSEL_SIZE);
+export function shelfOfDay(shelf: readonly number[], day: number): number[] {
+  if (shelf.length <= HOME_CAROUSEL_SIZE) return [...shelf];
+  const start = (day * HOME_CAROUSEL_SIZE) % shelf.length;
+  return Array.from({ length: HOME_CAROUSEL_SIZE }, (_, place) => shelf[(start + place) % shelf.length]);
 }
 
 /** Everything showing in cinemas on the day a moment falls on, best known first, or `ok: false` when TMDB could not be asked. */

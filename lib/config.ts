@@ -556,13 +556,35 @@ export const LOVED_MIN_RATING = 4;
 export const HOME_CAROUSEL_SIZE = 7;
 
 /**
- * The carousel on the home page a visitor who is not signed in gets (#261): the best rated films in cinemas.
- * It reads this many pages of TMDB's list of what is showing, each one a request, and takes the films with at
- * least this many votes on TMDB, so a film a handful of people voted on does not lead the page. The highest
- * averages among them are shown, HOME_CAROUSEL_SIZE of them.
+ * The films in the carousel on the home page a visitor who is not signed in gets (#261, #335), by TMDB id.
+ * Kept by hand: add, remove or reorder them here. Check a new id at themoviedb.org/movie/<id>, and write its
+ * title and TMDB's year beside it.
+ *
+ * Each day shows the next HOME_CAROUSEL_SIZE of them, going round the list in this order, so keep old and new,
+ * and one country and the next, apart. A film TMDB cannot be asked about that day is left out, and with fewer
+ * than FIRST_VISIT_MIN_FILMS left there is no carousel.
  */
-export const FIRST_VISIT_CINEMA_PAGES = 3;
-export const FIRST_VISIT_MIN_VOTES = 50;
+export const FIRST_VISIT_FILMS: readonly number[] = [
+  843, // In the Mood for Love, 2000
+  1398, // Stalker, 1979
+  965150, // Aftersun, 2022
+  499, // Cléo from 5 to 7, 1962
+  25538, // Yi Yi, 2000
+  666277, // Past Lives, 2023
+  797, // Persona, 1966
+  30017, // Close-Up, 1990
+  655, // Paris, Texas, 1984
+  758866, // Drive My Car, 2021
+  44012, // Jeanne Dielman, 23, quai du Commerce, 1080 Bruxelles, 1976
+  346, // Seven Samurai, 1954
+  927547, // All We Imagine as Light, 2024
+  14626, // Beau Travail, 2000
+  77771, // Touki Bouki, 1973
+  467244, // The Zone of Interest, 2023
+  15804, // A Brighter Summer Day, 1991
+  1018, // Mulholland Drive, 2001
+];
+export const FIRST_VISIT_MIN_FILMS = 5;
 
 /** How many reviews the home page shows. */
 export const HOME_REVIEWS_SHOWN = 4;

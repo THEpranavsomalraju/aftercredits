@@ -30,12 +30,12 @@ export function LensCarousel({ label, heading, slides, onOpen, children }: LensC
   const stage = useRef<LensStageHandle>(null);
   const [current, setCurrent] = useState(0);
 
-  // Left and right arrow keys move the carousel, unless the person is typing or in a dialog.
+  // Left and right arrow keys move the carousel, unless the person is typing, in a dialog, or on a row of tabs, where the arrows choose a tab.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
       const target = event.target as HTMLElement;
-      if (!step || target.closest("input, textarea, select, dialog")) return;
+      if (!step || target.closest("input, textarea, select, dialog, [role=tablist]")) return;
       event.preventDefault();
       stage.current?.step(step);
     };

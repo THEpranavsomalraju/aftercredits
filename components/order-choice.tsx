@@ -28,7 +28,7 @@ export function OrderChoice<Id extends string>({ choices, chosen, onChoose }: Or
             type="button"
             aria-pressed={choice.id === chosen}
             onClick={() => onChoose(choice.id)}
-            className={`min-h-10 cursor-pointer rounded-[4px] px-3 transition-colors duration-150 ease-out sm:min-h-8 ${
+            className={`min-h-11 cursor-pointer rounded-[4px] px-3 transition-colors duration-150 ease-out sm:min-h-8 ${
               choice.id === chosen ? "bg-line font-semibold text-ink" : "text-soft hover:text-ink"
             }`}
           >

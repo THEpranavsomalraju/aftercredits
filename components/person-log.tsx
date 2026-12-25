@@ -147,7 +147,7 @@ function LogOfYear({ username, name, year, years, filmsLogged, start, startYear 
                     watchedOn={log.watchedOn}
                     status={
                       log.reviewed ? (
-                        <Link href={`/reviews/${log.id}` as Route} className={quietLink}>
+                        <Link href={`/reviews/${log.id}` as Route} className={`tap-room ${quietLink}`}>
                           Reviewed
                           <span className="sr-only">
                             : read what {name} wrote about {log.film.title}

@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { HOME_CAROUSEL_SIZE, TMDB_AVERAGE_MIN_VOTES } from "@/lib/config";
 import { demoFilms } from "@/lib/demo/films";
 import { demoPeople } from "@/lib/demo/people";
-import type { BillLayer, ShowingFilm } from "@/lib/films/layers";
+import type { BillLayer, ShelfFilm } from "@/lib/films/layers";
 import { buildFirstVisit } from "./first-visit";
 
-// What the first visitor's home page shows besides its words (#261). Every film here is made up.
+// What the first visitor's home page shows besides its words (#261, #335). Every film here is made up.
 
-const showing = (tmdbId: number, more: Partial<ShowingFilm> = {}): ShowingFilm => ({
+const showing = (tmdbId: number, more: Partial<ShelfFilm> = {}): ShelfFilm => ({
   id: `tmdb-${tmdbId}`,
   tmdbId,
   title: `Film ${tmdbId}`,
@@ -22,10 +22,10 @@ const bill = { line: "Two of a kind.", films: [{ ...showing(1), runtime: 90 }, {
 const LIVE = { live: true, hasToken: true };
 
 describe("buildFirstVisit", () => {
-  it("shows the films in cinemas and the double bill TMDB gave", () => {
+  it("shows the day's films and the double bill TMDB gave", () => {
     const films = [showing(10), showing(11)];
-    const page = buildFirstVisit({ inCinemas: films, bill }, LIVE);
-    expect(page.inCinemas).toBe(true);
+    const page = buildFirstVisit({ films, bill }, LIVE);
+    expect(page.real).toBe(true);
     expect(page.films.map((film) => film.id)).toEqual(["tmdb-10", "tmdb-11"]);
     expect(page.bill).toBe(bill);
   });
@@ -37,19 +37,19 @@ describe("buildFirstVisit", () => {
       showing(12, { tmdbRating: { average: 7.8, votes: TMDB_AVERAGE_MIN_VOTES } }),
       showing(13, { tmdbRating: { average: 9.4, votes: 5000 } }),
     ];
-    const { score, films: shown } = buildFirstVisit({ inCinemas: films, bill: null }, LIVE);
+    const { score, films: shown } = buildFirstVisit({ films, bill: null }, LIVE);
     expect(score).toEqual({ title: "Film 12", year: 2026, score: "3.9", source: "TMDB’s average, until enough people rate it here" });
     // The carousel's films carry no rating at all.
     for (const film of shown) expect(Object.keys(film).sort()).toEqual(["accent", "director", "id", "poster", "title", "tmdbId", "year"]);
   });
 
   it("has no score to show when no film has enough votes on TMDB", () => {
-    expect(buildFirstVisit({ inCinemas: [showing(10)], bill: null }, LIVE).score).toBeNull();
+    expect(buildFirstVisit({ films: [showing(10)], bill: null }, LIVE).score).toBeNull();
   });
 
   it("stands the made-up films in only on a copy that is not live and has no TMDB token, as films alone", () => {
     const page = buildFirstVisit(null, { live: false, hasToken: false });
-    expect(page.inCinemas).toBe(false);
+    expect(page.real).toBe(false);
     expect(page.films.map((film) => film.id)).toEqual(demoFilms.slice(0, HOME_CAROUSEL_SIZE).map((film) => film.id));
     expect(page.score).toBeNull();
     expect(page.bill).toBeNull();
@@ -60,7 +60,7 @@ describe("buildFirstVisit", () => {
 
   it("shows no film at all on the live site when TMDB cannot be asked, and none where a token is set and TMDB failed", () => {
     expect(buildFirstVisit(null, { live: true, hasToken: false }).films).toEqual([]);
-    expect(buildFirstVisit({ inCinemas: null, bill }, LIVE)).toEqual({ films: [], inCinemas: false, bill, score: null });
-    expect(buildFirstVisit({ inCinemas: null, bill: null }, { live: false, hasToken: true }).films).toEqual([]);
+    expect(buildFirstVisit({ films: null, bill }, LIVE)).toEqual({ films: [], real: false, bill, score: null });
+    expect(buildFirstVisit({ films: null, bill: null }, { live: false, hasToken: true }).films).toEqual([]);
   });
 });
