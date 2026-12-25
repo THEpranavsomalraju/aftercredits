@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { KeepSummary } from "./whole";
 import { IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, LOGS_TOTAL_CHARS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
-import { askedToWait, countsInWords, undoneInWords, undoQuestion, keptInBrowser, notSavedYet, nothingLeftOut, progressInWords, refusedInWords, savedSoFar, stillToFind, summaryInWords } from "./words";
+import { askedToWait, readyInWords, undoneInWords, undoQuestion, keptInBrowser, notSavedYet, nothingLeftOut, progressInWords, refusedInWords, savedSoFar, stillToFind, summaryInWords } from "./words";
 
 const nothing: KeepSummary = {
   films: { added: 0, logs: 0, published: 0, keptPrivate: 0, updated: 0, alreadyKept: 0, noRoom: 0, ratingsLeftOut: 0, skipped: 0 },
@@ -11,12 +11,20 @@ const nothing: KeepSummary = {
   aside: { added: 0, noRoom: 0 },
 };
 
-describe("countsInWords", () => {
-  it("names only what there is, joined like a sentence", () => {
-    expect(countsInWords({ films: 37, want: 9, lists: 2 })).toBe("37 films, 9 films for Want to watch and 2 lists");
-    expect(countsInWords({ films: 1, want: 0, lists: 1 })).toBe("1 film and 1 list");
-    expect(countsInWords({ films: 0, want: 1, lists: 0 })).toBe("1 film for Want to watch");
-    expect(countsInWords({ films: 0, want: 0, lists: 0 })).toBe("");
+describe("readyInWords", () => {
+  it("names only what there is, each film with where it will go, joined like a sentence", () => {
+    expect(readyInWords({ films: 37, want: 9, lists: 2 })).toBe("37 films for your log, 9 for Want to watch and 2 lists");
+    expect(readyInWords({ films: 11, want: 3, lists: 0 })).toBe("11 films for your log and 3 for Want to watch");
+    expect(readyInWords({ films: 1, want: 1, lists: 1 })).toBe("1 film for your log, 1 for Want to watch and 1 list");
+    expect(readyInWords({ films: 1, want: 0, lists: 0 })).toBe("1 film for your log");
+    expect(readyInWords({ films: 12, want: 0, lists: 0 })).toBe("12 films for your log");
+    expect(readyInWords({ films: 0, want: 0, lists: 0 })).toBe("");
+  });
+
+  it("names the films once, by whichever comes first", () => {
+    expect(readyInWords({ films: 0, want: 1, lists: 0 })).toBe("1 film for Want to watch");
+    expect(readyInWords({ films: 0, want: 4, lists: 1 })).toBe("4 films for Want to watch and 1 list");
+    expect(readyInWords({ films: 0, want: 0, lists: 2 })).toBe("2 lists");
   });
 });
 
@@ -68,8 +76,25 @@ describe("undoneInWords", () => {
 });
 
 describe("undoQuestion", () => {
-  it("asks with what the import added, and the button says it removes them", () => {
-    expect(undoQuestion({ films: 10, want: 2, lists: 0, putBack: 1 })).toEqual({ question: "Remove the 10 films and 2 films for Want to watch your last import added?", button: "Remove them" });
+  const asks = (films: number, want: number, lists: number) => undoQuestion({ films, want, lists, putBack: 1 });
+
+  it("asks with what the import added and where each thing is, and the button says it removes them", () => {
+    expect(asks(10, 2, 0)).toEqual({ question: "Remove the 10 films from your log and 2 from Want to watch your last import added?", button: "Remove them" });
+    expect(asks(11, 3, 1).question).toBe("Remove the 11 films from your log, 3 from Want to watch and 1 list your last import added?");
+    expect(asks(12, 0, 0).question).toBe("Remove the 12 films from your log your last import added?");
+    expect(asks(12, 0, 2).question).toBe("Remove the 12 films from your log and 2 lists your last import added?");
+  });
+
+  it("asks about one film, or one of each, in the same words", () => {
+    expect(asks(1, 0, 0)).toEqual({ question: "Remove the 1 film from your log your last import added?", button: "Remove them" });
+    expect(asks(1, 2, 0).question).toBe("Remove the 1 film from your log and 2 from Want to watch your last import added?");
+    expect(asks(1, 1, 1).question).toBe("Remove the 1 film from your log, 1 from Want to watch and 1 list your last import added?");
+  });
+
+  it("names the films once when none of them are in the log", () => {
+    expect(asks(0, 2, 0).question).toBe("Remove the 2 films from Want to watch your last import added?");
+    expect(asks(0, 1, 0).question).toBe("Remove the 1 film from Want to watch your last import added?");
+    expect(asks(0, 0, 1).question).toBe("Remove the 1 list your last import added?");
   });
 
   it("asks about the watch dates when the import added nothing else", () => {

@@ -32,7 +32,7 @@ import {
   UNDO_NOT_STARTED,
   askedToWait,
   UNZIPPED_HINT,
-  countsInWords,
+  readyInWords,
   keptInBrowser,
   WANT_NOT_SAVED,
   notSavedYet,
@@ -498,12 +498,12 @@ export function ImportScreen() {
   );
 }
 
-/** "37 films, 9 films for Want to watch and 2 lists are ready to keep. 3 films not found will be set aside to find later." */
+/** "37 films for your log, 9 for Want to watch and 2 lists are ready to keep. 3 films not found will be set aside to find later." */
 function keepLine(ready: { films: number; want: number; lists: number }, undecided: number, skipped: number): string {
   const total = ready.films + ready.want + ready.lists;
   const films = (count: number) => (count === 1 ? "1 film" : `${formatCount(count)} films`);
   const lines = [
-    total === 0 ? "None of these films were found." : `${countsInWords(ready)} ${total === 1 ? "is" : "are"} ready to keep.`,
+    total === 0 ? "None of these films were found." : `${readyInWords(ready)} ${total === 1 ? "is" : "are"} ready to keep.`,
     ...(undecided > 0 ? [`${films(undecided)} not found will be set aside to find later.`] : []),
     ...(skipped > 0 ? [`${films(skipped)} you skipped will be left out.`] : []),
   ];
