@@ -5,6 +5,7 @@ import postgres from "postgres";
 // Stands in for Supabase's sign-in while the account tests run. Any email works: the first sign-in makes the
 // account, as a row in auth.users, which is where a profile's id must come from, and keeps the password it was
 // made with. After that only that password signs in, until it is changed.
+// "Create account" makes one the way Supabase does, and refuses an email that already has one.
 //
 // It also stands in for the "forgot password" email (#340). No email is sent. The link an email would carry is
 // kept here, and a test reads it from /test/outbox.
@@ -81,6 +82,15 @@ createServer(async (request, response) => {
     const { email, password } = await sent(request);
     if (!email || !password) refuse(400, "validation_failed", "Only an email and password sign in here");
     else if (passwords.has(email) && passwords.get(email) !== password) refuse(400, "invalid_credentials", "Invalid login credentials");
+    else {
+      passwords.set(email, password);
+      answer = await signIn(email, "password");
+    }
+  } else if (path === "/auth/v1/signup") {
+    // "Create account", as Supabase answers while it asks for no confirmation email: the person is signed in at once.
+    const { email, password } = await sent(request);
+    if (!email || !password) refuse(400, "validation_failed", "Only an email and password sign up here");
+    else if (passwords.has(email)) refuse(422, "user_already_exists", "User already registered");
     else {
       passwords.set(email, password);
       answer = await signIn(email, "password");

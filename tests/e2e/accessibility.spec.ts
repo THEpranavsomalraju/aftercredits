@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Response } from "@playwright/test";
 import { FAVOURITES_MAX } from "../../lib/config";
 
 // Runs axe, an accessibility checker, on the main screens. It catches what a
@@ -26,6 +26,11 @@ async function seriousFindings(page: Page): Promise<string[]> {
     .map((violation) => `${violation.id}: ${violation.help} (${violation.nodes.map((node) => node.target.join(" ")).join(", ")})`);
 }
 
+/** An answer from the film search, which the log window and the film pickers ask for their films. */
+function isFilmSearch(response: Response): boolean {
+  return new URL(response.url()).pathname === "/api/v1/films";
+}
+
 for (const width of [1280, 360]) {
   test.describe(`at ${width}px wide`, () => {
     test.use({ viewport: { width, height: 800 } });
@@ -45,12 +50,18 @@ test("the log window has no serious accessibility findings", async ({ page }) =>
   // Signed out, there is no header and so no log window to check.
   test.skip((await logAFilm.count()) === 0, "The log window needs a signed-in page.");
 
-  // The button works once the page's scripts have loaded, so press until the window is there.
-  const firstFilm = page.getByRole("dialog").getByRole("option").first();
+  // The button works once the page's scripts have loaded, so press until the window is open. Only the window is
+  // asked for here: once it is open it covers the button, and another press would never land.
+  const logWindow = page.getByRole("dialog");
+  const filmsAnswered = page.waitForResponse(isFilmSearch);
   await expect(async () => {
-    if (!(await firstFilm.isVisible())) await logAFilm.click();
-    await expect(firstFilm).toBeVisible({ timeout: 2000 });
+    if (!(await logWindow.isVisible())) await logAFilm.click();
+    await expect(logWindow).toBeVisible({ timeout: 2000 });
   }).toPass();
+  // The window opens empty and asks the search for its films, which is slow the first time the app is asked.
+  await filmsAnswered;
+  const firstFilm = logWindow.getByRole("option").first();
+  await expect(firstFilm).toBeVisible();
   expect(await seriousFindings(page)).toEqual([]);
 
   await firstFilm.click();
@@ -79,12 +90,17 @@ test("favourites being arranged, and the edit profile window, have no serious ac
   await expect(page.getByRole("heading", { name: "Favourites" })).toBeVisible();
   const addAFilm = page.getByRole("button", { name: "Add a film" });
 
-  // The button works once the page's scripts have loaded, so press until the window is there.
-  const films = page.getByRole("dialog", { name: "Add to favourites" }).getByRole("list").getByRole("button");
+  // The button works once the page's scripts have loaded, so press until the window is open, and then wait for
+  // its films as the log window's test does.
+  const picker = page.getByRole("dialog", { name: "Add to favourites" });
+  const filmsAnswered = page.waitForResponse(isFilmSearch);
   await expect(async () => {
-    if (!(await films.first().isVisible())) await addAFilm.click();
-    await expect(films.first()).toBeVisible({ timeout: 2000 });
+    if (!(await picker.isVisible())) await addAFilm.click();
+    await expect(picker).toBeVisible({ timeout: 2000 });
   }).toPass();
+  await filmsAnswered;
+  const films = picker.getByRole("list").getByRole("button");
+  await expect(films.first()).toBeVisible();
   await films.nth(0).click();
   await films.nth(1).click();
   await expect(page.getByText(`2 of ${FAVOURITES_MAX} favourites`)).toBeVisible();

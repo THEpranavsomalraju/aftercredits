@@ -13,13 +13,24 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	"github.com/jackc/pgx/v5"
 )
 
-// The same major version as Supabase.
-const postgresVersion = embeddedpostgres.V17
+// The same major version as Supabase. Written out, so that a newer version of the library that starts Postgres
+// cannot move it, and so that GitHub can keep the download under this number (the "database" job in
+// .github/workflows/ci.yml keeps ~/.embedded-postgres-go, and makes its key from this file).
+const postgresVersion = embeddedpostgres.PostgresVersion("17.5.0")
+
+// The first run on a machine downloads Postgres, about 30 MB from Maven Central, and keeps it in
+// ~/.embedded-postgres-go. That download now and then fails ("no version found matching 17.5.0" is what the
+// library says for any answer but 200), so it is tried this many times, with a longer wait before each.
+const (
+	downloadTries = 4
+	downloadWait  = 2 * time.Second
+)
 
 // What Supabase has before our first migration runs: the accounts table, and the two roles
 // that anyone holding the public key acts as.
@@ -53,19 +64,12 @@ func runWithPostgres(m *testing.M) (code int, err error) {
 	if err != nil {
 		return 0, err
 	}
-	postgres := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().
-		Version(postgresVersion).
-		Port(serverPort).
-		RuntimePath(filepath.Join(folder, "postgres")).
-		DataPath(filepath.Join(folder, "data")).
-		Encoding("UTF8").
-		Locale("C").
-		// This database is deleted when the tests end, so nothing in it has to survive a crash. Left on, every
-		// commit waits for the disk, and a test that commits hundreds of times takes five times as long on Linux.
-		// (macOS does not really wait unless asked to, which is why a laptop never showed it.)
-		StartParameters(map[string]string{"fsync": "off", "synchronous_commit": "off", "full_page_writes": "off"}).
-		Logger(io.Discard))
-	if err := postgres.Start(); err != nil {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return 0, err
+	}
+	postgres, err := start(config(folder, serverPort), filepath.Join(home, ".embedded-postgres-go"), downloadTries, downloadWait)
+	if err != nil {
 		return 0, err
 	}
 	defer func() { err = errors.Join(err, postgres.Stop()) }()
@@ -90,6 +94,48 @@ func runWithPostgres(m *testing.M) (code int, err error) {
 		return 0, err
 	}
 	return m.Run(), nil
+}
+
+// config is the temporary Postgres: this version, on this port, with everything it writes inside the folder.
+func config(folder string, port uint32) embeddedpostgres.Config {
+	return embeddedpostgres.DefaultConfig().
+		Version(postgresVersion).
+		Port(port).
+		RuntimePath(filepath.Join(folder, "postgres")).
+		DataPath(filepath.Join(folder, "data")).
+		Encoding("UTF8").
+		Locale("C").
+		// This database is deleted when the tests end, so nothing in it has to survive a crash. Left on, every
+		// commit waits for the disk, and a test that commits hundreds of times takes five times as long on Linux.
+		// (macOS does not really wait unless asked to, which is why a laptop never showed it.)
+		StartParameters(map[string]string{"fsync": "off", "synchronous_commit": "off", "full_page_writes": "off"}).
+		Logger(io.Discard)
+}
+
+// start starts Postgres. `kept` is the folder its download is kept in.
+//
+// Only a failed download is tried again: when Postgres is in `kept` and still did not start, another try would
+// fail the same way, so the error is given at once. Each wait is longer than the one before.
+func start(config embeddedpostgres.Config, kept string, tries int, wait time.Duration) (*embeddedpostgres.EmbeddedPostgres, error) {
+	config = config.CachePath(kept)
+	for try := 1; ; try++ {
+		postgres := embeddedpostgres.NewDatabase(config)
+		err := postgres.Start()
+		if err == nil {
+			return postgres, nil
+		}
+		if downloaded(kept) || try >= tries {
+			return nil, err
+		}
+		fmt.Fprintf(os.Stderr, "Postgres %s did not download (%v). Trying again, %d of %d.\n", postgresVersion, err, try+1, tries)
+		time.Sleep(wait * time.Duration(try))
+	}
+}
+
+// downloaded says whether this version of Postgres is in the folder its download is kept in, for any kind of machine.
+func downloaded(kept string) bool {
+	found, _ := filepath.Glob(filepath.Join(kept, fmt.Sprintf("embedded-postgres-binaries-*-%s.txz", postgresVersion)))
+	return len(found) > 0
 }
 
 func freePort() (uint32, error) {
