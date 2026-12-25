@@ -63,6 +63,7 @@ function fakeAccount(...reads: (AccountLogs | Promise<AccountLogs>)[]) {
   const account = {
     load: vi.fn<AccountKeeper["load"]>(async () => reads[Math.min(read++, reads.length - 1)]),
     add: vi.fn<(person: string, log: NewLog) => Promise<Added>>(),
+    change: vi.fn<AccountKeeper["change"]>(),
     save: vi.fn<AccountKeeper["save"]>(),
   };
   return account;
@@ -792,5 +793,101 @@ describe("how far a write to the account has got", () => {
     const { store } = await open(fakeAccount({ keptIn: "browser" }));
     store.write([log(1)]);
     expect(store.progress()).toBeNull();
+  });
+});
+
+describe("writing a review on a log the account holds", () => {
+  const words = { text: "  It wants you to wait with her.  ", spoilers: true, onlyMe: false };
+
+  it("shows the words at once, sends them checked to the one log, and swaps in the row the server saved", async () => {
+    const account = fakeAccount(inAccount([log(1), log(2)]));
+    const { store, tabs } = await open(account);
+    const answer = later<Added>();
+    account.change.mockReturnValueOnce(answer.promise);
+
+    const writing = store.writeReview(id(2), words);
+    await settle();
+    expect(store.read()).toEqual([log(1), log(2, { text: "It wants you to wait with her.", spoilers: true })]);
+    expect(store.isSaving()).toBe(true);
+    expect(account.change).toHaveBeenCalledWith(TESS, id(2), { text: "It wants you to wait with her.", spoilers: true, onlyMe: false });
+    // A review goes to the one log's own route, which has it checked. Nothing goes in a batch.
+    expect(account.save).not.toHaveBeenCalled();
+    expect(account.add).not.toHaveBeenCalled();
+
+    const saved = log(2, { text: "It wants you to wait with her.", spoilers: true, loggedAt: "2026-12-22T10:00:01.000Z" });
+    answer.settle({ ok: true, log: saved });
+    expect(await writing).toEqual({ ok: true, log: saved });
+    expect(store.read()[1]).toBe(saved);
+    expect(store.isSaving()).toBe(false);
+    expect(tabs.announced).toBe(1);
+  });
+
+  it("covers nothing when nothing is written, and keeps a private one private", async () => {
+    const account = fakeAccount(inAccount([log(1, { text: "Before.", spoilers: true })]));
+    const { store } = await open(account);
+    account.change.mockImplementation(async (_person, _id, change) => ({ ok: true, log: log(1, { text: change.text, ...(change.onlyMe && { onlyMe: true as const }) }) }));
+
+    await store.writeReview(id(1), { text: "   ", spoilers: true, onlyMe: true });
+    expect(account.change).toHaveBeenCalledWith(TESS, id(1), { text: "", spoilers: false, onlyMe: true });
+    expect(store.read()).toEqual([log(1, { text: "", onlyMe: true })]);
+  });
+
+  it("waits for a log that is still on its way to the account", async () => {
+    const account = fakeAccount(inAccount([]));
+    const { store } = await open(account);
+    const batch = later<SavedChanges>();
+    account.save.mockReturnValueOnce(batch.promise);
+    account.change.mockResolvedValueOnce({ ok: true, log: log(3, { text: "Now with words." }) });
+
+    store.write([log(3)]);
+    const writing = store.writeReview(id(3), { text: "Now with words.", spoilers: false, onlyMe: false });
+    await settle();
+    expect(account.change).not.toHaveBeenCalled();
+
+    batch.settle(allSaved([log(3)]));
+    expect(await writing).toEqual({ ok: true, log: log(3, { text: "Now with words." }) });
+    expect(store.read()).toEqual([log(3, { text: "Now with words." })]);
+  });
+
+  it("puts the log back as it was when the server refuses, and gives the server's line", async () => {
+    const account = fakeAccount(inAccount([log(1, { text: "Before." })]));
+    const { store, tabs } = await open(account);
+    account.change.mockResolvedValueOnce({ ok: false, reason: "Slow down. Try again in a minute." });
+
+    expect(await store.writeReview(id(1), words)).toEqual({ ok: false, reason: "Slow down. Try again in a minute." });
+    expect(store.read()).toEqual([log(1, { text: "Before." })]);
+    expect(store.isSaving()).toBe(false);
+    expect(tabs.announced).toBe(0);
+  });
+
+  it("sends nothing for words that are too long, or for a log it does not have", async () => {
+    const account = fakeAccount(inAccount([log(1)]));
+    const { store } = await open(account);
+
+    const long = await store.writeReview(id(1), { text: "a".repeat(10_001), spoilers: false, onlyMe: false });
+    expect(long).toEqual({ ok: false, reason: "A review can be at most 10000 characters." });
+    expect(await store.writeReview(id(9), words)).toEqual({ ok: false, reason: "Your review didn’t save. Try again." });
+    expect(account.change).not.toHaveBeenCalled();
+    expect(store.read()).toEqual([log(1)]);
+  });
+
+  it("reads the next person's logs when the server says someone else is signed in", async () => {
+    const account = fakeAccount(inAccount([log(1)]), inAccount([log(7)], MARA));
+    const { store } = await open(account);
+    account.change.mockResolvedValueOnce({ ok: false, reason: "Someone else is signed in.", someoneElse: true });
+
+    expect((await store.writeReview(id(1), words)).ok).toBe(false);
+    await settle();
+    expect(store.read()).toEqual([log(7)]);
+    expect(store.person()).toBe(MARA);
+  });
+
+  it("is kept by the browser where the browser keeps the log", async () => {
+    const account = fakeAccount({ keptIn: "browser" });
+    const { store } = await open(account, fakeBrowser([log(1)]));
+
+    expect(await store.writeReview(id(1), words)).toEqual({ ok: true, log: log(1, { text: "It wants you to wait with her.", spoilers: true }) });
+    expect(account.change).not.toHaveBeenCalled();
+    expect(store.read()).toEqual([log(1, { text: "It wants you to wait with her.", spoilers: true })]);
   });
 });

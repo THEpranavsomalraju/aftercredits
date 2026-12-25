@@ -2,13 +2,14 @@ import { LOGS_MAX, type FilmCut, type HowWatched } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import { logsFromKept } from "@/lib/import/legacy";
 import { supabaseConfigured } from "@/lib/supabase/env";
-import { accountKeeper, toChange, type AccountKeeper, type Refused, type SaveProgress } from "./account";
+import { accountKeeper, toChange, type AccountKeeper, type LogChangeToSend, type Refused, type SaveProgress } from "./account";
 import type { DetailsFix } from "./details";
 import { checkLog, everyoneAfterSaving, type CheckLogResult } from "./actions";
 import { changesBetween, countChanges, NO_CHANGES, nothingChanged, stillToMake, type LogChanges } from "./changes";
 import { addLog, isLogFull, NO_LOGS, parseLogs, toCheckedLog, type LogFilm, type MyLog } from "./mine";
 import { signedInReader, type Reader } from "./reader";
-import { newLogSchema } from "./wire";
+import { marksSpoilers } from "./log";
+import { logChangeSchema, newLogSchema } from "./wire";
 import { otherTabs as tabsNamed, type OtherTabs } from "@/lib/other-tabs";
 
 export type { OtherTabs };
@@ -44,6 +45,11 @@ export type LogStore = {
   outcome: () => Promise<WriteOutcome>;
   /** Checks one new log from the log window and keeps it. See addToAccount and the browser's `add` below. */
   add: (log: LogToSave) => Promise<AddOutcome>;
+  /**
+   * Writes a review on a log the person already has, or changes the one it has. See writeInAccount and the
+   * browser's `writeReview` below.
+   */
+  writeReview: (id: string, review: ReviewToSave) => Promise<ReviewOutcome>;
   /** "failed" is when the server could not say what the person has logged. That is never shown as an empty log. */
   status: () => LogsStatus;
   /** Asks again after "failed". */
@@ -124,6 +130,36 @@ export type ShownAfterSaving = Pick<Extract<CheckLogResult, { ok: true }>, "ever
 
 /** What came of adding a log: the log as it was kept, or why it was not, in words for the person. */
 export type AddOutcome = { ok: true; log: MyLog; shown: ShownAfterSaving } | { ok: false; reason: string };
+
+/** A review for a log that is already kept: the words, and the two choices that are about the words. */
+export type ReviewToSave = { text: string; spoilers: boolean; onlyMe: boolean };
+
+/** What came of writing a review: the log as it is kept now, or why it was not, in words for the person. */
+export type ReviewOutcome = { ok: true; log: MyLog } | { ok: false; reason: string };
+
+/**
+ * A review as it is sent and kept, checked with the rules PATCH /me/logs/:id has (lib/logs/wire.ts), or the line
+ * for the rule it breaks. With nothing written there is nothing to cover, so the spoiler mark goes.
+ */
+function checkedReview(review: ReviewToSave): { ok: true; change: LogChangeToSend } | { ok: false; reason: string } {
+  const { text, spoilers, onlyMe } = review;
+  const checked = logChangeSchema.safeParse({ text, spoilers, onlyMe }, { error: () => REVIEW_NOT_SAVED });
+  if (!checked.success) return { ok: false, reason: checked.error.issues[0].message };
+  const words = checked.data.text ?? "";
+  return { ok: true, change: { text: words, spoilers: marksSpoilers({ text: words, spoilers }), onlyMe } };
+}
+
+/** A log with a review laid over it, in the shape the person's own log keeps it: a choice that is "no" is left out. */
+function withReview(log: MyLog, change: LogChangeToSend): MyLog {
+  const next: MyLog = { ...log, text: change.text };
+  if (change.spoilers) next.spoilers = true;
+  else delete next.spoilers;
+  if (change.onlyMe) next.onlyMe = true;
+  else delete next.onlyMe;
+  return next;
+}
+
+const REVIEW_NOT_SAVED = "Your review didn’t save. Try again.";
 
 /** Checks a log on the server. Passed in by tests. */
 type CheckLog = (input: unknown) => Promise<CheckLogResult>;
@@ -276,6 +312,17 @@ export function createLogStore(keeper: LogKeeper, older: OlderLogs = NO_OLDER_LO
       write(addLog(logs, log));
       const { everyoneScore, everyoneFromTmdb, ratingCount, counted, scored } = checked;
       return { ok: true, log, shown: { everyoneScore, everyoneFromTmdb, ratingCount, counted, scored } };
+    },
+    /** The review is checked with the rules the account's route has, and this browser keeps the log with it. */
+    async writeReview(id, review) {
+      const checked = checkedReview(review);
+      if (!checked.ok) return checked;
+      await ready();
+      const stored = logs.find((log) => log.id === id);
+      if (!stored) return { ok: false, reason: REVIEW_NOT_SAVED };
+      const log = withReview(stored, checked.change);
+      write(logs.map((one) => (one === stored ? log : one)));
+      return (await lastSave) ? { ok: true, log } : { ok: false, reason: REVIEW_NOT_SAVED };
     },
     status: () => (isReady ? "ready" : "loading"),
     retry() {},
@@ -694,6 +741,48 @@ export function createMyLogs(
     return { ok: true, log: added.log, shown: await shownInAccount(checked.data) };
   }
 
+  /**
+   * A review for a log the account already holds:
+   * 1. It is checked with the very rules the server uses. A broken rule gives its line, and nothing is sent.
+   * 2. The log shows the words at once.
+   * 3. It is sent to PATCH /me/logs/:id once every write before it has been answered, so it cannot land under an
+   *    older one, and a log added a moment ago is in the account by then. That route has the review checked (#44).
+   * 4. Saved: the row the server gave replaces the log.
+   * 5. Refused, or no answer: the log goes back to what it said, and the reason is given to whoever asked.
+   */
+  async function writeInAccount(id: string, review: ReviewToSave): Promise<ReviewOutcome> {
+    const checked = checkedReview(review);
+    if (!checked.ok) return checked;
+    const stored = logs.find((log) => log.id === id);
+    if (!stored) return { ok: false, reason: REVIEW_NOT_SAVED };
+
+    const shown = withReview(stored, checked.change);
+    const mine = session;
+    const asPerson = person;
+    logs = logs.map((log) => (log === stored ? shown : log));
+    sending++;
+    started++;
+    tell();
+
+    await lastSave.catch(() => {});
+    // Everything was forgotten while that waited: another person may be signed in now, and nothing of this is theirs.
+    if (mine !== session) {
+      sent();
+      return { ok: false, reason: REVIEW_NOT_SAVED };
+    }
+    const changed = await account.change(asPerson, id, checked.change);
+    if (mine === session && where === "account") {
+      // Another person is signed in now. Nothing of the person before stays on screen while their logs are read.
+      if (!changed.ok && changed.someoneElse) startAgain();
+      // The account was read again meanwhile, or the log changed again: only the log this put on screen is put back.
+      else if (!changed.ok) logs = logs.map((log) => (log === shown ? stored : log));
+      else logs = logs.map((log) => (log.id === id ? changed.log : log));
+    }
+    if (changed.ok) tabs.announce();
+    sent();
+    return changed.ok ? { ok: true, log: changed.log } : { ok: false, reason: changed.reason };
+  }
+
   /** The next person to sign in on this page starts from nothing. */
   function forget(): void {
     asked++;
@@ -744,6 +833,12 @@ export function createMyLogs(
       }
       if (where === "browser" && browser) return browser.add(typed);
       if (where === "account") return addToAccount(typed);
+      return { ok: false, reason: NOT_LOADED };
+    },
+    async writeReview(id, review) {
+      await ready().catch(() => {});
+      if (where === "browser" && browser) return browser.writeReview(id, review);
+      if (where === "account") return writeInAccount(id, review);
       return { ok: false, reason: NOT_LOADED };
     },
     status: () => (failed ? "failed" : where === "account" || (where === "browser" && browser?.isReady()) ? "ready" : "loading"),

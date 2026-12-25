@@ -8,6 +8,7 @@ import {
 } from "@/lib/config";
 import {
   browsePath,
+  mostSeenPath,
   personSearchPath,
   titleSearchPath,
   toCountryChoices,
@@ -89,6 +90,26 @@ describe("toDirectedFilms", () => {
       { ...halogen, id: 5, vote_count: 9000, job: "Director", release_date: "" },
     ];
     expect(toDirectedFilms({ cast: [], crew }).map((film) => film.tmdbId)).toEqual([2, 1]);
+  });
+});
+
+describe("mostSeenPath", () => {
+  it("asks for the most seen films there are, a page at a time, with adult films out", () => {
+    expect(mostSeenPath(TMDB_RATED_MIN_VOTES, 2)).toMatch(/^\/discover\/movie\?/);
+    expect(Object.fromEntries(paramsOf(mostSeenPath(TMDB_RATED_MIN_VOTES, 2)))).toEqual({
+      include_adult: "false",
+      include_video: "false",
+      sort_by: "vote_count.desc",
+      "vote_count.gte": String(TMDB_RATED_MIN_VOTES),
+      page: "2",
+    });
+  });
+
+  it("keeps to a span of years, from the first day of one to the last day of the other", () => {
+    const params = paramsOf(mostSeenPath(TMDB_RATED_MIN_VOTES, 1, { from: 1990, to: 1999 }));
+    expect(params.get("primary_release_date.gte")).toBe("1990-01-01");
+    expect(params.get("primary_release_date.lte")).toBe("1999-12-31");
+    expect(params.get("include_adult")).toBe("false");
   });
 });
 

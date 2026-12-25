@@ -79,11 +79,19 @@ export type AccountKeeper = {
   /** Sends one new log from the log window. Never throws. */
   add: (person: string, log: NewLog) => Promise<Added>;
   /**
+   * Sends a change to one log the account holds, as the body of PATCH /me/logs/:id, and gives the log back as it
+   * was saved. That route checks a review as the log window's does. Never throws.
+   */
+  change: (person: string, id: string, change: LogChangeToSend) => Promise<Added>;
+  /**
    * Sends what was added, changed and removed, in as many requests as it takes. Never throws.
    * `onProgress` is told after every request how many of the changes are saved so far.
    */
   save: (person: string, changes: LogChanges, onProgress?: (progress: SaveProgress) => void) => Promise<SavedChanges>;
 };
+
+/** What a change to one log may carry from here: the words of a review and who may read them. */
+export type LogChangeToSend = { text: string; spoilers: boolean; onlyMe: boolean };
 
 /** True when a refusal means the person the logs were read for is not signed in any more: nobody is, or another person. */
 const notThem = (status: number, reason: string | null) => status === 401 || (status === 409 && reason === SIGNED_IN_AS_SOMEONE_ELSE);
@@ -174,6 +182,11 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
       if (change === "another-film") return { ok: false, reason: ID_USED };
       if (change === null) return { ok: true, log: posted.log };
       const changed = await send("PATCH", `${LOGS_ROUTE}/${log.id}`, person, change);
+      return changed.ok ? { ok: true, log: changed.log } : changed;
+    },
+
+    async change(person, id, change) {
+      const changed = await send("PATCH", `${LOGS_ROUTE}/${id}`, person, change);
       return changed.ok ? { ok: true, log: changed.log } : changed;
     },
 

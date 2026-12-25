@@ -4,21 +4,43 @@ import { buttonClass } from "@/components/button";
 import { FriendsStrip } from "@/components/friends-strip";
 import { LovedCarousel } from "@/components/loved-carousel";
 import { HomeReviews } from "@/components/home-reviews";
-import { quietAction } from "@/components/profile-parts";
+import { quietAction, quietLink } from "@/components/profile-parts";
 import { ReviewPreview } from "@/components/review-preview";
+import { SeenHome, SeenLoading } from "@/components/seen-home";
 import { SetUpProfileLine } from "@/components/set-up-profile-line";
+import { getHomeReader } from "@/lib/home/seen-source";
 import { getHomeFeed } from "@/lib/home/source";
 
-// The home page: what the people you follow love, what they just watched, and what they wrote.
+// The home page. Which one a person gets is decided in one place (whichHome in lib/home/which.ts):
+// - "Seen any of these?" (#336), films to rate, for a person who follows nobody yet;
+// - what the people they follow just watched, from the first follow on;
+// - the demo's made-up feed, only on a laptop or a preview link with no database, where nobody has an account.
 export default function Home() {
   return (
     <>
       {/* Only for a person who has not chosen a username yet. */}
       <SetUpProfileLine className="mx-auto w-full max-w-[1120px] px-4 pb-2 text-center" />
-      <Suspense fallback={<HomeLoading />}>
-        <HomeFeed />
+      {/* Nothing is drawn until it is known whose page this is, so nobody sees one home page and then another. */}
+      <Suspense fallback={<main aria-busy="true" aria-label="Loading the home page" className="flex-1" />}>
+        <HomeFor />
       </Suspense>
     </>
+  );
+}
+
+async function HomeFor() {
+  const reader = await getHomeReader();
+  if (reader.which.page === "seen") {
+    return (
+      <Suspense fallback={<SeenLoading />}>
+        <SeenHome reader={reader} atHome />
+      </Suspense>
+    );
+  }
+  return (
+    <Suspense fallback={<HomeLoading />}>
+      <HomeFeed />
+    </Suspense>
   );
 }
 
@@ -65,8 +87,21 @@ async function HomeFeed() {
             />
           </section>
         )}
+
+        <SeenLink className="mt-[52px]" />
       </div>
     </main>
+  );
+}
+
+/** The one way back to the films a new account's home page showed, for a person whose home has moved on. */
+function SeenLink({ className }: { className: string }) {
+  return (
+    <p className={`text-sm ${className}`}>
+      <Link href="/seen" className={quietLink}>
+        Seen any of these?
+      </Link>
+    </p>
   );
 }
 
@@ -86,6 +121,7 @@ function HomeEmpty() {
           Find people
         </Link>
       </div>
+      <SeenLink className="mt-3" />
     </main>
   );
 }

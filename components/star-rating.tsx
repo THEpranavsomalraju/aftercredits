@@ -26,14 +26,16 @@ type StarRatingInputProps = {
   value: number | null;
   onChange: (rating: number) => void;
   label?: string;
-  /** "small" sits under a score on a page. "large" is the main thing in a window. */
-  size?: "large" | "small";
+  /** "small" sits under a score on a page. "large" is the main thing in a window. "poster" lies over one poster in a wall of them. */
+  size?: "large" | "small" | "poster";
 };
 
 // The small one is 44px tall only where a finger does the pressing.
 const inputSize = {
   large: { row: "h-11 w-[200px]", star: "top-0.5 text-[40px]" },
   small: { row: "h-8 w-[140px] pointer-coarse:h-11", star: "top-1/2 -translate-y-1/2 text-[28px]" },
+  // Narrow enough for a poster three to a line on a phone. Only a mouse or a keyboard uses it there: a finger gets the sheet.
+  poster: { row: "h-8 w-[100px] pointer-coarse:h-11", star: "top-1/2 -translate-y-1/2 text-[20px]" },
 };
 
 /**

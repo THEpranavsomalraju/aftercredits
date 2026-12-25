@@ -84,6 +84,9 @@ type Saved = { log: MyLog; shown: ShownAfterSaving };
 /** What the last step says where logs cannot be scored yet (see `scored` in lib/logs/actions.ts). */
 const NOT_SCORED_YET = "Logs don’t count toward any score yet.";
 
+/** What the empty review box asks, here and wherever else a review is written (components/seen-sheet.tsx). */
+export const REVIEW_PLACEHOLDER = "What was the film going for? Did it get there? Name a scene that shows it.";
+
 const quietLink =
   "cursor-pointer text-left text-sm text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
@@ -282,7 +285,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
             value={text}
             maxLength={REVIEW_MAX_CHARS}
             aria-label="Your review"
-            placeholder="What was the film going for? Did it get there? Name a scene that shows it."
+            placeholder={REVIEW_PLACEHOLDER}
             className="min-h-[6.2em] font-read text-xl leading-[1.55]"
             onChange={(event) => {
               setText(event.target.value);
@@ -329,7 +332,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
 }
 
 /** The film at the top of the window: its poster, its title and credit, and whatever goes under them. */
-function FilmHeader({ film, heading = false, children }: { film: PickedFilm; heading?: boolean; children: ReactNode }) {
+export function FilmHeader({ film, heading = false, children }: { film: PickedFilm; heading?: boolean; children: ReactNode }) {
   const Title = heading ? "h2" : "p";
   return (
     <div className="mt-1.5 grid grid-cols-[84px_minmax(0,1fr)] items-end gap-[18px] max-[519px]:grid-cols-[68px_minmax(0,1fr)] max-[519px]:items-start max-[519px]:gap-3.5">
@@ -344,7 +347,7 @@ function FilmHeader({ film, heading = false, children }: { film: PickedFilm; hea
 }
 
 /** A small tick with its words: the calm home for a yes or no. */
-function Tick({ label, checked, onChange, className = "" }: { label: string; checked: boolean; onChange: (next: boolean) => void; className?: string }) {
+export function Tick({ label, checked, onChange, className = "" }: { label: string; checked: boolean; onChange: (next: boolean) => void; className?: string }) {
   return (
     <label
       className={`inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm whitespace-nowrap text-soft transition-colors duration-150 ease-out hover:text-ink has-checked:text-ink has-focus-visible:rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent ${className}`}
@@ -364,7 +367,7 @@ function Tick({ label, checked, onChange, className = "" }: { label: string; che
  * A text box with no frame that is as tall as what is written in it. A hidden copy of the words sits in the
  * same grid cell and gives the cell its height, so nothing is measured in script.
  */
-function GrowingTextarea({ className = "", value, ref, ...props }: ComponentProps<"textarea"> & { value: string }) {
+export function GrowingTextarea({ className = "", value, ref, ...props }: ComponentProps<"textarea"> & { value: string }) {
   const shape = `[grid-area:1/1] wrap-anywhere whitespace-pre-wrap ${className}`;
   return (
     <div className="grid">
