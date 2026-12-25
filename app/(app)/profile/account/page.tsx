@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BlockedPeople } from "@/components/blocked-people";
 import { Button } from "@/components/button";
+import { ChangePassword } from "@/components/change-password";
 import { DeleteAccount } from "@/components/delete-account";
 import { DownloadData } from "@/components/download-data";
 import { HideFromVisitorsSwitch } from "@/components/hide-from-visitors-switch";
@@ -11,6 +12,8 @@ import { ImportLast } from "@/components/import-place";
 import { LogsLeftHere } from "@/components/logs-left-here";
 import { BackToProfile, quietLink, ScreenTitle } from "@/components/profile-parts";
 import { WhereKept } from "@/components/where-kept";
+import { hasPassword } from "@/lib/auth/recovery";
+import { sessionClaims } from "@/lib/auth/session";
 import { getMyImportRecorded } from "@/lib/import/recorded";
 import { getLogSurroundings } from "@/lib/logs/source";
 import { getBlocked } from "@/lib/people/source";
@@ -19,8 +22,8 @@ import { getMyHiddenFromVisitors } from "@/lib/profile/hidden";
 export const metadata: Metadata = { title: "Account" };
 
 // The settings and the ways out, beside the profile's side column: "Scores", "Privacy", "Your data" with the download,
-// "Import" once there is one on record, "Blocked" once the person has blocked someone, "Sign out" and, last of
-// all, "Delete account".
+// "Import" once there is one on record, "Blocked" once the person has blocked someone, "Password" for an account
+// that signs in with one, "Sign out" and, last of all, "Delete account".
 export default function ProfileAccountPage() {
   return (
     <>
@@ -74,6 +77,11 @@ export default function ProfileAccountPage() {
         <Blocked />
       </Suspense>
 
+      {/* Only for an account that signs in with an email and password. One made with Google has none to change. */}
+      <Suspense>
+        <Password />
+      </Suspense>
+
       <form action="/auth/sign-out" method="post" className="mt-12">
         <Button type="submit" variant="quiet">
           Sign out
@@ -87,6 +95,18 @@ export default function ProfileAccountPage() {
         </Link>
       </p>
     </>
+  );
+}
+
+async function Password() {
+  if (!hasPassword(await sessionClaims())) return null;
+  return (
+    <section aria-labelledby="password" className="mt-10">
+      <h3 id="password" className="text-xl leading-tight font-semibold">
+        Password
+      </h3>
+      <ChangePassword />
+    </section>
   );
 }
 

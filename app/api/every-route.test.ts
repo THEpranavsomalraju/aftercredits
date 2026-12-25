@@ -16,11 +16,13 @@ import { countAgain } from "@/lib/limits";
 /** The routes a signed-out visitor may use, each with the reason. Think hard before you add one. */
 const OPEN_ROUTES: Record<string, string> = {
   "app/auth/callback/route.ts GET": "It finishes the sign-in, so nobody is signed in yet.",
+  "app/auth/recover/route.ts GET": "It finishes the sign-in from the link in a “forgot password” email, so nobody is signed in yet.",
   "app/auth/sign-out/route.ts POST": "It only signs out the person whose sign-in the request carries.",
 };
 
 /** The server actions a signed-out visitor may use, each with the reason. */
 const OPEN_ACTIONS: Record<string, string> = {
+  "app/join/actions.ts askForResetLink": "It is for a person who cannot sign in. It answers every email alike, and has a limit for each network address and each email.",
   "app/join/actions.ts submitEmailForm": "It is the sign-in.",
   "lib/import/taste-actions.ts lookUpReadFilms": "The one film lookup open to visitors, for /try. It has a limit for each network address.",
   "lib/preferences/actions.ts setHideScores": "It only sets a cookie in the browser that asks.",
@@ -31,6 +33,14 @@ const OPEN_ACTIONS: Record<string, string> = {
  * routes do, so a new action needs a line here. Send something valid: then only the sign-in check can refuse it.
  */
 const ACTIONS: Record<string, { send: unknown[]; refusal: unknown }> = {
+  "app/(app)/profile/account/actions.ts changePassword": {
+    send: [{ message: "" }, formOf({ current: "the old password", password: "a new long password" })],
+    refusal: { message: "Sign in first." },
+  },
+  "app/join/new-password/actions.ts setNewPassword": {
+    send: [{ message: "" }, formOf({ password: "a new long password" })],
+    refusal: { expired: true, message: "That link has expired or was already used. Ask for a new one." },
+  },
   "lib/calls/actions.ts findUsualRatings": { send: [[{ filmId: "tmdb-1398", tmdbId: 1398 }]], refusal: null },
   "lib/home/seen-actions.ts relatedRowFor": { send: [1398], refusal: null },
   "lib/import/actions.ts matchImportedFilms": {
@@ -55,6 +65,13 @@ const ACTIONS: Record<string, { send: unknown[]; refusal: unknown }> = {
   },
 };
 
+/** A form as a browser sends it to an action. */
+function formOf(fields: Record<string, string>): FormData {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  return form;
+}
+
 const test = vi.hoisted(() => ({
   signedInAs: null as string | null,
   getDatabase: vi.fn(() => {
@@ -73,7 +90,15 @@ vi.mock("@/lib/supabase/env", () => ({ supabaseConfigured: true }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
     const user = test.signedInAs && { id: test.signedInAs };
-    return { auth: { getUser: async () => ({ data: { user }, error: null }) } };
+    // The session as the password actions read it: one that began from an emailed link a moment ago, for an
+    // account with a password, so that only the sign-in check can refuse them.
+    const claims = test.signedInAs && {
+      sub: test.signedInAs,
+      email: "tess@example.com",
+      amr: [{ method: "otp", timestamp: Math.floor(Date.now() / 1000) }],
+      app_metadata: { providers: ["email"] },
+    };
+    return { auth: { getUser: async () => ({ data: { user }, error: null }), getClaims: async () => ({ data: claims ? { claims } : null, error: null }) } };
   },
 }));
 

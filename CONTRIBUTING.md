@@ -52,6 +52,32 @@ Vercel does not build on every push. The free plan allows a set number of builds
 - **A preview link for your branch:** on GitHub open Actions, pick Deploy, press "Run workflow", choose your branch and "preview". The link is in the run's summary. Or run `gh workflow run deploy.yml --ref <your branch>`.
 - **The live site:** Pranav publishes a GitHub release, and that release goes live. Running the workflow on `main` with "live" does the same without a release.
 
+### Supabase settings for sign-in emails
+
+"Forgot password?" (#340) needs these set by hand in the Supabase dashboard, on `halation-dev` and again on `halation-prod`. Nothing in the code sets them, and nothing in the tests needs them: `npm run test:account` uses a made-up sign-in server. Ask Pranav before you change a project's settings.
+
+1. **Authentication, URL Configuration, Redirect URLs.** Add the address of the route the emailed link comes back to, for every address the site runs at:
+   - the live site: `https://<the live address>/auth/recover**`
+   - preview links: `https://*-<the Vercel team>.vercel.app/auth/recover**`
+   - laptops, on `halation-dev` only: `http://localhost:3000/auth/recover**`
+
+   The `**` is needed, because the link carries `?next=` after the path. An address that is not listed is replaced by the Site URL, and the link then opens the home page instead of the reset.
+2. **Authentication, Emails, Templates, "Reset password".** The link in the template has to point at our route with the token in it, not at Supabase's own `{{ .ConfirmationURL }}`:
+
+   ```html
+   <h2>Set a new password</h2>
+   <p>Someone asked to set a new password for your Halation account. If it was you, open this link.</p>
+   <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}">Set a new password</a></p>
+   <p>If it wasn't you, ignore this email. Your password stays as it is.</p>
+   ```
+
+   `{{ .RedirectTo }}` is the address `askForResetLink` (`app/join/actions.ts`) sends, which always ends in `?next=...`, so `&token_hash=` follows it. With the default template the link opens "That link has expired": `app/auth/recover/route.ts` only reads `token_hash`.
+3. **Authentication, Emails, SMTP Settings.** Supabase's built-in sender only writes to the project's own team members and sends a few emails an hour. Real people need custom SMTP turned on, with a sender on our own domain. The same sender is what email confirmation waits for.
+4. **Authentication, Rate Limits.** "Rate limit for sending emails" is Supabase's own cap on every email the project sends in an hour. Our limits (`password-reset-address` and `password-reset-email` in `lib/config.ts`) come first and are per address and per email. Over Supabase's cap the form still gives its one answer and no email is sent.
+5. **Leave these as they are:** "Secure password change" off and "Require current password when updating" off (Authentication, Sign In / Providers, Email). The site checks the current password itself (`changePassword` in `app/(app)/profile/account/actions.ts`), and with the first one on, a change from Account fails for anyone signed in for more than a day. "Email OTP Expiration" on the same screen is how long a reset link lasts: an hour is the default.
+
+To try it on `halation-dev` once the settings are in: sign up with an email you can read, sign out, press "Forgot password?", and open the link.
+
 ### Migrations and the live database
 
 There are two databases: `halation-dev`, which all four of us share, and the live site's. A migration reaches them in this order.
