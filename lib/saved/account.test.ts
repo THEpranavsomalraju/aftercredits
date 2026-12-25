@@ -64,12 +64,15 @@ describe("send", () => {
     expect(await savedAccount.send(TESS, [saved(1)], [saved(1), film(2)])).toEqual({ ok: true, value: [saved(1), saved(2)] });
     expect(sent()).toEqual([{ method: "PUT", route: `${SAVED}/2`, body: { savedAt: "2026-12-01T10:00:00.000Z" } }]);
     expect(new Headers(server.mock.calls[0][1].headers).get(SIGNED_IN_AS_HEADER)).toBe(TESS);
+    // The button says saved before the answer, so the browser finishes sending it after the page has gone.
+    expect(server.mock.calls[0][1].keepalive).toBe(true);
   });
 
   it("takes one film off with one DELETE, and a film that was not there is done", async () => {
     server.mockResolvedValueOnce(Response.json({ removed: 1 }));
     expect(await savedAccount.send(TESS, [saved(1), saved(2)], [saved(2)])).toEqual({ ok: true, value: [saved(2)] });
     expect(sent()).toEqual([{ method: "DELETE", route: `${SAVED}/1`, body: undefined }]);
+    expect(server.mock.calls[0][1].keepalive).toBe(true);
 
     server.mockResolvedValueOnce(Response.json({ error: "That film isn’t in Want to watch." }, { status: 404 }));
     expect(await savedAccount.send(TESS, [saved(1), saved(2)], [saved(2)])).toEqual({ ok: true, value: [saved(2)] });
