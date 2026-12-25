@@ -73,8 +73,8 @@ export function ReviewPager({ film, tab, reviews, count, current, reader }: Revi
     <section aria-label={label} className={reviewPartClass}>
       {(previous || next) && (
         <nav aria-label={label} className="mb-[18px] grid grid-cols-2 gap-4">
-          {previous && <PagerLink review={previous} direction="previous" inThoughts={inThoughts} />}
-          {next && <PagerLink review={next} direction="next" inThoughts={inThoughts} />}
+          {previous && <PagerLink review={previous} direction="previous" inThoughts={inThoughts} alone={!next} />}
+          {next && <PagerLink review={next} direction="next" inThoughts={inThoughts} alone={!previous} />}
         </nav>
       )}
       <p>
@@ -86,14 +86,22 @@ export function ReviewPager({ film, tab, reviews, count, current, reader }: Revi
   );
 }
 
-function PagerLink({ review, direction, inThoughts }: { review: PagerReview; direction: "previous" | "next"; inThoughts: boolean }) {
+type PagerLinkProps = {
+  review: PagerReview;
+  direction: "previous" | "next";
+  inThoughts: boolean;
+  /** True when there is no review on the other side. On a phone the link then has the whole width, not half of it. */
+  alone: boolean;
+};
+
+function PagerLink({ review, direction, inThoughts, alone }: PagerLinkProps) {
   const words = `${direction === "previous" ? "Previous" : "Next"} ${inThoughts ? "thought" : "review"}`;
 
   return (
     <Link
       href={addressOf(review)}
       aria-keyshortcuts={direction === "previous" ? "ArrowLeft" : "ArrowRight"}
-      className={`group block py-0.5 ${direction === "next" ? "col-start-2" : ""}`}
+      className={`group block py-0.5 ${direction === "next" ? (alone ? "sm:col-start-2" : "col-start-2") : ""} ${alone ? "max-sm:col-span-2" : ""}`}
     >
       <span className="flex items-center gap-2 text-sm text-soft">
         {direction === "previous" && <ArrowLeftIcon aria-hidden="true" className="size-3.5" />}

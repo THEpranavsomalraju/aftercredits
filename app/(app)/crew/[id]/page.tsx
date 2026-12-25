@@ -65,7 +65,8 @@ async function CrewDetail({ params, searchParams }: PageProps<"/crew/[id]">) {
 
       {page.roles.length > 1 && (
         <nav aria-label={`${page.name}’s roles`} className="mt-4">
-          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+          {/* On a phone the roles are one row the thumb moves, to both edges of the screen, with no bar under it. */}
+          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:whitespace-nowrap max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
             {page.roles.map((role) => (
               <li key={role}>
                 {role === page.role ? (

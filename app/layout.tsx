@@ -10,9 +10,13 @@ const hanken = Hanken_Grotesk({
 });
 
 // Colors the browser's own bars on phones. Keep it the same as --bg in globals.css.
+// "cover" lets the page reach the edges of a phone with a notch or a home bar. Only then does the phone say how
+// much room those take (env(safe-area-inset-*)), which the bottom link bar and the log window leave clear, and
+// which the body leaves clear at the sides when the phone is held sideways (globals.css).
 export const viewport: Viewport = {
   themeColor: "#191919",
   colorScheme: "dark",
+  viewportFit: "cover",
 };
 
 // The reading face for review text. Reviews are the point of the site, so they get a serif.
