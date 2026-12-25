@@ -11,7 +11,7 @@ import { Poster } from "@/components/poster";
 import { quietLink, sentenceLink } from "@/components/profile-parts";
 import { ReviewPreview } from "@/components/review-preview";
 import { Stars } from "@/components/star-rating";
-import { DEFAULT_ACCENT, PERSONAL_ROW_SIZE, TMDB_POSTER_SIZE } from "@/lib/config";
+import { PERSONAL_ROW_SIZE, TMDB_POSTER_SIZE } from "@/lib/config";
 import { crewAddress } from "@/lib/films/crew";
 import { thisMoment } from "@/lib/films/layers";
 import { formatRuntime } from "@/lib/format";
@@ -78,7 +78,8 @@ async function Layers({ userId, follows }: PersonalHomeProps) {
     <>
       {watches.length > 0 && (
         <Layer id="followed-watched" heading="Watched by people you follow" more={{ href: "/people", label: "Everything they logged" }}>
-          <FriendsStrip watches={watches} real />
+          {/* Stars on this page all take the page's colour, so no card is given its film's own (see Reviews below). */}
+          <FriendsStrip watches={watches.map((watch) => ({ ...watch, film: { ...watch.film, accent: undefined } }))} real />
         </Layer>
       )}
       {theirReviews.length > 0 && (
@@ -191,7 +192,13 @@ function OneLeft({ layer }: { layer: Extract<PersonalLayer, { kind: "one-left" }
   );
 }
 
-/** Reviews, each as text with its film and its writer (components/review-preview.tsx), side by side where there is room. */
+/**
+ * Reviews, each as text with its film and its writer (components/review-preview.tsx), side by side where there is room.
+ *
+ * A star is always the accent colour (--accent in app/globals.css), which on this page is the colour of the
+ * film in the middle of the carousel (components/page-tint.tsx). A card may set the accent to its own film's
+ * colour, as People does. Here no card does, so every star on the page is one colour.
+ */
 function Reviews({ reviews, columns }: { reviews: ReviewWithFilm[]; columns: "two" | "three" }) {
   return (
     <div className={`-mt-[22px] grid gap-x-10 ${columns === "three" ? "md:grid-cols-2 xl:grid-cols-3" : "md:grid-cols-2"}`}>
@@ -207,7 +214,6 @@ function Reviews({ reviews, columns }: { reviews: ReviewWithFilm[]; columns: "tw
                 title: film.title,
                 ...(film.year !== null && { year: film.year }),
                 ...(film.posterPath && { poster: tmdbImageUrl(film.posterPath, TMDB_POSTER_SIZE) }),
-                accent: film.accentHex ?? DEFAULT_ACCENT,
               }}
             />
           ),

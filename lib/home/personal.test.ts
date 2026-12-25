@@ -5,9 +5,12 @@ import {
   HOME_MOST_WATCHED_MIN_PEOPLE,
   PERSONAL_ALONE_RATING,
   PERSONAL_EVIDENCE_MIN_FILMS,
+  PERSONAL_FEATURE_MIN_MINUTES,
   PERSONAL_LAYER_MIN_FILMS,
   PERSONAL_LIKED_MIN_RATING,
   PERSONAL_ROW_SIZE,
+  PERSONAL_YEARS_LANGUAGES,
+  PERSONAL_YEARS_MIN_SHARE,
   PERSONAL_YEARS_SPAN,
 } from "@/lib/config";
 import type { PoolBill } from "@/lib/films/programme-pools";
@@ -23,6 +26,9 @@ import {
   oneLeftOf,
   peopleWithEvidence,
   turnedTo,
+  inTurn,
+  languagesOfYears,
+  standsAlone,
   yearsWatchedMost,
   type LayerToFill,
   type LoggedFilm,
@@ -40,7 +46,7 @@ let made = 0;
 function logged(more: Partial<LoggedFilm> = {}): LoggedFilm {
   made++;
   const tmdbId = more.tmdbId === undefined ? 9000 + made : more.tmdbId;
-  return { key: tmdbId === null ? `id:row-${made}` : `tmdb:${tmdbId}`, tmdbId, title: `Film ${made}`, year: 2000, rating: 5, finished: true, directors: [], shotBy: [], ...more };
+  return { key: tmdbId === null ? `id:row-${made}` : `tmdb:${tmdbId}`, tmdbId, title: `Film ${made}`, year: 2000, rating: 5, finished: true, language: "", directors: [], shotBy: [], ...more };
 }
 
 function listed(tmdbId: number, year = 2000): ListedFilm {
@@ -202,6 +208,84 @@ describe("yearsWatchedMost", () => {
   it("counts a film once finished and with a year, and nothing else", () => {
     const log = [...ofYears(2000, 2001), logged({ year: 2001, finished: false }), logged({ year: null })];
     expect(yearsWatchedMost(log)).toEqual({ from: 2000, to: 2001, films: 2, of: 2 });
+  });
+});
+
+describe("yearsWatchedMost, the share", () => {
+  const spread = (near: number, far: number) => [...Array.from({ length: near }, (_, at) => logged({ year: 2000 + (at % 2) })), ...Array.from({ length: far }, (_, at) => logged({ year: 1900 + at * 5 }))];
+
+  it("is nothing when the run holds under a third of the person’s films, and something at exactly a third", () => {
+    expect(PERSONAL_YEARS_MIN_SHARE).toBeCloseTo(1 / 3);
+    // Two of ten: chance.
+    expect(yearsWatchedMost(spread(2, 8))).toBeNull();
+    // Three of ten is under a third, four of twelve is a third, and so are three of nine and five of fifteen.
+    expect(yearsWatchedMost(spread(3, 7))).toBeNull();
+    expect(yearsWatchedMost(spread(4, 8))).toMatchObject({ films: 4, of: 12 });
+    expect(yearsWatchedMost(spread(3, 6))).toMatchObject({ films: 3, of: 9 });
+    expect(yearsWatchedMost(spread(5, 10))).toMatchObject({ films: 5, of: 15 });
+    expect(yearsWatchedMost(spread(4, 9))).toBeNull();
+  });
+
+  it("still needs the least number of films, however large the share", () => {
+    expect(PERSONAL_EVIDENCE_MIN_FILMS).toBe(2);
+    expect(yearsWatchedMost([logged({ year: 2001 })])).toBeNull();
+  });
+});
+
+describe("languagesOfYears", () => {
+  const years = { from: 2000, to: 2003 };
+
+  it("orders by films, then by the best rating, then by name, and leaves out other years and unknown languages", () => {
+    const log = [
+      logged({ year: 2000, language: "Korean", rating: 4 }),
+      logged({ year: 2003, language: "Korean", rating: 3 }),
+      logged({ year: 2001, language: "French", rating: 4.5 }),
+      logged({ year: 2001, language: "Japanese", rating: 5 }),
+      logged({ year: 2002, language: "Arabic", rating: 4.5 }),
+      logged({ year: 2002, language: "", rating: 5 }),
+      logged({ year: 1999, language: "Swedish", rating: 5 }),
+      logged({ year: 2002, language: "Danish", rating: 5, finished: false }),
+    ];
+    expect(languagesOfYears(log, years)).toEqual(["Korean", "Japanese", "Arabic", "French"]);
+  });
+
+  it("gives no more than lib/config.ts allows, and none for a log with no known language", () => {
+    const many = ["Korean", "French", "Japanese", "Arabic", "Italian", "Hindi"].map((language) => logged({ year: 2001, language }));
+    expect(languagesOfYears(many, years)).toHaveLength(PERSONAL_YEARS_LANGUAGES);
+    expect(languagesOfYears([logged({ year: 2001 })], years)).toEqual([]);
+  });
+});
+
+describe("inTurn", () => {
+  const films = (...ids: number[]) => ids.map((tmdbId) => ({ tmdbId }));
+
+  it("takes one from each list in turn, a film once, up to the size", () => {
+    expect(inTurn([films(1, 2, 3), films(11, 2, 12), films(21)], 10).map((film) => film.tmdbId)).toEqual([1, 11, 21, 2, 3, 12]);
+    expect(inTurn([films(1, 2, 3), films(11, 12, 13)], 3).map((film) => film.tmdbId)).toEqual([1, 11, 2]);
+    expect(inTurn([], 3)).toEqual([]);
+  });
+});
+
+describe("standsAlone", () => {
+  const film = (more: Partial<Parameters<typeof standsAlone>[0]> = {}) => ({ adult: false, runtime: 100, directors: [BONG], ...more });
+
+  it("takes a film of an hour or more by one or two directors, and nothing shorter or by more", () => {
+    expect(PERSONAL_FEATURE_MIN_MINUTES).toBe(60);
+    expect(FEATURE_MAX_DIRECTORS).toBe(2);
+    expect(standsAlone(film(), BONG.id)).toBe(true);
+    expect(standsAlone(film({ runtime: 60 }), BONG.id)).toBe(true);
+    expect(standsAlone(film({ runtime: 59 }), BONG.id)).toBe(false);
+    // A running time TMDB does not know is 0: it cannot be told from a short, so it is left out.
+    expect(standsAlone(film({ runtime: 0 }), BONG.id)).toBe(false);
+    expect(standsAlone(film({ directors: [BONG, AKERMAN] }), BONG.id)).toBe(true);
+    expect(standsAlone(film({ directors: [BONG, AKERMAN, ZHAO] }), BONG.id)).toBe(false);
+    expect(standsAlone(film({ adult: true }), BONG.id)).toBe(false);
+  });
+
+  it("for a director wants them among the directors, and for a cinematographer only counts the directors", () => {
+    expect(standsAlone(film({ directors: [AKERMAN] }), BONG.id)).toBe(false);
+    expect(standsAlone(film({ directors: [AKERMAN] }), null)).toBe(true);
+    expect(standsAlone(film({ directors: [BONG, AKERMAN, ZHAO] }), null)).toBe(false);
   });
 });
 

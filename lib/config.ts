@@ -1666,9 +1666,25 @@ export const PERSONAL_ALONE_RATING = 5;
 
 /**
  * How many directors, and how many cinematographers, are tried for one person's page on one day: the first
- * with enough films left to show gets the layer. Each one tried is one question to TMDB, kept for a day.
+ * with enough films left to show gets the layer, and the ones after it are not asked about. Each one tried is
+ * one question to TMDB for their films and one for each of PERSONAL_FILMS_CHECKED films, kept for a day.
  */
 export const PERSONAL_PEOPLE_TRIED = 3;
+
+/**
+ * What "More from" and "Shot by" count as a film to put forward, and how many of a person's films are looked at.
+ *
+ * A film runs at least PERSONAL_FEATURE_MIN_MINUTES. That is longer than FEATURE_MIN_MINUTES, the line archives
+ * draw at 40: a row that says "more from" someone should hold films to sit down to, and at 40 a director's
+ * commercials are out but the 56-minute cut of one part of an anthology is still in. An hour leaves it out.
+ * A film with more than FEATURE_MAX_DIRECTORS directors is out as well: it is a film of parts by several people.
+ *
+ * A list of a person's films gives neither the running time nor the directors, so each film is asked about once,
+ * kept for a day and shared by everyone. PERSONAL_FILMS_CHECKED is how many of the best known films not in the
+ * log are asked about for one person: enough for a row and its turning over, and a bound on the questions.
+ */
+export const PERSONAL_FEATURE_MIN_MINUTES = 60;
+export const PERSONAL_FILMS_CHECKED = 12;
 
 /**
  * How many directors are checked for "One left" on one day. Each costs a question for their films and one for
@@ -1685,6 +1701,30 @@ export const PERSONAL_BILLS_TRIED = 2;
  * films. Four, because a run that short is a time in film a person can name, and a decade is most of anyone's log.
  */
 export const PERSONAL_YEARS_SPAN = 4;
+
+/**
+ * The share of a person's films the run of years has to hold before the layer is shown. Two films of ten in
+ * four years is chance, not a time they keep going back to. A third, because a log spread evenly over fifty
+ * years puts under a tenth in any four, so a third says something about the person. A layer under it is left out.
+ */
+export const PERSONAL_YEARS_MIN_SHARE = 1 / 3;
+
+/**
+ * What the years layer puts forward: the best rated films of those years, not the most seen, among films with
+ * at least PERSONAL_YEARS_MIN_VOTES votes on TMDB. Under that, the top of "best rated" is films a few dozen
+ * people voted on. It is the floor "Best rated" on Films uses.
+ *
+ * The films come first from the languages the person's own films of those years are in, where our database
+ * knows the language: at most PERSONAL_YEARS_LANGUAGES of them, the one with the most films first. Each
+ * language is one question to TMDB, kept for a day and shared, so the number is a bound on the questions. The
+ * languages take turns, so one with many widely seen films does not fill the row.
+ *
+ * PERSONAL_YEARS_POOL is how many films the row turns over through: three rows. Further down a language's list
+ * the films are no longer its best.
+ */
+export const PERSONAL_YEARS_MIN_VOTES = TMDB_RATED_MIN_VOTES;
+export const PERSONAL_YEARS_LANGUAGES = 4;
+export const PERSONAL_YEARS_POOL = 3 * PERSONAL_ROW_SIZE;
 
 /**
  * "Written lately, across Halation": reviews of films watched in the last this many days, one a person, at most

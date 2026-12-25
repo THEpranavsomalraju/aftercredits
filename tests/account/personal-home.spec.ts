@@ -23,8 +23,8 @@ test.use({ extraHTTPHeaders: ADDRESS });
 const DIRECTOR = { id: 999_999_901, name: "Odile Marchetti" };
 /** Her films: the first is the one a person rates, and the rest are what the layer puts forward. */
 const HERS = ["Glass Harbour", "The Quiet Ferry", "Orchard Road", "A Winter Signal", "Salt Lamp"].map((title, index) => ({ tmdb_id: 945_001 + index, title, year: 2010 + index }));
-/** Films from two years next to each other, with nobody credited. The first three are logged, and the rest are what "the years" puts forward. */
-const OF_THE_YEARS = ["Tin Roof", "Low Water", "Night Bus North", "Paper Kites", "The Long Table", "Second Platform"].map((title, index) => ({ tmdb_id: 945_101 + index, title, year: 2001 + (index % 2) }));
+/** Films from two years next to each other, with nobody credited. The first four are logged, and the rest are what "the years" puts forward. */
+const OF_THE_YEARS = ["Tin Roof", "Low Water", "Night Bus North", "Paper Kites", "The Long Table", "Second Platform", "Ash Wednesday Road", "Small Hours"].map((title, index) => ({ tmdb_id: 945_101 + index, title, year: 2001 + (index % 2) }));
 /** Films with nothing in common, to make up a log of ten. */
 const OTHERS = ["Lantern Hill", "Dry Season", "The Understudy", "Cold Harbour Lane", "Half Light", "A Borrowed Coat", "Signal Box", "The Night Clerk", "Field Notes", "Stone Fruit"].map(
   (title, index) => ({ tmdb_id: 945_201 + index, title, year: 1990 + index * 3 }),
@@ -93,8 +93,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 const EIGHT: Logged[] = [
   { tmdb_id: HERS[0].tmdb_id, rating: 5 },
   { tmdb_id: BILL_FILMS[0].tmdb_id, rating: 4.5 },
-  ...OF_THE_YEARS.slice(0, 3).map((film) => ({ tmdb_id: film.tmdb_id, rating: 3 })),
-  ...OTHERS.slice(0, 3).map((film) => ({ tmdb_id: film.tmdb_id, rating: 3 })),
+  ...OF_THE_YEARS.slice(0, 4).map((film) => ({ tmdb_id: film.tmdb_id, rating: 3 })),
+  ...OTHERS.slice(0, 2).map((film) => ({ tmdb_id: film.tmdb_id, rating: 3 })),
 ];
 
 test("under ten films is “Seen any of these?” with what is left, the tenth rating gives the new home, and every layer says what in the log it is from", async ({ page }) => {
@@ -150,7 +150,7 @@ test("under ten films is “Seen any of these?” with what is left, the tenth r
 
   // The years watched most: counted from the log.
   const years = layer(page, "2001 to 2002");
-  await expect(years.getByText("Three of your ten films are from these two years.")).toBeVisible();
+  await expect(years.getByText("Four of your ten films are from these two years.")).toBeVisible();
   expect(await years.getByRole("listitem").count()).toBeGreaterThanOrEqual(PERSONAL_LAYER_MIN_FILMS);
 
   // Older than the log: the oldest film logged is one of the two rated a moment ago.

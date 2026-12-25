@@ -4,11 +4,15 @@ import {
   FILMS_DIRECTOR_CHECKED,
   HOME_FRIENDS_SHOWN,
   PERSONAL_BILLS_TRIED,
+  PERSONAL_FEATURE_MIN_MINUTES,
+  PERSONAL_FILMS_CHECKED,
+  PERSONAL_LAYER_MIN_FILMS,
   PERSONAL_ONE_LEFT_TRIED,
   PERSONAL_PEOPLE_TRIED,
+  PERSONAL_ROW_SIZE,
+  PERSONAL_YEARS_MIN_VOTES,
+  PERSONAL_YEARS_POOL,
   SEEN_CANON,
-  SEEN_LIST_PAGES,
-  SEEN_MIN_VOTES,
   SEEN_RELATED_MIN_VOTES,
 } from "@/lib/config";
 import { logDatabaseFailure } from "@/lib/db";
@@ -23,16 +27,19 @@ import { latelyFor } from "@/lib/people/lately";
 import type { Watch } from "@/lib/people/shown";
 import { reviewsByFollowed, reviewsWrittenLately, type ReviewWithFilm } from "@/lib/reviews/saved";
 import { listSavedFilms } from "@/lib/saved/database";
-import { tmdbToken } from "@/lib/tmdb/client";
-import { mostSeenPath, rankedRow, type TmdbDatedFilm } from "@/lib/tmdb/lists";
+import { languageCode, tmdbToken } from "@/lib/tmdb/client";
+import { bestRatedPath, type TmdbDatedFilm } from "@/lib/tmdb/lists";
 import {
   directorsLogged,
   earliestYear,
   halfSeenBills,
+  inTurn,
+  languagesOfYears,
   layOutLayers,
   mostWatched,
   oneLeftOf,
   peopleWithEvidence,
+  standsAlone,
   turnedTo,
   yearsWatchedMost,
   type HalfSeenBill,
@@ -41,21 +48,24 @@ import {
 } from "./personal";
 import { mostWatchedFilms, readMyLog, savedBillFilms, savedFilmsCreditedTo, savedFilmsOfYears } from "./personal-saved";
 import { forTodayHeading, olderReason, oneLeftHeading, oneLeftReason, ratedReason, wantReason, yearsHeading, yearsReason } from "./reasons";
+import { seenKey } from "./seen-rows";
 import { keptByHand } from "./seen-source";
 
 // A person's own home page (#345): where its films come from. Server only.
 //
 // - The person's log and Want to watch are read from our database, by the id the sign-in gave (lib/home/personal-saved.ts).
-// - What a director made, what a cinematographer shot, the most seen films of a run of years and the details of
+// - What a director made, what a cinematographer shot, the best rated films of a run of years and the details of
 //   a film are TMDB's, through the kept answers of lib/films/layers.ts. "use cache" keeps each for a day and
 //   shares it between everyone, so a page whose layers were all drawn before asks TMDB nothing. Nothing about a
 //   person is ever inside one of those kept answers: they are asked by TMDB's ids alone.
 // - When TMDB cannot be asked, or fails, a layer is drawn from the films our own database has, and a layer that
 //   cannot be drawn truly is left out. The page never fails because of a layer.
 //
-// What the first view of a day costs at most: PERSONAL_PEOPLE_TRIED questions for directors and as many for
-// cinematographers, SEEN_LIST_PAGES for the years, two for each of PERSONAL_BILLS_TRIED double bills, and for
-// "One left" one question and FILMS_DIRECTOR_CHECKED film lookups for each of PERSONAL_ONE_LEFT_TRIED directors.
+// What the first view of a day costs at most: for each of PERSONAL_PEOPLE_TRIED directors, and as many
+// cinematographers, one question and PERSONAL_FILMS_CHECKED film lookups, though the people after the first
+// who has a row to show are not asked about; one question for each of PERSONAL_YEARS_LANGUAGES languages and
+// one more for the years; two for each of PERSONAL_BILLS_TRIED double bills; and for "One left" one question
+// and FILMS_DIRECTOR_CHECKED film lookups for each of PERSONAL_ONE_LEFT_TRIED directors.
 // The canon's films are the ones "Seen any of these?" already asked about.
 
 /** A row of posters with its heading and the line that says what in the log it is drawn from. */
@@ -99,13 +109,21 @@ export async function getPersonalLayers(userId: string, moment: Date, taken: Ite
   const shown = (film: TmdbDatedFilm) => ours.get(film.tmdbId) ?? fromTmdb(film);
   const known = (film: TmdbDatedFilm) => film.posterPath !== null && film.votes >= SEEN_RELATED_MIN_VOTES;
   const logged = new Set(log.map((film) => film.key));
+  const loggedIds = new Set(log.flatMap((film) => film.tmdbId ?? []));
 
-  /** A person's films in one job: TMDB's, the best known first, and our own database's when TMDB cannot be asked. */
+  /**
+   * The films of a person in one job that stand alone (standsAlone in lib/home/personal.ts) and are not in the
+   * log. TMDB's, the best known first: its list of a person's films has neither running times nor directors, so
+   * the best known PERSONAL_FILMS_CHECKED are each asked about, and a film that cannot be read is left out
+   * rather than guessed at. Our own database's when TMDB cannot be asked.
+   */
   const filmsOf = async (person: CrewMember, role: "director" | "cinematography"): Promise<ListedFilm[]> => {
     if (tmdbToken() !== "") {
       try {
         const credited = await (role === "director" ? cachedDirected(person.id, today) : cachedShotBy(person.id, today));
-        return credited.filter(known).map(shown);
+        const checked = credited.filter((film) => known(film) && !loggedIds.has(film.tmdbId)).slice(0, PERSONAL_FILMS_CHECKED);
+        const facts = await Promise.all(checked.map((film) => cachedFilmFacts(film.tmdbId).catch(() => null)));
+        return checked.filter((_, at) => facts[at] && standsAlone(facts[at], role === "director" ? person.id : null)).map(shown);
       } catch (error) {
         console.warn(`TMDB did not give the films of person ${person.id}. Our own are shown.`, error);
       }
@@ -113,28 +131,34 @@ export async function getPersonalLayers(userId: string, moment: Date, taken: Ite
     return savedFilmsCreditedTo(person.id, role);
   };
 
+  // Want to watch is read first: it stands above every other layer, so its films are spoken for.
+  const want = await orLeftOut("Want to watch", async (): Promise<PersonalLayer[]> => {
+    const saved = (await listSavedFilms(userId)).flatMap((film): ListedFilm[] => {
+      if (film.year === undefined || logged.has(filmKeyOf(film))) return [];
+      return [{ id: film.filmId, title: film.title, year: film.year, director: "", accent: film.accent ?? DEFAULT_ACCENT, poster: film.poster, tmdbId: film.tmdbId }];
+    });
+    return [{ kind: "want", heading: "Want to watch", why: wantReason(saved.length), films: saved, total: saved.length }];
+  });
+  const above = new Set([...taken, ...want.flatMap((layer) => layer.films.map(seenKey))]);
+
+  /**
+   * The row of the first of these people who has enough films left to show. They are asked about one after
+   * another, so the people after that one cost TMDB nothing.
+   */
+  const rowOfFirst = async (kind: "director" | "shot-by", people: (CrewMember & { seeds: Parameters<typeof ratedReason>[0] })[]): Promise<PersonalLayer[]> => {
+    for (const { seeds, ...person } of people) {
+      const films = await orLeftOut(`the films of ${person.name}`, () => filmsOf(person, kind === "director" ? "director" : "cinematography"));
+      if (films.filter((film) => !logged.has(seenKey(film)) && !above.has(seenKey(film))).length < PERSONAL_LAYER_MIN_FILMS) continue;
+      const heading = kind === "director" ? `More from ${person.name}` : `Shot by ${person.name}`;
+      return [{ kind, heading, why: ratedReason(seeds), person, films, total: films.length, byYear: true }];
+    }
+    return [];
+  };
+
   const candidates = await Promise.all([
-    orLeftOut("Want to watch", async (): Promise<PersonalLayer[]> => {
-      const saved = (await listSavedFilms(userId)).flatMap((film): ListedFilm[] => {
-        if (film.year === undefined || logged.has(filmKeyOf(film))) return [];
-        return [{ id: film.filmId, title: film.title, year: film.year, director: "", accent: film.accent ?? DEFAULT_ACCENT, poster: film.poster, tmdbId: film.tmdbId }];
-      });
-      return [{ kind: "want", heading: "Want to watch", why: wantReason(saved.length), films: saved, total: saved.length }];
-    }),
-
-    ...turnedTo(peopleWithEvidence(log, "directors").slice(0, PERSONAL_PEOPLE_TRIED), day).map((person) =>
-      orLeftOut(`more from ${person.name}`, async (): Promise<PersonalLayer[]> => {
-        const films = await filmsOf(person, "director");
-        return [{ kind: "director", heading: `More from ${person.name}`, why: ratedReason(person.seeds), person, films, total: films.length, byYear: true }];
-      }),
-    ),
-
-    ...turnedTo(peopleWithEvidence(log, "shotBy").slice(0, PERSONAL_PEOPLE_TRIED), day).map((person) =>
-      orLeftOut(`shot by ${person.name}`, async (): Promise<PersonalLayer[]> => {
-        const films = await filmsOf(person, "cinematography");
-        return [{ kind: "shot-by", heading: `Shot by ${person.name}`, why: ratedReason(person.seeds), person, films, total: films.length, byYear: true }];
-      }),
-    ),
+    want,
+    rowOfFirst("director", turnedTo(peopleWithEvidence(log, "directors").slice(0, PERSONAL_PEOPLE_TRIED), day)),
+    rowOfFirst("shot-by", turnedTo(peopleWithEvidence(log, "shotBy").slice(0, PERSONAL_PEOPLE_TRIED), day)),
 
     ...turnedTo(halfSeenBills(log, DOUBLE_BILLS), day)
       .slice(0, PERSONAL_BILLS_TRIED)
@@ -143,7 +167,8 @@ export async function getPersonalLayers(userId: string, moment: Date, taken: Ite
     orLeftOut("the years watched most", async (): Promise<PersonalLayer[]> => {
       const years = yearsWatchedMost(log);
       if (!years) return [];
-      const films = await mostSeenOf(years.from, years.to, today, shown);
+      const languages = languagesOfYears(log, years).flatMap((name) => languageCode(name) || []);
+      const films = await bestOfYears(years, languages, today, loggedIds, shown);
       return [{ kind: "years", heading: yearsHeading(years), why: yearsReason(years), films, total: films.length, byYear: true }];
     }),
 
@@ -164,18 +189,34 @@ export async function getPersonalLayers(userId: string, moment: Date, taken: Ite
   return layOutLayers(candidates.flat(), logged, taken, day);
 }
 
-/** The most seen films of a run of years that are out and have a poster, the best rated first, as the Films page orders a year. Our own when TMDB cannot be asked. */
-async function mostSeenOf(from: number, to: number, today: string, shown: (film: TmdbDatedFilm) => ListedFilm): Promise<ListedFilm[]> {
+/**
+ * The best rated films of a run of years that are out, have a poster and are not in the log, for the years
+ * layer: first from the languages the person's films of those years are in, each language giving its next
+ * best film in turn, and from every language when those give less than a row. PERSONAL_YEARS_POOL at most.
+ * Our own database's films of those years when TMDB cannot be asked.
+ */
+async function bestOfYears(
+  years: { from: number; to: number },
+  languages: readonly string[],
+  today: string,
+  loggedIds: ReadonlySet<number>,
+  shown: (film: TmdbDatedFilm) => ListedFilm,
+): Promise<ListedFilm[]> {
   if (tmdbToken() !== "") {
     try {
-      const pages = await Promise.all(Array.from({ length: SEEN_LIST_PAGES }, (_, index) => cachedMostSeen(mostSeenPath(SEEN_MIN_VOTES, index + 1, { from, to }))));
-      const out = pages.flat().filter((film) => film.posterPath !== null && film.released <= today);
-      return rankedRow(out, out.length).map(shown);
+      const best = async (language?: string) => {
+        const films = await cachedMostSeen(bestRatedPath(PERSONAL_YEARS_MIN_VOTES, PERSONAL_FEATURE_MIN_MINUTES, years, language));
+        return films.filter((film) => film.posterPath !== null && film.released <= today && !loggedIds.has(film.tmdbId));
+      };
+      const fitting = inTurn(await Promise.all(languages.map((language) => best(language))), PERSONAL_YEARS_POOL);
+      // Too few in their languages for a row, or no language known: the best of the years in any language after them.
+      const films = fitting.length >= PERSONAL_ROW_SIZE ? fitting : inTurn([[...fitting, ...(await best())]], PERSONAL_YEARS_POOL);
+      return films.map(shown);
     } catch (error) {
-      console.warn(`TMDB did not give the films of ${from} to ${to}. Our own are shown.`, error);
+      console.warn(`TMDB did not give the films of ${years.from} to ${years.to}. Our own are shown.`, error);
     }
   }
-  return savedFilmsOfYears(from, to);
+  return savedFilmsOfYears(years.from, years.to);
 }
 
 /**
@@ -222,7 +263,7 @@ async function oneLeftBy(director: CrewMember, log: LoggedFilm[], today: string,
 }
 
 /** The layers one source gives, or none when it could not be asked. The reason goes to the log, and the page goes on without them. */
-async function orLeftOut(what: string, make: () => Promise<PersonalLayer[]>): Promise<PersonalLayer[]> {
+async function orLeftOut<Item = PersonalLayer>(what: string, make: () => Promise<Item[]>): Promise<Item[]> {
   try {
     return await make();
   } catch (error) {

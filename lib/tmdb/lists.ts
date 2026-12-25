@@ -130,6 +130,24 @@ export function mostSeenPath(minVotes: number, page: number, years?: { from: num
   return `/discover/movie?${mostSeen({ ...between, page: String(page) }, minVotes)}`;
 }
 
+/**
+ * The best rated films that came out from one year to another, among those with at least `minVotes` votes and
+ * at least `minMinutes` long, the best first. With a language, a two-letter code, only films made in it.
+ */
+export function bestRatedPath(minVotes: number, minMinutes: number, years: { from: number; to: number }, language?: string): string {
+  const query = new URLSearchParams({
+    include_adult: "false",
+    include_video: "false",
+    sort_by: "vote_average.desc",
+    "vote_count.gte": String(minVotes),
+    "with_runtime.gte": String(minMinutes),
+    "primary_release_date.gte": `${years.from}-01-01`,
+    "primary_release_date.lte": `${years.to}-12-31`,
+  });
+  if (language) query.set("with_original_language", language);
+  return `/discover/movie?${query}`;
+}
+
 function mostSeen(narrowedBy: Record<string, string>, minVotes: number): URLSearchParams {
   return new URLSearchParams({
     include_adult: "false",

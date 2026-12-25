@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FILMS_DIRECTOR_CHECKED, HOME_CAROUSEL_SIZE, HOME_MOST_WATCHED_MIN_PEOPLE, HOME_FRIENDS_SHOWN, PERSONAL_LAYER_MIN_FILMS, PERSONAL_ONE_LEFT_TRIED, PERSONAL_PEOPLE_TRIED, PERSONAL_ROW_SIZE } from "@/lib/config";
+import { FILMS_DIRECTOR_CHECKED, HOME_CAROUSEL_SIZE, HOME_MOST_WATCHED_MIN_PEOPLE, HOME_FRIENDS_SHOWN, PERSONAL_FEATURE_MIN_MINUTES, PERSONAL_FILMS_CHECKED, PERSONAL_LAYER_MIN_FILMS, PERSONAL_ONE_LEFT_TRIED, PERSONAL_PEOPLE_TRIED, PERSONAL_ROW_SIZE, PERSONAL_YEARS_MIN_VOTES } from "@/lib/config";
 import { DOUBLE_BILLS } from "@/lib/films/programme-pools";
 import type { ListedFilm } from "@/lib/films/types";
 import { madeUpTmdbFilm } from "@/lib/tmdb/test-tmdb";
@@ -51,7 +51,7 @@ const listedFilm = (tmdbId: number, year = 2000): ListedFilm => ({ id: `tmdb-${t
 let made = 0;
 function logged(tmdbId: number, more: Partial<LoggedFilm> = {}): LoggedFilm {
   made++;
-  return { key: `tmdb:${tmdbId}`, tmdbId, title: `Logged ${tmdbId}`, year: 1990 + (made % 3) * 10, rating: 3, finished: true, directors: [], shotBy: [], ...more };
+  return { key: `tmdb:${tmdbId}`, tmdbId, title: `Logged ${tmdbId}`, year: 1990 + (made % 3) * 10, rating: 3, finished: true, language: "", directors: [], shotBy: [], ...more };
 }
 
 /** A log that every layer can be drawn from. */
@@ -70,24 +70,42 @@ const inList = (id: number, more: Record<string, unknown> = {}) => ({ id, title:
 
 let answers: Record<string, (params: URLSearchParams, path: string) => unknown>;
 let asked: string[];
+let discovered: URLSearchParams[];
 
 beforeEach(() => {
   asked = [];
+  discovered = [];
   answers = {
-    // Reyes directed the two films in the log and eight more.
-    [`/person/${DIRECTOR.id}/movie_credits`]: () => ({ crew: [1, 2, 11, 12, 13, 14, 15, 16, 17, 18].map((id) => ({ ...inList(id, { release_date: `${2000 + id}-01-01` }), job: "Director" })) }),
+    // Reyes directed the two films in the log and eight more features. TMDB also credits her with a commercial
+    // (19), one part of a film by three directors (20) and a cut of that part under an hour long (10).
+    [`/person/${DIRECTOR.id}/movie_credits`]: () => ({ crew: [1, 2, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 10].map((id) => ({ ...inList(id, { release_date: `${2000 + id}-01-01` }), job: "Director" })) }),
     // Sato shot the film in the log, four more, and directed one, which is not a film they shot.
     [`/person/${SHOT_BY.id}/movie_credits`]: () => ({
-      crew: [...[1, 21, 22, 23, 24].map((id) => ({ ...inList(id), job: "Director of Photography" })), { ...inList(29), job: "Director" }],
+      crew: [...[1, 21, 22, 23, 24, 25].map((id) => ({ ...inList(id), job: "Director of Photography" })), { ...inList(29), job: "Director" }],
     }),
     // Vidal made three features and a short.
     [`/person/${NEARLY_DONE.id}/movie_credits`]: () => ({ crew: [301, 302, 303, 304].map((id) => ({ ...inList(id), job: "Director" })) }),
-    "/discover/movie": () => ({ results: [...Array.from({ length: 12 }, (_, at) => inList(40 + at, { release_date: "2012-03-01", vote_average: 9 - at / 10 })), inList(1, { release_date: "2011-01-01" })] }),
+    // The best rated films of some years, as TMDB orders them. Asked for one language, it gives that language's own.
+    "/discover/movie": (params) => {
+      discovered.push(params);
+      const language = params.get("with_original_language");
+      if (language === "ko") return { results: [inList(1, { release_date: "2011-01-01" }), ...[401, 402, 403, 404, 405].map((id) => inList(id, { release_date: "2012-03-01" }))] };
+      if (language === "fr") return { results: [411, 412, 413, 414, 415].map((id) => inList(id, { release_date: "2012-03-01" })) };
+      if (language === "is") return { results: [421, 422].map((id) => inList(id, { release_date: "2012-03-01" })) };
+      return { results: [inList(1, { release_date: "2011-01-01" }), ...Array.from({ length: 12 }, (_, at) => inList(40 + at, { release_date: "2012-03-01", vote_average: 9 - at / 10 }))] };
+    },
     "/movie/": (_params, path) => {
       const id = Number(path.split("/")[2]);
       if (id >= 301 && id <= 304) {
         return madeUpTmdbFilm(id, { title: `Vidal ${id}`, runtime: id === 304 ? 12 : 95, release_date: "2015-01-01", credits: { crew: [{ id: NEARLY_DONE.id, job: "Director", name: NEARLY_DONE.name }] } });
       }
+      const reyes = { crew: [{ id: DIRECTOR.id, job: "Director", name: DIRECTOR.name }] };
+      if (id === 19) return madeUpTmdbFilm(id, { runtime: 9, credits: reyes });
+      if (id === 10) return madeUpTmdbFilm(id, { runtime: PERSONAL_FEATURE_MIN_MINUTES - 4, credits: reyes });
+      if (id === 20) return madeUpTmdbFilm(id, { runtime: 110, credits: { crew: [...reyes.crew, { id: 801, job: "Director", name: "Second" }, { id: 802, job: "Director", name: "Third" }] } });
+      if (id >= 11 && id <= 18) return madeUpTmdbFilm(id, { runtime: 100, credits: reyes });
+      // Sato shot 24, which is a film of parts by three directors.
+      if (id === 24) return madeUpTmdbFilm(id, { runtime: 100, credits: { crew: [801, 802, 803].map((director) => ({ id: director, job: "Director", name: `Director ${director}` })) } });
       return madeUpTmdbFilm(id, { runtime: 100 });
     },
   };
@@ -151,7 +169,10 @@ describe("getPersonalLayers", () => {
     const directed = of(layers, "director")!.films;
     expect(directed).toHaveLength(PERSONAL_ROW_SIZE);
     expect(directed.map((film) => film.year)).toEqual([...directed.map((film) => film.year)].sort((a, b) => a - b));
-    expect(of(layers, "shot-by")?.films.map((film) => film.tmdbId)).toEqual([21, 22, 23, 24]);
+    // Never the commercial, the film of parts by three directors, or the cut under an hour.
+    expect(directed.map((film) => film.tmdbId).filter((id) => [10, 19, 20].includes(id!))).toEqual([]);
+    // The same for a cinematographer: 24 is a film of parts by three directors.
+    expect(of(layers, "shot-by")?.films.map((film) => film.tmdbId)).toEqual([21, 22, 23, 25]);
     expect(of(layers, "bill")?.films.map((film) => film.tmdbId)).toEqual([BILL.films[1].id]);
     expect(of(layers, "one-left")?.films.map((film) => film.tmdbId)).toEqual([303]);
     // Only the canon films from before the oldest film in the log, which is from 1961.
@@ -160,7 +181,7 @@ describe("getPersonalLayers", () => {
 
   it("leaves out of every layer a film the page already shows above them", async () => {
     const layers = await getPersonalLayers(TESS, NOW, ["tmdb:21", "tmdb:303"]);
-    expect(of(layers, "shot-by")?.films.map((film) => film.tmdbId)).toEqual([22, 23, 24]);
+    expect(of(layers, "shot-by")?.films.map((film) => film.tmdbId)).toEqual([22, 23, 25]);
     expect(of(layers, "one-left")).toBeUndefined();
   });
 
@@ -182,6 +203,59 @@ describe("getPersonalLayers", () => {
     // Each director is asked for once as a director and, for the first few, once more for "One left".
     expect(new Set(people.filter((path) => Number(path.split("/")[2]) >= 600)).size).toBe(PERSONAL_PEOPLE_TRIED);
     expect(new Set(people.filter((path) => Number(path.split("/")[2]) < 600)).size).toBeLessThanOrEqual(PERSONAL_PEOPLE_TRIED + PERSONAL_ONE_LEFT_TRIED);
+  });
+
+  it("leaves a director’s row out when too few of their films stand alone, and asks about nobody after the first with a row", async () => {
+    // Reyes with two features, a commercial and a part of an anthology: two is under a row.
+    answers[`/person/${DIRECTOR.id}/movie_credits`] = () => ({ crew: [1, 2, 11, 12, 19, 20].map((id) => ({ ...inList(id), job: "Director" })) });
+    expect(PERSONAL_LAYER_MIN_FILMS).toBeGreaterThan(2);
+    expect(of(await getPersonalLayers(TESS, NOW), "director")).toBeUndefined();
+
+    // Two cinematographers with evidence, and each has a row: only the films of the day's first are asked about.
+    const second = { id: 77, name: "Bea Lund" };
+    answers[`/person/${SHOT_BY.id}/movie_credits`] = () => ({ crew: [21, 22, 23, 25].map((id) => ({ ...inList(id), job: "Director of Photography" })) });
+    answers[`/person/${second.id}/movie_credits`] = () => ({ crew: [31, 32, 33, 34].map((id) => ({ ...inList(id), job: "Director of Photography" })) });
+    saved.readMyLog.mockResolvedValue([logged(1, { rating: 5, shotBy: [SHOT_BY] }), logged(2, { rating: 5, shotBy: [second] })]);
+    asked = [];
+    const row = of(await getPersonalLayers(TESS, NOW), "shot-by")!;
+    const lookedUp = (ids: number[]) => asked.filter((path) => ids.some((id) => path === `/movie/${id}`)).length;
+    expect([lookedUp([21, 22, 23, 25]), lookedUp([31, 32, 33, 34])]).toEqual(row.person?.id === SHOT_BY.id ? [4, 0] : [0, 4]);
+    expect(PERSONAL_FILMS_CHECKED).toBeGreaterThanOrEqual(PERSONAL_ROW_SIZE);
+  });
+
+  it("draws the years from the best rated films in the languages of the person’s own films of those years, each language in turn", async () => {
+    saved.readMyLog.mockResolvedValue([
+      logged(1, { year: 2011, rating: 4, language: "Korean" }),
+      logged(2, { year: 2012, rating: 4, language: "Korean" }),
+      logged(3, { year: 2013, rating: 5, language: "French" }),
+      logged(4, { year: 2013, rating: 2, language: "" }),
+      logged(5, { year: 1985, language: "Japanese" }),
+    ]);
+    const years = of(await getPersonalLayers(TESS, NOW), "years")!;
+    expect(years.heading).toBe("2011 to 2013");
+    // Korean first, with two films to French's one. Japanese is not a language of these years. Film 1 is in the log.
+    expect(discovered.map((params) => params.get("with_original_language"))).toEqual(["ko", "fr"]);
+    for (const params of discovered) {
+      expect(params.get("sort_by")).toBe("vote_average.desc");
+      expect(params.get("vote_count.gte")).toBe(String(PERSONAL_YEARS_MIN_VOTES));
+      expect(params.get("with_runtime.gte")).toBe(String(PERSONAL_FEATURE_MIN_MINUTES));
+      expect(params.get("include_adult")).toBe("false");
+    }
+    expect(years.total).toBe(10);
+    expect([...years.films.map((film) => film.tmdbId)].sort()).toEqual([401, 402, 403, 404, 411, 412, 413].sort());
+  });
+
+  it("fills the years from every language when the person’s languages give less than a row, and when none is known", async () => {
+    saved.readMyLog.mockResolvedValue([logged(2, { year: 2012, language: "Icelandic" }), logged(3, { year: 2013, language: "Icelandic" }), logged(5, { year: 2013 })]);
+    const years = of(await getPersonalLayers(TESS, NOW), "years")!;
+    expect(discovered.map((params) => params.get("with_original_language"))).toEqual(["is", null]);
+    // The two Icelandic films lead the list the row turns over through, and the best of any language come after.
+    expect(years.total).toBe(2 + 13);
+
+    discovered = [];
+    saved.readMyLog.mockResolvedValue([logged(2, { year: 2012 }), logged(3, { year: 2013 })]);
+    await getPersonalLayers(TESS, NOW);
+    expect(discovered.map((params) => params.get("with_original_language"))).toEqual([null]);
   });
 
   it("does not look up a director with more films than can be checked, so “One left” is only said when every film was read", async () => {

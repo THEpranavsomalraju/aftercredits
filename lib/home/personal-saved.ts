@@ -1,6 +1,6 @@
 import "server-only";
-import { and, between, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { HOME_CAROUSEL_SIZE, HOME_MOST_WATCHED_DAYS } from "@/lib/config";
+import { and, between, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { HOME_CAROUSEL_SIZE, HOME_MOST_WATCHED_DAYS, PERSONAL_FEATURE_MIN_MINUTES } from "@/lib/config";
 import { getDatabase } from "@/lib/db";
 import { films, logs, peopleCredits } from "@/lib/db/schema";
 import type { CrewMember } from "@/lib/films/crew";
@@ -42,6 +42,7 @@ export async function readMyLog(userId: string): Promise<LoggedFilm[]> {
         tmdbId: films.tmdbId,
         title: films.title,
         year: films.year,
+        language: films.language,
       })
       .from(logs)
       .innerJoin(films, eq(films.id, logs.filmId))
@@ -78,6 +79,7 @@ export async function readMyLog(userId: string): Promise<LoggedFilm[]> {
       tmdbId: film.tmdbId,
       title: film.title,
       year: film.year,
+      language: film.language ?? "",
       rating: countedRating(ofFilm),
       finished: ofFilm.some((log) => !log.didNotFinish),
       directors: crew.get(filmRowId)?.director ?? [],
@@ -91,14 +93,23 @@ const SAVED_ROW_READ = 40;
 
 /**
  * The films our database has that one person directed, or shot, by TMDB's id for the person. It stands in when
- * TMDB cannot be asked, so a layer shows what is known and no more. In a fixed order: the newest film first.
+ * TMDB cannot be asked, so a layer shows what is known and no more. A film known to run under
+ * PERSONAL_FEATURE_MIN_MINUTES is left out. In a fixed order: the newest film first.
  */
 export async function savedFilmsCreditedTo(personId: number, role: CreditedRole): Promise<ListedFilm[]> {
   const rows = await getDatabase()
     .selectDistinct(LISTED_COLUMNS)
     .from(films)
     .innerJoin(peopleCredits, eq(peopleCredits.filmId, films.id))
-    .where(and(eq(peopleCredits.tmdbPersonId, personId), eq(peopleCredits.role, role), isNotNull(films.tmdbId), isNotNull(films.year)))
+    .where(
+      and(
+        eq(peopleCredits.tmdbPersonId, personId),
+        eq(peopleCredits.role, role),
+        isNotNull(films.tmdbId),
+        isNotNull(films.year),
+        or(isNull(films.runtime), gte(films.runtime, PERSONAL_FEATURE_MIN_MINUTES)),
+      ),
+    )
     .orderBy(sql`${films.year} desc`, films.tmdbId)
     .limit(SAVED_ROW_READ);
   return rows.flatMap((row) => listedFromRow(row) ?? []);

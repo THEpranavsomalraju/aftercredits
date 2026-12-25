@@ -4,9 +4,12 @@ import {
   HOME_MOST_WATCHED_MIN_PEOPLE,
   PERSONAL_ALONE_RATING,
   PERSONAL_EVIDENCE_MIN_FILMS,
+  PERSONAL_FEATURE_MIN_MINUTES,
   PERSONAL_LAYER_MIN_FILMS,
   PERSONAL_LIKED_MIN_RATING,
   PERSONAL_ROW_SIZE,
+  PERSONAL_YEARS_LANGUAGES,
+  PERSONAL_YEARS_MIN_SHARE,
   PERSONAL_YEARS_SPAN,
 } from "@/lib/config";
 import type { CrewMember } from "@/lib/films/crew";
@@ -39,6 +42,8 @@ export type LoggedFilm = {
   rating: number | null;
   /** True when they finished at least one viewing. */
   finished: boolean;
+  /** The language it was made in, as our database names it: "French". "" when it is not known. */
+  language: string;
   directors: CrewMember[];
   /** Its directors of photography. */
   shotBy: CrewMember[];
@@ -155,7 +160,8 @@ function counted(log: LoggedFilm[]): (LoggedFilm & { year: number })[] {
 /**
  * The years a person watches most: the run of at most PERSONAL_YEARS_SPAN years in a row that holds the most of
  * their films, cut back to its first and last year with a film in it. Of two runs with as many films, the
- * shorter, and of two as short, the later. Null when the best run has fewer than PERSONAL_EVIDENCE_MIN_FILMS films.
+ * shorter, and of two as short, the later. Null when the best run has fewer than PERSONAL_EVIDENCE_MIN_FILMS
+ * films, or holds a smaller share of the person's films than PERSONAL_YEARS_MIN_SHARE.
  */
 export function yearsWatchedMost(log: LoggedFilm[]): YearsSpan | null {
   const films = counted(log);
@@ -176,7 +182,53 @@ export function yearsWatchedMost(log: LoggedFilm[]): YearsSpan | null {
     const asShort = best !== null && to - from === best.to - best.from;
     if (best === null || count > best.films || (count === best.films && (shorter || asShort))) best = { from, to, films: count, of: films.length };
   }
-  return best && best.films >= PERSONAL_EVIDENCE_MIN_FILMS ? best : null;
+  if (!best || best.films < PERSONAL_EVIDENCE_MIN_FILMS) return null;
+  // The share is a fraction, so it is compared with a hair of room: a third of nine is three, whatever the arithmetic says.
+  return best.films / best.of >= PERSONAL_YEARS_MIN_SHARE - Number.EPSILON ? best : null;
+}
+
+/**
+ * The languages a person's films of a run of years are in, by name, at most PERSONAL_YEARS_LANGUAGES: the one
+ * with the most films first, then the one whose best film they rated highest, then A to Z. A film whose
+ * language our database does not know counts for none.
+ */
+export function languagesOfYears(log: LoggedFilm[], years: { from: number; to: number }): string[] {
+  const found = new Map<string, { films: number; best: number }>();
+  for (const film of counted(log)) {
+    if (film.language === "" || film.year < years.from || film.year > years.to) continue;
+    const known = found.get(film.language) ?? { films: 0, best: 0 };
+    found.set(film.language, { films: known.films + 1, best: Math.max(known.best, film.rating ?? 0) });
+  }
+  return [...found.entries()]
+    .sort(([a, x], [b, y]) => y.films - x.films || y.best - x.best || a.localeCompare(b))
+    .slice(0, PERSONAL_YEARS_LANGUAGES)
+    .map(([language]) => language);
+}
+
+/** Several lists as one, each giving its next film in turn, a film once, and no more than `size` of them. */
+export function inTurn<Film extends { tmdbId: number }>(lists: readonly (readonly Film[])[], size: number): Film[] {
+  const taken = new Set<number>();
+  const out: Film[] = [];
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  for (let at = 0; at < longest && out.length < size; at++) {
+    for (const list of lists) {
+      const film = list[at];
+      if (!film || taken.has(film.tmdbId) || out.length >= size) continue;
+      taken.add(film.tmdbId);
+      out.push(film);
+    }
+  }
+  return out;
+}
+
+/**
+ * True for a film "More from" and "Shot by" may put forward: not adult, at least PERSONAL_FEATURE_MIN_MINUTES
+ * long, and by no more than FEATURE_MAX_DIRECTORS directors, so a film of parts by several people is out. With a
+ * director's id, that person is one of its directors. A film whose running time is not known is not one.
+ */
+export function standsAlone(film: { adult: boolean; runtime: number; directors: readonly CrewMember[] }, directorId: number | null): boolean {
+  if (film.adult || film.runtime < PERSONAL_FEATURE_MIN_MINUTES || film.directors.length > FEATURE_MAX_DIRECTORS) return false;
+  return directorId === null || film.directors.some((director) => director.id === directorId);
 }
 
 /** The year of the oldest film in a person's log, finished or not, so "nothing you’ve logged is older" is true. Null for a log with no years. */

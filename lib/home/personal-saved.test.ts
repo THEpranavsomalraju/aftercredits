@@ -61,7 +61,7 @@ describe("readMyLog", () => {
     await log(TESS, film, { rating: 5, watchedOn: "2024-01-01" });
 
     expect(await readMyLog(TESS)).toEqual([
-      { key: "tmdb:101", tmdbId: 101, title: "Harbour Lights", year: 1999, rating: 5, finished: true, directors: [{ id: 7, name: "Ana Reyes" }], shotBy: [{ id: 8, name: "Jun Sato" }] },
+      { key: "tmdb:101", tmdbId: 101, title: "Harbour Lights", year: 1999, language: "", rating: 5, finished: true, directors: [{ id: 7, name: "Ana Reyes" }], shotBy: [{ id: 8, name: "Jun Sato" }] },
     ]);
   });
 
