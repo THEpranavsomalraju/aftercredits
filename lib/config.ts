@@ -1366,6 +1366,12 @@ export const RATE_LIMITS = {
    */
   "score-after-save": { max: 60, seconds: 60 },
   /**
+   * The row that joins "Seen any of these?" after a rating (relatedRowFor in lib/home/seen-actions.ts). It is asked
+   * once for a film rated there, and a new answer is up to three questions to TMDB, so it has the same number as
+   * saving a log.
+   */
+  "seen-related": { max: 60, seconds: 60 },
+  /**
    * Review checks for one person's reviews (lib/reviews/check). Each is one question to a model, which costs
    * money. A person writing by hand publishes or edits a few reviews an hour. Over this the review is saved as
    * always and marked "not checked".
@@ -1606,3 +1612,146 @@ export const REVEAL_POSTER_MIN_CELL_PX = 24;
 /** Posters for the reveal are fetched this many at the same moment, and the reveal waits no longer than this for them. */
 export const REVEAL_POSTERS_AT_ONCE = 8;
 export const REVEAL_POSTER_WAIT_MS = 1_200;
+
+/**
+ * Home for a new account (#336): "Seen any of these?", a page of films a person is likely to have seen, where
+ * rating one is their first log. lib/home/which.ts decides who gets it, and lib/home/seen-source.ts fills it.
+ *
+ * A signed-in person gets it as their home page until they follow this many people. After that, home is what
+ * the people they follow watched, and the page stays at /seen.
+ */
+export const HOME_ORDINARY_FROM_FOLLOWS = 1;
+
+/**
+ * A row of that page holds at most this many films, and a row that would hold fewer than the least is left out:
+ * nothing is added to fill it. A phone and a laptop show the first lines of a row, and "More" shows the rest.
+ */
+export const SEEN_ROW_SIZE = 21;
+export const SEEN_ROW_MIN_FILMS = 6;
+
+/**
+ * The rows that come from TMDB take the most seen films of a span of years: this many pages of the list, each one
+ * a request, of films with at least this many votes. Two pages leave enough once the films a row above already
+ * shows, and the films the person has logged, are taken out.
+ */
+export const SEEN_LIST_PAGES = 2;
+export const SEEN_MIN_VOTES = TMDB_RATED_MIN_VOTES;
+
+/** "Since <year>" goes back this many years from the year of the visit. */
+export const SEEN_RECENT_YEARS = 3;
+
+/** The decades that have a row, each by its first year, in the page's order. */
+export const SEEN_DECADES: readonly number[] = [2010, 2000, 1990, 1980];
+
+/**
+ * The two rows kept by hand, as TMDB ids. They are the films people who watch a lot of films tend to have seen
+ * and a list of most seen films never leads with. Change them here. A film TMDB no longer has is left out.
+ *
+ * "The usual canon": the films that fill the polls. In rough order of how many people have seen each.
+ */
+export const SEEN_CANON: readonly number[] = [
+  346, // Seven Samurai
+  426, // Vertigo
+  15, // Citizen Kane
+  62, // 2001: A Space Odyssey
+  289, // Casablanca
+  1018, // Mulholland Drive
+  843, // In the Mood for Love
+  490, // The Seventh Seal
+  599, // Sunset Boulevard
+  872, // Singin' in the Rain
+  5156, // Bicycle Thieves
+  548, // Rashomon
+  1398, // Stalker
+  422, // 8½
+  832, // M
+  901, // City Lights
+  797, // Persona
+  147, // The 400 Blows
+  655, // Paris, Texas
+  11104, // Chungking Express
+  925, // Do the Right Thing
+  269, // Breathless
+  439, // La Dolce Vita
+  3112, // The Night of the Hunter
+  18148, // Tokyo Story
+  1396, // Mirror
+  780, // The Passion of Joan of Arc
+  895, // Andrei Rublev
+  499, // Cléo from 5 to 7
+  25538, // Yi Yi
+  10227, // PlayTime
+  20530, // Late Spring
+  30017, // Close-Up
+  15804, // A Brighter Summer Day
+  44012, // Jeanne Dielman, 23, quai du Commerce, 1080 Bruxelles
+  14626, // Beau Travail
+];
+
+/** "From the festivals": films since 2018 that opened at Cannes, Venice, Berlin, Sundance, Telluride or Toronto. Newest first. */
+export const SEEN_FESTIVALS: readonly number[] = [
+  1124566, // Sentimental Value
+  1456349, // It Was Just an Accident
+  1220564, // The Secret Agent
+  1151272, // Sirāt
+  1064213, // Anora
+  933260, // The Substance
+  549509, // The Brutalist
+  1000837, // I'm Still Here
+  1278263, // The Seed of the Sacred Fig
+  927547, // All We Imagine as Light
+  1028196, // Nickel Boys
+  792307, // Poor Things
+  915935, // Anatomy of a Fall
+  467244, // The Zone of Interest
+  666277, // Past Lives
+  976893, // Perfect Days
+  994108, // All of Us Strangers
+  1050035, // Monster
+  986280, // Fallen Leaves
+  837335, // La Chimera
+  1156125, // Evil Does Not Exist
+  965150, // Aftersun
+  674324, // The Banshees of Inisherin
+  497828, // Triangle of Sadness
+  705996, // Decision to Leave
+  817758, // TÁR
+  901563, // Close
+  785398, // EO
+  758866, // Drive My Car
+  660120, // The Worst Person in the World
+  600583, // The Power of the Dog
+  630240, // Titane
+  749004, // Petite Maman
+  496243, // Parasite
+  531428, // Portrait of a Lady on Fire
+  473033, // Uncut Gems
+  503919, // The Lighthouse
+  519010, // Pain and Glory
+  375262, // The Favourite
+  426426, // Roma
+  505192, // Shoplifters
+  491584, // Burning
+];
+
+/**
+ * After a person rates a film, a row that goes with it joins the page: more by its director, or, for a director
+ * with fewer other films than the least, more from its year. A row holds at most this many films, and a film in
+ * it needs at least SEEN_RELATED_MIN_VOTES votes on TMDB, so a director's shorts and student films stay out.
+ * No more than SEEN_RELATED_MAX_ROWS rows join in one visit, and when the page is opened again the rows for the
+ * SEEN_RELATED_FOR_NEWEST films logged last are already on it.
+ */
+export const SEEN_RELATED_ROW_SIZE = 14;
+export const SEEN_RELATED_MIN_FILMS = 4;
+export const SEEN_RELATED_MIN_VOTES = 50;
+export const SEEN_RELATED_MAX_ROWS = 4;
+export const SEEN_RELATED_FOR_NEWEST = 2;
+
+/** How many films the search on that page offers at once. The log window's search has the rest. */
+export const SEEN_SEARCH_SHOWN = 6;
+
+/**
+ * Stars chosen with the arrow keys pass over the ratings in between, so a rating is saved only once the keys have
+ * been still for this many milliseconds. A star that is pressed is saved at once.
+ */
+export const SEEN_RATE_PAUSE_MS = 700;

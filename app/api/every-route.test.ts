@@ -42,6 +42,7 @@ const ACTIONS: Record<string, { send: unknown[]; refusal: unknown }> = {
     refusal: { expired: true, message: "That link has expired or was already used. Ask for a new one." },
   },
   "lib/calls/actions.ts findUsualRatings": { send: [[{ filmId: "tmdb-1398", tmdbId: 1398 }]], refusal: null },
+  "lib/home/seen-actions.ts relatedRowFor": { send: [1398], refusal: null },
   "lib/import/actions.ts matchImportedFilms": {
     send: [[{ title: "Stalker", year: 1979 }]],
     refusal: { ok: false, reason: "signed-out", message: "Sign in again to match your films." },
