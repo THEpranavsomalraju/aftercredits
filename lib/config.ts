@@ -678,6 +678,9 @@ export const LOG_DETAILS_LINE_MAX_CHARS = 200;
 export const WATCHING_TYPO_MIN_LETTERS = 6;
 export const WATCHING_TYPO_MAX_EDITS = 1;
 
+/** The most words a cinema's name is taken to have before or after its chain or its "Cinema". A longer run of words is a sentence. */
+export const WATCHING_NAME_MAX_WORDS = 4;
+
 /**
  * How good that reading must be on the labelled lines (lib/watching/lines.test-data.ts), or the tests fail: the share
  * of what it reports that is right, and the share of what is there that it finds. The first is higher on purpose:
