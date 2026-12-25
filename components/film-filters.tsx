@@ -235,7 +235,7 @@ export function ClearFilters({ look }: { look: "text" | "button" }) {
       className={
         look === "button"
           ? buttonClass("quiet")
-          : "text-sm text-soft underline underline-offset-4 transition-colors duration-150 ease-out hover:text-ink"
+          : "tap-room text-sm text-soft underline underline-offset-4 transition-colors duration-150 ease-out hover:text-ink"
       }
     >
       Clear filters

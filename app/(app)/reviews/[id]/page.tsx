@@ -78,7 +78,10 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
               <Stars rating={review.rating} />
             </span>
           )}
-          <YouGaveIt film={filmRef} standIn={standIn} />
+          {/* On a narrow phone the three do not fit one line. The reader's rating then has the second line, not the menu. */}
+          <span className="flex empty:hidden max-[399px]:order-last max-[399px]:basis-full">
+            <YouGaveIt film={filmRef} standIn={standIn} />
+          </span>
           {/* The things done rarely, at the end of the line and out of the way of the name. */}
           {account !== undefined && (
             <span className="-mr-2 ml-auto flex">
