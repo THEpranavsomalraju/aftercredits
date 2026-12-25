@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PERSONAL_LIKED_MIN_RATING } from "@/lib/config";
-import { forTodayHeading, loggedByLine, olderReason, oneLeftHeading, oneLeftReason, ratedReason, starsInWords, wantReason, yearsHeading, yearsReason } from "./reasons";
+import { countryHeading, countryReason, forTodayHeading, loggedByLine, olderReason, oneLeftHeading, oneLeftReason, ratedReason, seedsNamed, starsInWords, wantReason, yearsHeading, yearsReason } from "./reasons";
 
 // Every line a layer of the home page (#345) can say, written out, so a change to the wording is seen here.
 
@@ -35,6 +35,41 @@ describe("ratedReason", () => {
     expect(PERSONAL_LIKED_MIN_RATING).toBe(4);
     expect(ratedReason(three)).toBe("You gave Parasite five stars, and two more four or above.");
     expect(ratedReason([...three, { title: "The Host", rating: 4 }])).toBe("You gave Parasite five stars, and three more four or above.");
+  });
+});
+
+describe("ratedReason, once a layer above has named one of the films", () => {
+  const parasite = { title: "Parasite", rating: 5 };
+  const mother = { title: "Mother", rating: 4.5 };
+  const okja = { title: "Okja", rating: 4 };
+
+  it("names the first film that is free, and counts the rest", () => {
+    expect(ratedReason([parasite, mother], [mother])).toBe("You gave Mother four and a half stars, and one more four or above.");
+    expect(ratedReason([parasite, mother, okja], [mother, okja])).toBe("You gave Mother four and a half stars, and two more four or above.");
+    expect(ratedReason([parasite, mother, okja], [okja])).toBe("You gave Okja four stars, and two more four or above.");
+  });
+
+  it("says which films a line names, so the layers under it can leave them alone", () => {
+    expect(seedsNamed([parasite])).toEqual([parasite]);
+    expect(seedsNamed([parasite, mother])).toEqual([parasite, mother]);
+    expect(seedsNamed([parasite, mother, okja])).toEqual([parasite]);
+    expect(seedsNamed([parasite, mother], [mother])).toEqual([mother]);
+    expect(seedsNamed([parasite, mother, okja], [mother, okja])).toEqual([mother]);
+  });
+});
+
+describe("a country", () => {
+  it("heads the row with the country, and “the” where the name takes it", () => {
+    expect(countryHeading("South Korea")).toBe("From South Korea");
+    expect(countryHeading("United Kingdom")).toBe("From the United Kingdom");
+    expect(countryHeading("Soviet Union")).toBe("From the Soviet Union");
+  });
+
+  it("counts the films from it out of all of them, in the words the years use", () => {
+    expect(countryReason({ name: "South Korea", films: 4, of: 12 })).toBe("Four of your twelve films are from South Korea.");
+    expect(countryReason({ name: "United Kingdom", films: 3, of: 10 })).toBe("Three of your ten films are from the United Kingdom.");
+    expect(countryReason({ name: "Japan", films: 40, of: 180 })).toBe("40 of your 180 films are from Japan.");
+    expect(countryReason({ name: "Japan", films: 10, of: 10 })).toBe("All ten of your films are from Japan.");
   });
 });
 

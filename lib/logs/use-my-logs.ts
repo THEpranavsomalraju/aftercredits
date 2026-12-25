@@ -16,6 +16,7 @@ export function useMyLogs(standIn: MyLog[] = NO_LOGS, store: LogStore = logStore
   const ready = useSyncExternalStore(store.subscribe, store.isReady, () => false);
   const status = useSyncExternalStore(store.subscribe, store.status, () => "loading" as const);
   const keptIn = useSyncExternalStore(store.subscribe, store.keptIn, () => null);
+  const saving = useSyncExternalStore(store.subscribe, store.isSaving, () => false);
 
   return {
     /** The logs to show. Empty until the person's own have been read, so a stand-in never flashes first. */
@@ -29,6 +30,8 @@ export function useMyLogs(standIn: MyLog[] = NO_LOGS, store: LogStore = logStore
     retry: store.retry,
     /** Where the logs are kept: the person's account, or this browser. Null until that is known. */
     keptIn,
+    /** True while something shown here is still on its way to the account, so the server may not have it yet. */
+    saving,
     /**
      * Changes the person's own logs. `change` gets them as they are and gives them as they should be.
      * Resolves once the change is kept: true when it is really in the account or in this browser.

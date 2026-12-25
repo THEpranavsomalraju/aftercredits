@@ -21,7 +21,17 @@ export type TmdbListedFilm = {
   posterPath: string | null;
   /** How many people voted on TMDB. It orders a director's films, best known first. Never shown. */
   votes: number;
+  /** True for a film TMDB files under Animation. Left out for any other, and where a list does not give genres. */
+  animated?: true;
+  /** True for a film TMDB files under Music and Documentary at once: a film of a concert. Left out for any other. */
+  concert?: true;
 };
+
+/** TMDB's genre for an animated film: the number its lists give, and the name a film's own answer and our database give. */
+export const ANIMATION_GENRE = { id: 16, name: "Animation" } as const;
+
+/** The numbers of the two genres TMDB files a concert film under, both at once: Music and Documentary. */
+const CONCERT_GENRE_IDS = [10402, 99];
 
 /** One page of a TMDB list. */
 export type TmdbFilmPage = {
@@ -39,6 +49,8 @@ const listedFilmSchema = z.object({
   poster_path: z.string().startsWith("/").nullish(),
   adult: z.boolean().optional(),
   vote_count: z.number().optional(),
+  // An extra, so a list of genres we cannot read counts as none.
+  genre_ids: z.array(z.number()).optional().catch(undefined),
 });
 
 const pageSchema = z.object({ results: z.array(z.unknown()) });
@@ -53,6 +65,8 @@ function toListedFilm(entry: unknown): TmdbListedFilm | null {
     year: Number(film.data.release_date.slice(0, 4)),
     posterPath: film.data.poster_path ?? null,
     votes: film.data.vote_count ?? 0,
+    ...(film.data.genre_ids?.includes(ANIMATION_GENRE.id) && { animated: true as const }),
+    ...(CONCERT_GENRE_IDS.every((id) => film.data.genre_ids?.includes(id)) && { concert: true as const }),
   };
 }
 
@@ -133,8 +147,9 @@ export function mostSeenPath(minVotes: number, page: number, years?: { from: num
 /**
  * The best rated films that came out from one year to another, among those with at least `minVotes` votes and
  * at least `minMinutes` long, the best first. With a language, a two-letter code, only films made in it.
+ * With a page, that page of the list, and otherwise the first.
  */
-export function bestRatedPath(minVotes: number, minMinutes: number, years: { from: number; to: number }, language?: string): string {
+export function bestRatedPath(minVotes: number, minMinutes: number, years: { from: number; to: number }, language?: string, page?: number): string {
   const query = new URLSearchParams({
     include_adult: "false",
     include_video: "false",
@@ -145,6 +160,24 @@ export function bestRatedPath(minVotes: number, minMinutes: number, years: { fro
     "primary_release_date.lte": `${years.to}-12-31`,
   });
   if (language) query.set("with_original_language", language);
+  if (page !== undefined) query.set("page", String(page));
+  return `/discover/movie?${query}`;
+}
+
+/**
+ * One page of the best rated films from one country, a two-letter code, among those with at least `minVotes`
+ * votes and at least `minMinutes` long, the best first.
+ */
+export function bestOfCountryPath(country: string, minVotes: number, minMinutes: number, page: number): string {
+  const query = new URLSearchParams({
+    include_adult: "false",
+    include_video: "false",
+    sort_by: "vote_average.desc",
+    "vote_count.gte": String(minVotes),
+    "with_runtime.gte": String(minMinutes),
+    with_origin_country: country,
+    page: String(page),
+  });
   return `/discover/movie?${query}`;
 }
 

@@ -212,3 +212,36 @@ describe("bestRatedPath", () => {
     expect(new URL(`https://tmdb.example${bestRatedPath(300, 60, { from: 2000, to: 2003 }, "ko")}`).searchParams.get("with_original_language")).toBe("ko");
   });
 });
+
+describe("animated films in a list", () => {
+  it("marks a film TMDB files under Animation, and leaves every other as it was", async () => {
+    const { toDatedFilmPage, ANIMATION_GENRE, bestRatedPath } = await import("./lists");
+    const film = (id: number, more: Record<string, unknown>) => ({ id, title: `Film ${id}`, release_date: "2001-07-20", poster_path: null, vote_count: 10, vote_average: 8, ...more });
+    const { films } = toDatedFilmPage({ results: [film(1, { genre_ids: [ANIMATION_GENRE.id, 14] }), film(2, { genre_ids: [18] }), film(3, {}), film(4, { genre_ids: "not a list" })] });
+    expect(films.map((one) => one.animated)).toEqual([true, undefined, undefined, undefined]);
+    expect(films[1]).not.toHaveProperty("animated");
+    // A film of a concert is filed under Music and Documentary at once. One of the two is not enough.
+    const concerts = toDatedFilmPage({ results: [film(5, { genre_ids: [10402, 99] }), film(6, { genre_ids: [99] }), film(7, { genre_ids: [10402, 18] }), film(8, {})] }).films;
+    expect(concerts.map((one) => one.concert)).toEqual([true, undefined, undefined, undefined]);
+    // A later page of the best rated films is asked for by its number, and the first page as it always was.
+    expect(new URL(`https://tmdb.example${bestRatedPath(300, 60, { from: 2000, to: 2003 }, undefined, 2)}`).searchParams.get("page")).toBe("2");
+    expect(new URL(`https://tmdb.example${bestRatedPath(300, 60, { from: 2000, to: 2003 })}`).searchParams.has("page")).toBe(false);
+  });
+});
+
+describe("bestOfCountryPath", () => {
+  it("asks for one page of the best rated films from a country, with a floor of votes and of minutes", async () => {
+    const { bestOfCountryPath } = await import("./lists");
+    const second = new URL(`https://tmdb.example${bestOfCountryPath("KR", 300, 60, 2)}`);
+    expect(second.pathname).toBe("/discover/movie");
+    expect(Object.fromEntries(second.searchParams)).toEqual({
+      include_adult: "false",
+      include_video: "false",
+      sort_by: "vote_average.desc",
+      "vote_count.gte": "300",
+      "with_runtime.gte": "60",
+      with_origin_country: "KR",
+      page: "2",
+    });
+  });
+});

@@ -54,7 +54,7 @@ type Opened = { film: ListedFilm; from: string | null; writing: boolean; opening
  * - A row that goes with the film joins under the row it was in (lib/home/seen-rows.ts).
  */
 export function SeenScreen({ rows: firstRows, stage, card, atHome, films: filmsAtFirst, follows }: SeenScreenProps) {
-  const { logs, ready, keptIn } = useMyLogs();
+  const { logs, ready, keptIn, saving: onItsWay } = useMyLogs();
   const router = useRouter();
   // The rows the page opened with stay: a film that is rated keeps its place, and nothing moves under the pointer.
   const [rows, setRows] = useState(firstRows);
@@ -68,10 +68,8 @@ export function SeenScreen({ rows: firstRows, stage, card, atHome, films: filmsA
   const [problem, setProblem] = useState("");
   const waiting = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; save: () => void }>());
   const joined = useRef(0);
-  const askedForCard = useRef(false);
-  /** True once the film that makes CARD_MIN_FILMS is saved in the account, and the server has not been asked again yet. */
-  const [reached, setReached] = useState(false);
-  const went = useRef(false);
+  /** How many films the server last said they have, when it was asked again on account of that answer. Null until it has been. */
+  const askedAgainAt = useRef<number | null>(null);
 
   // The newest log of each film, by the film's key.
   const mine = useMemo(() => {
@@ -132,12 +130,6 @@ export function SeenScreen({ rows: firstRows, stage, card, atHome, films: filmsA
     done();
     if (!rated.added) return;
 
-    // The film that makes CARD_MIN_FILMS: the server is asked again (see the effect below).
-    if (keptIn === "account" && !card && finishedFilms(logStore.read()) >= CARD_MIN_FILMS && !askedForCard.current) {
-      askedForCard.current = true;
-      setReached(true);
-    }
-
     if (film.tmdbId === undefined || joined.current >= SEEN_RELATED_MAX_ROWS) return;
     joined.current++;
     const row = await relatedRowFor(film.tmdbId).catch(() => null);
@@ -146,16 +138,26 @@ export function SeenScreen({ rows: firstRows, stage, card, atHome, films: filmsA
     else joined.current--;
   }
 
-  // At home the server now gives the person's own page (whichHome in lib/home/which.ts), and at /seen it prints
-  // the card and the page keeps its rows. It waits for a window that is open on a film, so nothing a person is
-  // writing is taken from under them.
+  // THE FILM THAT MAKES CARD_MIN_FILMS. The server is asked again once the account holds that many films and the
+  // server's last answer (`filmsAtFirst`) was fewer. At home it then gives the person's own page (whichHome in
+  // lib/home/which.ts), and at /seen it prints the card and the page keeps its rows.
+  //
+  // IT ASKS ONLY WHEN NOTHING IS STILL ON ITS WAY TO THE ACCOUNT (#356). The log on screen holds a rating from
+  // the moment it is pressed, before the server has it. Two films rated one straight after the other used to
+  // ask when the first was saved and the second was only on screen: the server counted one short, answered with
+  // this page again, and was never asked a second time, so the person sat at "0 to go" until they reloaded.
+  //
+  // It asks once for each answer the server gives. An answer that is still short but has changed is asked about
+  // again, and one that has not changed is left alone, so the page cannot ask in a circle. It waits for a window
+  // that is open on a film, so nothing a person is writing is taken from under them.
+  const inAccount = ready && keptIn === "account" && !onItsWay ? finishedFilms(logs) : 0;
   useEffect(() => {
-    if (!reached || sheetOpen || went.current) return;
-    went.current = true;
+    if (card || sheetOpen || inAccount < CARD_MIN_FILMS || filmsAtFirst >= CARD_MIN_FILMS || askedAgainAt.current === filmsAtFirst) return;
+    askedAgainAt.current = filmsAtFirst;
     // The new page starts at its top, not at the row the last film was rated in.
     if (atHome) window.scrollTo(0, 0);
     router.refresh();
-  }, [reached, sheetOpen, atHome, router]);
+  }, [inAccount, filmsAtFirst, card, sheetOpen, atHome, router]);
 
   /** The stars of one film were set. A press is saved at once, and the arrow keys once they have been still. */
   function rate(film: ListedFilm, rating: number, from: string | null, how: "pressed" | "keys") {

@@ -2,8 +2,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HOME_CAROUSEL_SIZE, HOME_MOST_WATCHED_DAYS, HOME_MOST_WATCHED_MIN_PEOPLE, HOME_REVIEWS_PER_PERSON, HOME_WRITTEN_LATELY_DAYS } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { reviewsByFollowed, reviewsWrittenLately } from "@/lib/reviews/saved";
-import { mostWatched, peopleWithEvidence } from "./personal";
-import { mostWatchedFilms, readMyLog, savedBillFilms, savedFilmsCreditedTo, savedFilmsOfYears } from "./personal-saved";
+import { countryLeanedTo, mostWatched, peopleWithEvidence } from "./personal";
+import { mostWatchedFilms, readMyLog, savedBillFilms, savedFilmsCreditedTo, savedFilmsOfCountry, savedFilmsOfYears } from "./personal-saved";
 
 // What a person's own home page (#345) reads, against a real Postgres with our real migrations in it.
 // Tess is the reader. Every person and film is made up.
@@ -61,7 +61,7 @@ describe("readMyLog", () => {
     await log(TESS, film, { rating: 5, watchedOn: "2024-01-01" });
 
     expect(await readMyLog(TESS)).toEqual([
-      { key: "tmdb:101", tmdbId: 101, title: "Harbour Lights", year: 1999, language: "", rating: 5, finished: true, directors: [{ id: 7, name: "Ana Reyes" }], shotBy: [{ id: 8, name: "Jun Sato" }] },
+      { key: "tmdb:101", tmdbId: 101, title: "Harbour Lights", year: 1999, language: "", countries: [], animated: false, rating: 5, finished: true, directors: [{ id: 7, name: "Ana Reyes" }], shotBy: [{ id: 8, name: "Jun Sato" }] },
     ]);
   });
 
@@ -76,10 +76,37 @@ describe("readMyLog", () => {
     const tess = await readMyLog(TESS);
     expect(tess.map((film) => film.title)).toEqual(["Kept Private"]);
     // The private log shapes her own page: it is evidence for a layer.
-    expect(peopleWithEvidence(tess, "directors")).toEqual([{ id: 7, name: "Ana Reyes", seeds: [{ title: "Kept Private", rating: 5 }] }]);
+    expect(peopleWithEvidence(tess, "directors")).toEqual([{ id: 7, name: "Ana Reyes", seeds: [{ key: "tmdb:102", title: "Kept Private", rating: 5 }] }]);
     // Nobody else's page reads it.
     expect((await readMyLog(MARA)).map((film) => film.title)).toEqual(["Not Mine"]);
     expect(await readMyLog(THEO)).toEqual([]);
+  });
+
+  it("reads the countries that made a film in the order they are kept, so the first is the one it counts for", async () => {
+    const made = async (tmdbId: number, countries: string[]) => {
+      const film = await addFilm(database, tmdbId, { year: 2000 });
+      await sql("update films set countries = $1 where id = $2", [countries, film]);
+      await log(TESS, film, { rating: 3 });
+    };
+    await made(111, ["Italy", "France"]);
+    await made(112, ["Italy"]);
+    await made(113, ["Italy", "West Germany"]);
+    await made(114, ["France", "United States"]);
+    await made(115, []);
+    const tess = await readMyLog(TESS);
+    expect(tess.find((film) => film.tmdbId === 111)?.countries).toEqual(["Italy", "France"]);
+    expect(tess.find((film) => film.tmdbId === 115)?.countries).toEqual([]);
+    expect(countryLeanedTo(tess)).toEqual({ name: "Italy", films: 3, of: 5 });
+  });
+
+  it("says which of the person’s films our database files under Animation", async () => {
+    const drawn = await addFilm(database, 121, { year: 2001 });
+    const filmed = await addFilm(database, 122, { year: 2002 });
+    await sql("insert into film_genres (film_id, genre, position) values ($1, 'Animation', 0), ($1, 'Fantasy', 1), ($2, 'Drama', 0)", [drawn, filmed]);
+    await log(TESS, drawn);
+    await log(TESS, filmed);
+    const tess = await readMyLog(TESS);
+    expect(tess.map((film) => [film.tmdbId, film.animated]).sort()).toEqual([[121, true], [122, false]]);
   });
 
   it("says when a film was never finished, and gives no rating then", async () => {
@@ -100,6 +127,28 @@ describe("the films our database stands in with", () => {
     expect((await savedFilmsCreditedTo(7, "director")).map((film) => film.title)).toEqual(["Directed"]);
     expect((await savedFilmsCreditedTo(7, "cinematography")).map((film) => film.id)).toEqual(["tmdb-202"]);
     expect(await savedFilmsCreditedTo(8, "director")).toEqual([]);
+  });
+
+  it("gives the films that count for a country: listed first, a feature, and not one the default country made too", async () => {
+    const film = async (tmdbId: number, year: number | null, countries: string[], runtime: number | null = null) => {
+      const id = await addFilm(database, tmdbId, year === null ? {} : { year });
+      await sql("update films set countries = $1, runtime = $2 where id = $3", [countries, runtime, id]);
+    };
+    await film(401, 2003, ["South Korea"], 120);
+    await film(402, 1999, ["South Korea", "France"]);
+    await film(403, 2001, ["France", "South Korea"], 100);
+    await film(404, 2002, ["South Korea", "United States"], 100);
+    await film(405, 2004, ["South Korea"], 20);
+    await film(406, null, ["South Korea"], 100);
+    await film(407, 2005, ["United States of America"], 100);
+    expect((await savedFilmsOfCountry("South Korea")).map((found) => found.tmdbId)).toEqual([402, 401]);
+    // Each says whether it is animated, so the row can hold its share of those.
+    await sql("insert into film_genres (film_id, genre, position) select id, 'Animation', 0 from films where tmdb_id = 401");
+    expect((await savedFilmsOfCountry("South Korea")).map((found) => [found.tmdbId, found.animated])).toEqual([[402, false], [401, true]]);
+    expect((await savedFilmsOfYears(2003, 2003)).map((found) => [found.tmdbId, found.animated])).toEqual([[401, true]]);
+    expect((await savedFilmsOfCountry("France")).map((found) => found.tmdbId)).toEqual([403]);
+    expect(await savedFilmsOfCountry("Japan")).toEqual([]);
+    expect(await savedFilmsOfCountry("United States of America")).toEqual([]);
   });
 
   it("gives the films of a run of years, in order of year", async () => {
