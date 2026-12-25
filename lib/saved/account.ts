@@ -64,6 +64,9 @@ export const savedAccount: Account<SavedFilm[]> = {
   /**
    * One film is one PUT or one DELETE. More than one, which is an import or its undo, goes through the batch
    * route, SAVED_BATCH_MAX at a time, the films to take off first. Every one of these is safe to send twice.
+   *
+   * The button shows one film as saved, or as taken off, before the account has answered. A person who opens
+   * another page in that moment must not lose it, so that one request is finished after the page has gone.
    */
   async send(person, before, after): Promise<Sent<SavedFilm[]>> {
     const { added, removed } = savedChanges(before, after);
@@ -76,13 +79,13 @@ export const savedAccount: Account<SavedFilm[]> = {
 
     if (added.length + toRemove.length === 1) {
       if (toRemove.length === 1) {
-        const answer = await ask("DELETE", `${SAVED_ROUTE}/${toRemove[0].tmdbId}`, { person });
+        const answer = await ask("DELETE", `${SAVED_ROUTE}/${toRemove[0].tmdbId}`, { person, outlivesPage: true });
         // A film that was not there is gone, which is what was asked for.
         const gone = answer.answered && (answer.status === 404 || (answer.ok && removedSavedAnswerSchema.safeParse(answer.body).success));
         return gone ? { ok: true, value: left } : refused(answer);
       }
       const film = toAdd(added[0]);
-      const answer = await ask("PUT", `${SAVED_ROUTE}/${film.tmdbId}`, { person, body: { ...(film.savedAt && { savedAt: film.savedAt }) } });
+      const answer = await ask("PUT", `${SAVED_ROUTE}/${film.tmdbId}`, { person, body: { ...(film.savedAt && { savedAt: film.savedAt }) }, outlivesPage: true });
       const saved = answer.answered && answer.ok ? savedFilmAnswerSchema.safeParse(answer.body) : null;
       return saved?.success ? { ok: true, value: withSaved(left, [saved.data.film]) } : refused(answer);
     }

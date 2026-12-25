@@ -248,3 +248,28 @@ test("an import of a made-up download with Want to watch puts its films in the a
   await expect(onTheList(page, "Her Own Pick")).toBeVisible();
   await expect(section(page)).toContainText("1\u00a0film");
 });
+
+test("a film saved just before the page is left is in the account", async ({ page }) => {
+  const film = await addFilm(960_020, "Saved On The Way Out");
+  const next = await addFilm(960_021, "The Page After");
+  await join(page, "ottilie@example.com", film);
+  await expect(wantToWatch(page)).toHaveAttribute("aria-pressed", "false");
+
+  // The request is slow to leave the browser, as on a poor connection, and she opens another page before it has.
+  let left = () => {};
+  const hasLeft = new Promise<void>((done) => (left = done));
+  await page.route("**/api/v1/me/saved/*", async (route) => {
+    if (route.request().method() === "PUT") await hasLeft;
+    await route.continue().catch(() => {});
+  });
+  await wantToWatch(page).click();
+  // The button says saved before the account has answered.
+  await expect(wantToWatch(page)).toHaveAttribute("aria-pressed", "true");
+  await page.goto(next);
+  left();
+
+  // The browser sends it all the same, so the film is saved.
+  await expect.poll(() => savedBy("ottilie")).toEqual([960_020]);
+  await page.goto(film);
+  await expect(wantToWatch(page)).toHaveAttribute("aria-pressed", "true");
+});
