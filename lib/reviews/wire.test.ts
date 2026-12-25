@@ -1,8 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { toShownReview } from "./shown";
-import { cursorSchema, reviewsRequestSchema, writeCursor, type PublicReview } from "./wire";
+import { cursorSchema, reviewsAddress, reviewsRequestSchema, reviewTabFrom, REVIEWS_SECTION_ID, writeCursor, type PublicReview } from "./wire";
 
 const ID = "00000000-0000-4000-8000-000000000001";
+
+describe("the address of a tab of a film's reviews", () => {
+  const film = "/films/tmdb-27205";
+
+  it("names the section, so the film's page opens on the reviews and not at its top", () => {
+    expect(reviewsAddress(film)).toBe("/films/tmdb-27205#reviews");
+    expect(reviewsAddress(film, "reviews")).toBe("/films/tmdb-27205#reviews");
+    expect(reviewsAddress(film, "thoughts")).toBe("/films/tmdb-27205?tab=thoughts#reviews");
+  });
+
+  it("is read back as the same tab and the same section", () => {
+    for (const tab of ["reviews", "thoughts"] as const) {
+      const address = new URL(reviewsAddress(film, tab), "https://example.com");
+      expect(address.pathname).toBe(film);
+      expect(reviewTabFrom(address.searchParams.get("tab") ?? undefined)).toBe(tab);
+      expect(address.hash).toBe(`#${REVIEWS_SECTION_ID}`);
+    }
+  });
+});
 
 describe("the cursor of a page of reviews", () => {
   it("reads back exactly what was written, with a watch day and without one", () => {

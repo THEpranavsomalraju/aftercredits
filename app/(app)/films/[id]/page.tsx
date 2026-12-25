@@ -6,7 +6,6 @@ import { CrewNames } from "@/components/crew-names";
 import { FilmCast } from "@/components/film-cast";
 import { StillAcross, stillAcrossHeight } from "@/components/film-still";
 import { FilmReviews } from "@/components/film-reviews";
-import { reviewTabFrom } from "@/lib/reviews/wire";
 import { getMyAccount } from "@/lib/people/source";
 import { getThanksForMine } from "@/lib/responses/source";
 import { FilmSections } from "@/components/film-sections";
@@ -44,11 +43,11 @@ export async function generateMetadata({ params }: PageProps<"/films/[id]">): Pr
 }
 
 // The film page: what the film is, what people scored it, and what they wrote.
-export default function FilmPage({ params, searchParams }: PageProps<"/films/[id]">) {
+export default function FilmPage({ params }: PageProps<"/films/[id]">) {
   return (
     // Which film this is depends on the address, which is only known per request.
     <Suspense fallback={<FilmLoading />}>
-      <FilmDetail params={params} searchParams={searchParams} />
+      <FilmDetail params={params} />
     </Suspense>
   );
 }
@@ -77,7 +76,7 @@ const heroUnderStillClass =
   "mx-auto grid w-full max-w-[1120px] grid-cols-[clamp(112px,23vw,236px)_minmax(0,1fr)] items-end " +
   "gap-[clamp(18px,4vw,44px)] px-4 pt-[calc(var(--still-height)-var(--still-overlap))] max-sm:items-start max-[559px]:gap-y-0";
 
-async function FilmDetail({ params, searchParams }: PageProps<"/films/[id]">) {
+async function FilmDetail({ params }: Pick<PageProps<"/films/[id]">, "params">) {
   const { id } = await params;
   const page = await getFilmPage(id);
   if (!page) notFound();
@@ -169,8 +168,6 @@ async function FilmDetail({ params, searchParams }: PageProps<"/films/[id]">) {
           )}
 
           <FilmSections
-            // `?tab=thoughts` opens the film on Thoughts (#44).
-            tab={reviewTabFrom((await searchParams).tab)}
             reviews={<FilmReviews key={film.id} {...forReviews} reviews={reviews} more={moreReviews} newest={newestReviews} mineInThoughts={thoughts?.mine} />}
             thoughts={
               thoughts && {

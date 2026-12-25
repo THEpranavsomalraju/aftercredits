@@ -11,6 +11,7 @@ import { Poster } from "@/components/poster";
 import { StarRatingInput, Stars } from "@/components/star-rating";
 import { FILM_CUTS, HOW_WATCHED, LOG_DETAILS_LINE_MAX_CHARS, RATING_MAX, REVIEW_MAX_CHARS, SEARCH_MAX_CHARS } from "@/lib/config";
 import { formatScore } from "@/lib/format";
+import { reviewsAddress } from "@/lib/reviews/wire";
 import { keepRecordSoon } from "@/lib/calls/keep";
 import { findEntry, isSettled, resultLine, type Entry, type Settled } from "@/lib/calls/model";
 import { recordStore } from "@/lib/calls/store";
@@ -818,7 +819,8 @@ function SavedStep({ film, saved, answered, onClose }: SavedStepProps) {
 
       {result && <p className="mt-3.5 max-w-[44ch] text-pretty">{result}</p>}
       <p className={`${result ? "mt-2" : "mt-3.5"} text-sm text-soft empty:hidden`}>{counts}</p>
-      <Link href={`/films/${film.id}` as Route} onClick={onClose} className={`${buttonClass("accent")} mt-[18px]`}>
+      {/* A review just saved sits in Reviews until the check has answered, so that is the tab the link opens. */}
+      <Link href={reviewsAddress(`/films/${film.id}`) as Route} onClick={onClose} className={`${buttonClass("accent")} mt-[18px]`}>
         Read reviews
       </Link>
       {rating !== null && (

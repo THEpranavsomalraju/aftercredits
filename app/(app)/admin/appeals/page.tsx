@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/admin/session";
 import { databaseConfigured } from "@/lib/db";
 import { formatFullDate } from "@/lib/format";
 import { openAppeals } from "@/lib/reviews/check/appeals";
+import { reviewsAddress } from "@/lib/reviews/wire";
 
 export const metadata: Metadata = { title: "Appeals" };
 
@@ -37,7 +38,7 @@ async function Appeals() {
             <li key={appeal.logId} className="border-t border-line py-7">
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 {appeal.film.id ? (
-                  <Link href={`/films/${appeal.film.id}?tab=thoughts#reviews` as Route} className="font-semibold underline-offset-4 hover:underline">
+                  <Link href={reviewsAddress(`/films/${appeal.film.id}`, "thoughts") as Route} className="font-semibold underline-offset-4 hover:underline">
                     {appeal.film.title}
                   </Link>
                 ) : (

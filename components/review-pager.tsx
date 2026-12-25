@@ -10,7 +10,7 @@ import { Stars } from "@/components/star-rating";
 import { neighbours, orderForReader } from "@/lib/films/detail";
 import type { Reader } from "@/lib/people/reader";
 import { useWritersNotForMe } from "@/lib/responses/use-responses";
-import type { ReviewTab } from "@/lib/reviews/wire";
+import { reviewsAddress, type ReviewTab } from "@/lib/reviews/wire";
 
 export type PagerReview = {
   id: string;
@@ -67,6 +67,7 @@ export function ReviewPager({ film, tab, reviews, count, current, reader }: Revi
   }, [previous, next, router]);
 
   const label = inThoughts ? `Other thoughts on ${film.title}` : `Other reviews of ${film.title}`;
+  const filmPage = `/films/${film.id}`;
   const all = inThoughts ? `All thoughts on ${film.title}` : `All reviews of ${film.title}`;
 
   return (
@@ -78,7 +79,8 @@ export function ReviewPager({ film, tab, reviews, count, current, reader }: Revi
         </nav>
       )}
       <p>
-        <Link href={`/films/${film.id}${inThoughts ? "?tab=thoughts#reviews" : ""}` as Route} className={wordsLinkClass}>
+        {/* With others to read, the film's page opens on them, in this review's tab. With none, in Reviews, it opens at its top. */}
+        <Link href={(count > 1 || inThoughts ? reviewsAddress(filmPage, tab) : filmPage) as Route} className={wordsLinkClass}>
           {count > 1 ? all : `Go to ${film.title}`}
         </Link>
       </p>
