@@ -296,7 +296,8 @@ function countWriting(logs: MyLog[]): { published: number; keptPrivate: number }
 
 /**
  * What an import did, worked out from the account alone, for a browser that did not run it and so has no note
- * of it. Null when no log here names the import.
+ * of it, when the account has no record of the import either: one made before it kept them (see recordOf).
+ * Null when no log here names the import.
  *
  * Everything an import adds carries the import's own moment, to the millisecond: its logs, the films it put in
  * Want to watch, the lists it made and the films in them. So when all the import's logs share one moment, a
@@ -323,9 +324,21 @@ export function recordFromAccount({ logs, saved, lists }: Pick<Everything, "logs
   };
 }
 
-/** The note of one import: the one this browser kept, or else what the account shows of it. Null when there is neither. */
-function recordOf(all: Everything, importId: string): ImportRecord | null {
-  return all.trail.imports.find((one) => one.importId === importId) ?? recordFromAccount(all, importId);
+/**
+ * The note of one import, from the first of three places that has it:
+ * 1. the account's own record of the import (`known`, read through lib/import/record-account.ts), which any
+ *    browser the person signs in on can read,
+ * 2. the note this browser kept when it ran the import,
+ * 3. what the account's logs, Want to watch and lists show of it (recordFromAccount), for an import made before
+ *    the account kept records, in a browser that did not run it.
+ * Null when there is none of the three.
+ */
+function recordOf(all: Everything, importId: string, known: readonly ImportRecord[] = []): ImportRecord | null {
+  return (
+    known.find((one) => one.importId === importId) ??
+    all.trail.imports.find((one) => one.importId === importId) ??
+    recordFromAccount(all, importId)
+  );
 }
 
 /**
@@ -362,10 +375,12 @@ function madeListsHere(lists: FilmList[], record: ImportRecord): { list: FilmLis
  * - A list the import made goes, unless the person has put films of their own in it. Then only the import's
  *   films leave it.
  *
- * A browser that did not run the import works from what the account shows of it (recordFromAccount).
+ * `known` is what the account itself has noted of the person's imports. With the import's record among them, a
+ * browser that did not run the import takes back all of this. Without it, such a browser works from what the
+ * account shows of the import (recordFromAccount), which is less. See recordOf.
  */
-export function undoWhole(before: Everything, importId: string): Everything {
-  const record = recordOf(before, importId);
+export function undoWhole(before: Everything, importId: string, known: readonly ImportRecord[] = []): Everything {
+  const record = recordOf(before, importId, known);
   const logs = undoLogs(before.logs, importId, record?.before ?? [], record?.filled ?? []);
   const trail: ImportTrail = {
     aside: before.trail.aside.filter((film) => film.importId !== importId),
@@ -452,6 +467,8 @@ export type ImportCounts = {
   want: number;
   /** The lists it made that undo deletes. */
   lists: number;
+  /** The logs the import gave a watch date that undo puts back as they were. */
+  putBack: number;
   /** What undo leaves where it is, because the person has changed it since. */
   stays: {
     /** Logs the import added. */
@@ -471,14 +488,16 @@ function countsOf({ logs, saved, lists }: Everything, record: ImportRecord): Imp
   const restored = record.restored ? restoredStillHere(saved, lists, record.restored) : { want: 0, lists: 0, listsStaying: 0 };
   const made = madeListsHere(lists, record);
   const staying = made.filter(({ own }) => own.length > 0).length;
+  const filled = filledByImport(logs, record.before, record.filled);
   return {
     importId: record.importId,
     films: filmsFromImport(logs, record.importId),
     want: saved.filter((film) => savedIds.has(film.filmId) && film.savedAt === record.at).length + restored.want,
     lists: made.length - staying + restored.lists,
+    putBack: filled.putBack.length,
     stays: {
       logs: logs.filter((log) => log.importId === record.importId && log.edited).length,
-      filled: filledByImport(logs, record.before, record.filled).changedSince.length,
+      filled: filled.changedSince.length,
       lists: staying + restored.listsStaying,
     },
     elsewhere: record.elsewhere === true,
@@ -486,25 +505,32 @@ function countsOf({ logs, saved, lists }: Everything, record: ImportRecord): Imp
 }
 
 /** What one import still has here, just before it is undone, so the screen can say what the undo removed and left. Null when nothing here is known to be its. */
-export function importCounts(all: Everything, importId: string): ImportCounts | null {
-  const record = recordOf(all, importId);
+export function importCounts(all: Everything, importId: string, known: readonly ImportRecord[] = []): ImportCounts | null {
+  const record = recordOf(all, importId, known);
   return record ? countsOf(all, record) : null;
 }
 
 /** True when undoing the import would take something away. A list that stays still loses the films the import put in it. */
 function hasSomethingToUndo(counts: ImportCounts): boolean {
-  return counts.films + counts.want + counts.lists + counts.stays.lists > 0;
+  return counts.films + counts.want + counts.lists + counts.putBack + counts.stays.lists > 0;
 }
 
-/** The most recent import that still has something here to take back, or null. */
-export function latestWholeImport(all: Everything): ImportCounts | null {
+/**
+ * The most recent import that still has something here to take back, or null. `known` is what the account has
+ * noted of the person's imports: its record of an import comes before this browser's own note of it (see recordOf).
+ */
+export function latestWholeImport(all: Everything, known: readonly ImportRecord[] = []): ImportCounts | null {
   const { logs, trail } = all;
-  for (const record of [...trail.imports].reverse()) {
+  const inAccount = new Set(known.map((record) => record.importId));
+  const records = [...trail.imports.filter((record) => !inAccount.has(record.importId)), ...known];
+  // Newest first, by the moment of each import. Two with one moment keep the order they came in.
+  const newestFirst = records.map((record, place) => ({ record, place })).sort((a, b) => b.record.at.localeCompare(a.record.at) || b.place - a.place);
+  for (const { record } of newestFirst) {
     const counts = countsOf(all, record);
     if (hasSomethingToUndo(counts)) return counts;
   }
   // Logs from an import that left no record here: the newest such import, as the account shows it.
-  const remembered = new Set(trail.imports.map((record) => record.importId));
+  const remembered = new Set(records.map((record) => record.importId));
   let newest: MyLog | null = null;
   for (const log of logs) {
     if (log.importId === undefined || log.edited || remembered.has(log.importId)) continue;

@@ -459,6 +459,23 @@ export const IMPORT_ASIDE_MAX = 1_000;
 export const IMPORT_UNDO_MAX = 20;
 
 /**
+ * The most the account keeps of what one import added, so it can be undone from any browser (#358), in bytes:
+ * 4 MB. A full Want to watch and every list an import may make are well under a tenth of it. The rest is for the
+ * logs an import gave a watch date, kept whole as they were and as it left them. A request to the site may carry
+ * a little more than this and no more, so a larger record could not be sent at all.
+ * The route measures what was sent. The database measures what it stores (imports_record_size in
+ * db/migrations/00013_import_record.sql), which can come out a little larger, so the route also answers for that check.
+ */
+export const IMPORT_RECORD_MAX_BYTES = 4_194_304;
+
+/**
+ * How long an import waits for the account to answer for its record before it goes on without the answer. The
+ * record is one small request, answered in well under a second. A connection that hangs must not hold the whole
+ * import, so after this the logs are kept anyway and the record is sent again behind them.
+ */
+export const IMPORT_RECORD_WAIT_MS = 10_000;
+
+/**
  * A file read on the public "See your film history" screen is held in the browser across sign-in,
  * so the person does not choose it again. What is held is the file as read, written as text.
  * A file that comes to more than this is not held, and the person chooses it again after signing in.
@@ -1307,6 +1324,12 @@ export const RATE_LIMITS = {
    * The films a batch would fetch from TMDB are counted toward "films-fetch" as well.
    */
   "saved-batch": { max: 6 * Math.ceil(SAVED_FILMS_MAX / SAVED_BATCH_MAX), seconds: HOUR },
+  /**
+   * Keeping what an import added, so it can be undone from any browser, and forgetting it once it is undone. An
+   * import sends it once or twice and an undo once. A film that was set aside and is then found by hand sends it
+   * again, so this is five a minute kept up for an hour, and each may be as large as IMPORT_RECORD_MAX_BYTES.
+   */
+  "import-record-write": { max: 300, seconds: HOUR },
   /**
    * Following and unfollowing. One a second, kept up for a minute. Following is done by hand, one person at a
    * time, and this keeps a script from following and unfollowing the whole site to see what the route answers.

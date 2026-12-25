@@ -32,17 +32,44 @@ export function countsInWords({ films, want, lists }: { films: number; want: num
 }
 
 /**
- * What undoing an import did, from what the import had here just before: first what was removed, then each thing
- * that was left and why. Never empty, so an undo always says what came of it.
- *
- * The last lines are for a browser that did not run the import. They are true of the code: recordFromAccount in
- * lib/import/whole.ts can only tell what carries the import's own moment.
+ * What an undo removed, each thing with where it left: "10 films from your log, 2 from Want to watch and 1 list".
+ * "films" is said once, by the first of the two that has any. "" when all are 0.
  */
-export function undoneInWords({ films, want, lists, stays, elsewhere }: Omit<ImportCounts, "importId">): string[] {
-  const removed = countsInWords({ films, want, lists });
+function removedInWords({ films, want, lists }: { films: number; want: number; lists: number }): string {
+  return list([
+    ...(films > 0 ? [`${count(films, "film")} from your log`] : []),
+    ...(want > 0 ? [`${films > 0 ? formatCount(want) : count(want, "film")} from Want to watch`] : []),
+    ...(lists > 0 ? [count(lists, "list")] : []),
+  ]);
+}
+
+/**
+ * What the Account screen asks before it undoes the last import, and what the button that does it says.
+ * An import that only gave watch dates to logs that were there, or whose films are only left in a list the person
+ * has added to, removes nothing that can be counted, so those are asked in words of their own.
+ */
+export function undoQuestion({ films, want, lists, putBack }: Pick<ImportCounts, "films" | "want" | "lists" | "putBack">): { question: string; button: string } {
+  const added = countsInWords({ films, want, lists });
+  if (added !== "") return { question: `Remove the ${added} your last import added?`, button: "Remove them" };
+  if (putBack > 0) return { question: `Take back the watch ${putBack === 1 ? "date" : "dates"} your last import gave ${count(putBack, "log")}?`, button: "Undo it" };
+  return { question: "Undo your last import?", button: "Undo it" };
+}
+
+/**
+ * What undoing an import did, from what the import had here just before: first what was removed and what was put
+ * back, then each thing that was left and why. Never empty, so an undo always says what came of it.
+ *
+ * The last lines are for an import the account has no record of, undone in a browser that did not run it: one
+ * made before the account kept records (#358). They are true of the code: recordFromAccount in lib/import/whole.ts
+ * can only tell what carries the import's own moment. An import with a record in the account is undone whole
+ * from any browser, and gets none of them.
+ */
+export function undoneInWords({ films, want, lists, putBack, stays, elsewhere }: Omit<ImportCounts, "importId">): string[] {
+  const removed = removedInWords({ films, want, lists });
   const it = (n: number) => (n === 1 ? "it stays" : "they stay");
   return [
-    removed === "" ? "Nothing was removed." : `Removed ${removed}.`,
+    ...(removed !== "" ? [`Removed ${removed}.`] : putBack > 0 ? [] : ["Nothing was removed."]),
+    ...(putBack > 0 ? [`${count(putBack, "log")} the import gave a watch date ${putBack === 1 ? "is back as it was" : "are back as they were"}.`] : []),
     ...(stays.logs > 0 ? [`${count(stays.logs, "log")} changed since the import, so ${it(stays.logs)}.`] : []),
     ...(stays.filled > 0
       ? [`${count(stays.filled, "log")} the import gave a watch date changed since, so ${stays.filled === 1 ? "it’s" : "they’re"} left as ${stays.filled === 1 ? "it is" : "they are"}.`]

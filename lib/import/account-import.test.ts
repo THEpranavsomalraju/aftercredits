@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { LOG_BATCH_MAX } from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import type { Store } from "@/lib/browser-store";
+import { DELETE as forgetRecord, GET as askRecord, PUT as keepRecord } from "@/app/api/v1/me/imports/[id]/record/route";
+import { GET as getImports } from "@/app/api/v1/me/imports/route";
 import { GET } from "@/app/api/v1/me/logs/route";
 import { POST as batch } from "@/app/api/v1/me/logs/batch/route";
 import { DELETE as removeSaved, PUT as putSaved } from "@/app/api/v1/me/saved/[tmdbId]/route";
@@ -17,6 +19,7 @@ import { savedAccount } from "@/lib/saved/account";
 import { createMySaved, NOTHING_SAVED, type SavedStore } from "@/lib/saved/store";
 import { madeUpTmdbFilm, testTmdb } from "@/lib/tmdb/test-tmdb";
 import type { MatchedFilm } from "./match";
+import { createImportRecords } from "./record-account";
 import { readChosenFile } from "./sources/detect";
 import type { ChosenFile } from "./sources/types";
 import { NO_TRAIL } from "./store";
@@ -130,6 +133,24 @@ const server = {
   /** Called for each of those, counting from 0. A Response answers in place of the route. */
   onSavedWrite: (() => null) as (nth: number) => Response | null,
   tmdb: testTmdb(),
+  /** The requests about an import's record, in order, each with how many batch requests had been sent before it. */
+  recordRequests: [] as { method: string; importId: string; batchesBefore: number; savedWritesBefore: number }[],
+  /** Called for each of those. A Response answers in place of the route. "lost" loses the request before it gets there. */
+  onRecord: (() => null) as (method: string) => Response | "lost" | "hangs" | null,
+  /** The routes under /api/v1/me/imports, as the browser reaches them. */
+  async imports(url: string, init?: RequestInit): Promise<Response> {
+    const request = new Request(`http://localhost${url}`, init);
+    const importId = url.split("/")[5];
+    if (importId === undefined) return (getImports as () => Promise<Response>)();
+    server.recordRequests.push({ method: request.method, importId, batchesBefore: server.batches.length, savedWritesBefore: server.savedWrites.length });
+    const instead = server.onRecord(request.method);
+    if (instead === "lost") throw new TypeError("Failed to fetch");
+    if (instead === "hangs") return new Promise<Response>(() => {});
+    if (instead) return instead;
+    const context = { params: Promise.resolve({ id: importId }) };
+    if (request.method === "PUT") return keepRecord(request, context);
+    return request.method === "DELETE" ? forgetRecord(request, context) : askRecord(request, context);
+  },
   /** The routes under /api/v1/me/saved, as the browser reaches them. */
   async saved(url: string, init?: RequestInit): Promise<Response> {
     const request = new Request(`http://localhost${url}`, init);
@@ -146,6 +167,7 @@ const server = {
   async fetch(address: string | URL | Request, init?: RequestInit): Promise<Response> {
     const url = String(address);
     if (url.startsWith("/api/v1/me/saved")) return server.saved(url, init);
+    if (url.startsWith("/api/v1/me/imports")) return server.imports(url, init);
     if (!url.startsWith("/api/v1/me/logs")) return server.tmdb.fetch(address, init);
     const request = new Request(`http://localhost${url}`, init);
     if (init?.method !== "POST") return server.onRead() ?? GET(request);
@@ -160,6 +182,8 @@ const server = {
   reset() {
     server.batches = [];
     server.savedWrites = [];
+    server.recordRequests = [];
+    server.onRecord = () => null;
     server.onSavedWrite = () => null;
     server.onBatch = () => null;
     server.onRead = () => null;
@@ -223,7 +247,7 @@ describe("a made-up Letterboxd export of 1,000 logs, kept in the account", () =>
     });
 
     const started = performance.now();
-    const summary = keepImport(stores, everyFilmFound(file), importId);
+    const summary = await keepImport(stores, everyFilmFound(file), importId);
     expect(summary.films).toMatchObject({ added: FILMS, logs: LOGS, keptPrivate: REVIEWS, alreadyKept: 0 });
     expect(summary.want.added).toBe(WANTED);
     // The logs show at once, and nothing is called saved yet.
@@ -267,7 +291,7 @@ describe("a made-up Letterboxd export of 1,000 logs, kept in the account", () =>
     const stores = await openPage(browser);
     server.reset();
 
-    const summary = keepImport(stores, everyFilmFound(file), "55555555-5555-4555-8555-555555555555");
+    const summary = await keepImport(stores, everyFilmFound(file), "55555555-5555-4555-8555-555555555555");
     expect(summary.films).toMatchObject({ added: 0, logs: 0, updated: 0, alreadyKept: LOGS });
     expect(summary.want).toMatchObject({ added: 0 });
     expect(await stores.logs.outcome()).toMatchObject({ kept: true, notSaved: 0 });
@@ -281,7 +305,7 @@ describe("a made-up Letterboxd export of 1,000 logs, kept in the account", () =>
     const stores = await openPage(thisBrowser());
     server.reset();
 
-    const summary = keepImport(stores, everyFilmFound(file), "66666666-6666-4666-8666-666666666666");
+    const summary = await keepImport(stores, everyFilmFound(file), "66666666-6666-4666-8666-666666666666");
     expect(summary.films).toMatchObject({ added: 0, logs: 0, alreadyKept: LOGS });
     await stores.logs.outcome();
     expect(server.batches).toEqual([]);
@@ -294,7 +318,7 @@ describe("a made-up Letterboxd export of 1,000 logs, kept in the account", () =>
     // The third request fails. The ones around it are still sent.
     server.onBatch = (nth) => (nth === 2 ? Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 }) : null);
 
-    expect(await undoImport(stores, importId)).toBe("not-finished");
+    expect((await undoImport(stores, importId)).came).toBe("not-finished");
     expect(server.batches).toHaveLength(LOGS / LOG_BATCH_MAX);
     expect(await logCount(TESS)).toBe(LOG_BATCH_MAX + 2);
     // What is left is on screen again, and this browser still knows the import, so it can be undone again.
@@ -307,7 +331,7 @@ describe("a made-up Letterboxd export of 1,000 logs, kept in the account", () =>
     const stores = await openPage(browser);
     server.reset();
 
-    expect(await undoImport(stores, importId)).toBe("undone");
+    expect((await undoImport(stores, importId)).came).toBe("undone");
     // Only what the first try left is sent.
     expect(server.batches).toHaveLength(1);
     expect(server.batches[0].remove).toHaveLength(LOG_BATCH_MAX);
@@ -334,7 +358,7 @@ describe("an import the account does not take all of", () => {
     server.reset();
     server.onBatch = (nth) => (nth === 1 ? Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 }) : null);
 
-    keepImport(stores, choice(), "77777777-7777-4777-8777-777777777777");
+    await keepImport(stores, choice(), "77777777-7777-4777-8777-777777777777");
     const outcome = await stores.logs.outcome();
     expect(outcome).toMatchObject({ kept: false, notSaved: LOG_BATCH_MAX, tryAgain: true, total: SMALL, refused: {} });
     expect(countChanges(outcome.left)).toBe(LOG_BATCH_MAX);
@@ -356,7 +380,7 @@ describe("an import the account does not take all of", () => {
     expect(await sendLeftAgain(stores, outcome.left, TESS)).toMatchObject({ kept: true, notSaved: 0 });
     expect(server.batches).toEqual([]);
     expect(await logCount(TESS)).toBe(had + SMALL);
-    expect(await undoImport(stores, "77777777-7777-4777-8777-777777777777")).toBe("undone");
+    expect((await undoImport(stores, "77777777-7777-4777-8777-777777777777")).came).toBe("undone");
     expect(await logCount(TESS)).toBe(had);
   });
 
@@ -366,7 +390,7 @@ describe("an import the account does not take all of", () => {
     server.reset();
     server.onBatch = (nth) => (nth === 1 ? "lost" : null);
 
-    keepImport(stores, choice(), "88888888-8888-4888-8888-888888888888");
+    await keepImport(stores, choice(), "88888888-8888-4888-8888-888888888888");
     const outcome = await stores.logs.outcome();
     // With no answer the rest is not sent. The second request was saved all the same, so only the third is left.
     expect(server.batches).toHaveLength(2);
@@ -377,7 +401,7 @@ describe("an import the account does not take all of", () => {
     expect(await sendLeftAgain(stores, outcome.left, TESS)).toMatchObject({ kept: true, notSaved: 0 });
     expect(server.batches).toHaveLength(1);
     expect(await logCount(TESS)).toBe(had + SMALL);
-    expect(await undoImport(stores, "88888888-8888-4888-8888-888888888888")).toBe("undone");
+    expect((await undoImport(stores, "88888888-8888-4888-8888-888888888888")).came).toBe("undone");
   });
 
   it("names the logs trying again cannot save, by reason, and offers no second try for them", async () => {
@@ -389,13 +413,13 @@ describe("an import the account does not take all of", () => {
     server.tmdb.answer = (tmdbId) => (tmdbId < FIRST_TMDB_ID + 3 ? new Response("{}", { status: 404 }) : usual(tmdbId));
     await sql("delete from films where tmdb_id >= $1", [FIRST_TMDB_ID]);
 
-    keepImport(stores, choice(), "99999999-9999-4999-8999-999999999999");
+    await keepImport(stores, choice(), "99999999-9999-4999-8999-999999999999");
     const outcome = await stores.logs.outcome();
     server.tmdb.answer = usual;
     expect(outcome).toMatchObject({ kept: false, notSaved: 3, tryAgain: false, refused: { "film-not-found": 3 } });
     expect(countChanges(outcome.left)).toBe(0);
     expect(await logCount(TESS)).toBe(had + SMALL - 3);
-    expect(await undoImport(stores, "99999999-9999-4999-8999-999999999999")).toBe("undone");
+    expect((await undoImport(stores, "99999999-9999-4999-8999-999999999999")).came).toBe("undone");
     expect(await logCount(TESS)).toBe(had);
   });
 
@@ -403,7 +427,7 @@ describe("an import the account does not take all of", () => {
     const stores = await openPage(thisBrowser());
     server.reset();
     server.onBatch = () => Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 });
-    keepImport(stores, choice(), "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    await keepImport(stores, choice(), "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
     const outcome = await stores.logs.outcome();
     expect(countChanges(outcome.left)).toBe(SMALL);
 
@@ -438,7 +462,7 @@ describe("an undo when what the account holds is not known", () => {
       throw new TypeError("Failed to fetch");
     };
 
-    keepImport(stores, choice(), importId);
+    await keepImport(stores, choice(), importId);
     const outcome = await stores.logs.outcome();
     expect(outcome).toMatchObject({ kept: false, notSaved: LOG_BATCH_MAX * 2, tryAgain: true });
     // The store holds no logs at all now, though the account holds the first request's.
@@ -448,7 +472,7 @@ describe("an undo when what the account holds is not known", () => {
 
     // "No log of this import is here" is not the account saying so. Nothing is sent, nothing is called undone, and nothing is touched.
     const before = { trail: stores.trail.read(), saved: stores.saved.read(), rows: await everyRowOf(TESS) };
-    expect(await undoImport(stores, importId, TESS)).toBe("not-started");
+    expect((await undoImport(stores, importId, TESS)).came).toBe("not-started");
     expect(stores.trail.read()).toBe(before.trail);
     expect(stores.trail.read().imports.map((record) => record.importId)).toEqual([importId]);
     expect(stores.saved.read()).toBe(before.saved);
@@ -456,7 +480,7 @@ describe("an undo when what the account holds is not known", () => {
 
     // Once the account can be read, the same press undoes it.
     server.reset();
-    expect(await undoImport(stores, importId, TESS)).toBe("undone");
+    expect((await undoImport(stores, importId, TESS)).came).toBe("undone");
     expect(server.batches).toHaveLength(1);
     expect(server.batches[0].remove).toHaveLength(LOG_BATCH_MAX);
     expect(await logCount(TESS)).toBe(had);
@@ -468,7 +492,7 @@ describe("an undo when what the account holds is not known", () => {
     const stores = await openPage(browser);
     const importId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
     server.reset();
-    keepImport(stores, choice(), importId);
+    await keepImport(stores, choice(), importId);
     expect(await stores.logs.outcome()).toMatchObject({ kept: true });
     const tess = await everyRowOf(TESS);
 
@@ -477,7 +501,7 @@ describe("an undo when what the account holds is not known", () => {
     const maras = await openPage(browser);
     const mara = await everyRowOf(MARA);
     server.reset();
-    expect(await undoImport(maras, importId, TESS)).toBe("someone-else");
+    expect((await undoImport(maras, importId, TESS)).came).toBe("someone-else");
     expect(server.batches).toEqual([]);
     expect(maras.trail.read().imports.map((record) => record.importId)).toEqual([importId]);
     expect(maras.saved.read()).toHaveLength(WANTED);
@@ -485,7 +509,7 @@ describe("an undo when what the account holds is not known", () => {
 
     test.signedInAs = TESS;
     expect(await everyRowOf(TESS)).toEqual(tess);
-    expect(await undoImport(await openPage(browser), importId, TESS)).toBe("undone");
+    expect((await undoImport(await openPage(browser), importId, TESS)).came).toBe("undone");
   });
 });
 
@@ -498,7 +522,7 @@ describe("what the screen knows after a try", () => {
     server.reset();
     server.onBatch = (nth) => (nth === 1 ? Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 }) : null);
     const importId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-    keepImport(stores, everyFilmFound(file, 810_000), importId);
+    await keepImport(stores, everyFilmFound(file, 810_000), importId);
     const first = afterTry({ left: { added: [], changed: [], removed: [] }, refused: {} }, await stores.logs.outcome());
     expect(first).toMatchObject({ kept: "no", someoneElse: false });
     expect(countChanges(first.left)).toBe(LOG_BATCH_MAX);
@@ -568,7 +592,7 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
     expect(before.tess).toHaveLength(1);
     server.reset();
 
-    const summary = keepImport(stores, choice(), importId);
+    const summary = await keepImport(stores, choice(), importId);
     expect(summary.want).toMatchObject({ added: WANTED, alreadySaved: 0 });
     expect(await stores.saved.outcome()).toEqual({ kept: true });
     await stores.logs.outcome();
@@ -588,7 +612,7 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
     expect(stores.saved.read()).toHaveLength(WANTED + 1);
     server.reset();
 
-    const summary = keepImport(stores, choice(), "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee");
+    const summary = await keepImport(stores, choice(), "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee");
     expect(summary.want).toMatchObject({ added: 0, alreadySaved: WANTED });
     await stores.logs.outcome();
     expect(server.savedWrites).toEqual([]);
@@ -599,7 +623,7 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
     server.reset();
     server.onSavedWrite = () => Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 });
 
-    expect(await undoImport(stores, importId, TESS)).toBe("not-finished");
+    expect((await undoImport(stores, importId, TESS)).came).toBe("not-finished");
     expect(await everySavedRowOf(TESS)).toHaveLength(WANTED + 1);
     // Read again from the account, so the films are back on screen, and the import can be undone again.
     expect(stores.saved.read()).toHaveLength(WANTED + 1);
@@ -610,7 +634,7 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
     const stores = await openWithAccount();
     server.reset();
 
-    expect(await undoImport(stores, importId, TESS)).toBe("undone");
+    expect((await undoImport(stores, importId, TESS)).came).toBe("undone");
     // One request, which names the import's films and no other.
     expect(server.savedWrites.map(({ method, path }) => `${method} ${path}`)).toEqual(["POST /batch"]);
     const sent = server.savedWrites[0].body as { add: unknown[]; remove: number[] };
@@ -625,7 +649,7 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
   it("does not start an undo when Want to watch could not be read", async () => {
     const stores = await openWithAccount();
     server.reset();
-    keepImport(stores, choice(), importId);
+    await keepImport(stores, choice(), importId);
     expect(await stores.saved.outcome()).toEqual({ kept: true });
     await stores.logs.outcome();
 
@@ -635,12 +659,12 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
     failed.subscribe(() => {});
     await failed.ready().catch(() => {});
     const page = await openPage({ ...browser, saved: failed });
-    expect(await undoImport(page, importId, TESS)).toBe("not-started");
+    expect((await undoImport(page, importId, TESS)).came).toBe("not-started");
     expect(page.trail.read().imports.map((record) => record.importId)).toEqual([importId]);
     expect(await everySavedRowOf(TESS)).toHaveLength(WANTED + 1);
     getSavedFails.mockRestore();
 
-    expect(await undoImport(await openWithAccount(), importId, TESS)).toBe("undone");
+    expect((await undoImport(await openWithAccount(), importId, TESS)).came).toBe("undone");
     expect(await everySavedRowOf(TESS)).toEqual(before.tess);
   });
 
@@ -650,7 +674,7 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
   it("is undone from a browser that did not run it: its logs and its films for Want to watch go, and what Tess saved herself stays (#358)", async () => {
     const logsBefore = await everyRowOf(TESS);
     const laptop = await openWithAccount();
-    keepImport(laptop, choice(), importId);
+    await keepImport(laptop, choice(), importId);
     expect(await laptop.saved.outcome()).toEqual({ kept: true });
     await laptop.logs.outcome();
     expect(await everySavedRowOf(TESS)).toHaveLength(WANTED + 1);
@@ -665,7 +689,7 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
     });
     server.reset();
 
-    expect(await undoImport(phone, importId, TESS)).toBe("undone");
+    expect((await undoImport(phone, importId, TESS)).came).toBe("undone");
     // The films the import saved are named one by one, and the film she saved herself is not among them.
     const sent = server.savedWrites[0].body as { remove: number[] };
     expect([...sent.remove].sort()).toEqual(Array.from({ length: WANTED }, (_, n) => FIRST_TMDB_ID + FILMS_LOGGED + n));
@@ -677,21 +701,21 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
 
   it("an undo from another browser that stopped after the logs can be run again there, and then takes the films too", async () => {
     const laptop = await openWithAccount();
-    keepImport(laptop, choice(), importId);
+    await keepImport(laptop, choice(), importId);
     expect(await laptop.saved.outcome()).toEqual({ kept: true });
     await laptop.logs.outcome();
 
     const phone = await anotherBrowser();
     server.reset();
     server.onSavedWrite = () => Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 });
-    expect(await undoImport(phone, importId, TESS)).toBe("not-finished");
+    expect((await undoImport(phone, importId, TESS)).came).toBe("not-finished");
     // The logs are gone, and they were what showed the import. Its note in this browser still says which films were its.
     expect(phone.logs.read().some((log) => log.importId === importId)).toBe(false);
     expect(await everySavedRowOf(TESS)).toHaveLength(WANTED + 1);
     expect(phone.trail.read().imports).toMatchObject([{ importId, elsewhere: true }]);
 
     server.reset();
-    expect(await undoImport(phone, importId, TESS)).toBe("undone");
+    expect((await undoImport(phone, importId, TESS)).came).toBe("undone");
     expect(await everySavedRowOf(TESS)).toEqual(before.tess);
     // The laptop's own note has nothing left to take back: what is offered there now is the import from long before.
     const again = await openWithAccount();
@@ -701,7 +725,7 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
   it("leaves a log she changed after the import, from the browser that ran it and from another", async () => {
     const logsBefore = await logCount(TESS);
     const laptop = await openWithAccount();
-    keepImport(laptop, choice(), importId);
+    await keepImport(laptop, choice(), importId);
     expect(await laptop.saved.outcome()).toEqual({ kept: true });
     await laptop.logs.outcome();
     // She writes about one of the films afterwards, as the log window does.
@@ -714,14 +738,316 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
     const phone = await anotherBrowser();
     expect(phone.logs.read().find((log) => log.id === hers.id)).toMatchObject({ edited: true, text: "Better than I had it down as." });
     expect(phone.logs.read().find((log) => log.id === another.id)).not.toHaveProperty("edited");
-    expect(await undoImport(phone, importId, TESS)).toBe("undone");
+    expect((await undoImport(phone, importId, TESS)).came).toBe("undone");
     expect(await sql("select id::text, review from logs where import_id = $1", [importId])).toEqual([{ id: hers.id, review: "Better than I had it down as." }]);
     expect(await everySavedRowOf(TESS)).toEqual(before.tess);
 
     // The browser that ran the import leaves it too, and has nothing more to undo.
     const back = await openWithAccount();
     expect(latestWholeImport({ logs: back.logs.read(), saved: back.saved.read(), lists: back.lists.read(), trail: back.trail.read() })?.importId).toBe(EARLIER_IMPORT);
-    expect(await undoImport(back, importId, TESS)).toBe("undone");
+    expect((await undoImport(back, importId, TESS)).came).toBe("undone");
     expect(await logCount(TESS)).toBe(logsBefore + 1);
+  });
+});
+
+// THE ACCOUNT KEEPS WHAT AN IMPORT ADDED (#358). Every test above runs with stores that have no `records`, which is
+// an import made before the account kept them: those are how such an import still behaves. Here the stores reach
+// the real routes under /api/v1/me/imports.
+describe("an import whose record the account keeps", () => {
+  const FIRST_TMDB_ID = 820_000;
+  const film = (n: number): MatchedFilm => ({ tmdbId: FIRST_TMDB_ID + n, title: `A film on record ${n}`, year: 1990 + n });
+  const saved = (n: number, savedAt: string) => ({ filmId: `tmdb-${film(n).tmdbId}`, tmdbId: film(n).tmdbId, title: film(n).title, inCatalogue: false, savedAt });
+  let before: { logs: string[]; saved: string[]; mara: string[] };
+
+  async function everySavedRowOf(person: string): Promise<string[]> {
+    const rows = await sql<{ row: string }>("select to_jsonb(saved_films)::text as row from saved_films where user_id = $1 order by film_id", [person]);
+    return rows.map(({ row }) => row);
+  }
+  const recordOf = async (importId: string) => (await sql<{ record: Record<string, unknown> | null }>("select record from imports where id = $1", [importId]))[0]?.record;
+
+  /** A browser signed in as whoever is signed in, with Want to watch and the import records read from the account. It kept nothing itself. */
+  async function openBrowser(): Promise<ImportStores & { saved: SavedStore; records: NonNullable<ImportStores["records"]> }> {
+    const neverMade = (): never => {
+      throw new Error("The browser's own Want to watch must never be made where the account keeps it.");
+    };
+    const wanted = createMySaved(true, savedAccount, neverMade, NO_TABS, null);
+    wanted.subscribe(() => {});
+    await wanted.ready();
+    const records = createImportRecords();
+    expect(await records.load()).toBe(true);
+    return { ...(await openPage({ saved: wanted, lists: inMemory(NO_LISTS), trail: inMemory(NO_TRAIL) })), saved: wanted, records };
+  }
+  const latestIn = (stores: ImportStores) =>
+    latestWholeImport({ logs: stores.logs.read(), saved: stores.saved.read(), lists: stores.lists.read(), trail: stores.trail.read() }, stores.records?.read());
+
+  /** A file of films `from` to `to`, rated and with no dates, or each with a watch date. */
+  function fileOf(from: number, to: number, dated: boolean): Choice {
+    const films = Array.from({ length: to - from + 1 }, (_, n) => film(from + n));
+    return {
+      whole: {
+        films: films.map((one) => ({ title: one.title, year: one.year ?? null, rating: 4, review: null })),
+        diary: dated ? films.map((one, n) => ({ title: one.title, year: one.year ?? null, watchedOn: day(n), rewatch: false, rating: 4 })) : [],
+        warnings: [],
+        wanted: [],
+        lists: [],
+      },
+      chosen: films,
+      skipped: new Set(),
+    };
+  }
+
+  /** Our own download: one log of film 20, and films 21 and 22 for Want to watch, each with the moment it was first saved. */
+  const download = () => ({
+    choice: {
+      whole: {
+        films: [{ title: film(20).title, year: film(20).year ?? null, rating: 4, review: null, known: film(20), entries: [{ id: "abababab-abab-4bab-8bab-abababababab", loggedAt: "2026-01-05T10:00:00.000Z", watchedOn: "2026-01-04", rating: 4, text: "" }] }],
+        diary: [],
+        warnings: [],
+        wanted: [],
+        lists: [],
+      },
+      chosen: [film(20)],
+      skipped: new Set<number>(),
+    } satisfies Choice,
+    extras: { wantToWatch: [saved(21, "2026-03-01T10:00:00.000Z"), saved(22, "2026-03-02T10:00:00.000Z")], lists: [] },
+  });
+
+  beforeAll(async () => {
+    test.signedInAs = TESS;
+    server.reset();
+    server.tmdb.answer = (tmdbId) => Response.json(madeUpTmdbFilm(tmdbId, { title: `A film on record ${tmdbId - FIRST_TMDB_ID}` }));
+    before = { logs: await everyRowOf(TESS), saved: await everySavedRowOf(TESS), mara: await everyRowOf(MARA) };
+  });
+
+  it("sends the record before anything the import adds, and the account has all of it", async () => {
+    const importId = "c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1";
+    const laptop = await openBrowser();
+    server.reset();
+    const { choice, extras } = download();
+    await keepImport(laptop, choice, importId, { extras });
+    await laptop.logs.outcome();
+    expect(await laptop.saved.outcome()).toEqual({ kept: true });
+
+    // One request for the record, answered before the first log or film was sent.
+    expect(server.recordRequests).toEqual([{ method: "PUT", importId, batchesBefore: 0, savedWritesBefore: 0 }]);
+    expect(server.batches.length + server.savedWrites.length).toBeGreaterThan(0);
+    expect(await recordOf(importId)).toEqual(laptop.trail.read().imports[0]);
+    expect(await recordOf(importId)).toMatchObject({ importId, restored: { saved: [{ filmId: `tmdb-${film(21).tmdbId}` }, { filmId: `tmdb-${film(22).tmdbId}` }] } });
+    // Nobody else's.
+    expect(await sql("select user_id from imports where id = $1", [importId])).toEqual([{ user_id: TESS }]);
+  });
+
+  it("is undone whole from a browser that did not run it: what our own download put back goes too, and the account forgets the record", async () => {
+    const importId = "c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1";
+    expect(await everySavedRowOf(TESS)).toHaveLength(before.saved.length + 2);
+
+    const phone = await openBrowser();
+    expect(phone.trail.read()).toEqual(NO_TRAIL);
+    expect(latestIn(phone)).toEqual({ importId, films: 1, want: 2, lists: 0, putBack: 0, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
+    server.reset();
+
+    expect(await undoImport(phone, importId, TESS)).toEqual({
+      came: "undone",
+      had: { importId, films: 1, want: 2, lists: 0, putBack: 0, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false },
+    });
+    // It asked the account for the record first, and forgot it last.
+    expect(server.recordRequests.map((one) => one.method)).toEqual(["GET", "DELETE"]);
+    expect(server.recordRequests[0]).toMatchObject({ batchesBefore: 0, savedWritesBefore: 0 });
+    expect(await everyRowOf(TESS)).toEqual(before.logs);
+    expect(await everySavedRowOf(TESS)).toEqual(before.saved);
+    // The row stays, with no record, and nothing was noted in this browser.
+    expect(await sql("select user_id, record from imports where id = $1", [importId])).toEqual([{ user_id: TESS, record: null }]);
+    expect(phone.trail.read()).toEqual(NO_TRAIL);
+    expect(latestIn(await openBrowser())?.importId).toBe(EARLIER_IMPORT);
+  });
+
+  it("gives an import that added no log its row, so another browser can undo it", async () => {
+    const importId = "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2";
+    const laptop = await openBrowser();
+    server.reset();
+    // A download with nothing but two films for Want to watch.
+    const { extras } = download();
+    const summary = await keepImport(laptop, { whole: { films: [], diary: [], warnings: [], wanted: [], lists: [] }, chosen: [], skipped: new Set() }, importId, { extras });
+    expect(summary).toMatchObject({ films: { logs: 0 }, want: { added: 2 } });
+    expect(await laptop.saved.outcome()).toEqual({ kept: true });
+    expect(server.batches).toEqual([]);
+    expect(await sql("select user_id, status, record is not null as noted from imports where id = $1", [importId])).toEqual([{ user_id: TESS, status: "done", noted: true }]);
+
+    // No log names the import, so only the account's record offers its undo elsewhere.
+    const phone = await openBrowser();
+    expect(latestIn({ ...phone, records: undefined })?.importId).toBe(EARLIER_IMPORT);
+    expect(latestIn(phone)).toMatchObject({ importId, films: 0, want: 2 });
+    expect((await undoImport(phone, importId, TESS)).came).toBe("undone");
+    expect(await everySavedRowOf(TESS)).toEqual(before.saved);
+    expect(await everyRowOf(TESS)).toEqual(before.logs);
+  });
+
+  it("puts back a watch date the import gave a log that was already there, from another browser, and leaves one she changed since", async () => {
+    const [earlier, later] = ["c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3", "c4c4c4c4-c4c4-4c4c-8c4c-c4c4c4c4c4c4"];
+    const laptop = await openBrowser();
+    // Three films with ratings and no dates, and then the same three from a file that has their dates.
+    await keepImport(laptop, fileOf(1, 3, false), earlier);
+    expect((await laptop.logs.outcome()).kept).toBe(true);
+    const undated = await sql("select to_jsonb(logs) - 'updated_at' as row from logs where import_id = $1 order by id", [earlier]);
+    expect(undated).toHaveLength(3);
+
+    server.reset();
+    const summary = await keepImport(laptop, fileOf(1, 3, true), later);
+    expect(summary.films).toMatchObject({ logs: 0, updated: 3 });
+    expect((await laptop.logs.outcome()).kept).toBe(true);
+    expect(server.recordRequests).toMatchObject([{ method: "PUT", importId: later, batchesBefore: 0 }]);
+    expect(await sql("select count(*)::int as dated from logs where import_id = $1 and watched_on is not null", [earlier])).toEqual([{ dated: 3 }]);
+    // The import added no log, and still has its row and its record.
+    expect(await sql("select jsonb_array_length(record->'before') as n from imports where id = $1", [later])).toEqual([{ n: 3 }]);
+
+    // She changes the rating of one of them afterwards.
+    const [hers] = laptop.logs.read().filter((log) => log.importId === earlier);
+    laptop.logs.write(laptop.logs.read().map((log) => (log.id === hers.id ? { ...log, rating: 1 } : log)));
+    expect(await laptop.logs.kept()).toBe(true);
+
+    const phone = await openBrowser();
+    const had = { importId: later, films: 0, want: 0, lists: 0, putBack: 2, stays: { logs: 0, filled: 1, lists: 0 }, elsewhere: false };
+    expect(latestIn(phone)).toEqual(had);
+    expect(await undoImport(phone, later, TESS)).toEqual({ came: "undone", had });
+
+    // Two are exactly as they were before the second import. Hers keeps its date and her rating.
+    const now = await sql<{ row: { id: string; watched_on: string | null; rating: number } }>("select to_jsonb(logs) - 'updated_at' as row from logs where import_id = $1 order by id", [earlier]);
+    for (const [n, { row }] of now.entries()) {
+      if (row.id === hers.id) expect(row).toMatchObject({ rating: 1, watched_on: expect.any(String) });
+      else expect(row).toEqual(undated[n].row);
+    }
+    expect(await recordOf(later)).toBeNull();
+
+    // These three logs are no part of the tests after this one.
+    await sql("delete from logs where import_id = $1", [earlier]);
+  });
+
+  it("leaves a usable record when the import stops halfway: another browser undoes what got there", async () => {
+    const importId = "c5c5c5c5-c5c5-4c5c-8c5c-c5c5c5c5c5c5";
+    const laptop = await openBrowser();
+    server.reset();
+    // The log is saved, and then the connection goes: the films for Want to watch never reach the account.
+    server.onSavedWrite = () => Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 });
+    const { choice, extras } = download();
+    await keepImport(laptop, choice, importId, { extras });
+    await laptop.logs.outcome();
+    expect(await laptop.saved.outcome()).toMatchObject({ kept: false });
+    expect(await everySavedRowOf(TESS)).toEqual(before.saved);
+    expect(await recordOf(importId)).toMatchObject({ importId, restored: { saved: [{}, {}] } });
+
+    // Afterwards she saves one of those two films herself, in another browser.
+    server.reset();
+    const phone = await openBrowser();
+    phone.saved.write([...phone.saved.read(), saved(21, "2026-12-24T09:00:00.000Z")]);
+    expect(await phone.saved.outcome()).toEqual({ kept: true });
+
+    // The record names two films the import never saved. Undo takes the log, and not the film she saved.
+    expect(latestIn(phone)).toMatchObject({ importId, films: 1, want: 0 });
+    expect((await undoImport(phone, importId, TESS)).came).toBe("undone");
+    expect(await everyRowOf(TESS)).toEqual(before.logs);
+    expect(await sql("select count(*)::int as n from saved_films where user_id = $1", [TESS])).toEqual([{ n: before.saved.length + 1 }]);
+    await sql("delete from saved_films where user_id = $1 and film_id in (select id from films where tmdb_id = $2)", [TESS, film(21).tmdbId]);
+  });
+
+  it("goes on with the import when the account does not take the record, and sends it again after the writes", async () => {
+    const importId = "c6c6c6c6-c6c6-4c6c-8c6c-c6c6c6c6c6c6";
+    const laptop = await openBrowser();
+    server.reset();
+    let asked = 0;
+    server.onRecord = () => (asked++ === 0 ? "lost" : null);
+    const { choice, extras } = download();
+    await keepImport(laptop, choice, importId, { extras });
+    await laptop.logs.outcome();
+    expect(await laptop.saved.outcome()).toEqual({ kept: true });
+    await vi.waitFor(async () => expect(await recordOf(importId)).toMatchObject({ importId }));
+    expect(server.recordRequests.map((one) => one.method)).toEqual(["PUT", "PUT"]);
+    // This browser has its note whatever the account said.
+    expect(laptop.trail.read().imports).toMatchObject([{ importId }]);
+  });
+
+  it("does not start an undo in another browser when the account cannot say what the import added, and starts it in the browser that has its note", async () => {
+    const importId = "c6c6c6c6-c6c6-4c6c-8c6c-c6c6c6c6c6c6";
+    const rows = [await everyRowOf(TESS), await everySavedRowOf(TESS)];
+    const phone = await openBrowser();
+    server.reset();
+    server.onRecord = () => "lost";
+    expect(await undoImport(phone, importId, TESS)).toEqual({ came: "not-started", had: null });
+    expect(server.batches).toEqual([]);
+    expect(server.savedWrites).toEqual([]);
+    expect([await everyRowOf(TESS), await everySavedRowOf(TESS)]).toEqual(rows);
+    expect(phone.trail.read()).toEqual(NO_TRAIL);
+
+    // The account answers again, and the same browser undoes all of it.
+    server.reset();
+    expect((await undoImport(phone, importId, TESS)).came).toBe("undone");
+    expect(await everyRowOf(TESS)).toEqual(before.logs);
+    expect(await everySavedRowOf(TESS)).toEqual(before.saved);
+  });
+
+  it("falls back to this browser's note, and then to what the account shows, for an import the account has no record of", async () => {
+    const importId = "c7c7c7c7-c7c7-4c7c-8c7c-c7c7c7c7c7c7";
+    const laptop = await openBrowser();
+    const { choice, extras } = download();
+    await keepImport(laptop, choice, importId, { extras });
+    await laptop.logs.outcome();
+    expect(await laptop.saved.outcome()).toEqual({ kept: true });
+    // As an import made before the account kept records: its row is there, with nothing on it.
+    await sql("update imports set record = null where id = $1", [importId]);
+
+    // Another browser removes the log, says it may not be all, and leaves what the download put back.
+    const phone = await openBrowser();
+    server.reset();
+    const elsewhere = await undoImport(phone, importId, TESS);
+    expect(elsewhere).toMatchObject({ came: "undone", had: { films: 1, want: 0, elsewhere: true } });
+    expect(server.recordRequests.map((one) => one.method)).toEqual(["GET"]);
+    expect(await everyRowOf(TESS)).toEqual(before.logs);
+    expect(await everySavedRowOf(TESS)).toHaveLength(before.saved.length + 2);
+
+    // The browser that ran it still has its note, and takes those back. The account being unreachable for the record does not stop it.
+    const back = { ...(await openBrowser()), trail: laptop.trail };
+    server.reset();
+    server.onRecord = () => "lost";
+    expect(await undoImport(back, importId, TESS)).toMatchObject({ came: "undone", had: { films: 0, want: 2, elsewhere: false } });
+    expect(await everySavedRowOf(TESS)).toEqual(before.saved);
+  });
+
+  it("never reads or forgets another person's record", async () => {
+    const importId = "c8c8c8c8-c8c8-4c8c-8c8c-c8c8c8c8c8c8";
+    server.reset();
+    const laptop = await openBrowser();
+    const { choice, extras } = download();
+    await keepImport(laptop, choice, importId, { extras });
+    await laptop.logs.outcome();
+    expect(await laptop.saved.outcome()).toEqual({ kept: true });
+    const record = await recordOf(importId);
+
+    test.signedInAs = MARA;
+    const maras = await openBrowser();
+    expect(maras.records.read()).toEqual([]);
+    expect(await maras.records.ask(importId)).toBe("none");
+    expect(await maras.records.forget(MARA, importId)).toBe(true);
+    expect((await undoImport(maras, importId, MARA)).came).toBe("undone");
+    expect(await recordOf(importId)).toEqual(record);
+    expect(await everyRowOf(MARA)).toEqual(before.mara);
+
+    test.signedInAs = TESS;
+    expect((await undoImport(await openBrowser(), importId, TESS)).came).toBe("undone");
+    expect(await everyRowOf(TESS)).toEqual(before.logs);
+    expect(await everySavedRowOf(TESS)).toEqual(before.saved);
+  });
+
+  it("does not wait for ever for the account to take the record: the import goes on, and the record follows it", async () => {
+    const importId = "c9c9c9c9-c9c9-4c9c-8c9c-c9c9c9c9c9c9";
+    const laptop = await openBrowser();
+    server.reset();
+    let asked = 0;
+    server.onRecord = () => (asked++ === 0 ? "hangs" : null);
+    const { extras } = download();
+    await keepImport(laptop, { whole: { films: [], diary: [], warnings: [], wanted: [], lists: [] }, chosen: [], skipped: new Set() }, importId, { extras }, 20);
+    expect(await laptop.saved.outcome()).toEqual({ kept: true });
+    expect(await everySavedRowOf(TESS)).toHaveLength(before.saved.length + 2);
+    await vi.waitFor(async () => expect(await recordOf(importId)).toMatchObject({ importId }));
+    expect((await undoImport(await openBrowser(), importId, TESS)).came).toBe("undone");
+    expect(await everySavedRowOf(TESS)).toEqual(before.saved);
   });
 });

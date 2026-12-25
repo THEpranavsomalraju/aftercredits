@@ -124,7 +124,7 @@ describe("finishRestore, with keepWhole and undoWhole", () => {
     expect(after.saved).toEqual(extras.wantToWatch);
     expect(after.lists).toEqual(extras.lists);
     expect(summary).toMatchObject({ films: { added: 1, logs: 1 }, want: { added: 1 }, lists: { added: 1 } });
-    expect(latestWholeImport(after)).toEqual({ importId: "a", films: 1, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
+    expect(latestWholeImport(after)).toEqual({ importId: "a", films: 1, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false, putBack: 0 });
   });
 
   it("changes nothing the second time", () => {
@@ -147,10 +147,21 @@ describe("finishRestore, with keepWhole and undoWhole", () => {
     expect(undone.trail.imports).toEqual([]);
   });
 
+  it("is undone whole from a browser that did not run it, by the account's record of it (#358)", () => {
+    const { after } = restore(nothing, "a", NOW);
+    const other: Everything = { ...after, trail: nothing.trail };
+    expect(latestWholeImport(other, after.trail.imports)).toEqual({ importId: "a", films: 1, want: 1, lists: 1, putBack: 0, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
+    expect(undoWhole(other, "a", after.trail.imports)).toEqual(nothing);
+    // A download that only put films back has no log in the account to name it. The record alone offers its undo.
+    const noLogs: Everything = { ...other, logs: [] };
+    expect(latestWholeImport(noLogs)).toBeNull();
+    expect(latestWholeImport(noLogs, after.trail.imports)).toMatchObject({ importId: "a", films: 0, want: 1, lists: 1 });
+  });
+
   it("leaves a record to undo by even when the download had no films to keep", () => {
     const kept = keepWhole(nothing, { whole: { ...whole, films: [] }, chosen: [], skipped: new Set() }, "a", NOW, () => "unused");
     const { after } = finishRestore(kept, { extras }, "a", NOW);
-    expect(latestWholeImport(after)).toEqual({ importId: "a", films: 0, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
+    expect(latestWholeImport(after)).toEqual({ importId: "a", films: 0, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false, putBack: 0 });
     expect(undoWhole(after, "a")).toMatchObject({ saved: [], lists: [] });
   });
 });

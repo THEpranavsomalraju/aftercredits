@@ -69,7 +69,9 @@ async function fill() {
   await sql("insert into profiles (id, username, display_name) values ($1, 'tess', 'Tess'), ($2, 'mara', 'Mara')", [TESS, MARA]);
   for (const [person, n] of [[TESS, 1], [MARA, 2]] as const) {
     const id = (kind: number) => `00000000-0000-4000-8000-0000000000${kind}${n}`;
-    await sql("insert into imports (id, user_id) values ($1, $2)", [id(1), person]);
+    // What the import added, as the account keeps it (#358): film ids, and a log as it was, with what the person wrote.
+    const record = { importId: id(1), savedFilmIds: [`tmdb-77${n}`], before: [{ id: id(2), text: `Only ${n === 1 ? "Tess" : "Mara"} wrote this.` }] };
+    await sql("insert into imports (id, user_id, record) values ($1, $2, $3)", [id(1), person, JSON.stringify(record)]);
     await sql("insert into logs (id, user_id, film_id, rating, review, import_id) values ($1, $2, $3, 4, 'Quiet.', $4)", [id(2), person, film, id(1)]);
     await sql("insert into saved_films (user_id, film_id) values ($1, $2)", [person, film]);
     await sql("insert into lists (id, user_id, name) values ($1, $2, 'Slow films')", [id(3), person]);
@@ -197,6 +199,15 @@ describe("a person who types their username", () => {
     const left = await rowsWith(TESS);
     expect(Object.keys(left)).toEqual(["reports"]);
     expect(left.reports.map((row) => JSON.parse(row))).toMatchObject([{ reporter_id: MARA, target_id: TESS }]);
+  });
+
+  it("takes what the account noted of their imports with it, and leaves another person's", async () => {
+    expect(await sql("select record->'before'->0->>'text' as wrote from imports order by 1")).toEqual([{ wrote: "Only Mara wrote this." }, { wrote: "Only Tess wrote this." }]);
+    expect((await send({ username: "tess" })).status).toBe(200);
+    expect(await sql("select user_id, record->'savedFilmIds' as saved, record->'before'->0->>'text' as wrote from imports")).toEqual([{ user_id: MARA, saved: ["tmdb-772"], wrote: "Only Mara wrote this." }]);
+    // Nothing anywhere still holds a word of it.
+    expect(Object.keys(await rowsWith("Only Tess wrote this."))).toEqual([]);
+    expect(Object.keys(await rowsWith("tmdb-771"))).toEqual([]);
   });
 
   it("changes nothing of another person's, beyond the follow and the block between them", async () => {
