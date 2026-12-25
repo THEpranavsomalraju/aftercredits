@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { useMemo } from "react";
+import { LogActions } from "@/components/log-actions";
 import { Stars } from "@/components/star-rating";
 import { FILM_OWN_LOGS_SHOWN } from "@/lib/config";
 import { formatCount, formatFullDate } from "@/lib/format";
@@ -21,7 +22,7 @@ const quietLink =
  * `standIn` is the stand-in log's entries for this film (see getStandInLogs).
  */
 export function MyLogsOnFilm({ film, standIn }: { film: FilmRef; standIn: MyLog[] }) {
-  const { logs, ready } = useMyLogs(standIn);
+  const { logs, ready, own } = useMyLogs(standIn);
   const mine = useMemo(() => logsOfFilm(logs, film), [logs, film]);
   const rewatches = useMemo(() => rewatchIds(mine), [mine]);
 
@@ -58,6 +59,12 @@ export function MyLogsOnFilm({ film, standIn }: { film: FilmRef; standIn: MyLog[
               <Link href={`/reviews/${log.id}` as Route} className={`${quietLink} max-sm:-my-3 max-sm:py-3`}>
                 {logStatus(log)}
               </Link>
+            )}
+            {/* Only the person's own log can be changed. The stand-in log is not theirs. */}
+            {own && (
+              <span className="-my-1.5 ml-auto flex self-center text-base text-ink">
+                <LogActions log={log} />
+              </span>
             )}
           </li>
         ))}

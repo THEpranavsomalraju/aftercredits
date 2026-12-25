@@ -1,6 +1,7 @@
 import { LOG_BATCH_FILM_TRIES, LOG_BATCH_IMPORTS_MAX, LOG_BATCH_MAX, LOG_BATCH_WAIT_MAX_MS, LOG_BATCH_WAITS_MAX, LOG_BATCH_MAX_CHARS, LOG_SAVE_RETRY_WAIT_MS, LOG_SAVE_TRIES, LOG_SAVE_WAIT_MAX_MS, LOG_SAVE_WAITS_MAX } from "@/lib/config";
 import { ask, NO_ANSWER, refusal, retryAfterMs, type Answer } from "@/lib/api/ask";
 import { countChanges, type LogChanges } from "./changes";
+import type { LogChangeToSend } from "./edit";
 import type { MyLog } from "./mine";
 import {
   batchAddSchema,
@@ -9,6 +10,7 @@ import {
   idSchema,
   logAnswerSchema,
   logsAnswerSchema,
+  removedAnswerSchema,
   SIGNED_IN_AS_SOMEONE_ELSE,
   type NewLog,
 } from "./wire";
@@ -38,6 +40,9 @@ export type AccountLogs =
  * `someoneElse` is true when the server said another person is signed in now, so the logs on screen are not theirs.
  */
 export type Added = { ok: true; log: MyLog } | { ok: false; reason: string; someoneElse?: boolean };
+
+/** What came of removing one log: it is gone from the account, or why not, in words for the person. */
+export type Removed = { ok: true } | { ok: false; reason: string; someoneElse?: boolean };
 
 /** How far sending changes has got: how many of them have an answer that they are saved, of how many in all. */
 export type SaveProgress = { done: number; total: number };
@@ -80,18 +85,21 @@ export type AccountKeeper = {
   add: (person: string, log: NewLog) => Promise<Added>;
   /**
    * Sends a change to one log the account holds, as the body of PATCH /me/logs/:id, and gives the log back as it
-   * was saved. That route checks a review as the log window's does. Never throws.
+   * was saved. That route checks a review as the log window's does. The browser is told to finish sending it
+   * after the page has gone (`outlivesPage` in lib/api/ask.ts). Never throws.
    */
   change: (person: string, id: string, change: LogChangeToSend) => Promise<Added>;
+  /**
+   * Removes one log the account holds, with DELETE /me/logs/:id, and is sent the same way. A log that is gone
+   * already is removed, which is what was asked for. Never throws.
+   */
+  remove: (person: string, id: string) => Promise<Removed>;
   /**
    * Sends what was added, changed and removed, in as many requests as it takes. Never throws.
    * `onProgress` is told after every request how many of the changes are saved so far.
    */
   save: (person: string, changes: LogChanges, onProgress?: (progress: SaveProgress) => void) => Promise<SavedChanges>;
 };
-
-/** What a change to one log may carry from here: the words of a review and who may read them. */
-export type LogChangeToSend = { text: string; spoilers: boolean; onlyMe: boolean };
 
 /** True when a refusal means the person the logs were read for is not signed in any more: nobody is, or another person. */
 const notThem = (status: number, reason: string | null) => status === 401 || (status === 409 && reason === SIGNED_IN_AS_SOMEONE_ELSE);
@@ -139,11 +147,11 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
    * Sends one log, or one change to it, until an answer comes: at most LOG_SAVE_TRIES times. Both are safe to
    * send twice. A new log carries its own id, and a change says what the log should be, not what to add to it.
    */
-  async function send(method: "POST" | "PATCH", route: string, person: string, body: unknown): Promise<Sent> {
+  async function send(method: "POST" | "PATCH", route: string, person: string, body: unknown, outlivesPage = false): Promise<Sent> {
     /** How many times this log has waited because the server asked it to slow down. */
     let waits = 0;
     for (let tries = 1; ; tries++) {
-      const answer = await ask(method, route, { person, body });
+      const answer = await ask(method, route, { person, body, outlivesPage });
       // Asked to slow down. A person is watching, so only a short wait is sat through, and only LOG_SAVE_WAITS_MAX
       // times. Anything longer is theirs to know about, and the server's line says how long.
       const waitMs = waits < LOG_SAVE_WAITS_MAX && tries < LOG_SAVE_TRIES ? shortWait(answer, LOG_SAVE_WAIT_MAX_MS) : null;
@@ -186,8 +194,25 @@ export function accountKeeper(wait: (ms: number) => Promise<void> = pause): Acco
     },
 
     async change(person, id, change) {
-      const changed = await send("PATCH", `${LOGS_ROUTE}/${id}`, person, change);
+      const changed = await send("PATCH", `${LOGS_ROUTE}/${id}`, person, change, true);
       return changed.ok ? { ok: true, log: changed.log } : changed;
+    },
+
+    // Until an answer comes, at most LOG_SAVE_TRIES times, as `send` does. Removing a log twice removes it once.
+    async remove(person, id) {
+      let waits = 0;
+      for (let tries = 1; ; tries++) {
+        const answer = await ask("DELETE", `${LOGS_ROUTE}/${id}`, { person, outlivesPage: true });
+        const waitMs = waits < LOG_SAVE_WAITS_MAX && tries < LOG_SAVE_TRIES ? shortWait(answer, LOG_SAVE_WAIT_MAX_MS) : null;
+        if (answer.answered) {
+          if (answer.status === 404 || (answer.ok && removedAnswerSchema.safeParse(answer.body).success)) return { ok: true };
+          const reason = answer.ok ? null : refusal(answer.body);
+          if (reason !== null && waitMs === null) return { ok: false, reason, ...(notThem(answer.status, reason) && { someoneElse: true }) };
+        }
+        if (tries >= LOG_SAVE_TRIES) return { ok: false, reason: NO_ANSWER };
+        if (waitMs !== null) waits++;
+        await wait(waitMs ?? LOG_SAVE_RETRY_WAIT_MS);
+      }
     },
 
     async save(person, changes, onProgress) {

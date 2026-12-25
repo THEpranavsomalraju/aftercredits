@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/button";
 import { Select } from "@/components/field";
+import { LogActions } from "@/components/log-actions";
 import { LogFilmButton } from "@/components/log-film";
 import { logAddress } from "@/components/log-years";
 import { OrderChoice } from "@/components/order-choice";
@@ -155,7 +156,7 @@ function LogOfYear({ around, year }: { around: LogSurroundings; year: number | n
                   <h3 className="mt-7 border-b border-line pb-2 text-sm text-soft">{name}</h3>
                   <ul>
                     {inMonth.map((log) => (
-                      <LogRow key={log.id} log={log} catalogue={catalogue} rewatch={rewatches.has(log.id)} />
+                      <LogRow key={log.id} log={log} catalogue={catalogue} rewatch={rewatches.has(log.id)} own={own} />
                     ))}
                   </ul>
                 </section>
@@ -165,7 +166,7 @@ function LogOfYear({ around, year }: { around: LogSurroundings; year: number | n
             <ul className="mt-4 border-t border-line">
               {shown.logs.map((log) => (
                 // Out of its month, a day needs its year.
-                <LogRow key={log.id} log={log} catalogue={catalogue} rewatch={rewatches.has(log.id)} withYear />
+                <LogRow key={log.id} log={log} catalogue={catalogue} rewatch={rewatches.has(log.id)} own={own} withYear />
               ))}
             </ul>
           )}
@@ -277,7 +278,7 @@ function PublishPrivateReviews({ logs, onPublish }: { logs: MyLog[]; onPublish: 
 }
 
 /** One of the person's own logs as a row: everything they said about the viewing, because this is their own page. */
-function LogRow({ log, catalogue, rewatch, withYear = false }: { log: MyLog; catalogue: Catalogue; rewatch: boolean; withYear?: boolean }) {
+function LogRow({ log, catalogue, rewatch, own, withYear = false }: { log: MyLog; catalogue: Catalogue; rewatch: boolean; own: boolean; withYear?: boolean }) {
   const film = shownFilm(log.film, catalogue);
   const status = logStatus(log);
   const written = log.text.trim() !== "";
@@ -293,6 +294,8 @@ function LogRow({ log, catalogue, rewatch, withYear = false }: { log: MyLog; cat
       didNotFinish={log.didNotFinish}
       watchedOn={log.watchedOn}
       withYear={withYear}
+      // Only the person's own log can be changed. The stand-in log is not theirs.
+      actions={own ? <LogActions log={log} /> : undefined}
       status={
         written ? (
           <Link href={`/reviews/${log.id}` as Route} className={`tap-room ${quietLink}`}>
@@ -320,6 +323,8 @@ type LogLineProps = {
   watchedOn?: string;
   /** Out of its month, a day needs its year. */
   withYear?: boolean;
+  /** The menu at the end of the row, on a person's own log: what they can do to this one log. */
+  actions?: ReactNode;
 };
 
 /**
@@ -327,14 +332,16 @@ type LogLineProps = {
  * title, its credit and how it was watched, then the rating, what was written, and the day.
  * A person's own log and someone else's (/@username/log) are both drawn with it.
  */
-export function LogLine({ film, rewatch, details, tags, rating, didNotFinish, status, watchedOn, withYear = false }: LogLineProps) {
+export function LogLine({ film, rewatch, details, tags, rating, didNotFinish, status, watchedOn, withYear = false, actions }: LogLineProps) {
   const credit = creditLine(film);
+  // With a menu the row has one more column, at its end, as wide as the menu's button.
+  const columns = actions
+    ? `grid-cols-[44px_minmax(0,1fr)_auto_36px] ${withYear ? "sm:grid-cols-[44px_minmax(0,1fr)_auto_108px_92px_36px]" : "sm:grid-cols-[44px_minmax(0,1fr)_auto_108px_52px_36px]"}`
+    : `grid-cols-[44px_minmax(0,1fr)_auto] ${withYear ? "sm:grid-cols-[44px_minmax(0,1fr)_auto_108px_92px]" : "sm:grid-cols-[44px_minmax(0,1fr)_auto_108px_52px]"}`;
 
   return (
     <li
-      className={`grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-line py-3 sm:gap-x-5 ${
-        withYear ? "sm:grid-cols-[44px_minmax(0,1fr)_auto_108px_92px]" : "sm:grid-cols-[44px_minmax(0,1fr)_auto_108px_52px]"
-      }`}
+      className={`grid items-center gap-x-4 gap-y-1 border-b border-line py-3 sm:gap-x-5 ${columns}`}
       // Stars take the film's own color, when we know it.
       style={film.accent ? ({ "--accent": film.accent } as CSSProperties) : undefined}
     >
@@ -362,6 +369,8 @@ export function LogLine({ film, rewatch, details, tags, rating, didNotFinish, st
       <p className="text-right text-sm whitespace-nowrap text-soft tabular-nums max-sm:col-start-3 max-sm:row-start-1">
         {watchedOn && <time dateTime={watchedOn}>{withYear ? formatDayAndYear(watchedOn) : formatDay(watchedOn)}</time>}
       </p>
+      {/* On a phone it stands beside both lines of the row. */}
+      {actions && <div className="flex justify-end max-sm:col-start-4 max-sm:row-span-2 max-sm:row-start-1">{actions}</div>}
     </li>
   );
 }

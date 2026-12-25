@@ -626,3 +626,56 @@ describe("one log, when the server asks to slow down (429)", () => {
     expect(waits).toEqual([]);
   });
 });
+
+describe("changing and removing one log", () => {
+  const sentTo = (call: number) => [server.mock.calls[call][1].method, server.mock.calls[call][0]];
+
+  it("sends a change to the log's own address, in a way that is finished if the page is left", async () => {
+    server.mockResolvedValueOnce(Response.json({ log: log(1, { rating: 2 }) }));
+    expect(await keeper.change(TESS, id(1), { rating: 2 })).toEqual({ ok: true, log: log(1, { rating: 2 }) });
+    expect(sentTo(0)).toEqual(["PATCH", `/api/v1/me/logs/${id(1)}`]);
+    expect(sentBody(0)).toEqual({ rating: 2 });
+    expect(sentAs(0)).toBe(TESS);
+    expect(server.mock.calls[0][1].keepalive).toBe(true);
+  });
+
+  it("removes a log at its own address the same way, and takes a log that is gone already as removed", async () => {
+    server.mockResolvedValueOnce(Response.json({ removed: id(1) }));
+    expect(await keeper.remove(TESS, id(1))).toEqual({ ok: true });
+    expect(sentTo(0)).toEqual(["DELETE", `/api/v1/me/logs/${id(1)}`]);
+    expect(sentAs(0)).toBe(TESS);
+    expect(server.mock.calls[0][1].keepalive).toBe(true);
+
+    server.mockResolvedValueOnce(Response.json({ error: "That log wasn’t found." }, { status: 404 }));
+    expect(await keeper.remove(TESS, id(1))).toEqual({ ok: true });
+  });
+
+  it("gives the server's own line when it refuses to remove, and says when it is someone else", async () => {
+    server.mockResolvedValueOnce(Response.json({ error: "Logs can’t be saved on this copy yet." }, { status: 503 }));
+    expect(await keeper.remove(TESS, id(1))).toEqual({ ok: false, reason: "Logs can’t be saved on this copy yet." });
+    expect(server).toHaveBeenCalledTimes(1);
+
+    server.mockResolvedValueOnce(Response.json({ error: SIGNED_IN_AS_SOMEONE_ELSE }, { status: 409 }));
+    expect(await keeper.remove(TESS, id(1))).toEqual({ ok: false, reason: SIGNED_IN_AS_SOMEONE_ELSE, someoneElse: true });
+  });
+
+  it("asks again when no answer comes, LOG_SAVE_TRIES times at most, and then does not claim the log is or is not gone", async () => {
+    server.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(Response.json({ removed: id(1) }));
+    expect(await keeper.remove(TESS, id(1))).toEqual({ ok: true });
+    expect(waits).toEqual([LOG_SAVE_RETRY_WAIT_MS]);
+
+    server.mockReset().mockRejectedValue(new TypeError("Failed to fetch"));
+    expect(await keeper.remove(TESS, id(1))).toEqual({ ok: false, reason: NO_ANSWER });
+    expect(server).toHaveBeenCalledTimes(LOG_SAVE_TRIES);
+  });
+
+  it("waits out a short pause the server asks for before a removal, and gives its line for a long one", async () => {
+    const slowDown = (seconds: number) => Response.json({ error: "Slow down." }, { status: 429, headers: { "Retry-After": String(seconds) } });
+    server.mockResolvedValueOnce(slowDown(LOG_SAVE_WAIT_MAX_MS / 1000)).mockResolvedValueOnce(Response.json({ removed: id(1) }));
+    expect(await keeper.remove(TESS, id(1))).toEqual({ ok: true });
+    expect(waits).toEqual([LOG_SAVE_WAIT_MAX_MS]);
+
+    server.mockResolvedValueOnce(slowDown(LOG_SAVE_WAIT_MAX_MS / 1000 + 60));
+    expect(await keeper.remove(TESS, id(1))).toEqual({ ok: false, reason: "Slow down." });
+  });
+});

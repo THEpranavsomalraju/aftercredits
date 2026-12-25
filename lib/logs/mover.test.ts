@@ -75,6 +75,7 @@ function fakeServer(signedIn: string = TESS) {
     load: vi.fn(async (): Promise<AccountLogs> => (server.down ? "failed" : { keptIn: "account", person: server.signedIn, logs: [...server.of(server.signedIn)] })),
     add: vi.fn<AccountKeeper["add"]>(),
     change: vi.fn<AccountKeeper["change"]>(),
+    remove: vi.fn<AccountKeeper["remove"]>(),
     // The move does not write through the store, so this is never called.
     save: vi.fn<AccountKeeper["save"]>(),
     send: vi.fn(async (person: string, sent: MyLog[]): Promise<Moved> => {
@@ -201,7 +202,7 @@ describe("before anybody has answered", () => {
 
   it("asks nothing, and counts nothing, where the browser keeps the log", async () => {
     const browser = fakeLeftHere([log(1)]);
-    const account = { load: async (): Promise<AccountLogs> => ({ keptIn: "browser" }), add: vi.fn(), change: vi.fn(), save: vi.fn() };
+    const account = { load: async (): Promise<AccountLogs> => ({ keptIn: "browser" }), add: vi.fn(), change: vi.fn(), remove: vi.fn(), save: vi.fn() };
     const inBrowser = { ready: async () => {}, subscribe: () => () => {}, read: () => [], isReady: () => true } as unknown as LogStore;
     const store = createMyLogs(true, account, () => inBrowser, NO_TABS, null);
     const mover = createMover(store, browser.left, fakeAnswers(), account, null);

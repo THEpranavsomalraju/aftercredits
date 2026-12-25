@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { expect, test as base, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test as base, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import postgres from "postgres";
 
 // What the whole-path tests share (#274): tests/account/whole-path-*.spec.ts. Each of those files walks one path a
@@ -145,8 +145,9 @@ export class Walk {
   }
 
   /**
-   * Stores what the review check found in a log's words as they are now, as the check itself stores it. This copy
-   * has no key for the model, so nothing is ever sent to it. `passes` puts the words in Reviews, and a no in Thoughts.
+   * Stores what the review check found in a log's words as they are now, as the check itself stores it: in place of
+   * what an earlier check stored for the log. This copy has no key for the model, so nothing is ever sent to it.
+   * `passes` puts the words in Reviews, and a no in Thoughts.
    */
   async checkReview(person: Person, film: Film, passes: boolean): Promise<void> {
     const stored = await this.sql`
@@ -156,6 +157,9 @@ export class Walk {
         true, review, ${passes}, ${passes ? this.sql`review` : null}, ${passes}, ${passes ? this.sql`review` : null}, false, null, ${passes}
       from logs join films on films.id = logs.film_id join profiles on profiles.id = logs.user_id
       where username = ${person.username} and tmdb_id = ${film.tmdb_id} and review <> ''
+      on conflict (log_id) do update set text_hash = excluded.text_hash, reaction = excluded.reaction, reaction_quote = excluded.reaction_quote,
+        specific = excluded.specific, specific_quote = excluded.specific_quote, about_film_quote = excluded.about_film_quote,
+        passes = excluded.passes, checked_at = now()
       returning log_id`;
     expect(stored, `a review by ${person.username} of ${film.title} to check`).toHaveLength(1);
   }
@@ -288,5 +292,26 @@ export const seenHeading = (page: Page) => page.getByRole("heading", { level: 1,
 export const toGo = (page: Page) => page.getByRole("main").getByRole("status").filter({ hasText: "to go" });
 /** One of the layers of Home, by its heading. */
 export const layer = (page: Page, name: string | RegExp) => page.getByRole("main").getByRole("region", { name });
+/** The menu of one of the person's own logs, by its film. With two logs of one film it matches both. */
+export const logMenu = (page: Page, film: Pick<Film, "title">) => page.getByRole("button", { name: new RegExp(`^More: your log of ${film.title}\\b`) });
+/** Opens the log window on one of the person's own logs, from the menu given. */
+export async function openEdit(page: Page, menu: Locator, film: Pick<Film, "title">): Promise<Locator> {
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Edit log" }).click();
+  const window = page.getByRole("dialog", { name: `Edit your log of ${film.title}` });
+  await expect(window).toBeVisible();
+  return window;
+}
+/** Deletes one of the person's own logs from the menu given, and waits for the account to say it is gone. */
+export async function deleteLog(page: Page, menu: Locator): Promise<void> {
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Delete log" }).click();
+  const window = page.getByRole("dialog", { name: "Delete this log?" });
+  const removed = nextWrite(page, /^\/api\/v1\/me\/logs\/[0-9a-f-]+$/, "DELETE");
+  await window.getByRole("button", { name: "Delete log" }).click();
+  expect((await removed).status()).toBe(200);
+}
+/** The answer to the next change of one log. Ask for it before the press that sends it. */
+export const nextChange = (page: Page) => nextWrite(page, /^\/api\/v1\/me\/logs\/[0-9a-f-]+$/, "PATCH");
 export const filmTab = (page: Page, name: RegExp) => page.getByRole("tablist", { name: "Film sections" }).getByRole("tab", { name });
 export const filmPanel = (page: Page, name: "Reviews" | "Thoughts") => page.getByRole("tabpanel", { name });

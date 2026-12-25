@@ -417,6 +417,14 @@ export function brokenWindowRule(stored: Changeable & { importId: string | null 
 type ChangeOutcome = "changed" | "not-found" | "needs-rating" | "needs-date" | "too-much-text";
 
 /**
+ * True when a change left the review's words, or who may read them, different from what was stored. Only then
+ * is there anything new for the review check to read, or anything of an earlier check to forget (#44).
+ */
+export function changesReview(stored: Pick<Changeable, "review" | "reviewPrivate" | "onlyMe">, next: Pick<Changeable, "review" | "reviewPrivate" | "onlyMe">): boolean {
+  return next.review !== stored.review || next.reviewPrivate !== stored.reviewPrivate || next.onlyMe !== stored.onlyMe;
+}
+
+/**
  * Changes one of the person's own logs, inside a transaction that holds them (holdPerson), taking from `room`
  * when the review grows. "not-found" is a log that does not exist or is someone else's, and nothing is written.
  * A review may always get shorter or stay as it is. "too-much-text" is a longer one that does not fit.
@@ -424,7 +432,16 @@ type ChangeOutcome = "changed" | "not-found" | "needs-rating" | "needs-date" | "
  * `windowRules` is for a change made on the site. A batch carries a file's logs and what an undo puts back, and
  * a file's log may have no rating and no date, so a batch does not apply them.
  */
-async function changeOne(transaction: Transaction, userId: string, id: string, change: Change, room: Room, windowRules: boolean): Promise<ChangeOutcome> {
+async function changeOne(
+  transaction: Transaction,
+  userId: string,
+  id: string,
+  change: Change,
+  room: Room,
+  windowRules: boolean,
+  /** Told whether the change touched the review (changesReview), once it is known that the log will be changed. */
+  onReview?: (changed: boolean) => void,
+): Promise<ChangeOutcome> {
   const mine = and(eq(logs.id, id), eq(logs.userId, userId));
   const [found] = await transaction
     .select({ ...CHANGEABLE_COLUMNS, importId: logs.importId, chars: sql<number>`char_length(${logs.review})`.mapWith(Number) })
@@ -442,6 +459,7 @@ async function changeOne(transaction: Transaction, userId: string, id: string, c
   const grows = charsOf(next.review) - chars;
   if (grows > 0 && grows > room.chars) return "too-much-text";
   room.chars -= grows;
+  onReview?.(changesReview(stored, next));
 
   await transaction
     .update(logs)
@@ -473,15 +491,30 @@ async function changeOne(transaction: Transaction, userId: string, id: string, c
  * and nothing was changed.
  */
 export async function changeLog(userId: string, id: string, change: LogChange): Promise<MyLog | null | Exclude<ChangeOutcome, "changed" | "not-found">> {
+  const changed = await changeLogAndReview(userId, id, change);
+  return changed !== null && typeof changed === "object" ? changed.log : changed;
+}
+
+/**
+ * The same as changeLog, and it also says whether the change touched the review: its words, or who may read
+ * them (changesReview). PATCH /me/logs/:id asks for the review check only then, so fixing a rating or a date
+ * never has the same words read again.
+ */
+export async function changeLogAndReview(
+  userId: string,
+  id: string,
+  change: LogChange,
+): Promise<{ log: MyLog; reviewChanged: boolean } | null | Exclude<ChangeOutcome, "changed" | "not-found">> {
   return getDatabase().transaction(async (transaction) => {
     // A person with a log has a profile row, so there is none to make. With no row there is nothing to hold, and no log.
     await holdPerson(transaction, userId);
-    const outcome = await changeOne(transaction, userId, id, change, await roomOf(transaction, userId), true);
+    let reviewChanged = false;
+    const outcome = await changeOne(transaction, userId, id, change, await roomOf(transaction, userId), true, (changed) => (reviewChanged = changed));
     if (outcome === "not-found") return null;
     if (outcome !== "changed") return outcome;
 
     const [saved] = await readLogsById(transaction, userId, [id]);
-    return saved;
+    return { log: saved, reviewChanged };
   });
 }
 

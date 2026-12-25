@@ -1,20 +1,18 @@
-import { createAccount, expect, filmPanel, filmPath, filmTab, logThisFilm, nextWrite, test } from "./whole-path";
+import { createAccount, deleteLog, expect, filmPanel, filmPath, filmTab, logMenu, logThisFilm, nextChange, nextWrite, openEdit, test } from "./whole-path";
 
 // A whole path (#274): a person logs a film with a rating and a review, and follows the review everywhere it goes:
 // the film's page, the tab the review check sorts it into, their profile, their log, the review's own screen, and
-// what another person can read of it before and after it is made private. See whole-path.ts.
+// what another person can read of it before and after it is made private. Then they change it, and delete it
+// (#364). See whole-path.ts.
 //
 // This copy has no key for the model, so nothing is ever sent to the review check: a check is put in the table as
 // the check itself would store it (`checkReview`).
-//
-// NOT WALKED, BECAUSE THE SITE DOES NOT HAVE IT YET: changing a saved log's rating or words, and deleting one log
-// (docs/LATER.md, #151, #212, #262). The one change a person can make to a saved review is who may read it, and
-// that is walked here. When editing and deleting are built, they belong at the end of this path.
 
 const HERS = "Fog, mostly. I liked the fog.";
+const HERS_NOW = "The fog is the point: you only ever see the lamp, and by the end you are steering by it too.";
 const HIS = "The lamp going out in the last shot is the best ending of the year. I sat there floored.";
 
-test("a person logs a film with a rating and a review, finds it on the film, in the right tab, on their profile and in their log, and decides who reads it", async ({ walk }) => {
+test("a person logs a film with a rating and a review, finds it on the film, in the right tab, on their profile and in their log, decides who reads it, changes it, and deletes it", async ({ walk }) => {
   const [film] = await walk.addFilms([{ title: "The Lamp Room", year: 1987 }]);
   const ada = walk.person("writes", "Ada Lindgren");
   const ben = walk.person("reads", "Ben Okoro");
@@ -111,5 +109,46 @@ test("a person logs a film with a rating and a review, finds it on the film, in 
     expect(await walk.logsOf(ada)).toEqual([{ tmdb_id: film.tmdb_id, rating: 3.5, review: HERS, review_private: false, imported: false }]);
     await bens.goto(`/reviews/${review}`);
     await expect(bens.getByText(HERS)).toBeVisible();
+  });
+
+  await test.step("she rewrites it and raises the rating, and it is the same log, back in Reviews until it is checked again", async () => {
+    const window = await openEdit(page, logMenu(page, film), film);
+    await expect(window.getByLabel("Your review")).toHaveValue(HERS);
+    await window.getByRole("radio", { name: "4.5 stars", exact: true }).check({ force: true });
+    await window.getByLabel("Your review").fill(HERS_NOW);
+    const saved = nextChange(page);
+    await window.getByRole("button", { name: "Save", exact: true }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(window).toBeHidden();
+    await expect(page.getByRole("paragraph").filter({ hasText: HERS_NOW })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("img", { name: "4.5 out of 5" })).toBeVisible();
+    expect(await walk.logsOf(ada)).toEqual([{ tmdb_id: film.tmdb_id, rating: 4.5, review: HERS_NOW, review_private: false, imported: false }]);
+    expect(await walk.sql`select id from logs where user_id = ${await walk.idOf(ada)}`).toEqual([{ id: review }]);
+
+    // What the check found was about the old words. He finds the new ones under Reviews, above his own.
+    await bens.goto(filmPath(film));
+    await expect(bens.locator("#reviews").getByText(HERS_NOW)).toBeVisible();
+    await expect(bens.getByRole("tablist", { name: "Film sections" })).toHaveCount(0);
+    await expect(bens.getByText(HERS)).toHaveCount(0);
+    // The check reads the new words, and finds a review.
+    await walk.checkReview(ada, film, true);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "The review check" }).getByRole("heading", { name: "In Reviews" })).toBeVisible();
+  });
+
+  await test.step("she deletes the log, and nothing of it is left for her or for him", async () => {
+    await deleteLog(page, logMenu(page, film));
+    await expect(page).toHaveURL("/profile/log");
+    await expect(page.getByRole("region", { name: "Your log" }).getByText("Nothing logged yet")).toBeVisible();
+    expect(await walk.logsOf(ada)).toEqual([]);
+    expect(await walk.sql`select 1 from review_checks where log_id = ${review}`).toEqual([]);
+
+    await bens.goto(filmPath(film));
+    await expect(bens.locator("#reviews").getByText(HIS)).toBeVisible();
+    await expect(bens.getByText(HERS_NOW)).toHaveCount(0);
+    await bens.goto(`/reviews/${review}`);
+    await expect(bens.getByRole("heading", { level: 1, name: "That review isn’t here" })).toBeVisible();
+    await page.goto(filmPath(film));
+    await expect(page.getByRole("heading", { name: "Your rating" })).toHaveCount(0);
   });
 });

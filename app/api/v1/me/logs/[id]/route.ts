@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth/session";
 import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLogs, DATE_NEEDED, logNotFound, refuseChangedAccount, tooMuchText } from "@/lib/logs/answers";
 import { RATING_NEEDED } from "@/lib/logs/log";
-import { changeLog, removeLog } from "@/lib/logs/saved";
+import { changeLogAndReview, removeLog } from "@/lib/logs/saved";
 import { checkAfterSaving } from "@/lib/reviews/check/run";
 import { idSchema, logChangeSchema, type LogAnswer, type RemovedAnswer } from "@/lib/logs/wire";
 
@@ -33,18 +33,27 @@ export async function PATCH(request: Request, { params }: Context) {
 
   // 4. Do the work, as user.id. A log that is someone else's is not found, like one that does not exist.
   return answerWithLogs(async () => {
-    const changed = await changeLog(user.id, log.id, change);
+    const changed = await changeLogAndReview(user.id, log.id, change);
     if (changed === null) return logNotFound();
     if (changed === "needs-rating") return refuse(400, RATING_NEEDED);
     if (changed === "needs-date") return refuse(400, DATE_NEEDED);
     if (changed === "too-much-text") return tooMuchText();
-    // The review check reads the review again if its words changed, once this answer is on its way (#44).
-    checkAfterSaving(changed.id);
-    return Response.json({ log: changed } satisfies LogAnswer);
+    // The review check reads the review again once this answer is on its way (#44), exactly as it does for a new
+    // one, and only when the words or who may read them changed. A new rating or date alone asks nothing.
+    if (changed.reviewChanged) checkAfterSaving(changed.log.id);
+    return Response.json({ log: changed.log } satisfies LogAnswer);
   });
 }
 
-/** Removes one of the signed-in person's own logs. A log already gone answers 404, which the browser treats as done. */
+/**
+ * Removes one of the signed-in person's own logs, and answers with the id that was removed. A log already gone
+ * answers 404, which the browser treats as done.
+ *
+ * What goes with it: the words written on it, and what the review check kept about them (review_checks,
+ * review_appeals and review_watched go with their log in the database). What stays: everything that is about the
+ * film and not this viewing (lists, favourites, double bills, Want to watch, the record), and a report someone
+ * made of the review, which the admins then see as a report of a review that is gone.
+ */
 export async function DELETE(request: Request, { params }: Context) {
   const user = await requireUser();
   if (user instanceof Response) return user;
