@@ -25,7 +25,9 @@ export function FavouriteButton({ film }: FavouriteButtonProps) {
       aria-pressed={chosen}
       // The words are hidden until the favourites have been read, so until then a screen reader gets the plain name.
       aria-label={ready ? undefined : "Add to favourites"}
-      disabled={full}
+      // Until they have been read it is not known whether a press would add the film or take it out, so there is no
+      // press: one made then was always taken as adding, and did nothing to a film that was already a favourite.
+      disabled={!ready || full}
       onClick={() => (chosen ? remove(film) : add(film))}
       className={`mt-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xs text-sm underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink disabled:cursor-default disabled:no-underline pointer-fine:min-h-9 ${
         chosen ? "text-ink" : "text-soft max-md:text-ink"
