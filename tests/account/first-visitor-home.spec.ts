@@ -7,7 +7,7 @@ test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.61" } });
 // The home page a visitor who is not signed in gets at "/" (#261), and the home page a signed-in person keeps.
 // See playwright.account.config.ts. This copy of the site is built as the live site is, so nothing made up may
 // stand in for a film. With no TMDB token, as on GitHub, the page stands on its words alone. On a laptop whose
-// .env.local has a token it also shows what is in cinemas, so the tests ask for neither.
+// .env.local has a token it also shows the day's films from the list in lib/config.ts, so the tests ask for neither.
 
 const early = (page: Page) => page.getByRole("heading", { level: 1, name: "You’re early" });
 
@@ -16,10 +16,10 @@ test("a visitor who is not signed in gets the introduction at /, and stays at /"
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL("/");
   await expect(early(page)).toBeVisible();
-  await expect(page.getByText("It’s in beta, and hardly anyone has written here yet.")).toBeVisible();
+  await expect(page.getByText("It’s in beta and hardly anyone has written yet.", { exact: false })).toBeVisible();
 
   // What is different here, each under its own heading.
-  for (const name of ["Double bills", "Reviews and Thoughts", "The Everyone score", "You on film", "Your Letterboxd history"]) {
+  for (const name of ["Double bills", "Reviews and Thoughts", "The Everyone score", "You on film", "Your Letterboxd history", "In progress"]) {
     await expect(page.getByRole("heading", { level: 3, name, exact: true })).toBeVisible();
   }
 
@@ -30,7 +30,7 @@ test("a visitor who is not signed in gets the introduction at /, and stays at /"
   // Nothing of the signed-in site, and nothing made up.
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Log a film" })).toHaveCount(0);
-  await expect(page.getByText(/Made-up films|A Quiet Orbit|Low Tide Motel|Loved this week|Loved by/)).toHaveCount(0);
+  await expect(page.getByText(/Made-up films|In cinemas|A Quiet Orbit|Low Tide Motel|Loved this week|Loved by/)).toHaveCount(0);
 
   // The footer every page has, with the TMDB credit.
   await expect(page.getByRole("contentinfo").getByText("This product uses the TMDB API")).toBeVisible();
@@ -84,5 +84,5 @@ test("a signed-in person still gets their own home page at /", async ({ page }) 
   await page.reload();
   await expect(page.getByRole("navigation", { name: "Main" }).first()).toBeVisible();
   await expect(early(page)).toHaveCount(0);
-  await expect(page.getByText("hardly anyone has written here yet")).toHaveCount(0);
+  await expect(page.getByText("hardly anyone has written yet")).toHaveCount(0);
 });

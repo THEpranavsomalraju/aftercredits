@@ -10,9 +10,9 @@ import type { ListedFilm } from "@/lib/films/types";
 /**
  * The carousel on the home page a visitor who is not signed in gets (#261): films, and under the one in the
  * middle its title, its director and its year. No person and no score. A film's own page needs an account, so
- * the poster in the middle leads to sign-in, which comes back to that film.
+ * the poster in the middle leads to sign-in, which comes back to that film. It has a heading only when one is given.
  */
-export function FirstVisitCarousel({ heading, films }: { heading: string; films: ListedFilm[] }) {
+export function FirstVisitCarousel({ heading, films }: { heading?: string; films: ListedFilm[] }) {
   const router = useRouter();
 
   // Kept the same between renders, so the stage is not rebuilt each time the middle film changes.
@@ -23,8 +23,8 @@ export function FirstVisitCarousel({ heading, films }: { heading: string; films:
 
   return (
     <LensCarousel
-      label={heading}
-      heading={<h2 className="text-center text-xl leading-tight font-semibold">{heading}</h2>}
+      label={heading ?? "Films"}
+      heading={heading && <h2 className="text-center text-xl leading-tight font-semibold">{heading}</h2>}
       slides={slides}
       onOpen={(index) => router.push(joinAddress(`/films/${films[index].id}`))}
     >
