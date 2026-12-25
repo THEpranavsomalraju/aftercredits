@@ -4,6 +4,7 @@ import { cache, Suspense, type ReactNode } from "react";
 import { buttonClass } from "@/components/button";
 import { DoubleBillLayout } from "@/components/double-bill";
 import { FirstVisitCarousel } from "@/components/first-visit-carousel";
+import { SortedSpecimen } from "@/components/sorted-specimen";
 import { APP_NAME, CARD_MIN_FILMS, EVERYONE_MIN_RATINGS, RATING_MAX } from "@/lib/config";
 import { thisMoment } from "@/lib/films/layers";
 import { getFirstVisit } from "@/lib/home/first-visit";
@@ -207,26 +208,6 @@ function BillLoading() {
     <div aria-hidden="true" className="grid max-w-[286px] grid-cols-2 gap-3.5">
       <div className="aspect-[2/3] rounded-poster bg-raised" />
       <div className="aspect-[2/3] rounded-poster bg-raised" />
-    </div>
-  );
-}
-
-/**
- * What a writer sees on their own review when the check put it in Thoughts, in the words of
- * components/my-review-check.tsx and with the tabs of a film page. The review is an example written for this
- * picture: nobody's, and of no film. A picture of the screen, so it is not read out and nothing in it can be pressed.
- */
-function SortedSpecimen() {
-  return (
-    <div aria-hidden="true" className="max-w-[420px] select-none">
-      <div className="flex gap-[26px] border-b border-line">
-        <span className="-mb-px flex min-h-11 items-center border-b-2 border-transparent font-semibold text-soft">Reviews</span>
-        <span className="-mb-px flex min-h-11 items-center border-b-2 border-ink font-semibold">Thoughts</span>
-      </div>
-      <p className="mt-5 font-read text-[19px] leading-[1.5]">Cinema is back.</p>
-      <p className="mt-4 text-[15px] font-semibold">In Thoughts</p>
-      <p className="mt-1 text-soft">It doesn’t point to anything in the film.</p>
-      <span className="mt-4 inline-flex min-h-11 items-center rounded-button bg-raised px-5 font-semibold">This is a review</span>
     </div>
   );
 }
