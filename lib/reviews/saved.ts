@@ -1,6 +1,15 @@
 import "server-only";
 import { and, eq, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
-import { MORE_FROM_WRITER_COUNT, REVIEWS_PAGE_SIZE } from "@/lib/config";
+import {
+  HOME_FOLLOWED_REVIEWS_READ,
+  HOME_REVIEWS_PER_PERSON,
+  HOME_REVIEWS_SHOWN,
+  HOME_WRITTEN_LATELY_DAYS,
+  HOME_WRITTEN_LATELY_READ,
+  HOME_WRITTEN_LATELY_SHOWN,
+  MORE_FROM_WRITER_COUNT,
+  REVIEWS_PAGE_SIZE,
+} from "@/lib/config";
 import { getDatabase } from "@/lib/db";
 import { blocks, films, follows, logs, profiles } from "@/lib/db/schema";
 import { cutSchema, howWatchedSchema } from "@/lib/logs/log";
@@ -314,4 +323,90 @@ export async function reviewFor(id: string, readerId: string): Promise<ReviewFor
 
   const { mine, tab, ...review } = row;
   return { review: toPublicReview(review), mine, tab };
+}
+
+/**
+ * The day a review is from, for the home page: the day the film was watched, and for a log made on the site
+ * with no watch day, the day it was made. A log a file brought with no day has none, so years of reviews
+ * imported in one minute are never "lately".
+ */
+const REVIEW_DAY = sql<string | null>`coalesce(${logs.watchedOn}, case when ${logs.importId} is null then (${logs.createdAt} at time zone 'UTC')::date end)`;
+const REVIEW_DAY_NEWEST_FIRST = [sql`${REVIEW_DAY} desc nulls last`, sql`${logs.createdAt} desc`, sql`${logs.id} desc`];
+
+const WITH_FILM_COLUMNS = {
+  ...PUBLIC_REVIEW_COLUMNS,
+  filmTitle: films.title,
+  filmYear: films.year,
+  filmPosterPath: films.posterPath,
+  filmAccentHex: films.accentHex,
+};
+
+type WithFilmRow = Parameters<typeof toPublicReview>[0] & { filmTitle: string; filmYear: number | null; filmPosterPath: string | null; filmAccentHex: string | null };
+
+function toReviewWithFilm({ filmTitle, filmYear, filmPosterPath, filmAccentHex, ...review }: WithFilmRow): ReviewWithFilm {
+  return { review: toPublicReview(review), film: { title: filmTitle, year: filmYear, posterPath: filmPosterPath, accentHex: filmAccentHex } };
+}
+
+/** The first `perPerson` of each writer's reviews, in the order given, and no more than `atMost` in all. */
+function fewEach(reviews: ReviewWithFilm[], perPerson: number, atMost: number): ReviewWithFilm[] {
+  const shown = new Map<string, number>();
+  return reviews
+    .filter(({ review }) => {
+      const before = shown.get(review.author.username) ?? 0;
+      shown.set(review.author.username, before + 1);
+      return before < perPerson;
+    })
+    .slice(0, atMost);
+}
+
+/**
+ * "What they wrote" on the home page (#345): the newest reviews by the people this reader follows, at most
+ * HOME_REVIEWS_PER_PERSON by one writer and HOME_REVIEWS_SHOWN in all, out of the newest HOME_FOLLOWED_REVIEWS_READ.
+ *
+ * Whose reviews these are is decided by the reader's own follows, and every one goes through mayRead: a private
+ * or removed review, and any review of a writer a block stands between, is not found. An unfollow and a block
+ * are in force from the next request. A reader who follows nobody gets none.
+ */
+export async function reviewsByFollowed(readerId: string): Promise<ReviewWithFilm[]> {
+  const rows = await getDatabase()
+    .select(WITH_FILM_COLUMNS)
+    .from(logs)
+    .innerJoin(films, eq(films.id, logs.filmId))
+    .innerJoin(profiles, eq(profiles.id, logs.userId))
+    .innerJoin(follows, and(eq(follows.followeeId, logs.userId), eq(follows.followerId, readerId)))
+    .where(and(isNotNull(films.tmdbId), mayRead(readerId)))
+    .orderBy(...REVIEW_DAY_NEWEST_FIRST)
+    .limit(HOME_FOLLOWED_REVIEWS_READ);
+  return fewEach(rows.map(toReviewWithFilm), HOME_REVIEWS_PER_PERSON, HOME_REVIEWS_SHOWN);
+}
+
+/**
+ * "Written lately, across Halation" on the home page (#345): reviews anyone published in the last
+ * HOME_WRITTEN_LATELY_DAYS days (REVIEW_DAY), newest first, one a writer, at most HOME_WRITTEN_LATELY_SHOWN.
+ *
+ * Only what sits in Reviews: nothing from Thoughts (SITS_IN_THOUGHTS). Never the reader's own, never one whose
+ * id is in `except` (the page already shows those), and every one goes through mayRead, so blocks and private
+ * reviews are left out as everywhere. Nobody is ranked: the order is the day and nothing else.
+ */
+export async function reviewsWrittenLately(readerId: string, except: readonly string[] = []): Promise<ReviewWithFilm[]> {
+  const rows = await getDatabase()
+    .select(WITH_FILM_COLUMNS)
+    .from(logs)
+    .innerJoin(films, eq(films.id, logs.filmId))
+    .innerJoin(profiles, eq(profiles.id, logs.userId))
+    .where(
+      and(
+        isNotNull(films.tmdbId),
+        ne(logs.userId, readerId),
+        mayRead(readerId),
+        sql`not ${SITS_IN_THOUGHTS}`,
+        sql`${REVIEW_DAY} >= current_date - ${HOME_WRITTEN_LATELY_DAYS}::int`,
+        // A day ahead of the server's own, for a person whose evening is already tomorrow there.
+        sql`${REVIEW_DAY} <= current_date + 1`,
+      ),
+    )
+    .orderBy(...REVIEW_DAY_NEWEST_FIRST)
+    .limit(HOME_WRITTEN_LATELY_READ);
+  const shown = new Set(except);
+  return fewEach(rows.map(toReviewWithFilm).filter(({ review }) => !shown.has(review.id)), 1, HOME_WRITTEN_LATELY_SHOWN);
 }

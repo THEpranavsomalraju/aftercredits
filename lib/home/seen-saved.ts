@@ -48,21 +48,33 @@ export async function savedFilmsByTmdbId(tmdbIds: readonly number[]): Promise<Ma
   const found = new Map<number, ListedFilm>();
   if (tmdbIds.length === 0) return found;
   const rows = await getDatabase()
-    .select({ tmdbId: films.tmdbId, title: films.title, year: films.year, posterPath: films.posterPath, accentHex: films.accentHex })
+    .select(LISTED_COLUMNS)
     .from(films)
     .where(inArray(films.tmdbId, [...tmdbIds]));
   for (const row of rows) {
-    // A film with no year cannot be put in a row that is about when it came out, and has no place on a card.
-    if (row.tmdbId === null || row.year === null) continue;
-    found.set(row.tmdbId, {
-      id: `tmdb-${row.tmdbId}`,
-      tmdbId: row.tmdbId,
-      title: row.title,
-      year: row.year,
-      director: "",
-      accent: row.accentHex && /^#[0-9a-fA-F]{6}$/.test(row.accentHex) ? row.accentHex : DEFAULT_ACCENT,
-      ...(row.posterPath && { poster: tmdbImageUrl(row.posterPath, TMDB_POSTER_SIZE) }),
-    });
+    const film = listedFromRow(row);
+    if (film?.tmdbId !== undefined) found.set(film.tmdbId, film);
   }
   return found;
+}
+
+/** The columns of a film's row that a poster in a row is drawn from. */
+export const LISTED_COLUMNS = { tmdbId: films.tmdbId, title: films.title, year: films.year, posterPath: films.posterPath, accentHex: films.accentHex };
+
+/**
+ * A film's row as a row of posters shows it, under "tmdb-" and its TMDB id. Null for a film TMDB does not know,
+ * which has no page, and for a film with no year, which cannot be put in a row that is about when it came out
+ * and has no place on a card. The row has no director: a poster does not name one.
+ */
+export function listedFromRow(row: { tmdbId: number | null; title: string; year: number | null; posterPath: string | null; accentHex: string | null }): ListedFilm | null {
+  if (row.tmdbId === null || row.year === null) return null;
+  return {
+    id: `tmdb-${row.tmdbId}`,
+    tmdbId: row.tmdbId,
+    title: row.title,
+    year: row.year,
+    director: "",
+    accent: row.accentHex && /^#[0-9a-fA-F]{6}$/.test(row.accentHex) ? row.accentHex : DEFAULT_ACCENT,
+    ...(row.posterPath && { poster: tmdbImageUrl(row.posterPath, TMDB_POSTER_SIZE) }),
+  };
 }

@@ -215,12 +215,23 @@ export function toDirectedFilms(answer: unknown): TmdbListedFilm[] {
  * Throws when the answer is not a person's films.
  */
 export function toDirectedReleased(answer: unknown, today: string): TmdbDatedFilm[] {
-  const directed = new Map<number, TmdbDatedFilm>();
+  return toCreditedReleased(answer, ["Director"], today);
+}
+
+const anyJobSchema = z.object({ job: z.string() });
+
+/**
+ * The films a person did one of these jobs on (TMDB's own names for them, as in JOBS_BY_ROLE in lib/tmdb/client.ts)
+ * that are out by `today`, best known first, each once. Throws when the answer is not a person's films.
+ */
+export function toCreditedReleased(answer: unknown, jobs: readonly string[], today: string): TmdbDatedFilm[] {
+  const credited = new Map<number, TmdbDatedFilm>();
   for (const credit of creditsSchema.parse(answer).crew) {
-    const film = jobSchema.safeParse(credit).success ? toDatedFilm(credit) : null;
-    if (film && film.released <= today && !directed.has(film.tmdbId)) directed.set(film.tmdbId, film);
+    const job = anyJobSchema.safeParse(credit);
+    const film = job.success && jobs.includes(job.data.job) ? toDatedFilm(credit) : null;
+    if (film && film.released <= today && !credited.has(film.tmdbId)) credited.set(film.tmdbId, film);
   }
-  return [...directed.values()].sort((a, b) => b.votes - a.votes);
+  return [...credited.values()].sort((a, b) => b.votes - a.votes);
 }
 
 /** What a filtered list is narrowed by. Each is TMDB's own id or code, or missing for no filter. */

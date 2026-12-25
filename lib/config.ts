@@ -1617,10 +1617,85 @@ export const REVEAL_POSTER_WAIT_MS = 1_200;
  * Home for a new account (#336): "Seen any of these?", a page of films a person is likely to have seen, where
  * rating one is their first log. lib/home/which.ts decides who gets it, and lib/home/seen-source.ts fills it.
  *
- * A signed-in person gets it as their home page until they follow this many people. After that, home is what
- * the people they follow watched, and the page stays at /seen.
+ * A signed-in person gets it as their home page until they have logged CARD_MIN_FILMS films, picked there or
+ * imported. From then on home is their own page (#345, below), and this one stays at /seen.
  */
-export const HOME_ORDINARY_FROM_FOLLOWS = 1;
+
+/**
+ * Home once a person has logged films (#345): the carousel, then layers drawn from their own log
+ * (lib/home/personal.ts chooses them, lib/home/personal-source.ts fills them, lib/home/reasons.ts words them).
+ *
+ * From this many follows the page also has "Watched by people you follow" and "What they wrote".
+ */
+export const HOME_FOLLOWS_LAYERS_FROM = 1;
+
+/**
+ * The carousel on that page is the same for everyone. It shows the films most logged on the site once at least
+ * HOME_CAROUSEL_SIZE films were each watched by HOME_MOST_WATCHED_MIN_PEOPLE different people in the last
+ * HOME_MOST_WATCHED_DAYS days. Until then it is the list kept by hand (FIRST_VISIT_FILMS).
+ *
+ * - Seven days, because the heading says "this week", and it goes by the day a film was watched: a history
+ *   brought in from a file is years of logs made in one minute.
+ * - Three people a film, because with fewer "most watched" is one person's week, and one account, or two
+ *   friends, could put a film in front of everybody.
+ * - A full carousel of such films, because half a carousel of them reads as a site nobody uses.
+ *
+ * It counts people who logged a film, never ratings, so it cannot be used to push a score. A log kept "only me"
+ * is not counted.
+ */
+export const HOME_MOST_WATCHED_DAYS = 7;
+export const HOME_MOST_WATCHED_MIN_PEOPLE = 3;
+
+/**
+ * A layer of posters on that page holds this many films, one line on a wide screen, and one that would hold
+ * fewer than the least is left out: three posters still read as a row on a phone, and two do not.
+ */
+export const PERSONAL_ROW_SIZE = FILMS_ROW_SIZE;
+export const PERSONAL_LAYER_MIN_FILMS = 3;
+
+/**
+ * What it takes for a director or a cinematographer to have a layer: this many films of theirs that the person
+ * finished and rated PERSONAL_LIKED_MIN_RATING or more, or a single one rated PERSONAL_ALONE_RATING. One film at
+ * four stars is a film they liked, not yet a person they follow, and a low rating is never a reason.
+ * "One left" asks for this many of the director's features logged, at any rating, or one at PERSONAL_ALONE_RATING.
+ * The half of a double bill a person has seen must be rated PERSONAL_LIKED_MIN_RATING or more.
+ */
+export const PERSONAL_EVIDENCE_MIN_FILMS = 2;
+export const PERSONAL_LIKED_MIN_RATING = LOVED_MIN_RATING;
+export const PERSONAL_ALONE_RATING = 5;
+
+/**
+ * How many directors, and how many cinematographers, are tried for one person's page on one day: the first
+ * with enough films left to show gets the layer. Each one tried is one question to TMDB, kept for a day.
+ */
+export const PERSONAL_PEOPLE_TRIED = 3;
+
+/**
+ * How many directors are checked for "One left" on one day. Each costs a question for their films and one for
+ * each film, FILMS_DIRECTOR_CHECKED at most, all kept for a day and shared by everyone, so this stays small.
+ * A director with more films than FILMS_DIRECTOR_CHECKED is never checked: the page could not say "all but one".
+ */
+export const PERSONAL_ONE_LEFT_TRIED = 3;
+
+/** How many half-seen double bills are looked up on one day. The first that can be shown gets the layer. */
+export const PERSONAL_BILLS_TRIED = 2;
+
+/**
+ * "The years you watch most" is the run of at most this many years in a row that holds the most of a person's
+ * films. Four, because a run that short is a time in film a person can name, and a decade is most of anyone's log.
+ */
+export const PERSONAL_YEARS_SPAN = 4;
+
+/**
+ * "Written lately, across Halation": reviews of films watched in the last this many days, one a person, at most
+ * this many, out of the newest this many read. Thirty days, because a young site has few reviews in a week.
+ */
+export const HOME_WRITTEN_LATELY_DAYS = 30;
+export const HOME_WRITTEN_LATELY_SHOWN = 3;
+export const HOME_WRITTEN_LATELY_READ = 40;
+
+/** "What they wrote": the newest this many reviews by the people a person follows are read to find HOME_REVIEWS_SHOWN. */
+export const HOME_FOLLOWED_REVIEWS_READ = 40;
 
 /**
  * A row of that page holds at most this many films, and a row that would hold fewer than the least is left out:

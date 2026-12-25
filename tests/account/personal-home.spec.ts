@@ -1,0 +1,274 @@
+import { expect, test, type Page } from "@playwright/test";
+import postgres from "postgres";
+import { CARD_MIN_FILMS, PERSONAL_LAYER_MIN_FILMS, SEEN_CANON } from "../../lib/config";
+import { DOUBLE_BILLS } from "../../lib/films/programme-pools";
+
+// Home once a person has logged films (#345): the layers drawn from their own log. See playwright.account.config.ts.
+// Every test uses people of its own, because they share one database. Every person and film is made up.
+//
+// This copy of the site has no TMDB token on GitHub, so every layer here is drawn from films the tests put in the
+// database: a made-up director's films, a run of years, the canon kept by hand and a double bill kept by hand.
+// On a laptop whose .env.local has a token the same layers are there with TMDB's films in some of them, so the
+// tests ask for the headings, the lines and the made-up director's films, which TMDB cannot know.
+
+const sql = postgres(process.env.TEST_DATABASE_URL!);
+test.afterAll(() => sql.end());
+
+// Sign-ins are limited by network address (RATE_LIMITS in lib/config.ts). Each file of these tests signs in from a
+// made-up address of its own, so one file cannot use up another's sign-ins.
+const ADDRESS = { "x-real-ip": "203.0.113.145" };
+test.use({ extraHTTPHeaders: ADDRESS });
+
+/** A director TMDB has nobody for, so her films are only ever the ones put in the database here. */
+const DIRECTOR = { id: 999_999_901, name: "Odile Marchetti" };
+/** Her films: the first is the one a person rates, and the rest are what the layer puts forward. */
+const HERS = ["Glass Harbour", "The Quiet Ferry", "Orchard Road", "A Winter Signal", "Salt Lamp"].map((title, index) => ({ tmdb_id: 945_001 + index, title, year: 2010 + index }));
+/** Films from two years next to each other, with nobody credited. The first three are logged, and the rest are what "the years" puts forward. */
+const OF_THE_YEARS = ["Tin Roof", "Low Water", "Night Bus North", "Paper Kites", "The Long Table", "Second Platform"].map((title, index) => ({ tmdb_id: 945_101 + index, title, year: 2001 + (index % 2) }));
+/** Films with nothing in common, to make up a log of ten. */
+const OTHERS = ["Lantern Hill", "Dry Season", "The Understudy", "Cold Harbour Lane", "Half Light", "A Borrowed Coat", "Signal Box", "The Night Clerk", "Field Notes", "Stone Fruit"].map(
+  (title, index) => ({ tmdb_id: 945_201 + index, title, year: 1990 + index * 3 }),
+);
+/** Saved to watch later. */
+const WANTED = ["Open Water", "The Glasshouse", "Slow Train"].map((title, index) => ({ tmdb_id: 945_301 + index, title, year: 1985 + index }));
+/** Films of "The usual canon", under ids no other file of tests uses: two for a person to rate, and four older than anything they log. */
+const CANON_TO_RATE = [{ tmdb_id: SEEN_CANON[8], title: "Harbour Master", year: 1950 }, { tmdb_id: SEEN_CANON[9], title: "The Rain Year", year: 1955 }];
+const CANON_OLDER = ["First Reel", "The Silent Street", "Gaslight Row", "An Early Train"].map((title, index) => ({ tmdb_id: SEEN_CANON[10 + index], title, year: 1921 + index }));
+/** A double bill kept by hand, whose films are not in the canon. */
+const BILL = DOUBLE_BILLS.find((bill) => bill.films[0].id === 11878)!;
+const BILL_FILMS = [{ tmdb_id: BILL.films[0].id, title: "The Bodyguard’s Town", year: BILL.films[0].year }, { tmdb_id: BILL.films[1].id, title: "A Stranger Rides In", year: BILL.films[1].year }];
+
+test.beforeAll(async () => {
+  // None has a poster: a made-up one would be asked of TMDB's image server, which does not have it.
+  const all = [...HERS, ...OF_THE_YEARS, ...OTHERS, ...WANTED, ...CANON_TO_RATE, ...CANON_OLDER, ...BILL_FILMS];
+  await sql`insert into films ${sql(all)} on conflict (tmdb_id) do nothing`;
+  await sql`
+    insert into people_credits (film_id, role, position, name, tmdb_person_id)
+    select id, 'director', 0, ${DIRECTOR.name}, ${DIRECTOR.id} from films where tmdb_id in ${sql(HERS.map((film) => film.tmdb_id))}
+    on conflict do nothing`;
+});
+
+/** Signs a new person in and gives them a username. A signed-out "/" is the first visitor's page, so Home is reached from /join. */
+async function join(page: Page, username: string, path = "/") {
+  await page.goto(path === "/" ? "/join" : path);
+  await page.getByLabel("Email").fill(`${username}@example.com`);
+  await page.getByLabel("Password").fill("made-up-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Name", { exact: true }).fill("Someone");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(path);
+}
+
+type Logged = { tmdb_id: number; rating?: number | null; watched_on?: string | null; review?: string };
+
+/** Puts logs straight in a person's account, as if they had rated each film before. */
+async function giveLogs(username: string, logs: Logged[]) {
+  for (const log of logs) {
+    await sql`
+      insert into logs (user_id, film_id, rating, watched_on, review)
+      select profiles.id, films.id, ${log.rating === undefined ? 3.5 : log.rating}, ${log.watched_on ?? null}, ${log.review ?? ""}
+      from profiles, films where username = ${username} and tmdb_id = ${log.tmdb_id}`;
+  }
+}
+
+/** Follows a person through the route, from the person's own signed-in page, the way the Follow button does. */
+async function followByRoute(page: Page, username: string): Promise<number> {
+  return page.evaluate(async (name) => {
+    const { person } = (await (await fetch("/api/v1/me/following")).json()) as { person: string };
+    return (await fetch(`/api/v1/people/${name}/follow`, { method: "PUT", headers: { "X-Signed-In-As": person } })).status;
+  }, username);
+}
+
+const seenHeading = (page: Page) => page.getByRole("heading", { level: 1, name: "Seen any of these?" });
+const homeHeading = (page: Page) => page.getByRole("heading", { level: 1, name: "Home", exact: true });
+const layer = (page: Page, name: string | RegExp) => page.getByRole("main").getByRole("region", { name });
+const toGo = (page: Page) => page.getByRole("main").getByRole("status").filter({ hasText: "to go" });
+/** The TMDB ids of every film the page links to. */
+const filmsLinked = (page: Page) =>
+  page.getByRole("main").locator('a[href^="/films/tmdb-"]').evaluateAll((links) => [...new Set(links.map((link) => Number(link.getAttribute("href")!.split("tmdb-")[1])))]);
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** A log of eight films that the layers are drawn from. Two more, rated on the page, make CARD_MIN_FILMS. */
+const EIGHT: Logged[] = [
+  { tmdb_id: HERS[0].tmdb_id, rating: 5 },
+  { tmdb_id: BILL_FILMS[0].tmdb_id, rating: 4.5 },
+  ...OF_THE_YEARS.slice(0, 3).map((film) => ({ tmdb_id: film.tmdb_id, rating: 3 })),
+  ...OTHERS.slice(0, 3).map((film) => ({ tmdb_id: film.tmdb_id, rating: 3 })),
+];
+
+test("under ten films is “Seen any of these?” with what is left, the tenth rating gives the new home, and every layer says what in the log it is from", async ({ page }) => {
+  expect(CARD_MIN_FILMS).toBe(EIGHT.length + CANON_TO_RATE.length);
+  await join(page, "home_rater");
+  await expect(seenHeading(page)).toBeVisible();
+  // What the films are for, said up front, with the import in the same line and the card second.
+  await expect(page.getByText(`Rate ${CARD_MIN_FILMS} films or import your history, and Home is made from them.`)).toBeVisible();
+  await expect(page.getByRole("link", { name: "import your history" })).toHaveAttribute("href", "/import");
+  await expect(toGo(page)).toHaveText(`${CARD_MIN_FILMS} to go`);
+  await expect(page.getByText(`You on film is printed from your first ${CARD_MIN_FILMS} films.`)).toBeVisible();
+
+  const [{ id: person }] = await sql<{ id: string }[]>`select id from profiles where username = 'home_rater'`;
+  await giveLogs("home_rater", EIGHT);
+  await sql`insert into saved_films (user_id, film_id) select ${person}, id from films where tmdb_id in ${sql(WANTED.map((film) => film.tmdb_id))}`;
+  await page.reload();
+  await expect(seenHeading(page)).toBeVisible();
+  await expect(toGo(page)).toHaveText("2 to go");
+
+  // The count follows each rating as it is saved.
+  const canon = page.getByRole("region", { name: "The usual canon" });
+  const rate = async (film: { title: string; year: number }, stars: string) => {
+    await canon.getByRole("button", { name: `Rate ${film.title} (${film.year})` }).hover();
+    await canon.getByRole("group", { name: `Your rating of ${film.title} (${film.year})` }).getByRole("radio", { name: stars, exact: true }).check({ force: true });
+  };
+  await rate(CANON_TO_RATE[0], "4 stars");
+  await expect(toGo(page)).toHaveText("1 to go");
+  await expect(seenHeading(page)).toBeVisible();
+
+  // The tenth: the page gives way to the person's own home, at the same address.
+  await rate(CANON_TO_RATE[1], "3 stars");
+  await expect(homeHeading(page)).toBeAttached();
+  await expect(seenHeading(page)).toHaveCount(0);
+  await expect(page).toHaveURL("/");
+  expect(await sql`select count(*)::int as logs from logs where user_id = ${person}`).toEqual([{ logs: CARD_MIN_FILMS }]);
+
+  // Want to watch, with how many.
+  const want = layer(page, "Want to watch");
+  await expect(want.getByText("3 films", { exact: true })).toBeVisible();
+  for (const film of WANTED) await expect(want.getByRole("link", { name: `${film.title} (${film.year})` })).toBeVisible();
+
+  // More from a director: the line names the film in the log it is drawn from, and that film is not put forward.
+  const hers = layer(page, `More from ${DIRECTOR.name}`);
+  await expect(hers.getByText(`You gave ${HERS[0].title} five stars.`)).toBeVisible();
+  for (const film of HERS.slice(1)) await expect(hers.getByRole("link", { name: `${film.title} (${film.year})` })).toBeVisible();
+  await expect(hers.getByRole("link", { name: new RegExp(HERS[0].title) })).toHaveCount(0);
+
+  // A double bill half seen: the line kept by hand, and the rating of the half that is in the log.
+  const bill = layer(page, "A double bill you’ve half seen");
+  await expect(bill.getByText(BILL.line)).toBeVisible();
+  await expect(bill.getByText("You gave it")).toBeVisible();
+  await expect(bill.getByRole("img", { name: "4.5 out of 5" })).toBeVisible();
+
+  // The years watched most: counted from the log.
+  const years = layer(page, "2001 to 2002");
+  await expect(years.getByText("Three of your ten films are from these two years.")).toBeVisible();
+  expect(await years.getByRole("listitem").count()).toBeGreaterThanOrEqual(PERSONAL_LAYER_MIN_FILMS);
+
+  // Older than the log: the oldest film logged is one of the two rated a moment ago.
+  const older = layer(page, "Older than your log");
+  await expect(older.getByText(`Nothing you’ve logged is from before ${CANON_TO_RATE[0].year}.`)).toBeVisible();
+  expect(await older.getByRole("listitem").count()).toBeGreaterThanOrEqual(PERSONAL_LAYER_MIN_FILMS);
+
+  // The layers keep their order.
+  const headings = await page.getByRole("main").getByRole("heading", { level: 2 }).allTextContents();
+  const order = ["Want to watch", `More from ${DIRECTOR.name}`, "A double bill you’ve half seen", "2001 to 2002", "Older than your log"];
+  expect(headings.filter((heading) => order.includes(heading))).toEqual(order);
+
+  // A film in the log is never put forward. The one exception is drawn as seen: the half of the double bill they rated.
+  const loggedIds = [...EIGHT.map((log) => log.tmdb_id), ...CANON_TO_RATE.map((film) => film.tmdb_id)];
+  const linked = await filmsLinked(page);
+  expect(linked.filter((id) => loggedIds.includes(id))).toEqual([BILL_FILMS[0].tmdb_id]);
+  // And a film is on the page once: no layer under the carousel repeats another's.
+  const inLayers = await page.getByRole("main").locator('section a[href^="/films/tmdb-"][aria-label]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect(new Set(inLayers).size).toBe(inLayers.length);
+
+  // No score of any kind, nothing made up, one quiet way back, and the line about following.
+  await expect(page.getByRole("main").getByText(/Everyone|Your taste|% match|Loved by|Mara Quill/)).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("Once you follow someone, what they watch is here too.")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Find people" })).toHaveAttribute("href", "/people");
+  await expect(layer(page, "Watched by people you follow")).toHaveCount(0);
+
+  // The page is the same on a second visit the same day.
+  const first = await page.getByRole("main").locator('section a[href^="/films/tmdb-"][aria-label]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  await page.reload();
+  await expect(hers).toBeVisible();
+  expect(await page.getByRole("main").locator('section a[href^="/films/tmdb-"][aria-label]').evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual(first);
+
+  await page.getByRole("main").getByRole("link", { name: "Seen any of these?" }).click();
+  await expect(page).toHaveURL("/seen");
+  await expect(seenHeading(page)).toBeVisible();
+});
+
+test("following someone adds what they watched and what they wrote under the carousel, and reviews written lately come last", async ({ page, browser }) => {
+  // Two other people: one the reader follows, and one they do not.
+  for (const username of ["home_followed", "home_stranger"]) {
+    const other = await (await browser.newContext({ extraHTTPHeaders: ADDRESS })).newPage();
+    await join(other, username, "/people");
+    await other.context().close();
+  }
+  await giveLogs("home_followed", [{ tmdb_id: OTHERS[8].tmdb_id, rating: 4.5, watched_on: today(), review: "The second half is the one I would keep." }]);
+  await giveLogs("home_stranger", [{ tmdb_id: OTHERS[9].tmdb_id, rating: 4, watched_on: today(), review: "It knows what it is, and it stops when it is done." }]);
+
+  await join(page, "home_follower", "/profile");
+  await giveLogs("home_follower", [...EIGHT, { tmdb_id: OTHERS[4].tmdb_id, rating: 3, watched_on: today(), review: "My own, which my home page leaves out." }, { tmdb_id: OTHERS[5].tmdb_id }]);
+
+  // Following nobody: the page is theirs already, with the line about following and what a stranger wrote lately.
+  await page.goto("/");
+  await expect(homeHeading(page)).toBeAttached();
+  await expect(layer(page, `More from ${DIRECTOR.name}`)).toBeVisible();
+  await expect(page.getByRole("main").getByText("Once you follow someone, what they watch is here too.")).toBeVisible();
+  await expect(layer(page, "Watched by people you follow")).toHaveCount(0);
+  await expect(layer(page, "What they wrote")).toHaveCount(0);
+  const lately = layer(page, "Written lately");
+  await expect(lately.getByText("across Halation")).toBeVisible();
+  await expect(lately.getByText("It knows what it is, and it stops when it is done.")).toBeVisible();
+  await expect(lately.getByText("The second half is the one I would keep.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("My own, which my home page leaves out.")).toHaveCount(0);
+
+  // After a follow the same page has two more layers, first under the carousel.
+  expect(await followByRoute(page, "home_followed")).toBe(201);
+  await page.goto("/");
+  const watched = layer(page, "Watched by people you follow");
+  await expect(watched.getByRole("link", { name: `${OTHERS[8].title} (${OTHERS[8].year})` })).toBeVisible();
+  await expect(watched.getByRole("link", { name: "Someone" })).toHaveAttribute("href", "/@home_followed");
+  await expect(watched.getByRole("img", { name: "4.5 out of 5" })).toBeVisible();
+  await expect(watched.getByRole("link", { name: "Everything they logged" })).toHaveAttribute("href", "/people");
+  const wrote = layer(page, "What they wrote");
+  await expect(wrote.getByText("The second half is the one I would keep.")).toBeVisible();
+  await expect(wrote.getByRole("link", { name: "Read review" })).toBeVisible();
+
+  const headings = await page.getByRole("main").getByRole("heading", { level: 2 }).allTextContents();
+  const order = ["Watched by people you follow", "What they wrote", `More from ${DIRECTOR.name}`, "Written lately"];
+  expect(headings.filter((heading) => order.includes(heading))).toEqual(order);
+  // A review is on the page once: what the followed person wrote is not also under "Written lately".
+  await expect(page.getByRole("main").getByText("The second half is the one I would keep.")).toHaveCount(1);
+  await expect(layer(page, "Written lately").getByText("It knows what it is, and it stops when it is done.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Once you follow someone, what they watch is here too.")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: "Seen any of these?" })).toHaveAttribute("href", "/seen");
+});
+
+test("a person who follows someone and has too few films keeps “Seen any of these?”, with a link to what those people watched", async ({ page, browser }) => {
+  const other = await (await browser.newContext({ extraHTTPHeaders: ADDRESS })).newPage();
+  await join(other, "home_seen_followed", "/people");
+  await other.context().close();
+
+  await join(page, "home_few_films", "/profile");
+  await giveLogs("home_few_films", EIGHT.slice(0, 3));
+  expect(await followByRoute(page, "home_seen_followed")).toBe(201);
+  await page.goto("/");
+  await expect(seenHeading(page)).toBeVisible();
+  await expect(toGo(page)).toHaveText(`${CARD_MIN_FILMS - 3} to go`);
+  await expect(page.getByRole("main").getByRole("link", { name: "What people you follow watched" })).toHaveAttribute("href", "/people");
+});
+
+test("an import of ten films or more lands on the new home", async ({ page }) => {
+  const films = [...HERS.slice(0, 1), ...OF_THE_YEARS.slice(0, 3), ...OTHERS.slice(0, 8)];
+  const text = JSON.stringify({
+    formatVersion: 1,
+    exportedAt: "2026-12-20T10:00:00.000Z",
+    logs: films.map((film, index) => ({ title: film.title, year: film.year, tmdbId: film.tmdb_id, watchedOn: `2019-01-${String(index + 1).padStart(2, "0")}`, rating: index === 0 ? 5 : 3, text: "", tags: [] })),
+  });
+
+  await join(page, "home_importer");
+  await expect(seenHeading(page)).toBeVisible();
+  await page.getByRole("link", { name: "import your history" }).click();
+  await expect(page).toHaveURL("/import");
+  await page.locator('input[type="file"]').setInputFiles({ name: "halation.json", mimeType: "application/json", buffer: Buffer.from(text) });
+  await page.getByRole("button", { name: "Keep these films" }).click();
+  await expect(page.getByText(`${films.length} films are in your log.`)).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Home" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(homeHeading(page)).toBeAttached();
+  await expect(seenHeading(page)).toHaveCount(0);
+  await expect(layer(page, `More from ${DIRECTOR.name}`).getByText(`You gave ${HERS[0].title} five stars.`)).toBeVisible();
+});

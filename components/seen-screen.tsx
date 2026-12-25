@@ -7,7 +7,7 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type
 import { Button, buttonClass } from "@/components/button";
 import { TextInput } from "@/components/field";
 import { Poster } from "@/components/poster";
-import { quietLink } from "@/components/profile-parts";
+import { quietLink, sentenceLink } from "@/components/profile-parts";
 import { quietButton, SeenSheet, starsPressed, wasPressed, WRITE_INVITATION } from "@/components/seen-sheet";
 import { StarRatingInput, Stars } from "@/components/star-rating";
 import { CARD_MIN_FILMS, SEARCH_MAX_CHARS, SEEN_RATE_PAUSE_MS, SEEN_RELATED_MAX_ROWS, SEEN_SEARCH_SHOWN } from "@/lib/config";
@@ -28,25 +28,32 @@ type SeenScreenProps = {
   stage: SeenStage;
   /** The "Me on film" button, when the person's card is printed, and whose card it is. */
   card?: { button: ReactNode; owner: string };
-  /** True when this is the person's home page, and false at /seen once they follow people. */
+  /** True when this is the person's home page, and false at /seen, which stays once their home is their own page. */
   atHome: boolean;
+  /** How many films they had logged and finished when the page was drawn. The page counts on from their log once it is read. */
+  films: number;
+  /** True when they follow someone, so the page links to what those people watched. */
+  follows: boolean;
 };
 
 /** The film a window is open for, the row its poster is in, and whether it opens on the review box. */
 type Opened = { film: ListedFilm; from: string | null; writing: boolean; opening: number };
 
 /**
- * "Seen any of these?" (#336): the home page of a person who follows nobody yet. Rows of posters to recognise,
- * a search for what is not among them, and the import. Rating a film is the person's first log.
+ * "Seen any of these?" (#336): the home page of a person with fewer than CARD_MIN_FILMS films. Rows of posters
+ * to recognise, a search for what is not among them, and the import. Rating a film is the person's first log.
  *
+ * - It says up front what the films are for: at CARD_MIN_FILMS their home page is made from them (#345). The
+ *   count of what is left follows their log as each rating is saved, and at the last one the page gives way to
+ *   that home page, once any window open on a film is closed.
  * - On a laptop the stars lie over a poster when the pointer or the keyboard is on it. Tab moves from one film's
  *   stars to the next, and the arrow keys rate.
  * - On a phone a poster opens a sheet with stars at full size (components/seen-sheet.tsx). A mouse opens it too.
  * - A rated film keeps its stars lit where it is, and is shown once more above the rows with one question,
- *   which opens the review box. Nothing counts what is left to do.
+ *   which opens the review box.
  * - A row that goes with the film joins under the row it was in (lib/home/seen-rows.ts).
  */
-export function SeenScreen({ rows: firstRows, stage, card, atHome }: SeenScreenProps) {
+export function SeenScreen({ rows: firstRows, stage, card, atHome, films: filmsAtFirst, follows }: SeenScreenProps) {
   const { logs, ready, keptIn } = useMyLogs();
   const router = useRouter();
   // The rows the page opened with stay: a film that is rated keeps its place, and nothing moves under the pointer.
@@ -62,6 +69,9 @@ export function SeenScreen({ rows: firstRows, stage, card, atHome }: SeenScreenP
   const waiting = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; save: () => void }>());
   const joined = useRef(0);
   const askedForCard = useRef(false);
+  /** True once the film that makes CARD_MIN_FILMS is saved in the account, and the server has not been asked again yet. */
+  const [reached, setReached] = useState(false);
+  const went = useRef(false);
 
   // The newest log of each film, by the film's key.
   const mine = useMemo(() => {
@@ -122,11 +132,10 @@ export function SeenScreen({ rows: firstRows, stage, card, atHome }: SeenScreenP
     done();
     if (!rated.added) return;
 
-    // The film that makes the card: the server prints it, and the page keeps its rows.
-    const films = new Set(logStore.read().filter((log) => !log.didNotFinish).map((log) => filmKeyOf(log.film)));
-    if (keptIn === "account" && !card && films.size >= CARD_MIN_FILMS && !askedForCard.current) {
+    // The film that makes CARD_MIN_FILMS: the server is asked again (see the effect below).
+    if (keptIn === "account" && !card && finishedFilms(logStore.read()) >= CARD_MIN_FILMS && !askedForCard.current) {
       askedForCard.current = true;
-      router.refresh();
+      setReached(true);
     }
 
     if (film.tmdbId === undefined || joined.current >= SEEN_RELATED_MAX_ROWS) return;
@@ -136,6 +145,17 @@ export function SeenScreen({ rows: firstRows, stage, card, atHome }: SeenScreenP
     if (laidOut) setRows((now) => withRowAfter(now, laidOut, from));
     else joined.current--;
   }
+
+  // At home the server now gives the person's own page (whichHome in lib/home/which.ts), and at /seen it prints
+  // the card and the page keeps its rows. It waits for a window that is open on a film, so nothing a person is
+  // writing is taken from under them.
+  useEffect(() => {
+    if (!reached || sheetOpen || went.current) return;
+    went.current = true;
+    // The new page starts at its top, not at the row the last film was rated in.
+    if (atHome) window.scrollTo(0, 0);
+    router.refresh();
+  }, [reached, sheetOpen, atHome, router]);
 
   /** The stars of one film were set. A press is saved at once, and the arrow keys once they have been still. */
   function rate(film: ListedFilm, rating: number, from: string | null, how: "pressed" | "keys") {
@@ -171,14 +191,35 @@ export function SeenScreen({ rows: firstRows, stage, card, atHome }: SeenScreenP
   return (
     <main className="mx-auto w-full max-w-[1120px] px-4 pt-7 pb-16 sm:pt-10">
       <div className="grid gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-end">
-        <h1 className="text-[clamp(38px,6vw,60px)] leading-none font-bold tracking-[-0.035em] text-balance">Seen any of these?</h1>
+        <div>
+          <h1 className="text-[clamp(38px,6vw,60px)] leading-none font-bold tracking-[-0.035em] text-balance">Seen any of these?</h1>
+          {stage === "starting" && (
+            <p className="mt-4 max-w-[46ch] text-soft">
+              Rate {CARD_MIN_FILMS} films or{" "}
+              <Link href="/import" className={sentenceLink}>
+                import your history
+              </Link>
+              , and Home is made from them.{" "}
+              <span role="status" className="whitespace-nowrap text-ink tabular-nums">
+                {Math.max(0, CARD_MIN_FILMS - (ready ? finishedFilms(logs) : filmsAtFirst))} to go
+              </span>
+            </p>
+          )}
+        </div>
         <div className="grid gap-2.5">
           <SeenSearch onPick={(film) => open(film, null)} />
-          <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-soft">
-            <Link href="/import" className={quietLink}>
-              Import your films
-            </Link>
+          <p className="flex min-h-5 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-soft">
+            {stage !== "starting" && (
+              <Link href="/import" className={quietLink}>
+                Import your films
+              </Link>
+            )}
             {stage === "starting" && !card && <span>You on film is printed from your first {CARD_MIN_FILMS} films.</span>}
+            {follows && (
+              <Link href="/people" className={quietLink}>
+                What people you follow watched
+              </Link>
+            )}
           </p>
         </div>
       </div>
@@ -234,15 +275,6 @@ export function SeenScreen({ rows: firstRows, stage, card, atHome }: SeenScreenP
         </Row>
       ))}
 
-      {atHome && (
-        <p className="mt-14 text-sm text-soft">
-          Once you follow someone, Home is what they’ve watched.{" "}
-          <Link href="/people" className={quietLink}>
-            Find people
-          </Link>
-        </p>
-      )}
-
       {opened && (
         <SeenSheet
           key={opened.opening}
@@ -261,6 +293,11 @@ export function SeenScreen({ rows: firstRows, stage, card, atHome }: SeenScreenP
       )}
     </main>
   );
+}
+
+/** How many films a log holds that the person finished, each once: what the server counts toward CARD_MIN_FILMS. */
+function finishedFilms(logs: MyLog[]): number {
+  return new Set(logs.filter((log) => !log.didNotFinish).map((log) => filmKeyOf(log.film))).size;
 }
 
 function without<Value>(record: Record<string, Value>, key: string): Record<string, Value> {
