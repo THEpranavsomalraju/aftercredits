@@ -170,6 +170,45 @@ describe("editing a review", () => {
     expect(asked.mock.calls[1][0]).toEqual({ text: "Dull.", filmTitle: "Stalker", filmYear: 1979 });
   });
 
+  it("leaves nothing to do after a change of rating, date or details, or of words to the same words", async () => {
+    await add(log(1));
+    await afterTheAnswer();
+
+    for (const body of [{ rating: 2 }, { watchedOn: "2026-12-19" }, { detailsLine: "at home" }, { didNotFinish: true }, { spoilers: true }, { text: REVIEW }, { text: `  ${REVIEW}  `, rating: 3 }]) {
+      expect((await change(id(1), body)).status).toBe(200);
+      // Not even a look at the database is left for after the answer.
+      expect(test.after).toEqual([]);
+    }
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(await checks()).toEqual([{ log_id: id(1), status: "checked", passes: true, not_checked_reason: null }]);
+  });
+
+  it("holds a rewritten review to the check as a new one: the old answers stand for nothing until the new ones land", async () => {
+    // The first words fail, so they sit in Thoughts.
+    asked.mockResolvedValue({ answered: true, answer: { film: no, reaction: no, specific: no, not_watched: no }, tokens: { input: 1, output: 1 } });
+    await add(log(1, { text: "Dull." }));
+    await afterTheAnswer();
+    const stands = () => sql("select passes, text_hash = encode(sha256(convert_to(review, 'UTF8')), 'hex') as about_these_words from review_checks join logs on logs.id = log_id");
+    expect(await stands()).toEqual([{ passes: false, about_these_words: true }]);
+
+    asked.mockResolvedValue(ALL_THREE);
+    expect((await change(id(1), { text: REVIEW, rating: 5 })).status).toBe(200);
+    // Saved, and not yet read: the old answers are about other words, which is where a review just published sits.
+    expect(await stands()).toEqual([{ passes: false, about_these_words: false }]);
+    await afterTheAnswer();
+    expect(asked).toHaveBeenLastCalledWith({ text: REVIEW, filmTitle: "Stalker", filmYear: 1979 });
+    expect(await stands()).toEqual([{ passes: true, about_these_words: true }]);
+  });
+
+  it("deletes what the check stored when the words are taken off the log", async () => {
+    await add(log(1));
+    await afterTheAnswer();
+    expect((await change(id(1), { text: "" })).status).toBe(200);
+    await afterTheAnswer();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(await checks()).toEqual([]);
+  });
+
   it("sends nothing once the review is made private, and deletes what the earlier check stored", async () => {
     await add(log(1));
     await afterTheAnswer();

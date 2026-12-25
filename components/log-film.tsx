@@ -9,7 +9,7 @@ import { Dialog } from "@/components/dialog";
 import { TextInput } from "@/components/field";
 import { Poster } from "@/components/poster";
 import { StarRatingInput, Stars } from "@/components/star-rating";
-import { FILM_CUTS, HOW_WATCHED, LOG_DETAILS_LINE_MAX_CHARS, RATING_MAX, REVIEW_MAX_CHARS, SEARCH_MAX_CHARS } from "@/lib/config";
+import { DEFAULT_ACCENT, FILM_CUTS, HOW_WATCHED, LOG_DETAILS_LINE_MAX_CHARS, RATING_MAX, REVIEW_MAX_CHARS, SEARCH_MAX_CHARS } from "@/lib/config";
 import { formatScore } from "@/lib/format";
 import { reviewsAddress } from "@/lib/reviews/wire";
 import { keepRecordSoon } from "@/lib/calls/keep";
@@ -30,6 +30,7 @@ import {
   type DetailsFix,
 } from "@/lib/logs/details";
 import { clearDraft, readDraft, writeDraft, type LogDraft } from "@/lib/logs/draft";
+import { changeFor, editOf } from "@/lib/logs/edit";
 import { marksSpoilers, savedDetailsLine, savedLine, type PickedFilm } from "@/lib/logs/log";
 import type { MyLog } from "@/lib/logs/mine";
 import { starFillPercent } from "@/lib/ratings";
@@ -91,6 +92,32 @@ export const REVIEW_PLACEHOLDER = "What was the film going for? Did it get there
 const quietLink =
   "cursor-pointer text-left text-sm text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
 
+/** The film of a saved log as the window draws it. A film from a file may have no year, director or color of its own. */
+function filmOfLog({ film }: MyLog): PickedFilm {
+  return {
+    id: film.filmId,
+    title: film.title,
+    year: film.year ?? 0,
+    director: film.director ?? "",
+    accent: film.accent ?? DEFAULT_ACCENT,
+    ...(film.poster && { poster: film.poster }),
+    ...(film.tmdbId !== undefined && { tmdbId: film.tmdbId }),
+  };
+}
+
+type LogWindowProps = {
+  open: boolean;
+  film?: PickedFilm;
+  /**
+   * One of the person's own logs to change (#364). The window opens filled with what that log says, with the day
+   * it was watched beside Close, and Save changes that log and no other: a rewatch is a log of its own.
+   */
+  editing?: MyLog;
+  onClose: () => void;
+  /** Runs once a change to `editing` is kept, with the log as it is kept. The window has closed by then. */
+  onSaved?: (log: MyLog) => void;
+};
+
 /**
  * The log window. It reads like the entry it makes: the film, the stars, one line for where and how it was
  * watched, and the review. Saving with only a rating is one action. Then it shows how the rating sits next to
@@ -99,9 +126,11 @@ const quietLink =
  * By keyboard: type to search, the arrow keys and Enter pick a film, the arrow keys rate it, Tab moves on, and
  * Enter in the details line, or Ctrl or Cmd with Enter anywhere, saves.
  */
-function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: PickedFilm; onClose: () => void }) {
+export function LogWindow({ open, film: givenFilm, editing, onClose, onSaved }: LogWindowProps) {
   // An unfinished log from before a reload comes back, unless this window was opened for another film.
+  // A saved log starts from what it says, and no draft is read or kept for it.
   const [start] = useState<LogDraft | null>(() => {
+    if (editing) return { film: filmOfLog(editing), ...editOf(editing) };
     const draft = readDraft();
     if (!givenFilm || draft?.film.id === givenFilm.id) return draft;
     return { film: givenFilm, rating: null, text: "", detailsLine: "", detailsFix: {}, didNotFinish: false, onlyMe: false, spoilers: false };
@@ -121,17 +150,21 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
   const [didNotFinish, setDidNotFinish] = useState(start?.didNotFinish ?? false);
   const [onlyMe, setOnlyMe] = useState(start?.onlyMe ?? false);
   const [spoilers, setSpoilers] = useState(start?.spoilers ?? false);
+  // Only a saved log has its day here. A new log is watched today.
+  const [watchedOn, setWatchedOn] = useState(editing?.watchedOn ?? "");
   const hasWords = text.trim() !== "";
   const [saved, setSaved] = useState<Saved | null>(null);
   // What the site had guessed for this film, and the person's own call if they made one, now answered by this log.
   const [answered, setAnswered] = useState<(Entry & Settled) | null>(null);
   const [problem, setProblem] = useState("");
   const [saving, startSaving] = useTransition();
-  // A rating is needed, except for a film they did not finish.
-  const canSave = film !== null && (rating !== null || didNotFinish) && !saving;
+  // A rating is needed, except for a film they did not finish, and for a log a file brought with none.
+  const ratingOptional = didNotFinish || (editing !== undefined && editing.rating === undefined && !editing.didNotFinish);
+  const canSave = film !== null && (rating !== null || ratingOptional) && !saving;
 
   /** Keeps the unfinished log in the browser, with whatever just changed. */
   function keepDraft(changes: Partial<LogDraft>) {
+    if (editing) return;
     const draft = { film, rating, text, detailsLine, detailsFix, didNotFinish, onlyMe, spoilers, ...changes };
     if (draft.film) writeDraft({ ...draft, film: draft.film });
   }
@@ -149,8 +182,25 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
     clearDraft();
   }
 
+  /** Saves what changed in the log being edited. The window closes once the change is kept, and stays open with the reason when it is not. */
+  function saveChanges(log: MyLog) {
+    const change = changeFor(log, { rating, watchedOn: watchedOn || null, text, detailsLine, detailsFix, didNotFinish, onlyMe, spoilers });
+    if (change === null) return onClose();
+    setProblem("");
+    startSaving(async () => {
+      const before = logStore.read();
+      const result = await logStore.edit(log.id, change);
+      if (!result.ok) return setProblem(result.reason);
+      // A rating given to a log that had none answers the person's call on the film, as a new log's does.
+      void keepRecordSoon(before, logStore.read(), new Date().toISOString());
+      onClose();
+      onSaved?.(result.log);
+    });
+  }
+
   function save() {
     if (!film || !canSave) return;
+    if (editing) return saveChanges(editing);
     setProblem("");
     startSaving(async () => {
       // The logs as they are before this one. When they could not be read, `add` says so below.
@@ -199,10 +249,23 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
     });
   }
 
-  const title = saved ? "Saved to your log" : film ? film.title : "What did you watch?";
+  const title = saved ? "Saved to your log" : editing ? `Edit your log of ${editing.film.title}` : film ? film.title : "What did you watch?";
   // Beside Close: nothing while picking, the day while writing, and the word that it is saved after.
   const head = saved ? (
     <h2 className="font-semibold">Saved to your log</h2>
+  ) : editing ? (
+    <label className="flex items-center gap-x-2.5 text-sm text-soft">
+      Watched on
+      <input
+        type="date"
+        name="watchedOn"
+        value={watchedOn}
+        // The day on the person's own calendar. The server allows for a calendar that is a day ahead of its own.
+        max={localDay(new Date())}
+        onChange={(event) => setWatchedOn(event.target.value)}
+        className="min-h-11 cursor-text rounded-button bg-transparent px-1 text-ink tabular-nums"
+      />
+    </label>
   ) : film ? (
     <p className="flex flex-wrap items-center gap-x-4 text-sm text-soft">
       Today
@@ -241,7 +304,7 @@ function LogWindow({ open, film: givenFilm, onClose }: { open: boolean; film?: P
                 name="rating"
                 value={rating}
                 // The stars stay, but a film they did not finish can be saved without them.
-                label={didNotFinish ? "Your rating (optional)" : "Your rating"}
+                label={ratingOptional ? "Your rating (optional)" : "Your rating"}
                 onChange={(next) => {
                   setRating(next);
                   keepDraft({ rating: next });

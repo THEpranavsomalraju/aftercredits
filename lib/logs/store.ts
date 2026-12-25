@@ -2,7 +2,8 @@ import { LOGS_MAX, type FilmCut, type HowWatched } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import { logsFromKept } from "@/lib/import/legacy";
 import { supabaseConfigured } from "@/lib/supabase/env";
-import { accountKeeper, toChange, type AccountKeeper, type LogChangeToSend, type Refused, type SaveProgress } from "./account";
+import { accountKeeper, toChange, type AccountKeeper, type Refused, type SaveProgress } from "./account";
+import { brokenRule, withChangeLaid, type LogChangeToSend } from "./edit";
 import type { DetailsFix } from "./details";
 import { checkLog, everyoneAfterSaving, type CheckLogResult } from "./actions";
 import { changesBetween, countChanges, NO_CHANGES, nothingChanged, stillToMake, type LogChanges } from "./changes";
@@ -50,6 +51,17 @@ export type LogStore = {
    * browser's `writeReview` below.
    */
   writeReview: (id: string, review: ReviewToSave) => Promise<ReviewOutcome>;
+  /**
+   * Changes one log the person already has, from the log window (#364): only the parts `change` names. It
+   * resolves once the change is kept, with the log as it is kept, or with why it was not. Until then the log
+   * reads as it did, so a change that fails leaves it as it was. See editInAccount and the browser's `edit` below.
+   */
+  edit: (id: string, change: LogChangeToSend) => Promise<ReviewOutcome>;
+  /**
+   * Removes one log, and what was written on it. It resolves once the log is really gone, or with why it is
+   * not. Until then the log stays where it is. A log that is gone already is removed.
+   */
+  remove: (id: string) => Promise<RemoveOutcome>;
   /** "failed" is when the server could not say what the person has logged. That is never shown as an empty log. */
   status: () => LogsStatus;
   /** Asks again after "failed". */
@@ -134,14 +146,20 @@ export type AddOutcome = { ok: true; log: MyLog; shown: ShownAfterSaving } | { o
 /** A review for a log that is already kept: the words, and the two choices that are about the words. */
 export type ReviewToSave = { text: string; spoilers: boolean; onlyMe: boolean };
 
-/** What came of writing a review: the log as it is kept now, or why it was not, in words for the person. */
+/** What came of writing a review or changing a log: the log as it is kept now, or why it was not, in words for the person. */
 export type ReviewOutcome = { ok: true; log: MyLog } | { ok: false; reason: string };
+
+/** What came of removing a log: it is gone, or why it is not, in words for the person. */
+export type RemoveOutcome = { ok: true } | { ok: false; reason: string };
+
+/** The words of a review and who may read them, as writeReview sends them. */
+type ReviewChange = { text: string; spoilers: boolean; onlyMe: boolean };
 
 /**
  * A review as it is sent and kept, checked with the rules PATCH /me/logs/:id has (lib/logs/wire.ts), or the line
  * for the rule it breaks. With nothing written there is nothing to cover, so the spoiler mark goes.
  */
-function checkedReview(review: ReviewToSave): { ok: true; change: LogChangeToSend } | { ok: false; reason: string } {
+function checkedReview(review: ReviewToSave): { ok: true; change: ReviewChange } | { ok: false; reason: string } {
   const { text, spoilers, onlyMe } = review;
   const checked = logChangeSchema.safeParse({ text, spoilers, onlyMe }, { error: () => REVIEW_NOT_SAVED });
   if (!checked.success) return { ok: false, reason: checked.error.issues[0].message };
@@ -150,7 +168,7 @@ function checkedReview(review: ReviewToSave): { ok: true; change: LogChangeToSen
 }
 
 /** A log with a review laid over it, in the shape the person's own log keeps it: a choice that is "no" is left out. */
-function withReview(log: MyLog, change: LogChangeToSend): MyLog {
+function withReview(log: MyLog, change: ReviewChange): MyLog {
   const next: MyLog = { ...log, text: change.text };
   if (change.spoilers) next.spoilers = true;
   else delete next.spoilers;
@@ -160,6 +178,21 @@ function withReview(log: MyLog, change: LogChangeToSend): MyLog {
 }
 
 const REVIEW_NOT_SAVED = "Your review didn’t save. Try again.";
+const CHANGES_NOT_SAVED = "Your changes didn’t save. Try again.";
+const LOG_NOT_DELETED = "That log didn’t delete. Try again.";
+
+/**
+ * A change from the log window, checked with the rules PATCH /me/logs/:id has (lib/logs/wire.ts) and laid over the
+ * log it is for, or the line for the rule it breaks.
+ */
+function checkedEdit(stored: MyLog, change: LogChangeToSend): { ok: true; log: MyLog } | { ok: false; reason: string } {
+  // A rule with a line of its own answers with that line. Zod's own words are not written for a visitor.
+  const checked = logChangeSchema.safeParse(change, { error: () => CHANGES_NOT_SAVED });
+  if (!checked.success) return { ok: false, reason: checked.error.issues[0].message };
+  const log = withChangeLaid(stored, checked.data);
+  const broken = brokenRule(stored, log);
+  return broken ? { ok: false, reason: broken } : { ok: true, log };
+}
 
 /** Checks a log on the server. Passed in by tests. */
 type CheckLog = (input: unknown) => Promise<CheckLogResult>;
@@ -323,6 +356,31 @@ export function createLogStore(keeper: LogKeeper, older: OlderLogs = NO_OLDER_LO
       const log = withReview(stored, checked.change);
       write(logs.map((one) => (one === stored ? log : one)));
       return (await lastSave) ? { ok: true, log } : { ok: false, reason: REVIEW_NOT_SAVED };
+    },
+    /** Checked with the rules the account's route has. This browser keeps the log as the change leaves it. */
+    async edit(id, change) {
+      await ready();
+      const stored = logs.find((log) => log.id === id);
+      if (!stored) return { ok: false, reason: CHANGES_NOT_SAVED };
+      const checked = checkedEdit(stored, change);
+      if (!checked.ok) return checked;
+      const before = logs;
+      write(logs.map((one) => (one === stored ? checked.log : one)));
+      if (await lastSave) return { ok: true, log: checked.log };
+      // The browser refused to store it. The log reads as it did, unless something else was written since.
+      if (logs.includes(checked.log)) write(before);
+      return { ok: false, reason: CHANGES_NOT_SAVED };
+    },
+    async remove(id) {
+      await ready();
+      const stored = logs.find((log) => log.id === id);
+      if (!stored) return { ok: true };
+      const before = logs;
+      const without = logs.filter((log) => log !== stored);
+      write(without);
+      if (await lastSave) return { ok: true };
+      if (logs === without) write(before);
+      return { ok: false, reason: LOG_NOT_DELETED };
     },
     status: () => (isReady ? "ready" : "loading"),
     retry() {},
@@ -783,6 +841,72 @@ export function createMyLogs(
     return changed.ok ? { ok: true, log: changed.log } : { ok: false, reason: changed.reason };
   }
 
+  /**
+   * A change from the log window to a log the account already holds (#364):
+   * 1. It is checked with the very rules the server uses. A broken rule gives its line, and nothing is sent.
+   * 2. It is sent to PATCH /me/logs/:id once every write before it has been answered, and in a way that is
+   *    finished even if the page is left. That route has the review checked again when its words changed (#44).
+   * 3. Saved: the row the server gave replaces the log. Until then the log reads as it did, so there is nothing
+   *    to take back when the account refuses or does not answer: the reason goes to the window, which keeps the form.
+   */
+  async function editInAccount(id: string, change: LogChangeToSend): Promise<ReviewOutcome> {
+    const stored = logs.find((log) => log.id === id);
+    if (!stored) return { ok: false, reason: CHANGES_NOT_SAVED };
+    const checked = checkedEdit(stored, change);
+    if (!checked.ok) return checked;
+
+    const mine = session;
+    const asPerson = person;
+    sending++;
+    started++;
+    tell();
+
+    await lastSave.catch(() => {});
+    // Everything was forgotten while that waited: another person may be signed in now, and nothing of this is theirs.
+    if (mine !== session) {
+      sent();
+      return { ok: false, reason: CHANGES_NOT_SAVED };
+    }
+    const changed = await account.change(asPerson, id, change);
+    if (mine === session && where === "account") {
+      // Another person is signed in now. Nothing of the person before stays on screen while their logs are read.
+      if (!changed.ok && changed.someoneElse) startAgain();
+      else if (changed.ok) logs = logs.map((log) => (log.id === id ? changed.log : log));
+    }
+    if (changed.ok) tabs.announce();
+    sent();
+    return changed.ok ? { ok: true, log: changed.log } : { ok: false, reason: changed.reason };
+  }
+
+  /**
+   * Removes one log from the account, with DELETE /me/logs/:id, sent as a change is: after every write before
+   * it, and finished even if the page is left. The log leaves the screen only once the account says it is gone,
+   * so nothing has to be put back when it does not.
+   */
+  async function removeFromAccount(id: string): Promise<RemoveOutcome> {
+    if (!logs.some((log) => log.id === id)) return { ok: true };
+
+    const mine = session;
+    const asPerson = person;
+    sending++;
+    started++;
+    tell();
+
+    await lastSave.catch(() => {});
+    if (mine !== session) {
+      sent();
+      return { ok: false, reason: LOG_NOT_DELETED };
+    }
+    const removed = await account.remove(asPerson, id);
+    if (mine === session && where === "account") {
+      if (!removed.ok && removed.someoneElse) startAgain();
+      else if (removed.ok) logs = asList(logs.filter((log) => log.id !== id));
+    }
+    if (removed.ok) tabs.announce();
+    sent();
+    return removed.ok ? { ok: true } : { ok: false, reason: removed.reason };
+  }
+
   /** The next person to sign in on this page starts from nothing. */
   function forget(): void {
     asked++;
@@ -839,6 +963,18 @@ export function createMyLogs(
       await ready().catch(() => {});
       if (where === "browser" && browser) return browser.writeReview(id, review);
       if (where === "account") return writeInAccount(id, review);
+      return { ok: false, reason: NOT_LOADED };
+    },
+    async edit(id, change) {
+      await ready().catch(() => {});
+      if (where === "browser" && browser) return browser.edit(id, change);
+      if (where === "account") return editInAccount(id, change);
+      return { ok: false, reason: NOT_LOADED };
+    },
+    async remove(id) {
+      await ready().catch(() => {});
+      if (where === "browser" && browser) return browser.remove(id);
+      if (where === "account") return removeFromAccount(id);
       return { ok: false, reason: NOT_LOADED };
     },
     status: () => (failed ? "failed" : where === "account" || (where === "browser" && browser?.isReady()) ? "ready" : "loading"),

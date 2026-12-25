@@ -16,6 +16,7 @@ import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/t
 import { countAgain } from "@/lib/limits";
 import { fillLimit } from "@/lib/limits/test-limits";
 import { myLogSchema } from "@/lib/logs/mine";
+import { countedRatings } from "@/lib/logs/saved";
 import { batchAnswerSchema, logsAnswerSchema, SIGNED_IN_AS_HEADER } from "@/lib/logs/wire";
 import { madeUpTmdbFilm, testTmdb, tmdbSays } from "@/lib/tmdb/test-tmdb";
 import { DELETE, PATCH } from "./[id]/route";
@@ -558,6 +559,20 @@ describe("PATCH /me/logs/:id", () => {
     expect(await (await list()).json()).toMatchObject({ logs: [answer.log] });
   });
 
+  it("changes one viewing of a film and leaves a rewatch of it byte for byte", async () => {
+    await add(log(1, { watchedOn: "2026-11-02", rating: 3, text: "The first time." }));
+    await add(log(2, { watchedOn: "2026-12-20", rating: 5, text: "The second time." }));
+    const [first] = await everyRowOf(TESS);
+
+    const response = await change(id(2), { rating: 4.5, watchedOn: "2026-12-19", text: "The second time, a day earlier." });
+    expect(response.status).toBe(200);
+    expect((await response.json()).log).toMatchObject({ id: id(2), rating: 4.5, watchedOn: "2026-12-19", text: "The second time, a day earlier.", edited: true });
+    const [untouched, changed] = await everyRowOf(TESS);
+    expect(untouched).toBe(first);
+    expect(JSON.parse(changed)).toMatchObject({ id: id(2), rating: 4.5, watched_on: "2026-12-19", review: "The second time, a day earlier." });
+    expect(await logCount(TESS)).toBe(2);
+  });
+
   it("clears the spoiler mark when the change leaves no words", async () => {
     await add(log(1, { spoilers: true }));
     expect(await (await change(id(1), { text: "  " })).json()).not.toHaveProperty("log.spoilers");
@@ -726,6 +741,68 @@ describe("DELETE /me/logs/:id", () => {
     const again = await remove(id(1));
     expect(again.status).toBe(404);
     expect(await again.json()).toEqual(NOT_FOUND);
+  });
+
+  it("takes what was kept about the review with it, and leaves everything that is about the film", async () => {
+    await add(log(1, { text: "I walked out before the Zone." }));
+    await add(log(2, { tmdbId: 593, text: "" }));
+    const hash = "encode(sha256(convert_to(review, 'UTF8')), 'hex')";
+    await sql(
+      `insert into review_checks (log_id, prompt_version, model, text_hash, status, about_film, about_film_quote, reaction, specific, not_watched, not_watched_quote, passes)
+       select id, 'made-up', 'made-up', ${hash}, 'checked', true, 'the Zone', false, false, true, 'I walked out', false from logs where id = $1`,
+      [id(1)],
+    );
+    await sql(`insert into review_appeals (log_id, text_hash) select id, ${hash} from logs where id = $1`, [id(1)]);
+    await sql(`insert into review_watched (log_id, text_hash) select id, ${hash} from logs where id = $1`, [id(1)]);
+    // What is about the film, and one thing another person keeps about the review.
+    const [{ id: film }] = await sql<{ id: string }>("select id from films where tmdb_id = 1398");
+    await sql("insert into favourites (user_id, film_id, position) values ($1, $2, 0)", [TESS, film]);
+    await sql("insert into saved_films (user_id, film_id) values ($1, $2)", [TESS, film]);
+    await sql("insert into lists (id, user_id, name) values ($1, $2, 'Zones')", [id(50), TESS]);
+    await sql("insert into list_films (list_id, film_id, position) values ($1, $2, 0)", [id(50), film]);
+    await sql("insert into profiles (id) values ($1) on conflict do nothing", [MARA]);
+    await sql("insert into reports (reporter_id, target_type, target_id, reason) values ($1, 'review', $2, 'spam')", [MARA, id(1)]);
+
+    expect(await (await remove(id(1))).json()).toEqual({ removed: id(1) });
+
+    const rows = async (table: string) => (await sql<{ rows: number }>(`select count(*)::int as rows from ${table}`))[0].rows;
+    expect(await Promise.all(["review_checks", "review_appeals", "review_watched"].map(rows))).toEqual([0, 0, 0]);
+    expect(await Promise.all(["favourites", "saved_films", "lists", "list_films"].map(rows))).toEqual([1, 1, 1, 1]);
+    // A report of the review outlives it, for the admins to close.
+    expect(await sql("select target_id, status from reports")).toEqual([{ target_id: id(1), status: "open" }]);
+    // The other film's log is as it was.
+    expect(await (await list()).json()).toMatchObject({ total: 1, logs: [{ id: id(2) }] });
+    await sql("delete from reports");
+  });
+
+  it("takes the rating out of the film's score, and the person's other viewing of the film then counts", async () => {
+    await add(log(1, { watchedOn: "2026-11-02", rating: 3 }));
+    await add(log(2, { watchedOn: "2026-12-20", rating: 5 }));
+    const [{ id: film }] = await sql<{ id: string }>("select id from films where tmdb_id = 1398");
+    expect((await countedRatings(film)).map((one) => one.rating)).toEqual([5]);
+
+    await remove(id(2));
+    expect((await countedRatings(film)).map((one) => one.rating)).toEqual([3]);
+    await remove(id(1));
+    expect(await countedRatings(film)).toEqual([]);
+  });
+
+  it("leaves an import's row where it is when one of its logs is removed, so the rest can still be undone", async () => {
+    const importId = id(70);
+    await sendBatch({ add: [fileLog(1, { importId }), fileLog(2, { importId, tmdbId: 593 })] });
+    expect((await remove(id(1))).status).toBe(200);
+    expect(await sql("select id from imports")).toEqual([{ id: importId }]);
+    expect(await (await list()).json()).toMatchObject({ total: 1, logs: [{ id: id(2), importId }] });
+    // Undoing the import removes what is left of it, and a log that is gone already is not an error to the browser.
+    expect(await (await sendBatch({ remove: [id(1), id(2)] })).json()).toMatchObject({ removed: [id(2)], notSaved: [{ id: id(1), reason: "not-found" }] });
+  });
+
+  it("marks a file's log as changed once it is edited, which is how undoing its import knows to leave it", async () => {
+    const importId = id(70);
+    await sendBatch({ add: [fileLog(1, { importId, rating: 3 })] });
+    expect((await (await list()).json()).logs[0].edited).toBeUndefined();
+    const changed = await (await change(id(1), { rating: 4 })).json();
+    expect(changed.log).toMatchObject({ id: id(1), rating: 4, importId, edited: true });
   });
 
   it("answers another person's log exactly as it answers a log that does not exist, and leaves it byte for byte", async () => {

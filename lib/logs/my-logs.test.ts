@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AccountKeeper, AccountLogs, Added, SavedChanges } from "./account";
+import type { AccountKeeper, AccountLogs, Added, Removed, SavedChanges } from "./account";
 import type { LogChanges } from "./changes";
 import { NO_LOGS, type MyLog } from "./mine";
 import type { Reader } from "./reader";
@@ -64,6 +64,7 @@ function fakeAccount(...reads: (AccountLogs | Promise<AccountLogs>)[]) {
     load: vi.fn<AccountKeeper["load"]>(async () => reads[Math.min(read++, reads.length - 1)]),
     add: vi.fn<(person: string, log: NewLog) => Promise<Added>>(),
     change: vi.fn<AccountKeeper["change"]>(),
+    remove: vi.fn<AccountKeeper["remove"]>(),
     save: vi.fn<AccountKeeper["save"]>(),
   };
   return account;
@@ -889,5 +890,171 @@ describe("writing a review on a log the account holds", () => {
     expect(await store.writeReview(id(1), words)).toEqual({ ok: true, log: log(1, { text: "It wants you to wait with her.", spoilers: true }) });
     expect(account.change).not.toHaveBeenCalled();
     expect(store.read()).toEqual([log(1, { text: "It wants you to wait with her.", spoilers: true })]);
+  });
+});
+
+describe("changing one log the account holds", () => {
+  it("leaves the log as it reads until the account has saved the change, then swaps in the saved row", async () => {
+    const account = fakeAccount(inAccount([log(1), log(2)]));
+    const { store, tabs } = await open(account);
+    const answer = later<Added>();
+    account.change.mockReturnValueOnce(answer.promise);
+
+    const editing = store.edit(id(2), { rating: 2.5, watchedOn: "2026-02-27" });
+    await settle();
+    // Nothing is shown that the account does not hold yet, so there is nothing to take back.
+    expect(store.read()).toEqual([log(1), log(2)]);
+    expect(store.isSaving()).toBe(true);
+    expect(account.change).toHaveBeenCalledWith(TESS, id(2), { rating: 2.5, watchedOn: "2026-02-27" });
+    // A change goes to the one log's own route, which has the review checked. Nothing goes in a batch.
+    expect(account.save).not.toHaveBeenCalled();
+
+    const saved = log(2, { rating: 2.5, watchedOn: "2026-02-27", edited: true });
+    answer.settle({ ok: true, log: saved });
+    expect(await editing).toEqual({ ok: true, log: saved });
+    expect(store.read()).toEqual([log(1), saved]);
+    expect(store.read()[0]).toEqual(log(1));
+    expect(store.isSaving()).toBe(false);
+    expect(tabs.announced).toBe(1);
+  });
+
+  it("leaves the log as it was when the account refuses or does not answer, and gives the line", async () => {
+    const account = fakeAccount(inAccount([log(1, { text: "Before." })]));
+    const { store, tabs } = await open(account);
+    account.change.mockResolvedValueOnce({ ok: false, reason: "The site didn’t answer, so this may not be saved. Check your connection and try again." });
+
+    expect(await store.edit(id(1), { text: "After." })).toEqual({ ok: false, reason: "The site didn’t answer, so this may not be saved. Check your connection and try again." });
+    expect(store.read()).toEqual([log(1, { text: "Before." })]);
+    expect(store.isSaving()).toBe(false);
+    expect(tabs.announced).toBe(0);
+  });
+
+  it("sends nothing for a change that breaks a rule, or for a log it does not have", async () => {
+    const account = fakeAccount(inAccount([log(1)]));
+    const { store } = await open(account);
+
+    expect(await store.edit(id(1), { rating: null })).toEqual({ ok: false, reason: "Pick a rating." });
+    expect(await store.edit(id(1), { watchedOn: null })).toEqual({ ok: false, reason: "Pick a date." });
+    expect(await store.edit(id(1), { watchedOn: "2999-01-01" })).toEqual({ ok: false, reason: "Pick a date that isn’t in the future." });
+    expect(await store.edit(id(1), { text: "a".repeat(10_001) })).toEqual({ ok: false, reason: "A review can be at most 10000 characters." });
+    expect(await store.edit(id(9), { rating: 1 })).toEqual({ ok: false, reason: "Your changes didn’t save. Try again." });
+    expect(account.change).not.toHaveBeenCalled();
+    expect(store.read()).toEqual([log(1)]);
+  });
+
+  it("waits for a log that is still on its way to the account", async () => {
+    const account = fakeAccount(inAccount([]));
+    const { store } = await open(account);
+    const batch = later<SavedChanges>();
+    account.save.mockReturnValueOnce(batch.promise);
+    account.change.mockResolvedValueOnce({ ok: true, log: log(3, { rating: 1 }) });
+
+    store.write([log(3)]);
+    const editing = store.edit(id(3), { rating: 1 });
+    await settle();
+    expect(account.change).not.toHaveBeenCalled();
+
+    batch.settle(allSaved([log(3)]));
+    expect(await editing).toEqual({ ok: true, log: log(3, { rating: 1 }) });
+    expect(store.read()).toEqual([log(3, { rating: 1 })]);
+  });
+
+  it("reads the next person's logs when the server says someone else is signed in", async () => {
+    const account = fakeAccount(inAccount([log(1)]), inAccount([log(7)], MARA));
+    const { store } = await open(account);
+    account.change.mockResolvedValueOnce({ ok: false, reason: "Someone else is signed in.", someoneElse: true });
+
+    expect((await store.edit(id(1), { rating: 1 })).ok).toBe(false);
+    await settle();
+    expect(store.read()).toEqual([log(7)]);
+  });
+
+  it("is kept by the browser where the browser keeps the log, with the details sorted from the line", async () => {
+    const account = fakeAccount({ keptIn: "browser" });
+    const { store } = await open(account, fakeBrowser([log(1), log(2)]));
+
+    const edited = log(1, { rating: 3, detailsLine: "on 35mm at the Prism", howWatched: "35mm", where: "the Prism" });
+    expect(await store.edit(id(1), { rating: 3, detailsLine: "on 35mm at the Prism" })).toEqual({ ok: true, log: edited });
+    expect(account.change).not.toHaveBeenCalled();
+    expect(store.read()).toEqual([edited, log(2)]);
+    expect(await store.edit(id(1), { rating: null })).toEqual({ ok: false, reason: "Pick a rating." });
+  });
+});
+
+describe("removing one log the account holds", () => {
+  it("keeps the log on screen until the account says it is gone, and then takes it off", async () => {
+    const account = fakeAccount(inAccount([log(1), log(2)]));
+    const { store, tabs } = await open(account);
+    const answer = later<Removed>();
+    account.remove.mockReturnValueOnce(answer.promise);
+
+    const removing = store.remove(id(1));
+    await settle();
+    expect(store.read()).toEqual([log(1), log(2)]);
+    expect(store.isSaving()).toBe(true);
+    expect(account.remove).toHaveBeenCalledWith(TESS, id(1));
+    expect(account.save).not.toHaveBeenCalled();
+
+    answer.settle({ ok: true });
+    expect(await removing).toEqual({ ok: true });
+    expect(store.read()).toEqual([log(2)]);
+    expect(store.isSaving()).toBe(false);
+    expect(tabs.announced).toBe(1);
+  });
+
+  it("leaves the log where it is when the account refuses or does not answer, and gives the line", async () => {
+    const account = fakeAccount(inAccount([log(1)]));
+    const { store, tabs } = await open(account);
+    account.remove.mockResolvedValueOnce({ ok: false, reason: "Slow down. Try again in a minute." });
+
+    expect(await store.remove(id(1))).toEqual({ ok: false, reason: "Slow down. Try again in a minute." });
+    expect(store.read()).toEqual([log(1)]);
+    expect(tabs.announced).toBe(0);
+  });
+
+  it("empties the log when the last one goes, and asks nothing for a log that is not there", async () => {
+    const account = fakeAccount(inAccount([log(1)]));
+    const { store } = await open(account);
+    account.remove.mockResolvedValue({ ok: true });
+
+    expect(await store.remove(id(9))).toEqual({ ok: true });
+    expect(account.remove).not.toHaveBeenCalled();
+    expect(await store.remove(id(1))).toEqual({ ok: true });
+    expect(store.read()).toBe(NO_LOGS);
+  });
+
+  it("waits for a write that is still on its way, so the log is in the account before it is removed", async () => {
+    const account = fakeAccount(inAccount([]));
+    const { store } = await open(account);
+    const batch = later<SavedChanges>();
+    account.save.mockReturnValueOnce(batch.promise);
+    account.remove.mockResolvedValueOnce({ ok: true });
+
+    store.write([log(3)]);
+    const removing = store.remove(id(3));
+    await settle();
+    expect(account.remove).not.toHaveBeenCalled();
+    batch.settle(allSaved([log(3)]));
+    expect(await removing).toEqual({ ok: true });
+    expect(store.read()).toBe(NO_LOGS);
+  });
+
+  it("reads the next person's logs when the server says someone else is signed in", async () => {
+    const account = fakeAccount(inAccount([log(1)]), inAccount([log(7)], MARA));
+    const { store } = await open(account);
+    account.remove.mockResolvedValueOnce({ ok: false, reason: "Someone else is signed in.", someoneElse: true });
+
+    expect((await store.remove(id(1))).ok).toBe(false);
+    await settle();
+    expect(store.read()).toEqual([log(7)]);
+  });
+
+  it("is taken out of the browser's own log where the browser keeps it", async () => {
+    const account = fakeAccount({ keptIn: "browser" });
+    const { store } = await open(account, fakeBrowser([log(1), log(2)]));
+
+    expect(await store.remove(id(1))).toEqual({ ok: true });
+    expect(account.remove).not.toHaveBeenCalled();
+    expect(store.read()).toEqual([log(2)]);
   });
 });

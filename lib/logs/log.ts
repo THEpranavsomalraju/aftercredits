@@ -107,6 +107,9 @@ export function fixFitsLine(line: string | null | undefined, fix: DetailsFix | u
 /** The line a person reads when a finished film has no rating. */
 export const RATING_NEEDED = "Pick a rating.";
 
+/** A log made in the log window always has the day it was watched. */
+export const DATE_NEEDED = "Pick a date.";
+
 /**
  * The fields of a log that a person fills in, apart from which film it is and when they saw it.
  * A plain object, so the log window's action and the API routes (lib/logs/wire.ts) build on one set of rules.

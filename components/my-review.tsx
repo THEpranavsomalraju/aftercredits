@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, buttonClass } from "@/components/button";
+import { LogActions } from "@/components/log-actions";
 import { MyReviewCheck } from "@/components/my-review-check";
 import { PageTint } from "@/components/page-tint";
 import { MoreReviews, ReviewLayout, ReviewLoading, reviewPartClass, reviewWordsClass, wordsLinkClass } from "@/components/review-layout";
@@ -35,6 +37,11 @@ export function MyReview({ id, around, thanks }: { id: string; around: LogSurrou
   const [changedHere, setChangedHere] = useState(false);
   // The tab of the film's page this review sits in (#44), once the review check has said. Reviews until then.
   const [inThoughts, setInThoughts] = useState<string | null>(null);
+  // True from the moment the person deletes this log here, so the moment before their log opens does not say the review is missing.
+  const [deleting, setDeleting] = useState(false);
+  // True once the person took the words off this log here. There is then no review to show, and their log opens.
+  const [emptied, setEmptied] = useState(false);
+  const router = useRouter();
 
   if (failed) {
     return (
@@ -50,6 +57,16 @@ export function MyReview({ id, around, thanks }: { id: string; around: LogSurrou
   if (!ready) return <ReviewLoading />;
 
   const log = logs.find((one) => one.id === id);
+  if (!log && deleting) {
+    return (
+      <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col items-center justify-center px-4 text-center">
+        <h1 role="status" className="text-4xl leading-tight font-bold tracking-tight text-balance">
+          Log deleted
+        </h1>
+      </main>
+    );
+  }
+  if (log && emptied && log.text.trim() === "") return <ReviewLoading />;
   if (!log || log.text.trim() === "") return <ReviewMissing inAccount={keptIn === "account"} />;
 
   const film = shownFilm(log.film, catalogue);
@@ -66,18 +83,40 @@ export function MyReview({ id, around, thanks }: { id: string; around: LogSurrou
 
       <ReviewLayout film={film}>
         <h1 className="text-[clamp(26px,3vw,34px)] leading-[1.1] font-bold tracking-[-0.02em]">Your review</h1>
-        <p className="mt-[22px] flex flex-wrap items-center gap-x-[18px] gap-y-1.5">
-          {log.rating !== undefined && (
-            <span className="flex text-2xl">
-              <Stars rating={log.rating} />
+        {/* Not a paragraph: the menu at its end holds windows of its own. */}
+        {/* The menu keeps its place at the end of the first line when the rating and the day wrap on a phone. */}
+        <div className="mt-[22px] flex items-start gap-x-3">
+          <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-[18px] gap-y-1.5">
+            {log.rating !== undefined && (
+              <span className="flex text-2xl">
+                <Stars rating={log.rating} />
+              </span>
+            )}
+            {log.watchedOn && (
+              <time dateTime={log.watchedOn} className="text-sm text-soft tabular-nums">
+                Watched {formatFullDate(log.watchedOn)}
+              </time>
+            )}
+          </div>
+          {/* The things done rarely, at the end of the line. Only the person's own log can be changed. */}
+          {own && (
+            <span className="flex shrink-0">
+              <LogActions
+                log={log}
+                onEdited={(saved) => {
+                  // The check starts from the new words, a moment after the save (see MyReviewCheck).
+                  setChangedHere(true);
+                  if (saved.text.trim() !== "") return;
+                  setEmptied(true);
+                  router.replace("/profile/log");
+                }}
+                onDeleteSent={() => setDeleting(true)}
+                // Replaced, so going back does not land on a review that is no longer there.
+                onDeleted={() => router.replace("/profile/log")}
+              />
             </span>
           )}
-          {log.watchedOn && (
-            <time dateTime={log.watchedOn} className="text-sm text-soft tabular-nums">
-              Watched {formatFullDate(log.watchedOn)}
-            </time>
-          )}
-        </p>
+        </div>
         {details && <p className="mt-1.5 text-sm wrap-anywhere text-soft">{details}</p>}
         {log.tags && log.tags.length > 0 && <p className="mt-1 text-sm wrap-anywhere text-soft">Tags: {log.tags.join(", ")}</p>}
 
