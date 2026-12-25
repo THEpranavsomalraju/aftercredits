@@ -1,3 +1,4 @@
+import type { SessionClaims } from "@/lib/auth/recovery";
 import { signInFirst } from "@/lib/auth/sign-in-first";
 import { isLiveSite } from "@/lib/env";
 import { supabaseConfigured } from "@/lib/supabase/env";
@@ -55,4 +56,17 @@ export async function whoIsAsking(): Promise<{ signedIn: boolean; id: string | n
   if (!supabaseConfigured) return { signedIn: !isLiveSite(), id: null };
   const user = await currentUser();
   return { signedIn: user !== null, id: user?.id ?? null };
+}
+
+/**
+ * What the session says about the person making this request, checked by Supabase's signature or by its server:
+ * who they are, how the session began and which ways in the account has (lib/auth/recovery.ts reads those).
+ * Null when nobody is signed in.
+ */
+export async function sessionClaims(): Promise<SessionClaims | null> {
+  if (!supabaseConfigured) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+  if (error || !data?.claims.sub) return null;
+  return data.claims;
 }

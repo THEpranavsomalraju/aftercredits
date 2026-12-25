@@ -8,6 +8,11 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/auth/sign-out")).toBe(true);
   });
 
+  it("lets a person who forgot their password open the emailed link and the screen it ends on", () => {
+    expect(isPublicPath("/auth/recover")).toBe(true);
+    expect(isPublicPath("/join/new-password")).toBe(true);
+  });
+
   it("lets signed-out visitors read what we promise", () => {
     expect(isPublicPath("/promises")).toBe(true);
     expect(isPublicPath("/privacy")).toBe(true);
@@ -54,6 +59,8 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/join")).toBe("/");
     expect(safeNextPath("/join?next=%2Ffilms")).toBe("/");
     expect(safeNextPath("/auth/callback")).toBe("/");
+    expect(safeNextPath("/auth/recover?token_hash=one-time")).toBe("/");
+    expect(safeNextPath("/join/new-password")).toBe("/");
   });
 });
 

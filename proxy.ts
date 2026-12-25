@@ -1,7 +1,18 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdmin, isAdminPath } from "@/lib/admin/ids";
-import { afterWelcomePath, isPublicPath, isVisitorPagesPath, VISITOR_HOME, visitorPagePath, WELCOME_PATH, welcomePath } from "@/lib/auth/paths";
+import {
+  afterWelcomePath,
+  EXPIRED_LINK_PARAM,
+  isPublicPath,
+  isVisitorPagesPath,
+  NEW_PASSWORD_PATH,
+  VISITOR_HOME,
+  visitorPagePath,
+  WELCOME_PATH,
+  welcomePath,
+} from "@/lib/auth/paths";
+import { isRecovering } from "@/lib/auth/recovery";
 import { signInFirst } from "@/lib/auth/sign-in-first";
 import { HAS_USERNAME_COOKIE, HAS_USERNAME_COOKIE_MAX_AGE_SECONDS } from "@/lib/config";
 import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
@@ -20,6 +31,9 @@ import { supabaseConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/env
  *    different page (app/visitor) from the one a signed-in person gets at the same address. The two share no
  *    code that reads a session, so neither can be drawn for the other.
  * 6. Hands a signed-out visitor who opens "/" the home page written for them (#261), in the same way.
+ * 7. Opens "Set a new password" only for a sign-in that began from the emailed link (#340). A signed-out
+ *    visitor goes to /join, and a person who is simply signed in goes to Account, which asks for the current
+ *    password. The same screen saying a link has expired is open to anyone.
  *
  * Each of these is decided here, before a page is drawn, so nobody sees a page for a moment and is then moved.
  *
@@ -83,6 +97,11 @@ export async function proxy(request: NextRequest) {
     // Whether search engines may list people's pages is not decided, so for now they are asked not to.
     handed.headers.set("X-Robots-Tag", "noindex");
     return handed;
+  }
+
+  if (reading && pathname === NEW_PASSWORD_PATH && !request.nextUrl.searchParams.has(EXPIRED_LINK_PARAM)) {
+    if (!signedIn) return withCookies(NextResponse.redirect(new URL("/join", request.url)), response);
+    if (!isRecovering(data?.claims)) return withCookies(NextResponse.redirect(new URL("/profile/account", request.url)), response);
   }
 
   if (!signedIn && !isPublicPath(pathname)) {

@@ -1,7 +1,17 @@
 import type { Route } from "next";
 
+/**
+ * "Set a new password", where the link in a "forgot password" email ends (app/auth/recover). It is public so
+ * that a person with no username yet is not sent to the welcome step first. Who may use it is the sign-in gate's
+ * and the page's to say (lib/auth/recovery.ts).
+ */
+export const NEW_PASSWORD_PATH = "/join/new-password";
+
+/** The same screen for a link that has expired or was used: it says so, and asks for the email again. */
+export const EXPIRED_LINK_PARAM = "link";
+
 /** Pages a signed-out visitor may open. Everything else needs sign-in. */
-const PUBLIC_PATHS = ["/join", "/promises", "/privacy", "/terms", "/try", "/auth/callback", "/auth/sign-out"];
+const PUBLIC_PATHS = ["/join", NEW_PASSWORD_PATH, "/promises", "/privacy", "/terms", "/try", "/auth/callback", "/auth/recover", "/auth/sign-out"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.includes(pathname);
@@ -55,7 +65,7 @@ export function safeNextPath(next: string | null | undefined): string {
   // Read it the way a browser will: "//evil.com", "/\evil.com" and "/<tab>/evil.com" are all another site.
   const url = new URL(next, ANY_SITE);
   if (url.origin !== ANY_SITE) return "/";
-  if (url.pathname === "/join" || url.pathname.startsWith("/auth/")) return "/";
+  if (url.pathname === "/join" || url.pathname.startsWith("/join/") || url.pathname.startsWith("/auth/")) return "/";
   return next;
 }
 
