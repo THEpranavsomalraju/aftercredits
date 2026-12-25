@@ -45,6 +45,15 @@ jobs:
       - run: npm ci
       - run: go vet ./...
         working-directory: db
+      # The temporary Postgres is a download from Maven Central, which now and then says no. It is kept between
+      # runs under the version db/testdb/testdb.go names, so a run only downloads it after that version changes.
+      - name: Read the version of Postgres the tests start
+        id: postgres
+        run: echo "version=$(sed -n 's/.*PostgresVersion("\(.*\)").*/\1/p' db/testdb/testdb.go)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.embedded-postgres-go
+          key: embedded-postgres-${{ runner.os }}-${{ runner.arch }}-${{ steps.postgres.outputs.version }}
       - run: npm run db:test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:account

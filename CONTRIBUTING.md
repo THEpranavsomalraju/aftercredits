@@ -105,11 +105,41 @@ To check a database other than the one in `.env.local`, set `DATABASE_URL` for t
 | `lib/` | Logic: scores, import, TMDB. `lib/config.ts` holds every product number |
 | `db/` | The database tables as SQL migrations, the small Go program that runs them, and the one that adds made-up data (`db/seed/`). See [Change the database](README.md#change-the-database) |
 | `tests/e2e/` | Playwright tests. Unit tests sit next to the code as `name.test.ts` |
+| `tests/account/` | Playwright tests of the site with accounts and a database: `npm run test:account`. See [Tests with accounts](#tests-with-accounts) |
 | `research/` | The MovieLens experiment |
 | `design/` | `demo.html`, the visual reference |
 | `docs/` | The brief, the sprint plan, and the ideas list |
 
 Some folders do not exist yet. The first ticket that needs one creates it.
+
+## Tests with accounts
+
+`npm run test:account` starts a temporary Postgres, a made-up sign-in server and a build of the site, and runs every file in `tests/account/` against them in a browser. All the files share that one database, so:
+
+- **A test uses people and films of its own**, and its file signs in from a network address of its own (sign-ins are limited by address). Before you pick TMDB ids or an address, search the folder for the ones in use.
+- **Wait for the thing the next step depends on**: the answer to the request, the row in the database, the words on the screen. Never a fixed pause, a longer timeout or a retry. A test that fails now and then has found something. Three such failures in one week were each a bug in the site.
+- **No test asks anything of the outside world.** There is no TMDB token, as on GitHub, so a test puts its films in the database first. The review check has no key, so a test stores a check as the check itself would.
+
+The files named `whole-path-*.spec.ts` each walk one path a new person takes, from the first page to the last (#274). `tests/account/whole-path.ts` gives them people, films and browsers that are new on every run and are deleted when the test ends, and fails the test if a row of theirs is left behind. It keeps these for them, so do not use them elsewhere:
+
+| What | Kept for the whole-path tests |
+|---|---|
+| TMDB ids | Every id of nine digits from 990,000,000 to 998,999,999. The first thousand are films shared between runs, and the rest are handed out a hundred to a run |
+| Network addresses | 198.51.100.0/24 |
+| Usernames | Those that start with `wp_` |
+| Rows kept by hand | Places 14 to 20 of `SEEN_CANON` and 0 to 5 of `SEEN_FESTIVALS` |
+| Ports | 3102, a second copy of the site whose TMDB is made up (`tests/account/fake-tmdb.mts`), for the Letterboxd import |
+
+To run some of the files, or to run them many times and catch a test that fails now and then:
+
+```
+ONLY=whole-path npm run test:account             # the files with "whole-path" in their names
+ONLY=whole-path REPEAT=10 npm run test:account   # each of their tests ten times, on one database
+```
+
+`REPEAT` only works for tests that are new people and films on every run, which the whole-path tests are and most older files are not.
+
+**How long it may take.** On GitHub the `npm run test:account` step takes about five minutes, and Go stops it at ten. Keep it under seven. A pull request that takes it past that splits a file, or makes a slow test cheaper, before it merges. The step's time is on the run's page, under the `database` job.
 
 ## Writing a protected route
 
