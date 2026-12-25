@@ -71,7 +71,11 @@ const logsSchema = z.array(z.unknown()).transform((entries): MyLog[] =>
   }),
 );
 
-/** What one import added outside its own films. Undo takes back exactly this. */
+/**
+ * What one import added outside its own films. Undo takes back exactly this. The browser that ran the import keeps
+ * it in its trail, and where the account keeps the log, the account keeps it too (`imports.record`, #358), so any
+ * browser the person signs in on can undo the import whole. It can hold what the person wrote on a log.
+ */
 export const importRecordSchema = z.object({
   importId: importIdSchema,
   /** The moment of the import. Everything it added carries this same moment. */
@@ -99,8 +103,8 @@ export const importRecordSchema = z.object({
    */
   filled: logsSchema.optional(),
   /**
-   * True when this record was worked out from the account, in a browser that did not run the import
-   * (recordFromAccount in lib/import/whole.ts). Such a record holds only what carries the import's own moment.
+   * True when this record was worked out from the account, in a browser that did not run the import, for an
+   * import the account itself has no record of (recordFromAccount in lib/import/whole.ts). Such a record holds only what carries the import's own moment.
    * It cannot know what the import put back from our own download or which logs it filled in, and undo says so.
    */
   elsewhere: z.literal(true).optional(),

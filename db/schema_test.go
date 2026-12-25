@@ -438,6 +438,44 @@ func TestLogsPointAtRealRows(t *testing.T) {
 	}
 }
 
+// What an import added is kept as one object, no larger than IMPORT_RECORD_MAX_BYTES in lib/config.ts.
+func TestAnImportsRecordIsAnObjectOfLimitedSize(t *testing.T) {
+	conn := migratedDatabase(t)
+	person := addPerson(t, conn)
+	most, err := strconv.Atoi(configNumber(t, "IMPORT_RECORD_MAX_BYTES"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const save = `insert into imports (user_id, record) values ($1, $2::jsonb)`
+
+	// An import made before the column, or one that has been undone, has no record.
+	if by := refusedBy(t, conn, `insert into imports (user_id) values ($1)`, person); by != "" {
+		t.Errorf("an import with no record was refused by %s", by)
+	}
+	if by := refusedBy(t, conn, save, person, `{"importId": "made-up", "savedFilmIds": ["tmdb-1"]}`); by != "" {
+		t.Errorf("an import with a record was refused by %s", by)
+	}
+	for _, notAnObject := range []string{`[]`, `"words"`, `7`, `null`} {
+		if by := refusedBy(t, conn, save, person, notAnObject); by != "imports_record_is_object" {
+			t.Errorf("a record of %s should be refused by imports_record_is_object, got %q", notAnObject, by)
+		}
+	}
+
+	// The size is counted as the record is held before it is stored, so text that would pack down small is still
+	// counted in full. One letter more or less in the record is one byte more or less.
+	const sized = `insert into imports (user_id, record) values ($1, jsonb_build_object('a', repeat('a', $2::int)))`
+	empty := testdb.One[int](t, conn, `select pg_column_size(jsonb_build_object('a', ''))`)
+	if by := refusedBy(t, conn, sized, person, most-empty); by != "" {
+		t.Errorf("a record of %d bytes was refused by %s. %s", most, by, numbersDiffer)
+	}
+	if by := refusedBy(t, conn, sized, person, most-empty+1); by != "imports_record_size" {
+		t.Errorf("a record of %d bytes should be refused by imports_record_size, got %q. %s", most+1, by, numbersDiffer)
+	}
+	if by := refusedBy(t, conn, `update imports set record = jsonb_build_object('a', repeat('a', $1::int)) where record is null`, most-empty+1); by != "imports_record_size" {
+		t.Errorf("changing a record to one of %d bytes should be refused by imports_record_size, got %q", most+1, by)
+	}
+}
+
 // The server's own clock says when a log arrived, whatever the log says about when it was made.
 func TestALogKeepsWhenItArrived(t *testing.T) {
 	conn := migratedDatabase(t)
@@ -853,7 +891,7 @@ func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
 	for _, one := range []string{person, other} {
 		testdb.MustExec(t, conn, `insert into logs (user_id, film_id, watched_on, rating, review) values ($1, $2, '2026-01-01', 4, 'A note')`, one, film)
 		testdb.MustExec(t, conn, `
-			with added as (insert into imports (user_id) values ($1) returning id)
+			with added as (insert into imports (user_id, record) values ($1, '{"savedFilmIds": ["tmdb-1"]}') returning id)
 			insert into logs (user_id, film_id, import_id) select $1, $2, id from added`, one, film)
 	}
 	// Each has one review that the review check read.

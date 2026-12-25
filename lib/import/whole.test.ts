@@ -560,7 +560,7 @@ describe("undoWhole in a browser that did not run the import", () => {
       before: [],
       elsewhere: true,
     });
-    expect(latestWholeImport(other)).toEqual({ importId: "first", films: 2, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: true });
+    expect(latestWholeImport(other)).toEqual({ importId: "first", films: 2, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: true, putBack: 0 });
     expect(undoWhole(other, "first")).toEqual(NOTHING);
   });
 
@@ -586,7 +586,7 @@ describe("undoWhole in a browser that did not run the import", () => {
     const { after } = first();
     const pears = toSavedFilm(TMDB["Nine Pears"]);
     const changed = elsewhere({ ...after, saved: addSaved([], pears, LATER), lists: addFilm(after.lists, "id-3", mine, LATER) });
-    expect(latestWholeImport(changed)).toMatchObject({ films: 2, want: 0, lists: 0, stays: { lists: 1 }, elsewhere: true });
+    expect(latestWholeImport(changed)).toMatchObject({ films: 2, want: 0, lists: 0, stays: { lists: 1 }, elsewhere: true, putBack: 0 });
 
     const undone = undoWhole(changed, "first");
     expect(undone.saved).toBe(changed.saved);
@@ -621,7 +621,7 @@ describe("undoWhole in a browser that did not run the import", () => {
     expect(parseTrail(JSON.stringify(noted.trail))).toEqual(noted.trail);
     // The logs go first, as they do in an account.
     const logsGone: Everything = { ...noted, logs: undoWhole(noted, "first").logs };
-    expect(latestWholeImport(logsGone)).toMatchObject({ importId: "first", films: 0, want: 1, lists: 1, elsewhere: true });
+    expect(latestWholeImport(logsGone)).toMatchObject({ importId: "first", films: 0, want: 1, lists: 1, elsewhere: true, putBack: 0 });
     expect(undoWhole(logsGone, "first")).toEqual(NOTHING);
     // Without the note, nothing would say which films were the import's.
     expect(undoWhole({ ...other, logs: [] }, "first").saved).toBe(other.saved);
@@ -632,6 +632,88 @@ describe("undoWhole in a browser that did not run the import", () => {
     expect(withRecord(after, "first")).toBe(after);
     expect(withRecord(after, "nobody")).toBe(after);
     expect(recordFromAccount(after, "nobody")).toBeNull();
+  });
+});
+
+describe("undoWhole with the account's own record of the import (#358)", () => {
+  /** The account as another browser reads it, and the record the account kept when the import ran. */
+  const elsewhere = (all: Everything) => ({ other: { ...all, trail: { aside: [], imports: [] } } as Everything, known: all.trail.imports });
+
+  /** A newer file that gives the undated log of A Quiet Orbit its watch date, and adds nothing. */
+  const filledIn = () => {
+    const newer = onlyFilms(
+      [{ title: "A Quiet Orbit", year: 2019, rating: 1, review: null }],
+      [{ title: "A Quiet Orbit", year: 2019, watchedOn: "2026-02-02", rewatch: false, rating: 1 }],
+    );
+    const once = first();
+    return { once, twice: keepWhole(once.after, choiceFor(newer), "second", LATER, ids("newer")) };
+  };
+
+  it("reads the account's record before this browser's note, and that before what the account shows", () => {
+    const { after } = first();
+    const [note] = after.trail.imports;
+    // The three disagree about Want to watch: the account's record says the import saved nothing there.
+    const known = [{ ...note, savedFilmIds: [] }];
+    expect(latestWholeImport(after, known)).toMatchObject({ importId: "first", want: 0, elsewhere: false });
+    expect(undoWhole(after, "first", known).saved).toBe(after.saved);
+    // With no record in the account, the note. With neither, the account itself.
+    expect(latestWholeImport(after)).toMatchObject({ want: 1, elsewhere: false });
+    expect(latestWholeImport({ ...after, trail: NOTHING.trail })).toMatchObject({ want: 1, elsewhere: true });
+    // A record of some other import says nothing of this one.
+    expect(latestWholeImport({ ...after, trail: NOTHING.trail }, [{ importId: "other", at: LATER, savedFilmIds: [], lists: [], before: [] }])).toMatchObject({ importId: "first", want: 1, elsewhere: true });
+  });
+
+  it("puts back a watch date the import gave a log that was already there, from a browser that did not run it", () => {
+    const { once, twice } = filledIn();
+    const { other, known } = elsewhere(twice.after);
+    // Without the record the logs say nothing of the second import, so nothing is offered and nothing is put back.
+    expect(latestWholeImport(other)).toMatchObject({ importId: "first" });
+    expect(undoWhole(other, "second").logs).toBe(other.logs);
+
+    expect(latestWholeImport(other, known)).toEqual({ importId: "second", films: 0, want: 0, lists: 0, putBack: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
+    expect(undoWhole(other, "second", known).logs).toEqual(once.after.logs);
+  });
+
+  it("leaves a filled-in log that was changed since, there too", () => {
+    const { twice } = filledIn();
+    const { other, known } = elsewhere({ ...twice.after, logs: twice.after.logs.map((log) => (log.id === "id-1" ? { ...log, rating: 5 } : log)) });
+    expect(latestWholeImport(other, known)).toMatchObject({ importId: "first" });
+    const undone = undoWhole(other, "second", known);
+    expect(undone.logs).toBe(other.logs);
+  });
+
+  it("holds to every rule about what the person made, as the browser that ran the import does", () => {
+    const { after } = first();
+    const pears = toSavedFilm(TMDB["Nine Pears"]);
+    // She took the import's film off and saved it again, added a film of her own to its list, and changed one of its logs.
+    const { other, known } = elsewhere({
+      ...after,
+      logs: after.logs.map((log) => (log.id === "id-1" ? { ...log, rating: 2, edited: true as const } : log)),
+      saved: addSaved([], pears, LATER),
+      lists: addFilm(after.lists, "id-3", mine, LATER),
+    });
+    expect(latestWholeImport(other, known)).toEqual({ importId: "first", films: 1, want: 0, lists: 0, putBack: 0, stays: { logs: 1, filled: 0, lists: 1 }, elsewhere: false });
+    const undone = undoWhole(other, "first", known);
+    expect(undone.logs.map((log) => log.id)).toEqual(["id-1"]);
+    expect(undone.saved).toBe(other.saved);
+    expect(undone.lists[0].entries.map((entry) => entry.film.filmId)).toEqual(["my-own-film"]);
+  });
+
+  it("takes nothing that a record names and the account does not have: an import that stopped halfway", () => {
+    const { after } = first();
+    // The record was kept before the first write, and only the logs got to the account.
+    const { other, known } = elsewhere({ ...after, saved: [], lists: [] });
+    const own = addSaved([], toSavedFilm(TMDB["Nine Pears"]), LATER);
+    expect(undoWhole({ ...other, saved: own }, "first", known)).toEqual({ ...NOTHING, saved: own });
+  });
+
+  it("offers the newest import that has something here, whichever of the account and this browser knows it", () => {
+    const { once, twice } = filledIn();
+    const [firstNote, secondNote] = twice.after.trail.imports;
+    // This browser ran the first import, and the account has the record of the second.
+    const here: Everything = { ...twice.after, trail: { aside: [], imports: [firstNote] } };
+    expect(latestWholeImport(here, [secondNote])).toMatchObject({ importId: "second", putBack: 1 });
+    expect(latestWholeImport({ ...here, logs: once.after.logs }, [secondNote])).toMatchObject({ importId: "first", films: 2 });
   });
 });
 
@@ -735,12 +817,12 @@ describe("latestWholeImport", () => {
 
   it("counts what the newest import still has here", () => {
     const once = first();
-    expect(latestWholeImport(once.after)).toEqual({ importId: "first", films: 2, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
+    expect(latestWholeImport(once.after)).toEqual({ importId: "first", films: 2, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false, putBack: 0 });
 
     const newer = onlyFilms([{ title: "Salt Road", year: 2001, rating: null, review: null }]);
     const twice = keepWhole(once.after, choiceFor(newer), "second", LATER, ids("newer"));
-    expect(latestWholeImport(twice.after)).toEqual({ importId: "second", films: 1, want: 0, lists: 0, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
-    expect(latestWholeImport(undoWhole(twice.after, "second"))).toEqual({ importId: "first", films: 2, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
+    expect(latestWholeImport(twice.after)).toEqual({ importId: "second", films: 1, want: 0, lists: 0, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false, putBack: 0 });
+    expect(latestWholeImport(undoWhole(twice.after, "second"))).toEqual({ importId: "first", films: 2, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false, putBack: 0 });
   });
 
   it("counts films, not logs", () => {
@@ -752,11 +834,11 @@ describe("latestWholeImport", () => {
       ],
     );
     const { after } = keepWhole(NOTHING, choiceFor(whole), "first", NOW, ids());
-    expect(latestWholeImport(after)).toEqual({ importId: "first", films: 1, want: 0, lists: 0, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
+    expect(latestWholeImport(after)).toEqual({ importId: "first", films: 1, want: 0, lists: 0, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false, putBack: 0 });
   });
 
   it("still finds an import that left no trail in this browser, and counts what the account shows of it", () => {
     const { after } = first();
-    expect(latestWholeImport({ ...after, trail: { aside: [], imports: [] } })).toEqual({ importId: "first", films: 2, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: true });
+    expect(latestWholeImport({ ...after, trail: { aside: [], imports: [] } })).toEqual({ importId: "first", films: 2, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: true, putBack: 0 });
   });
 });

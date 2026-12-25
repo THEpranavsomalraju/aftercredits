@@ -43,11 +43,11 @@ const REPORTS: LegalLine = {
   meaning: "The review or person, the reason you gave, and that it came from your account. The people who run the site read it. The person reported isn’t told.",
 };
 
-/** The file is parsed in the browser (lib/letterboxd). What finds the films and what is then saved: lib/logs/account.ts, lib/lists/account.ts. The `imports` row: lib/import/recorded.ts. */
+/** The file is parsed in the browser (lib/letterboxd). What finds the films and what is then saved: lib/logs/account.ts, lib/lists/account.ts. The `imports` row: lib/import/recorded.ts, and what it notes of what the import added: lib/import/record-database.ts. */
 const IMPORTS: LegalLine = {
   statement: "What you import.",
   meaning:
-    "A Letterboxd export is read in your browser and the file itself is never sent. Titles, years and IMDb ids are sent to find each film. The films you then keep are saved like any other log, private ones included, and the account notes that an import happened and when.",
+    "A Letterboxd export is read in your browser and the file itself is never sent. Titles, years and IMDb ids are sent to find each film. The films you then keep are saved like any other log, private ones included. The account notes that an import happened, when, and what it added, which is what undo reads.",
 };
 
 /** The `feedback` table (lib/feedback/saved.ts): the words, the kind, the page's address and who sent it. Only /admin/feedback reads it. */

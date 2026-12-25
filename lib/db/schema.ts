@@ -270,6 +270,8 @@ export const imports = pgTable(
     unmatched: integer().default(0).notNull(),
     error: text(),
     createdAt: moment("created_at").defaultNow().notNull(),
+    // What the import added besides its logs (ImportRecord in lib/import/trail.ts). The person's own: read it for nobody else.
+    record: jsonb(),
   },
   (table) => [index("imports_user_id_idx").on(table.userId)],
 );

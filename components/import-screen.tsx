@@ -140,6 +140,9 @@ export function ImportScreen() {
   // What the person decided about films that were not found, by the film's place in `loaded.all`.
   const [fixes, setFixes] = useState<Record<number, Fix>>({});
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // True from the press of the main button until the stores are written, so one press keeps the file once.
+  const [keeping, setKeeping] = useState(false);
+  const keepingNow = useRef(false);
   // What to do with the file's reviews. Private is the careful default: publishing is always the person's own press.
   const [reviews, setReviews] = useState<ReviewChoice>("private");
 
@@ -275,11 +278,17 @@ export function ImportScreen() {
     : { films: 0, want: 0, lists: 0 };
   const nothingToKeep = ready.films + ready.want + ready.lists + undecided === 0;
 
-  function keepThem() {
-    if (!loaded || !whole) return;
+  async function keepThem() {
+    if (!loaded || !whole || keepingNow.current) return;
     const importId = crypto.randomUUID();
     const download = isDownload ? { extras } : undefined;
-    const summary = keep({ whole, chosen, skipped, reviews }, importId, download);
+    // In an account the import's record is sent before anything is kept, so this answers a moment later (keepImport).
+    keepingNow.current = true;
+    setKeeping(true);
+    const summary = await keep({ whole, chosen, skipped, reviews }, importId, download).finally(() => {
+      keepingNow.current = false;
+      setKeeping(false);
+    });
     const keptIn = logsKeptIn ?? "browser";
     // An import that added no log sent nothing to the account, so there is no answer to wait for.
     const sentLogs = keptIn === "account" && summary.films.logs + summary.films.updated > 0;
@@ -316,11 +325,12 @@ export function ImportScreen() {
   function undoIt(importId: string, keptIn: Outcome["keptIn"], person: string | null) {
     const undoneCounts = countsOf(importId);
     setOutcome((now) => (now?.importId === importId ? { ...now, undone: keptIn === "account" ? "waiting" : "yes", undoneCounts } : now));
-    void undo(importId, keptIn === "account" ? person : undefined).then((came) => {
+    void undo(importId, keptIn === "account" ? person : undefined).then(({ came, had }) => {
       setOutcome((now) => {
         if (now?.importId !== importId) return now;
         if (came === "someone-else") return { ...now, undone: "no", someoneElse: true };
-        return { ...now, undone: came === "undone" ? "yes" : came === "not-started" ? "not-started" : "failed" };
+        // What the undo itself read just before it began is what it removed and left.
+        return { ...now, undone: came === "undone" ? "yes" : came === "not-started" ? "not-started" : "failed", undoneCounts: had ?? now.undoneCounts };
       });
     });
   }
@@ -471,7 +481,7 @@ export function ImportScreen() {
                 <section aria-label="Keep these films" className="mt-10">
                   {!isDownload && hasReviews && <ReviewChoices choice={reviews} onChoose={setReviews} />}
                   <p className="max-w-[60ch] tabular-nums">{keepLine(ready, undecided, skipped.size)}</p>
-                  <Button className="mt-4" disabled={nothingToKeep || !storesRead} onClick={keepThem}>
+                  <Button className="mt-4" disabled={nothingToKeep || !storesRead || keeping} onClick={() => void keepThem()}>
                     {ready.films === 0 && undecided === 0 && extras ? "Put these back" : "Keep these films"}
                   </Button>
                 </section>

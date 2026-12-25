@@ -77,6 +77,13 @@ export function isAlreadyTaken(error: unknown, index: string): boolean {
   return code === "23505" && (constraint_name ?? constraint) === index;
 }
 
+/** True when a write was refused by one of a table's own rules. `check` is the name of the check that refused it. */
+export function isRefusedByCheck(error: unknown, check: string): boolean {
+  const { code, constraint_name, constraint } = causeOf(error);
+  // 23514 is Postgres's code for it.
+  return code === "23514" && (constraint_name ?? constraint) === check;
+}
+
 /**
  * Writes why the database failed to the server's log. Never the whole error, which can hold what the person typed.
  * A failed connection gives its code alone, because its message repeats the address. Postgres's codes have five characters.

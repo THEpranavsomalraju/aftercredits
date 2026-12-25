@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useImport } from "@/lib/import/use-import";
 import type { ImportCounts } from "@/lib/import/whole";
-import { countsInWords, stillToFind, undoneInWords, UNDO_NOT_FINISHED, UNDO_NOT_STARTED } from "@/lib/import/words";
+import { stillToFind, undoneInWords, undoQuestion, UNDO_NOT_FINISHED, UNDO_NOT_STARTED } from "@/lib/import/words";
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
@@ -76,7 +76,7 @@ export function ImportLine({ undone, onUndone }: { undone: ImportCounts | null; 
         {undoing === "not-started" && <span role="alert">{UNDO_NOT_STARTED}</span>}
         {asking ? (
           <>
-            <span role="status">Remove the {countsInWords(latest)} your last import added?</span>
+            <span role="status">{undoQuestion(latest).question}</span>
             <button
               type="button"
               className={`${quietLink} min-h-11 sm:min-h-9`}
@@ -84,15 +84,15 @@ export function ImportLine({ undone, onUndone }: { undone: ImportCounts | null; 
                 setAsking(false);
                 onUndone(null);
                 if (logsKeptIn === "account") setUndoing("waiting");
-                void undo(latest.importId).then((came) => {
-                  // What the import had here when they pressed is what the undo removed and left.
-                  if (came === "undone") onUndone(latest);
+                void undo(latest.importId).then(({ came, had }) => {
+                  // What the import had here just before the undo is what the undo removed and left.
+                  if (came === "undone") onUndone(had ?? latest);
                   if (logsKeptIn !== "account" || came === "undone" || came === "someone-else") setUndoing("no");
                   else setUndoing(came === "not-started" ? "not-started" : "failed");
                 });
               }}
             >
-              Remove them
+              {undoQuestion(latest).button}
             </button>
             <button type="button" className={`${quietLink} min-h-11 sm:min-h-9`} onClick={() => setAsking(false)}>
               Cancel

@@ -10,8 +10,9 @@ import { imports } from "@/lib/db/schema";
 // until they have, and last from then on (see lib/import/place.ts).
 
 /**
- * True when the account has a record of an import by this person. An import leaves one the first time a log of
- * its is saved (saveBatch in lib/logs/saved.ts), and undoing the import does not take the record away.
+ * True when the account has a row for an import by this person. An import leaves one before its first write, with
+ * what it is about to add (keepImportRecord in lib/import/record-database.ts), or the first time a log of its is
+ * saved (saveBatch in lib/logs/saved.ts). Undoing the import does not take the row away.
  * `userId` is the id requireUser() gave, never one the browser sent.
  */
 export async function hasRecordedImport(userId: string): Promise<boolean> {
