@@ -17,6 +17,7 @@ import {
   rewatchIds,
   setPublished,
   tidyTags,
+  filledByImport,
   undoLogs,
   yourRating,
   type LogFilm,
@@ -378,6 +379,36 @@ describe("undoLogs", () => {
     expect(logs[1]).toMatchObject({ watchedOn: "2025-06-09", text: "From the file." });
 
     expect(undoLogs(logs, "second", before)).toEqual([own, undated]);
+  });
+
+  it("leaves a log the import added that was changed since", () => {
+    const { logs } = addLogs([own], [incoming(orbit), incoming(halogen)], "first", NOW, ids());
+    // The account marks a log that was changed after it was saved.
+    const changed = logs.map((one) => (one.film === halogen ? { ...one, rating: 5, edited: true as const } : one));
+    expect(undoLogs(changed, "first")).toEqual([own, changed[2]]);
+    expect(filmsFromImport(changed, "first")).toBe(1);
+  });
+
+  it("puts a filled-in log back only while it still says what the import left", () => {
+    const undated = log("old", orbit, { watchedOn: undefined, rating: 4.5, importId: "earlier" });
+    const { logs, before, filled } = addLogs([own, undated], [incoming(orbit, { watchedOn: "2025-06-09" })], "second", NOW, ids());
+    expect(filled).toEqual([logs[1]]);
+
+    // As the account hands it back: the same words, with its mark and nothing else new.
+    const fromAccount = logs.map((one) => (one.id === "old" ? { ...one, edited: true as const, tags: [] } : one));
+    expect(undoLogs(fromAccount, "second", before, filled)).toEqual([own, undated]);
+
+    // They rated it again afterwards, so it is theirs now.
+    const rated = logs.map((one) => (one.id === "old" ? { ...one, rating: 2 } : one));
+    expect(undoLogs(rated, "second", before, filled)).toBe(rated);
+    expect(filledByImport(rated, before, filled)).toEqual({ putBack: [], changedSince: [rated[1]] });
+  });
+
+  it("is the same done twice as done once", () => {
+    const undated = log("old", orbit, { watchedOn: undefined, rating: 4.5, importId: "earlier" });
+    const { logs, before, filled } = addLogs([own, undated], [incoming(orbit, { watchedOn: "2025-06-09" }), incoming(halogen)], "second", NOW, ids());
+    const once = undoLogs(logs, "second", before, filled);
+    expect(undoLogs(once, "second", before, filled)).toBe(once);
   });
 
   it("hands back the same list when the import has nothing here", () => {

@@ -124,7 +124,7 @@ describe("finishRestore, with keepWhole and undoWhole", () => {
     expect(after.saved).toEqual(extras.wantToWatch);
     expect(after.lists).toEqual(extras.lists);
     expect(summary).toMatchObject({ films: { added: 1, logs: 1 }, want: { added: 1 }, lists: { added: 1 } });
-    expect(latestWholeImport(after)).toEqual({ importId: "a", films: 1, want: 1, lists: 1 });
+    expect(latestWholeImport(after)).toEqual({ importId: "a", films: 1, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
   });
 
   it("changes nothing the second time", () => {
@@ -150,7 +150,7 @@ describe("finishRestore, with keepWhole and undoWhole", () => {
   it("leaves a record to undo by even when the download had no films to keep", () => {
     const kept = keepWhole(nothing, { whole: { ...whole, films: [] }, chosen: [], skipped: new Set() }, "a", NOW, () => "unused");
     const { after } = finishRestore(kept, { extras }, "a", NOW);
-    expect(latestWholeImport(after)).toEqual({ importId: "a", films: 0, want: 1, lists: 1 });
+    expect(latestWholeImport(after)).toEqual({ importId: "a", films: 0, want: 1, lists: 1, stays: { logs: 0, filled: 0, lists: 0 }, elsewhere: false });
     expect(undoWhole(after, "a")).toMatchObject({ saved: [], lists: [] });
   });
 });

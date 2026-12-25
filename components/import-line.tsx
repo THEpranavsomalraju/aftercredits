@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useImport } from "@/lib/import/use-import";
-import { countsInWords, stillToFind, UNDO_NOT_FINISHED, UNDO_NOT_STARTED } from "@/lib/import/words";
+import type { ImportCounts } from "@/lib/import/whole";
+import { countsInWords, stillToFind, undoneInWords, UNDO_NOT_FINISHED, UNDO_NOT_STARTED } from "@/lib/import/words";
 
 const quietLink =
   "cursor-pointer rounded-xs text-soft underline decoration-line underline-offset-4 transition-colors duration-150 ease-out hover:text-ink";
@@ -15,8 +16,12 @@ const phoneHeight = "max-sm:inline-flex max-sm:min-h-11 max-sm:items-center";
  * the way in. After one, it can undo the last
  * import, and points at the films that are still to find. It never counts "imported" films:
  * once they are in the log they are the person's films like any other.
+ *
+ * After an undo it says what was removed, and what was left and why (undoneInWords). `undone` is what the import
+ * had here just before, and it is the caller's to keep: the section this line is in can have no other reason to
+ * stay once the import is gone (components/import-place.tsx).
  */
-export function ImportLine() {
+export function ImportLine({ undone, onUndone }: { undone: ImportCounts | null; onUndone: (counts: ImportCounts | null) => void }) {
   const { aside, latest, ready, undo, logsKeptIn } = useImport();
   // Undoing removes things, so it asks once before it does.
   const [asking, setAsking] = useState(false);
@@ -38,56 +43,73 @@ export function ImportLine() {
     );
   }
 
+  const result = undone && (
+    <div role="status" className="mt-2 max-w-[60ch] space-y-1 text-sm text-soft tabular-nums">
+      {undoneInWords(undone).map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
+  );
+
   // What was brought lives in the browser, so the server and the first moment in the browser draw the plain link.
   if (!ready || !latest) {
     return (
-      <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
-        {undoing === "failed" && <span role="alert">{UNDO_NOT_FINISHED}</span>}
-        {undoing === "not-started" && <span role="alert">{UNDO_NOT_STARTED}</span>}
-        <Link href="/import" className={`${quietLink} ${phoneHeight}`}>
-          Import your films
-        </Link>
-        {toFind}
-      </p>
+      <>
+        {result}
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
+          {undoing === "failed" && <span role="alert">{UNDO_NOT_FINISHED}</span>}
+          {undoing === "not-started" && <span role="alert">{UNDO_NOT_STARTED}</span>}
+          <Link href="/import" className={`${quietLink} ${phoneHeight}`}>
+            Import your films
+          </Link>
+          {toFind}
+        </p>
+      </>
     );
   }
 
   return (
-    <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
-      {undoing === "failed" && <span role="alert">{UNDO_NOT_FINISHED}</span>}
+    <>
+      {result}
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-sm text-soft tabular-nums">
+        {undoing === "failed" && <span role="alert">{UNDO_NOT_FINISHED}</span>}
         {undoing === "not-started" && <span role="alert">{UNDO_NOT_STARTED}</span>}
-      {asking ? (
-        <>
-          <span role="status">Remove the {countsInWords(latest)} your last import added?</span>
-          <button
-            type="button"
-            className={`${quietLink} min-h-11 sm:min-h-9`}
-            onClick={() => {
-              setAsking(false);
-              if (logsKeptIn === "account") setUndoing("waiting");
-              void undo(latest.importId).then((came) => {
-                if (logsKeptIn !== "account" || came === "undone" || came === "someone-else") setUndoing("no");
-                else setUndoing(came === "not-started" ? "not-started" : "failed");
-              });
-            }}
-          >
-            Remove them
-          </button>
-          <button type="button" className={`${quietLink} min-h-11 sm:min-h-9`} onClick={() => setAsking(false)}>
-            Cancel
-          </button>
-        </>
-      ) : (
-        <>
-          {toFind}
-          <button type="button" className={`${quietLink} min-h-11 sm:min-h-9`} onClick={() => setAsking(true)}>
-            Undo this import
-          </button>
-          <Link href="/import" className={`${quietLink} ${phoneHeight}`}>
-            Import more
-          </Link>
-        </>
-      )}
-    </p>
+        {asking ? (
+          <>
+            <span role="status">Remove the {countsInWords(latest)} your last import added?</span>
+            <button
+              type="button"
+              className={`${quietLink} min-h-11 sm:min-h-9`}
+              onClick={() => {
+                setAsking(false);
+                onUndone(null);
+                if (logsKeptIn === "account") setUndoing("waiting");
+                void undo(latest.importId).then((came) => {
+                  // What the import had here when they pressed is what the undo removed and left.
+                  if (came === "undone") onUndone(latest);
+                  if (logsKeptIn !== "account" || came === "undone" || came === "someone-else") setUndoing("no");
+                  else setUndoing(came === "not-started" ? "not-started" : "failed");
+                });
+              }}
+            >
+              Remove them
+            </button>
+            <button type="button" className={`${quietLink} min-h-11 sm:min-h-9`} onClick={() => setAsking(false)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            {toFind}
+            <button type="button" className={`${quietLink} min-h-11 sm:min-h-9`} onClick={() => setAsking(true)}>
+              Undo this import
+            </button>
+            <Link href="/import" className={`${quietLink} ${phoneHeight}`}>
+              Import more
+            </Link>
+          </>
+        )}
+      </p>
+    </>
   );
 }

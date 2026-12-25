@@ -12,7 +12,7 @@ import { logStore, type LogStore, type WriteOutcome } from "@/lib/logs/store";
 import { finishRestore } from "./sources/restore";
 import type { Extras } from "./sources/types";
 import { NO_TRAIL, trailStore, type TrailStore } from "./store";
-import { dismissAside, findAside, keepWhole, latestWholeImport, undoWhole, type Choice, type Everything, type KeepSummary } from "./whole";
+import { dismissAside, findAside, importCounts, keepWhole, latestWholeImport, undoWhole, withRecord, type Choice, type Everything, type KeepSummary } from "./whole";
 
 /** The four stores an import can change. */
 export type ImportStores = { logs: LogStore; saved: SavedStore; lists: ListsStore; trail: TrailStore };
@@ -66,7 +66,8 @@ async function undoTheRest(stores: ImportStores, importId: string): Promise<bool
 
 /**
  * What came of undoing an import.
- * - "undone": everything it added is gone, and that is kept.
+ * - "undone": what it added is gone, and that is kept. What the person changed since is left, and so is what a
+ *   browser that did not run the import cannot tell was the import's: `latest` says which, before the undo (ImportCounts).
  * - "not-finished": the account did not take all of it. What is left is on screen again, and it can be run again.
  * - "not-started": the person's log or Want to watch could not be read, so nothing is known about what the import left there.
  *   Nothing was touched, and it can be run again.
@@ -102,6 +103,12 @@ export async function undoImport(stores: ImportStores, importId: string, person?
   const inAccount = stores.logs.keptIn() === "account";
   const whose = stores.logs.person();
   if (inAccount && person !== undefined && whose !== person) return "someone-else";
+
+  // A browser that did not run the import has no note of what it added. What the account shows of it is noted
+  // here first, because the logs go first and they are what shows it (withRecord in lib/import/whole.ts).
+  const read = readAll(stores);
+  const noted = withRecord(read, importId);
+  if (noted.trail !== read.trail) stores.trail.write(noted.trail);
 
   const before = readAll(stores);
   const after = undoWhole(before, importId);
@@ -240,6 +247,8 @@ export function useImport(stores: ImportStores = STORES) {
     logsPerson: () => stores.logs.person(),
     /** Sends again the logs an import could not save, and nothing else. See sendLeftAgain. */
     sendAgain: (left: LogChanges, person: string | null) => sendLeftAgain(stores, left, person),
+    /** What one import has here now: what undoing it removes and what that leaves. Ask before `undo`, to say it after. */
+    countsOf: (importId: string) => importCounts(readAll(stores), importId),
     /** Takes back everything one import did, and says what came of it, which an account says a moment later. See undoImport. */
     undo: (importId: string, person?: string | null) => undoImport(stores, importId, person),
     /** A film that was set aside is `film`. It goes where it was waiting to go. */

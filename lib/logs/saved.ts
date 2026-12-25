@@ -49,6 +49,9 @@ const LOG_COLUMNS = {
   onlyMe: logs.onlyMe,
   tags: logs.tags,
   importId: logs.importId,
+  // A new row has the same moment in both columns, and changeLog below moves only the first. So this is true of a
+  // log that was changed after it was saved, by the person or by a later import that filled it in.
+  edited: sql<boolean>`${logs.updatedAt} > ${logs.receivedAt}`,
   // As the screens read a moment: "2026-12-22T19:30:00.000Z". Made by the database, so it is the same from every
   // driver and for every year, where JavaScript reading Postgres's own "0099-01-01 00:00:00+00" would guess a century.
   loggedAt: sql<string>`to_char(${logs.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
@@ -65,6 +68,7 @@ type LogRow = Pick<typeof logs.$inferSelect, Extract<keyof typeof LOG_COLUMNS, k
   Pick<typeof films.$inferSelect, "tmdbId" | "title" | "year" | "posterPath" | "accentHex"> & {
     filmRowId: string;
     loggedAt: string;
+    edited: boolean;
     director: string | null;
   };
 
@@ -104,6 +108,7 @@ function toMyLog(row: LogRow): MyLog {
     ...(row.tags.length > 0 && { tags: row.tags }),
     ...(row.reviewPrivate && { unpublished: true as const }),
     ...(row.importId !== null && { importId: row.importId }),
+    ...(row.edited && { edited: true as const }),
     loggedAt: row.loggedAt,
   };
 }

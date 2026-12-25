@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { KeepSummary } from "./whole";
 import { IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, LOGS_TOTAL_CHARS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
-import { askedToWait, countsInWords, keptInBrowser, notSavedYet, nothingLeftOut, progressInWords, refusedInWords, savedSoFar, stillToFind, summaryInWords } from "./words";
+import { askedToWait, countsInWords, undoneInWords, keptInBrowser, notSavedYet, nothingLeftOut, progressInWords, refusedInWords, savedSoFar, stillToFind, summaryInWords } from "./words";
 
 const nothing: KeepSummary = {
   films: { added: 0, logs: 0, published: 0, keptPrivate: 0, updated: 0, alreadyKept: 0, noRoom: 0, ratingsLeftOut: 0, skipped: 0 },
@@ -17,6 +17,38 @@ describe("countsInWords", () => {
     expect(countsInWords({ films: 1, want: 0, lists: 1 })).toBe("1 film and 1 list");
     expect(countsInWords({ films: 0, want: 1, lists: 0 })).toBe("1 film for Want to watch");
     expect(countsInWords({ films: 0, want: 0, lists: 0 })).toBe("");
+  });
+});
+
+describe("undoneInWords", () => {
+  const nothingStays = { logs: 0, filled: 0, lists: 0 };
+
+  it("says what was removed, and nothing more when nothing was left", () => {
+    expect(undoneInWords({ films: 11, want: 3, lists: 1, stays: nothingStays, elsewhere: false })).toEqual(["Removed 11 films, 3 films for Want to watch and 1 list."]);
+  });
+
+  it("says each thing that was left, and why", () => {
+    expect(undoneInWords({ films: 10, want: 0, lists: 0, stays: { logs: 1, filled: 2, lists: 1 }, elsewhere: false })).toEqual([
+      "Removed 10 films.",
+      "1 log changed since the import, so it stays.",
+      "2 logs the import gave a watch date changed since, so they’re left as they are.",
+      "1 list has films you added, so it stays with those.",
+    ]);
+    expect(undoneInWords({ films: 0, want: 0, lists: 0, stays: { logs: 2, filled: 1, lists: 2 }, elsewhere: false })).toEqual([
+      "Nothing was removed.",
+      "2 logs changed since the import, so they stay.",
+      "1 log the import gave a watch date changed since, so it’s left as it is.",
+      "2 lists have films you added, so they stay with those.",
+    ]);
+  });
+
+  it("says what a browser that did not run the import cannot undo, and where that can be undone", () => {
+    expect(undoneInWords({ films: 1, want: 0, lists: 0, stays: nothingStays, elsewhere: true })).toEqual([
+      "Removed 1 film.",
+      "Only the browser that ran that import knows everything it added.",
+      "Films and lists restored from a Halation download can’t be told from your own here, so they stay. Undo the import in that browser to remove them.",
+      "A watch date the import gave a log you already had stays too.",
+    ]);
   });
 });
 

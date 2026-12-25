@@ -21,7 +21,7 @@ import { readChosenFile } from "./sources/detect";
 import type { ChosenFile } from "./sources/types";
 import { NO_TRAIL } from "./store";
 import { afterTry, keepImport, sendLeftAgain, undoImport, type ImportStores } from "./use-import";
-import type { Choice } from "./whole";
+import { latestWholeImport, type Choice } from "./whole";
 
 // An import whose logs are kept in the account, from the file to the database and back: the real reader of a
 // Letterboxd export, the real store and keeper the screens use, and the real routes, against a real Postgres with
@@ -546,14 +546,14 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
   }
 
   /** The page as it is after a load, with Want to watch read from the account. The browser's own list is never made. */
-  async function openWithAccount(): Promise<ImportStores & { saved: SavedStore }> {
+  async function openWithAccount(kept: Pick<ImportStores, "lists" | "trail"> = browser): Promise<ImportStores & { saved: SavedStore }> {
     const neverMade = (): never => {
       throw new Error("The browser's own Want to watch must never be made where the account keeps it.");
     };
     const saved = createMySaved(true, savedAccount, neverMade, NO_TABS, null);
     saved.subscribe(() => {});
     await saved.ready();
-    return openPage({ ...browser, saved }) as Promise<ImportStores & { saved: SavedStore }>;
+    return openPage({ ...kept, saved }) as Promise<ImportStores & { saved: SavedStore }>;
   }
 
   it("puts the watchlist's films in the account, beside what was saved there already", async () => {
@@ -642,5 +642,86 @@ describe("an import with a watchlist, where the account keeps Want to watch", ()
 
     expect(await undoImport(await openWithAccount(), importId, TESS)).toBe("undone");
     expect(await everySavedRowOf(TESS)).toEqual(before.tess);
+  });
+
+  /** Another browser signed in to the same account, such as her phone: it kept nothing, so it has no note of any import. */
+  const anotherBrowser = () => openWithAccount({ lists: inMemory(NO_LISTS), trail: inMemory(NO_TRAIL) });
+
+  it("is undone from a browser that did not run it: its logs and its films for Want to watch go, and what Tess saved herself stays (#358)", async () => {
+    const logsBefore = await everyRowOf(TESS);
+    const laptop = await openWithAccount();
+    keepImport(laptop, choice(), importId);
+    expect(await laptop.saved.outcome()).toEqual({ kept: true });
+    await laptop.logs.outcome();
+    expect(await everySavedRowOf(TESS)).toHaveLength(WANTED + 1);
+
+    const phone = await anotherBrowser();
+    expect(phone.trail.read()).toEqual(NO_TRAIL);
+    expect(latestWholeImport({ logs: phone.logs.read(), saved: phone.saved.read(), lists: phone.lists.read(), trail: phone.trail.read() })).toMatchObject({
+      importId,
+      films: FILMS_LOGGED,
+      want: WANTED,
+      elsewhere: true,
+    });
+    server.reset();
+
+    expect(await undoImport(phone, importId, TESS)).toBe("undone");
+    // The films the import saved are named one by one, and the film she saved herself is not among them.
+    const sent = server.savedWrites[0].body as { remove: number[] };
+    expect([...sent.remove].sort()).toEqual(Array.from({ length: WANTED }, (_, n) => FIRST_TMDB_ID + FILMS_LOGGED + n));
+    expect(await everySavedRowOf(TESS)).toEqual(before.tess);
+    expect(await everyRowOf(TESS)).toEqual(logsBefore);
+    expect(await everySavedRowOf(MARA)).toEqual(before.mara);
+    expect(phone.trail.read().imports).toEqual([]);
+  });
+
+  it("an undo from another browser that stopped after the logs can be run again there, and then takes the films too", async () => {
+    const laptop = await openWithAccount();
+    keepImport(laptop, choice(), importId);
+    expect(await laptop.saved.outcome()).toEqual({ kept: true });
+    await laptop.logs.outcome();
+
+    const phone = await anotherBrowser();
+    server.reset();
+    server.onSavedWrite = () => Response.json({ error: "The site didn’t answer. Nothing was changed. Try again." }, { status: 503 });
+    expect(await undoImport(phone, importId, TESS)).toBe("not-finished");
+    // The logs are gone, and they were what showed the import. Its note in this browser still says which films were its.
+    expect(phone.logs.read().some((log) => log.importId === importId)).toBe(false);
+    expect(await everySavedRowOf(TESS)).toHaveLength(WANTED + 1);
+    expect(phone.trail.read().imports).toMatchObject([{ importId, elsewhere: true }]);
+
+    server.reset();
+    expect(await undoImport(phone, importId, TESS)).toBe("undone");
+    expect(await everySavedRowOf(TESS)).toEqual(before.tess);
+    // The laptop's own note has nothing left to take back: what is offered there now is the import from long before.
+    const again = await openWithAccount();
+    expect(latestWholeImport({ logs: again.logs.read(), saved: again.saved.read(), lists: again.lists.read(), trail: again.trail.read() })?.importId).toBe(EARLIER_IMPORT);
+  });
+
+  it("leaves a log she changed after the import, from the browser that ran it and from another", async () => {
+    const logsBefore = await logCount(TESS);
+    const laptop = await openWithAccount();
+    keepImport(laptop, choice(), importId);
+    expect(await laptop.saved.outcome()).toEqual({ kept: true });
+    await laptop.logs.outcome();
+    // She writes about one of the films afterwards, as the log window does.
+    const [hers, another] = laptop.logs.read().filter((log) => log.importId === importId);
+    laptop.logs.write(laptop.logs.read().map((log) => (log.id === hers.id ? { ...log, text: "Better than I had it down as." } : log)));
+    expect(await laptop.logs.kept()).toBe(true);
+    // The page she changed it on knows at once, without a reload: the account's answer carries the mark.
+    expect(laptop.logs.read().find((log) => log.id === hers.id)).toMatchObject({ edited: true });
+
+    const phone = await anotherBrowser();
+    expect(phone.logs.read().find((log) => log.id === hers.id)).toMatchObject({ edited: true, text: "Better than I had it down as." });
+    expect(phone.logs.read().find((log) => log.id === another.id)).not.toHaveProperty("edited");
+    expect(await undoImport(phone, importId, TESS)).toBe("undone");
+    expect(await sql("select id::text, review from logs where import_id = $1", [importId])).toEqual([{ id: hers.id, review: "Better than I had it down as." }]);
+    expect(await everySavedRowOf(TESS)).toEqual(before.tess);
+
+    // The browser that ran the import leaves it too, and has nothing more to undo.
+    const back = await openWithAccount();
+    expect(latestWholeImport({ logs: back.logs.read(), saved: back.saved.read(), lists: back.lists.read(), trail: back.trail.read() })?.importId).toBe(EARLIER_IMPORT);
+    expect(await undoImport(back, importId, TESS)).toBe("undone");
+    expect(await logCount(TESS)).toBe(logsBefore + 1);
   });
 });
