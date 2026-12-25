@@ -156,6 +156,36 @@ test("a favourite, a double bill and a call made in one browser are there in ano
   await theirs.context().close();
 });
 
+test("the favourite button takes no press until the favourites have been read, and then takes the film out", async ({ page }) => {
+  await sql`insert into films ${sql({ tmdb_id: 985_020, title: "Read Before Pressed", year: 1968, release_date: "1968-05-25", runtime: 95 })} on conflict (tmdb_id) do nothing`;
+  await join(page, "rhea_presses@example.com", "/films/tmdb-985020");
+  let answer = saved(page, "favourites");
+  await favourite(page).click();
+  await expect(favourite(page)).toHaveAttribute("aria-pressed", "true");
+  await answer;
+
+  // The account is slow to say what her favourites are. Until it has, the button cannot be pressed.
+  let read = () => {};
+  const hasRead = new Promise<void>((done) => (read = done));
+  await page.route("**/api/v1/me/favourites", async (route) => {
+    if (route.request().method() === "GET") await hasRead;
+    await route.continue();
+  });
+  await page.goto("/films/tmdb-985020");
+  await expect(favourite(page)).toBeDisabled();
+  await expect(favourite(page)).toHaveAttribute("aria-pressed", "false");
+
+  // Once it has, the film is a favourite, and one press takes it out.
+  read();
+  await expect(favourite(page)).toHaveAttribute("aria-pressed", "true");
+  answer = saved(page, "favourites");
+  await favourite(page).click();
+  await expect(favourite(page)).toHaveAttribute("aria-pressed", "false");
+  await answer;
+  const [{ count }] = await sql`select count(*)::int from favourites where user_id = (select id from profiles where username = 'rhea_presses')`;
+  expect(count).toBe(0);
+});
+
 test("what a browser kept before the account kept these is not shown, copied or deleted", async ({ page }) => {
   await sql`insert into films ${sql({ tmdb_id: 985_010, title: "Kept In The Account", year: 1990, release_date: "1990-05-25", runtime: 95 })} on conflict (tmdb_id) do nothing`;
   await join(page, "pia_before@example.com", "/films/tmdb-985010");
