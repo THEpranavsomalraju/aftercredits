@@ -71,6 +71,10 @@ test("the Reviews and Thoughts tabs can be pressed, and by the arrow keys, and t
   await expect(tabs.getByRole("tab", { name: "Reviews" })).toHaveAttribute("aria-selected", "true");
   await expect(review).toBeVisible();
   await expect(joke).toBeHidden();
+  // The films, the double bill and the score arrive after the rest of the page, and the gray boxes that hold their
+  // places are swapped for them a moment after the page has loaded. With no TMDB token there is nothing to put
+  // there, so the page gets shorter then. The height is measured once that has happened.
+  await expect(page.getByLabel("Loading films")).toHaveCount(0);
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
 
   await tabs.getByRole("tab", { name: "Thoughts" }).click();
