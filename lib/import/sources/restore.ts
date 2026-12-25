@@ -111,11 +111,20 @@ export function takeBackRestored(saved: SavedFilm[], lists: FilmList[], restored
   return { saved: rest.length === saved.length ? saved : rest, lists: after };
 }
 
-/** How much of what a restore put back is still here: saved films, and whole lists. */
-export function restoredStillHere(saved: SavedFilm[], lists: FilmList[], restored: Restored): { want: number; lists: number } {
+/**
+ * How much of what a restore put back is still here: saved films, the whole lists undo deletes (`lists`), and the
+ * whole lists that stay because the person has put films of their own in them (`listsStaying`).
+ */
+export function restoredStillHere(saved: SavedFilm[], lists: FilmList[], restored: Restored): { want: number; lists: number; listsStaying: number } {
+  const made = restored.lists.flatMap((added) => {
+    const list = added.made ? findList(lists, added.listId) : undefined;
+    return list ? [list.entries.some((entry) => !added.filmIds.includes(entry.film.filmId))] : [];
+  });
+  const listsStaying = made.filter((hasOwnFilms) => hasOwnFilms).length;
   return {
     want: saved.filter((film) => restored.saved.some((one) => one.filmId === film.filmId && one.savedAt === film.savedAt)).length,
-    lists: restored.lists.filter((added) => added.made && findList(lists, added.listId)).length,
+    lists: made.length - listsStaying,
+    listsStaying,
   };
 }
 

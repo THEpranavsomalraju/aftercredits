@@ -104,6 +104,12 @@ export const myLogSchema = logWordsSchema.extend({
    * films did not watch them all today. It is never shown, and nothing else may read it.
    */
   importId: z.string().min(1).max(64).optional(),
+  /**
+   * True when the account says this log was changed after it was first saved (toMyLog in lib/logs/saved.ts).
+   * Undoing an import leaves such a log alone: what it says now is the person's. Only the account sets it, it is
+   * never sent back, and a log the browser keeps never has it.
+   */
+  edited: z.literal(true).optional(),
 });
 
 export type MyLog = z.infer<typeof myLogSchema>;
@@ -208,6 +214,8 @@ export type AddResult = {
   noRoom: number;
   /** The logs that had no watch date and were given one, as they were before, so that can be taken back. */
   before: MyLog[];
+  /** Those same logs as this left them, in the same order, so a later change to one can be told from this. */
+  filled: MyLog[];
 };
 
 /** A log with nothing in it yet that a newer file can fill in: no date, and put here by a file. */
@@ -305,21 +313,76 @@ export function addLogs(logs: MyLog[], incoming: LogToAdd[], importId: string, n
     added.push(made);
   }
 
-  if (added.length === 0 && filled.size === 0) return { logs, added, alreadyHere, noRoom, before };
+  const filledLogs = before.flatMap((log) => filled.get(log.id) ?? []);
+  if (added.length === 0 && filled.size === 0) return { logs, added, alreadyHere, noRoom, before, filled: filledLogs };
   const merged = filled.size === 0 ? [...logs, ...added] : [...logs.map((log) => filled.get(log.id) ?? log), ...added];
-  return { logs: merged, added, alreadyHere, noRoom, before };
+  return { logs: merged, added, alreadyHere, noRoom, before, filled: filledLogs };
+}
+
+/** Everything a log says. The film, the id and how the log is kept are not what it says. */
+const WORDS = [
+  "rating",
+  "watchedOn",
+  "text",
+  "rewatch",
+  "tags",
+  "unpublished",
+  "howWatched",
+  "cut",
+  "versionNote",
+  "where",
+  "watchedWith",
+  "didNotFinish",
+  "onlyMe",
+  "spoilers",
+] as const;
+
+/** True when two logs say the same thing. A part that is left out, and a log with no tags, are the same as one that is empty. */
+function saysTheSame(a: MyLog, b: MyLog): boolean {
+  const said = (log: MyLog) => JSON.stringify(WORDS.map((part) => (Array.isArray(log[part]) && log[part].length === 0 ? null : (log[part] ?? null))));
+  return said(a) === said(b);
+}
+
+/** True when undoing `importId` removes this log: the import added it, and it has not been changed since. */
+export function isRemovedByUndo(log: MyLog, importId: string): boolean {
+  return log.importId === importId && !log.edited;
+}
+
+/**
+ * The logs an import filled in, sorted by what undo does with each. `before` is how they were and `filled` is how
+ * the import left them.
+ * - `putBack`: still says what the import left, so undo puts it back as it was. A log with no entry in `filled`
+ *   is from a record made before that was noted, and is put back too.
+ * - `changedSince`: says something else now, so it is the person's and undo leaves it as it is.
+ * A log that is gone, or is already as it was, is in neither.
+ */
+export function filledByImport(logs: MyLog[], before: MyLog[], filled: MyLog[] = []): { putBack: MyLog[]; changedSince: MyLog[] } {
+  const left = new Map(filled.map((log) => [log.id, log]));
+  const here = new Map(logs.map((log) => [log.id, log]));
+  const sorted = { putBack: [] as MyLog[], changedSince: [] as MyLog[] };
+  for (const was of before) {
+    const now = here.get(was.id);
+    if (now === undefined || saysTheSame(now, was)) continue;
+    const asLeft = left.get(was.id);
+    if (asLeft === undefined || saysTheSame(now, asLeft)) sorted.putBack.push(was);
+    else sorted.changedSince.push(now);
+  }
+  return sorted;
 }
 
 /**
  * The log without what one import added, and with the logs it filled in put back as they were.
+ *
+ * WHAT THE PERSON CHANGED STAYS. A log the import added that was changed since (`edited`) is left where it is,
+ * and a log the import filled in that says something else now is left as it is (see filledByImport).
  * A log made in the log window never carries an import, so it always stays. The same list comes back when nothing changes.
  */
-export function undoLogs(logs: MyLog[], importId: string, before: MyLog[] = []): MyLog[] {
-  const old = new Map(before.map((log) => [log.id, log]));
+export function undoLogs(logs: MyLog[], importId: string, before: MyLog[] = [], filled: MyLog[] = []): MyLog[] {
+  const old = new Map(filledByImport(logs, before, filled).putBack.map((log) => [log.id, log]));
   let changed = false;
   const rest: MyLog[] = [];
   for (const log of logs) {
-    if (log.importId === importId) {
+    if (isRemovedByUndo(log, importId)) {
       changed = true;
       continue;
     }
@@ -335,9 +398,9 @@ export function countFilms(logs: MyLog[]): number {
   return new Set(logs.map((log) => filmKeyOf(log.film))).size;
 }
 
-/** How many different films one import still has logs of. */
+/** How many different films one import still has logs of that undoing it would remove. */
 export function filmsFromImport(logs: MyLog[], importId: string): number {
-  return countFilms(logs.filter((log) => log.importId === importId));
+  return countFilms(logs.filter((log) => isRemovedByUndo(log, importId)));
 }
 
 /**

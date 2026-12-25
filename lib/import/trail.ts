@@ -63,6 +63,14 @@ export function entriesOfAside(film: AsideFilm): z.infer<typeof entrySchema>[] {
   ];
 }
 
+/** Logs as a record keeps them. An entry that is not a log is dropped on its own. */
+const logsSchema = z.array(z.unknown()).transform((entries): MyLog[] =>
+  entries.flatMap((entry) => {
+    const log = myLogSchema.safeParse(entry);
+    return log.success ? [log.data] : [];
+  }),
+);
+
 /** What one import added outside its own films. Undo takes back exactly this. */
 export const importRecordSchema = z.object({
   importId: importIdSchema,
@@ -84,12 +92,18 @@ export const importRecordSchema = z.object({
    * The logs it gave a watch date to, as they were before. An entry that is not a log is dropped
    * on its own, so a record from before logs were kept this way still reads.
    */
-  before: z.array(z.unknown()).transform((entries): MyLog[] =>
-    entries.flatMap((entry) => {
-      const log = myLogSchema.safeParse(entry);
-      return log.success ? [log.data] : [];
-    }),
-  ),
+  before: logsSchema,
+  /**
+   * Those same logs as the import left them. Undo puts a log back only while it still says this: one that was
+   * changed since is the person's (filledByImport in lib/logs/mine.ts). Missing on a record made before this was noted.
+   */
+  filled: logsSchema.optional(),
+  /**
+   * True when this record was worked out from the account, in a browser that did not run the import
+   * (recordFromAccount in lib/import/whole.ts). Such a record holds only what carries the import's own moment.
+   * It cannot know what the import put back from our own download or which logs it filled in, and undo says so.
+   */
+  elsewhere: z.literal(true).optional(),
   /**
    * What it put back from our own download (see lib/import/sources/restore.ts). Unlike the films above,
    * these keep the moments the download gave them, so they are noted one by one.

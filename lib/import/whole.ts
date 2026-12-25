@@ -21,7 +21,7 @@ import {
 import { addSaved, hasSaved, idWithoutPage, isListFull, type FilmToSave, type SavedFilm } from "@/lib/saved/model";
 import { filmsToMatch, type WholeExport } from "./files";
 import type { MatchedFilm } from "./match";
-import { addLogs, filmsFromImport, undoLogs, type MyLog } from "@/lib/logs/mine";
+import { addLogs, filledByImport, filmsFromImport, undoLogs, type MyLog } from "@/lib/logs/mine";
 import { canPublish } from "@/lib/reviews";
 import { diaryByFilm, entriesOf, logsToKeep, toLogs, withChoice, type ReviewChoice } from "./model";
 import { restoredStillHere, takeBackRestored } from "./sources/restore";
@@ -256,7 +256,7 @@ export function keepWhole(
   const room = Math.max(IMPORT_ASIDE_MAX - before.trail.aside.length, 0);
   const setAsideNow = fresh.slice(0, room);
 
-  const record: ImportRecord = { importId, at: now, savedFilmIds, lists: madeLists, before: films.before };
+  const record: ImportRecord = { importId, at: now, savedFilmIds, lists: madeLists, before: films.before, filled: films.filled };
   const didSomething =
     films.logs !== before.logs || savedFilmIds.length > 0 || madeLists.length > 0 || setAsideNow.length > 0;
   const trail: ImportTrail = didSomething
@@ -295,37 +295,98 @@ function countWriting(logs: MyLog[]): { published: number; keptPrivate: number }
 }
 
 /**
+ * What an import did, worked out from the account alone, for a browser that did not run it and so has no note
+ * of it. Null when no log here names the import.
+ *
+ * Everything an import adds carries the import's own moment, to the millisecond: its logs, the films it put in
+ * Want to watch, the lists it made and the films in them. So when all the import's logs share one moment, a
+ * saved film or a list with that same moment is the import's. Nothing a person does by hand has it.
+ *
+ * This cannot see what our own download put back, which keeps the moments the download gave it, or which logs
+ * the import filled in. The record says so (`elsewhere`), and undo leaves those where they are.
+ */
+export function recordFromAccount({ logs, saved, lists }: Pick<Everything, "logs" | "saved" | "lists">, importId: string): ImportRecord | null {
+  const moments = [...new Set(logs.filter((log) => log.importId === importId).map((log) => log.loggedAt))];
+  if (moments.length === 0) return null;
+  const at = moments[0];
+  // Logs from our own download keep the moments they were first made, so they say nothing about the import's.
+  if (moments.length > 1) return { importId, at, savedFilmIds: [], lists: [], before: [], elsewhere: true };
+  return {
+    importId,
+    at,
+    savedFilmIds: saved.filter((film) => film.savedAt === at).map((film) => film.filmId),
+    lists: lists
+      .filter((list) => list.createdAt === at)
+      .map((list) => ({ listId: list.id, source: "", filmIds: list.entries.filter((entry) => entry.addedAt === at).map((entry) => entry.film.filmId) })),
+    before: [],
+    elsewhere: true,
+  };
+}
+
+/** The note of one import: the one this browser kept, or else what the account shows of it. Null when there is neither. */
+function recordOf(all: Everything, importId: string): ImportRecord | null {
+  return all.trail.imports.find((one) => one.importId === importId) ?? recordFromAccount(all, importId);
+}
+
+/**
+ * The same, with the import's record in the trail when this browser had none (see recordFromAccount). An undo in an
+ * account goes in steps, and the import's logs go first: noted before that, the steps after it still know the import.
+ */
+export function withRecord(before: Everything, importId: string): Everything {
+  if (before.trail.imports.some((one) => one.importId === importId)) return before;
+  const record = recordFromAccount(before, importId);
+  if (!record) return before;
+  return { ...before, trail: { ...before.trail, imports: [...before.trail.imports, record].slice(-IMPORT_UNDO_MAX) } };
+}
+
+/** The lists one import made that are still here, each with the films the person put in it themself. */
+function madeListsHere(lists: FilmList[], record: ImportRecord): { list: FilmList; own: ListEntry[] }[] {
+  return record.lists.flatMap((made) => {
+    const list = findList(lists, made.listId);
+    if (!list) return [];
+    const filmIds = new Set(made.filmIds);
+    return [{ list, own: list.entries.filter((entry) => !(filmIds.has(entry.film.filmId) && entry.addedAt === record.at)) }];
+  });
+}
+
+/**
  * Takes back exactly what one import did: the logs it added, the watch dates it gave to
  * logs that had none, the films it put into Want to watch, the films it put into lists,
- * and the films it set aside. A list it made goes too, unless the person has put films
- * of their own in it, in which case only the import's films leave it. Anything the
- * person saved or added themselves stays.
+ * and the films it set aside.
+ *
+ * WHAT THE PERSON MADE STAYS, whichever browser this runs in:
+ * - A log the import added that was changed since stays, and a log it filled in that was changed since is left
+ *   as it is (undoLogs in lib/logs/mine.ts).
+ * - A film in Want to watch goes only when the import put it there and it still carries the import's moment. One
+ *   the person saved before the import, or took off and saved again, stays.
+ * - A list the import made goes, unless the person has put films of their own in it. Then only the import's
+ *   films leave it.
+ *
+ * A browser that did not run the import works from what the account shows of it (recordFromAccount).
  */
 export function undoWhole(before: Everything, importId: string): Everything {
-  const record = before.trail.imports.find((one) => one.importId === importId);
-  const logs = undoLogs(before.logs, importId, record?.before ?? []);
+  const record = recordOf(before, importId);
+  const logs = undoLogs(before.logs, importId, record?.before ?? [], record?.filled ?? []);
   const trail: ImportTrail = {
     aside: before.trail.aside.filter((film) => film.importId !== importId),
-    imports: before.trail.imports.filter((one) => one !== record),
+    imports: before.trail.imports.filter((one) => one.importId !== importId),
   };
-  if (!record) return { ...before, logs, trail };
+  const sameTrail = trail.aside.length === before.trail.aside.length && trail.imports.length === before.trail.imports.length;
+  if (!record) return { ...before, logs, trail: sameTrail ? before.trail : trail };
 
   // What the import added carries the import's own moment. A film the person took off and saved again does not.
   const savedIds = new Set(record.savedFilmIds);
   const saved = before.saved.filter((film) => !(savedIds.has(film.filmId) && film.savedAt === record.at));
 
   let lists = before.lists;
-  for (const made of record.lists) {
-    const list = findList(lists, made.listId);
-    if (!list) continue;
-    const filmIds = new Set(made.filmIds);
-    const entries = list.entries.filter((entry) => !(filmIds.has(entry.film.filmId) && entry.addedAt === record.at));
-    lists = entries.length === 0 ? deleteList(lists, list.id) : lists.map((one) => (one === list ? { ...list, entries } : one));
+  for (const { list, own } of madeListsHere(lists, record)) {
+    if (own.length === 0) lists = deleteList(lists, list.id);
+    else if (own.length !== list.entries.length) lists = lists.map((one) => (one === list ? { ...list, entries: own } : one));
   }
 
   // What a restore of our own download put back.
   const rest = { saved: saved.length === before.saved.length ? before.saved : saved, lists };
-  return { logs, ...(record.restored ? takeBackRestored(rest.saved, rest.lists, record.restored) : rest), trail };
+  return { logs, ...(record.restored ? takeBackRestored(rest.saved, rest.lists, record.restored) : rest), trail: sameTrail ? before.trail : trail };
 }
 
 /**
@@ -369,7 +430,9 @@ export function findAside(before: Everything, asideId: string, match: MatchedFil
     trail: {
       aside: before.trail.aside.filter((one) => one !== film),
       imports: before.trail.imports.map((one) =>
-        one === record ? { ...record, savedFilmIds, lists: madeLists, before: [...record.before, ...found.before] } : one,
+        one === record
+          ? { ...record, savedFilmIds, lists: madeLists, before: [...record.before, ...found.before], filled: [...(record.filled ?? []), ...found.filled] }
+          : one,
       ),
     },
   };
@@ -381,29 +444,72 @@ export function dismissAside(before: Everything, asideId: string): Everything {
   return aside.length === before.trail.aside.length ? before : { ...before, trail: { ...before.trail, aside } };
 }
 
-/** What an import still has here, in numbers. */
-export type ImportCounts = { importId: string; films: number; want: number; lists: number };
+/** What an import still has here, in numbers: what undoing it removes, and what that leaves. */
+export type ImportCounts = {
+  importId: string;
+  /** The different films its logs are of, counting only the logs undo removes. */
+  films: number;
+  want: number;
+  /** The lists it made that undo deletes. */
+  lists: number;
+  /** What undo leaves where it is, because the person has changed it since. */
+  stays: {
+    /** Logs the import added. */
+    logs: number;
+    /** Logs the import gave a watch date. */
+    filled: number;
+    /** Lists the import made that hold films the person added. The import's films leave them. */
+    lists: number;
+  };
+  /** True when this browser did not run the import, so there may be more of it than this counts (see recordFromAccount). */
+  elsewhere: boolean;
+};
+
+/** What one import still has here. */
+function countsOf({ logs, saved, lists }: Everything, record: ImportRecord): ImportCounts {
+  const savedIds = new Set(record.savedFilmIds);
+  const restored = record.restored ? restoredStillHere(saved, lists, record.restored) : { want: 0, lists: 0, listsStaying: 0 };
+  const made = madeListsHere(lists, record);
+  const staying = made.filter(({ own }) => own.length > 0).length;
+  return {
+    importId: record.importId,
+    films: filmsFromImport(logs, record.importId),
+    want: saved.filter((film) => savedIds.has(film.filmId) && film.savedAt === record.at).length + restored.want,
+    lists: made.length - staying + restored.lists,
+    stays: {
+      logs: logs.filter((log) => log.importId === record.importId && log.edited).length,
+      filled: filledByImport(logs, record.before, record.filled).changedSince.length,
+      lists: staying + restored.listsStaying,
+    },
+    elsewhere: record.elsewhere === true,
+  };
+}
+
+/** What one import still has here, just before it is undone, so the screen can say what the undo removed and left. Null when nothing here is known to be its. */
+export function importCounts(all: Everything, importId: string): ImportCounts | null {
+  const record = recordOf(all, importId);
+  return record ? countsOf(all, record) : null;
+}
+
+/** True when undoing the import would take something away. A list that stays still loses the films the import put in it. */
+function hasSomethingToUndo(counts: ImportCounts): boolean {
+  return counts.films + counts.want + counts.lists + counts.stays.lists > 0;
+}
 
 /** The most recent import that still has something here to take back, or null. */
-export function latestWholeImport({ logs, saved, lists, trail }: Everything): ImportCounts | null {
+export function latestWholeImport(all: Everything): ImportCounts | null {
+  const { logs, trail } = all;
   for (const record of [...trail.imports].reverse()) {
-    const savedIds = new Set(record.savedFilmIds);
-    const restored = record.restored ? restoredStillHere(saved, lists, record.restored) : { want: 0, lists: 0 };
-    const counts = {
-      importId: record.importId,
-      films: filmsFromImport(logs, record.importId),
-      want: saved.filter((film) => savedIds.has(film.filmId) && film.savedAt === record.at).length + restored.want,
-      lists: record.lists.filter((made) => findList(lists, made.listId)).length + restored.lists,
-    };
-    if (counts.films + counts.want + counts.lists > 0) return counts;
+    const counts = countsOf(all, record);
+    if (hasSomethingToUndo(counts)) return counts;
   }
-  // Logs from an import that left no record: the newest such import.
+  // Logs from an import that left no record here: the newest such import, as the account shows it.
   const remembered = new Set(trail.imports.map((record) => record.importId));
   let newest: MyLog | null = null;
   for (const log of logs) {
-    if (log.importId === undefined || remembered.has(log.importId)) continue;
+    if (log.importId === undefined || log.edited || remembered.has(log.importId)) continue;
     if (!newest || log.loggedAt > newest.loggedAt) newest = log;
   }
-  const importId = newest?.importId;
-  return importId ? { importId, films: filmsFromImport(logs, importId), want: 0, lists: 0 } : null;
+  const record = newest?.importId ? recordFromAccount(all, newest.importId) : null;
+  return record ? countsOf(all, record) : null;
 }

@@ -25,7 +25,7 @@ import { unmatchedCsv } from "@/lib/import/unmatched-csv";
 import { useFileDrop } from "@/lib/import/use-file-drop";
 import { afterTry, useImport } from "@/lib/import/use-import";
 import { useLists } from "@/lib/lists/use-lists";
-import type { KeepSummary } from "@/lib/import/whole";
+import type { ImportCounts, KeepSummary } from "@/lib/import/whole";
 import {
   FILES_TAKEN,
   UNDO_NOT_FINISHED,
@@ -41,6 +41,7 @@ import {
   refusedInWords,
   savedSoFar,
   summaryInWords,
+  undoneInWords,
 } from "@/lib/import/words";
 import { filmKey, type NamedFilm } from "@/lib/letterboxd/extras";
 import { ImportError } from "@/lib/letterboxd/parse";
@@ -112,6 +113,8 @@ type Outcome = {
   wantNotSaved: boolean;
   /** Whether the import was taken back. An account answers a moment after the press, so it is "waiting" first. */
   undone: "no" | "waiting" | "yes" | "failed" | "not-started";
+  /** What the import had here just before it was taken back: what the undo removed, and what it left. */
+  undoneCounts?: ImportCounts | null;
 };
 
 /**
@@ -126,7 +129,7 @@ type Outcome = {
  * Where logs are kept in the account, keeping the films sends each log there, with its rating, watch date, review and tags.
  */
 export function ImportScreen() {
-  const { keep, undo, ready: storesRead, logsOutcome, logsKeptIn, logsProgress, logsPerson, sendAgain, savedKeptIn, savedOutcome } = useImport();
+  const { keep, undo, countsOf, ready: storesRead, logsOutcome, logsKeptIn, logsProgress, logsPerson, sendAgain, savedKeptIn, savedOutcome } = useImport();
   const { status: profileStatus, needsUsername } = useMyProfile();
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
@@ -311,7 +314,8 @@ export function ImportScreen() {
 
   /** Takes the import back. In an account it is called undone only once the server has answered. */
   function undoIt(importId: string, keptIn: Outcome["keptIn"], person: string | null) {
-    setOutcome((now) => (now?.importId === importId ? { ...now, undone: keptIn === "account" ? "waiting" : "yes" } : now));
+    const undoneCounts = countsOf(importId);
+    setOutcome((now) => (now?.importId === importId ? { ...now, undone: keptIn === "account" ? "waiting" : "yes", undoneCounts } : now));
     void undo(importId, keptIn === "account" ? person : undefined).then((came) => {
       setOutcome((now) => {
         if (now?.importId !== importId) return now;
@@ -629,10 +633,17 @@ type KeptProps = { outcome: Outcome; progress: SaveProgress | null; onUndo: () =
 function Kept({ outcome, progress, onUndo, onTryAgain }: KeptProps) {
   const { keptIn: listsKeptIn } = useLists();
   if (outcome.undone === "waiting" || outcome.undone === "yes") {
+    // Something the person changed since the import stays, and then the screen says what went and what stayed.
+    const counts = outcome.undoneCounts;
+    const leftSome = counts && (counts.elsewhere || counts.stays.logs + counts.stays.filled + counts.stays.lists > 0) ? undoneInWords(counts) : null;
     return (
       <div className="mt-4 max-w-[60ch]">
         <p role="status">
-          {outcome.undone === "waiting" ? "Undoing that import." : "That import is undone. What it added is gone, and nothing else was touched."}
+          {outcome.undone === "waiting"
+            ? "Undoing that import."
+            : leftSome
+              ? `That import is undone. ${leftSome.join(" ")}`
+              : "That import is undone. What it added is gone, and nothing else was touched."}
         </p>
         {outcome.undone === "waiting" && outcome.keptIn === "account" && <AccountProgress progress={progress} label="Logs removed from your account" />}
         <p className="mt-5">

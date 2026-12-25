@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { zipSync } from "fflate";
 import { CARD_MIN_FILMS } from "../../lib/config";
 import { WITH_TMDB_PORT } from "../../playwright.account.config";
-import { createAccount, expect, homeHeading, layer, seenHeading, signIn, test, toGo } from "./whole-path";
+import { createAccount, expect, homeHeading, layer, seenHeading, signIn, test, toGo, type Walk } from "./whole-path";
 
 // A whole path (#274): a new person brings their Letterboxd history. They create an account, import an export,
 // land on a home page made from it, find the films in their log, and undo the import. See whole-path.ts.
@@ -132,22 +132,86 @@ test("a new person imports a Letterboxd export, lands on a home page made from i
   });
 });
 
-// A BUG IN THE SITE, FOUND BY THE PATH ABOVE: #358. An undo pressed in a browser other than the one that ran the
-// import removes the import's logs, leaves its Want to watch films (and its lists) in the account, and says
-// nothing. What an import added besides its logs is noted only in the browser that ran it (lib/import/whole.ts).
-// This fails every time until that is fixed. Take the `fixme` off with the fix.
-test.fixme("an import is undone from a second browser: its logs and its Want to watch films both go (#358)", async ({ walk }) => {
+// UNDOING AN IMPORT FROM A BROWSER THAT DID NOT RUN IT (#358). What an import added besides its logs is noted in
+// the browser that ran it. Another browser works it out from the account: everything an import adds carries the
+// import's own moment (recordFromAccount in lib/import/whole.ts). It says what it removed, and what it left and why.
+
+const ELSEWHERE = [
+  "Only the browser that ran that import knows everything it added.",
+  "Films and lists restored from a Halation download can’t be told from your own here, so they stay. Undo the import in that browser to remove them.",
+  "A watch date the import gave a log you already had stays too.",
+];
+
+test("a Letterboxd import is undone on a second browser: its logs and its Want to watch films go, what she did by hand stays, and the screen says so (#358)", async ({ walk }) => {
+  const ada = walk.person("lb2", "Ada Lindgren");
+  const laptop = await walk.device();
+  await walk.shared(2, KNOWN_TO_TMDB.map((one) => one.id), async () => {});
+  const savedFor = async () =>
+    (await walk.sql<{ tmdb_id: number }[]>`
+      select films.tmdb_id from saved_films join films on films.id = saved_films.film_id join profiles on profiles.id = saved_films.user_id
+      where username = ${ada.username} order by films.tmdb_id`).map((row) => row.tmdb_id);
+  const [handSaved, ...fromFile] = WANTED.map((title) => film(title).id);
+  const changed = film("Tin Lanterns").id;
+
+  await createAccount(laptop, ada, "/import");
+  const asAda = { "X-Signed-In-As": await walk.idOf(ada) };
+
+  await test.step("she saves a film for later by hand, and then imports an export that lists it too", async () => {
+    expect((await laptop.request.put(`${WITH_TMDB}/api/v1/me/saved/${handSaved}`, { headers: asAda, data: {} })).status()).toBe(201);
+    await laptop.goto(`${WITH_TMDB}/import`);
+    await laptop.locator('input[type="file"]').setInputFiles(exportZip());
+    await expect(laptop.getByText("Matched 14 of 15 films.")).toBeVisible();
+    await laptop.getByRole("button", { name: "Keep these films" }).click();
+    await expect(laptop.getByText("11 films are in your log.")).toBeVisible();
+    await expect(laptop.getByText("2 films are in Want to watch.")).toBeVisible();
+    expect(await walk.logsOf(ada)).toHaveLength(12);
+    expect(await savedFor()).toEqual(WANTED.map((title) => film(title).id).sort());
+  });
+
+  await test.step("she rates one of the imported films afterwards", async () => {
+    const [{ id }] = await walk.sql<{ id: string }[]>`
+      select logs.id from logs join films on films.id = logs.film_id join profiles on profiles.id = logs.user_id
+      where username = ${ada.username} and tmdb_id = ${changed}`;
+    expect((await laptop.request.patch(`/api/v1/me/logs/${id}`, { headers: asAda, data: { rating: 2 } })).status()).toBe(200);
+  });
+
+  await test.step("her phone, which did not run the import, undoes it and says what went and what stayed", async () => {
+    const phone = await walk.device({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await signIn(phone, ada, "/profile/account");
+    await phone.getByRole("button", { name: "Undo this import" }).click();
+    // Ten films, not eleven: the one she rated since is hers now. Two for Want to watch, not three: one she saved herself.
+    await expect(phone.getByRole("status").filter({ hasText: "your last import added?" })).toHaveText("Remove the 10 films and 2 films for Want to watch your last import added?");
+    await phone.getByRole("button", { name: "Remove them" }).click();
+
+    const said = phone.getByRole("status").filter({ hasText: "Removed" });
+    await expect(said.getByRole("paragraph")).toHaveText(["Removed 10 films and 2 films for Want to watch.", "1 log changed since the import, so it stays.", ...ELSEWHERE]);
+    // Said only once the account has answered for all of it.
+    expect((await walk.logsOf(ada)).map((log) => [log.tmdb_id, log.rating])).toEqual([[changed, 2]]);
+    expect(await savedFor()).toEqual([handSaved]);
+    expect(fromFile).toHaveLength(2);
+    await expect(phone.getByRole("button", { name: "Undo this import" })).toHaveCount(0);
+  });
+
+  await test.step("the laptop that ran the import has nothing more to undo", async () => {
+    await laptop.goto(`${WITH_TMDB}/profile/account`);
+    // The "Import" section is drawn once her log and this browser's note have been read.
+    await expect(laptop.getByRole("heading", { name: "Import", exact: true })).toBeVisible();
+    await expect(laptop.getByRole("button", { name: "Undo this import" })).toHaveCount(0);
+  });
+});
+
+/** Our own download: one log, and two films saved for later. It names its TMDB films, so nothing has to be looked up. */
+async function importOwnDownload(walk: Walk, role: string) {
   const [logged, ...wanted] = await walk.addFilms([
     { title: "The Film She Logged", year: 1981 },
     { title: "Saved For Later One", year: 1990 },
     { title: "Saved For Later Two", year: 1995 },
   ]);
-  const ada = walk.person("undo", "Ada Lindgren");
+  const ada = walk.person(role, "Ada Lindgren");
   const savedFor = async () =>
     (await walk.sql<{ tmdb_id: number }[]>`
       select films.tmdb_id from saved_films join films on films.id = saved_films.film_id join profiles on profiles.id = saved_films.user_id
       where username = ${ada.username} order by films.tmdb_id`).map((row) => row.tmdb_id);
-  // Our own download: one log, and two films saved for later. It names its TMDB films, so nothing has to be looked up.
   const text = JSON.stringify({
     formatVersion: 1,
     exportedAt: "2026-12-20T10:00:00.000Z",
@@ -165,9 +229,39 @@ test.fixme("an import is undone from a second browser: its logs and its Want to 
   expect(await walk.logsOf(ada)).toHaveLength(1);
   expect(await savedFor()).toEqual(wanted.map((film) => film.tmdb_id));
 
-  // She undoes it on her phone, where Account offers the same undo.
+  // On her phone, Account offers the same undo.
   const phone = await walk.device({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await signIn(phone, ada, "/profile/account");
+  return { ada, laptop, phone, wanted, savedFor };
+}
+
+test("our own download is undone on a second browser: its logs go, the films it put back stay and the screen says so, and the browser that ran it removes those (#358)", async ({ walk }) => {
+  const { ada, laptop, phone, wanted, savedFor } = await importOwnDownload(walk, "undo");
+
+  await phone.getByRole("button", { name: "Undo this import" }).click();
+  // The films a download puts back keep the moments they were first saved, so nothing here says they are the import's.
+  await expect(phone.getByRole("status").filter({ hasText: "your last import added?" })).toHaveText("Remove the 1 film your last import added?");
+  await phone.getByRole("button", { name: "Remove them" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Removed" }).getByRole("paragraph")).toHaveText(["Removed 1 film.", ...ELSEWHERE]);
+  expect(await walk.logsOf(ada)).toEqual([]);
+  expect(await savedFor()).toEqual(wanted.map((film) => film.tmdb_id));
+
+  // The laptop still has the import's note, and still offers the undo. There it takes the two films back.
+  await laptop.goto("/profile/account");
+  await laptop.getByRole("button", { name: "Undo this import" }).click();
+  await expect(laptop.getByRole("status").filter({ hasText: "your last import added?" })).toHaveText("Remove the 2 films for Want to watch your last import added?");
+  await laptop.getByRole("button", { name: "Remove them" }).click();
+  // She has no films now, and the result is still said.
+  await expect(laptop.getByRole("status").filter({ hasText: "Removed" }).getByRole("paragraph")).toHaveText(["Removed 2 films for Want to watch."]);
+  expect(await savedFor()).toEqual([]);
+  await expect(laptop.getByRole("button", { name: "Undo this import" })).toHaveCount(0);
+});
+
+// STILL TO DO FOR #358, AND IT NEEDS A MIGRATION: the note of what an import did has to be kept in the account, so
+// that any browser can take back what a download put back. Until then the test above is what happens. Take the
+// `fixme` off when the account keeps the note.
+test.fixme("our own download is undone on a second browser, all of it: the films it put back go too (#358)", async ({ walk }) => {
+  const { ada, phone, savedFor } = await importOwnDownload(walk, "undo_all");
   await phone.getByRole("button", { name: "Undo this import" }).click();
   await phone.getByRole("button", { name: "Remove them" }).click();
   await expect.poll(() => walk.logsOf(ada)).toEqual([]);

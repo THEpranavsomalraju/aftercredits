@@ -1,7 +1,7 @@
 import { APP_NAME, IMPORT_ASIDE_MAX, LIST_FILMS_MAX, LISTS_MAX, LOGS_MAX, LOGS_TOTAL_CHARS_MAX, SAVED_FILMS_MAX } from "@/lib/config";
 import { formatCount } from "@/lib/format";
 import type { Refused, RefusedFor } from "@/lib/logs/account";
-import type { KeepSummary } from "./whole";
+import type { ImportCounts, KeepSummary } from "./whole";
 
 // The sentences that say what an import did. Plain functions, so the wording is tested.
 
@@ -29,6 +29,33 @@ export function countsInWords({ films, want, lists }: { films: number; want: num
     ...(want > 0 ? [`${count(want, "film")} for Want to watch`] : []),
     ...(lists > 0 ? [count(lists, "list")] : []),
   ]);
+}
+
+/**
+ * What undoing an import did, from what the import had here just before: first what was removed, then each thing
+ * that was left and why. Never empty, so an undo always says what came of it.
+ *
+ * The last lines are for a browser that did not run the import. They are true of the code: recordFromAccount in
+ * lib/import/whole.ts can only tell what carries the import's own moment.
+ */
+export function undoneInWords({ films, want, lists, stays, elsewhere }: Omit<ImportCounts, "importId">): string[] {
+  const removed = countsInWords({ films, want, lists });
+  const it = (n: number) => (n === 1 ? "it stays" : "they stay");
+  return [
+    removed === "" ? "Nothing was removed." : `Removed ${removed}.`,
+    ...(stays.logs > 0 ? [`${count(stays.logs, "log")} changed since the import, so ${it(stays.logs)}.`] : []),
+    ...(stays.filled > 0
+      ? [`${count(stays.filled, "log")} the import gave a watch date changed since, so ${stays.filled === 1 ? "it’s" : "they’re"} left as ${stays.filled === 1 ? "it is" : "they are"}.`]
+      : []),
+    ...(stays.lists > 0 ? [`${count(stays.lists, "list")} ${stays.lists === 1 ? "has" : "have"} films you added, so ${it(stays.lists)} with those.`] : []),
+    ...(elsewhere
+      ? [
+          "Only the browser that ran that import knows everything it added.",
+          `Films and lists restored from a ${APP_NAME} download can’t be told from your own here, so they stay. Undo the import in that browser to remove them.`,
+          "A watch date the import gave a log you already had stays too.",
+        ]
+      : []),
+  ];
 }
 
 /** What keeping an export did: one line that leads, and the smaller things under it. */

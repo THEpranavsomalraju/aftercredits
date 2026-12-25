@@ -430,7 +430,19 @@ describe("changeLog", () => {
       rating: 4,
       text: "Quiet and exact.",
       loggedAt: expect.any(String),
+      edited: true,
     });
+  });
+
+  it("marks a log as edited only once it has been changed, so undoing an import can leave it alone", async () => {
+    await saveBatch(TESS, batch({ add: [fileLog(1, { importId: id(900) }), fileLog(2, { importId: id(900) })] }));
+    expect((await listLogs(TESS)).logs.map((log) => log.edited)).toEqual([undefined, undefined]);
+
+    expect(await changeLog(TESS, id(2), change({ rating: 1.5 }))).toMatchObject({ id: id(2), importId: id(900), edited: true });
+    expect((await listLogs(TESS)).logs.map((log) => [log.id, log.edited])).toEqual([
+      [id(1), undefined],
+      [id(2), true],
+    ]);
   });
 
   it("keeps the watch date of a log made in the log window, and lets a file's log lose its date", async () => {

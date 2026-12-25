@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { ImportLine } from "@/components/import-line";
 import { sectionClass } from "@/components/profile-parts";
 import { importPlace, type ImportPlace } from "@/lib/import/place";
 import { useImport } from "@/lib/import/use-import";
+import type { ImportCounts } from "@/lib/import/whole";
 import { useMyLogs } from "@/lib/logs/use-my-logs";
 
 // Where the profile says anything about importing. A person with no films, or who has never imported, gets the
@@ -44,18 +46,22 @@ export function ImportFirst({ recorded }: { recorded: boolean | null }) {
 /**
  * The line that undoes the last import and imports more, on the Account screen. When the logs could not be read
  * nothing is known about the person's films, so the line stays here, where it draws the plain way in.
+ *
+ * An undo can leave a person with no films, and then nothing else keeps this section here. It stays while it
+ * has an undo's result to say, so an undo never ends in silence.
  */
 export function ImportLast({ recorded }: { recorded: boolean | null }) {
   const { failed } = useMyLogs();
   const place = useImportPlace(recorded);
-  if (!failed && !place?.last) return null;
+  const [undone, setUndone] = useState<ImportCounts | null>(null);
+  if (!failed && !place?.last && !undone) return null;
 
   return (
     <section aria-labelledby="import" className="mt-10">
       <h3 id="import" className="text-xl leading-tight font-semibold">
         Import
       </h3>
-      <ImportLine />
+      <ImportLine undone={undone} onUndone={setUndone} />
     </section>
   );
 }

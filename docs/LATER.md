@@ -47,6 +47,8 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - A way to choose a whole folder with the file control, for people who cannot drag. For now they choose the CSV files together, which leaves the lists out (#127)
 - Find the export when the folder that was dropped has it one level down (#127)
 - Keep the films an import set aside, and what it added, in the database (#4), so they follow the person to another device
+- Keep the note of what an import added in the account, so any browser can undo all of it: today a browser that did not run the import cannot take back what our own download put back, or a watch date the import filled in (#358). Needs a migration
+- An import from a browser whose clock runs ahead: the server moves a moment in the future back to its own (`notInTheFuture`), so what the import saved no longer carries the import's moment, and undo leaves it without saying so
 - Find the films for a signed-out visitor on the public history screen, with a limit on how often. For now finding needs sign-in (#137)
 - Show the held file again when a visitor comes back to the public history screen from the join page. For now the screen starts empty, and the held file is still taken up after sign-in (#137)
 - Throw a held file away on a timer, not only when a screen next looks at it. For now one that is never used stays in the browser until the public screen or the import screen is opened again (#137)
