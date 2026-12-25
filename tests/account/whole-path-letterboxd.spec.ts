@@ -62,7 +62,7 @@ test("a new person imports a Letterboxd export, lands on a home page made from i
     await expect(page.getByText("Matched 14 of 15 films.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "1 film not found" })).toBeVisible();
     await expect(page.getByText("A Film Nobody Has (2020)")).toBeVisible();
-    await expect(page.getByText("11 films and 3 films for Want to watch are ready to keep. 1 film not found will be set aside to find later.")).toBeVisible();
+    await expect(page.getByText("11 films for your log and 3 for Want to watch are ready to keep. 1 film not found will be set aside to find later.")).toBeVisible();
     // Nothing is in the account until they say so.
     expect(await walk.logsOf(ada)).toEqual([]);
   });
@@ -116,7 +116,7 @@ test("a new person imports a Letterboxd export, lands on a home page made from i
     // each address apart. The import ran on the copy with the made-up TMDB, so its undo is pressed there too.
     await page.goto(`${WITH_TMDB}/profile/account`);
     await page.getByRole("button", { name: "Undo this import" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "your last import added?" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "your last import added:" })).toBeVisible();
     await page.getByRole("button", { name: "Remove them" }).click();
     // The account has answered for the logs and for Want to watch, and the line that says it is undoing has gone.
     await expect.poll(() => walk.logsOf(ada)).toEqual([]);
@@ -184,7 +184,7 @@ test("a Letterboxd import is undone on a second browser: its logs and its Want t
     await signIn(phone, ada, "/profile/account");
     await phone.getByRole("button", { name: "Undo this import" }).click();
     // Ten films, not eleven: the one she rated since is hers now. Two for Want to watch, not three: one she saved herself.
-    await expect(phone.getByRole("status").filter({ hasText: "your last import added?" })).toHaveText("Remove the 10 films and 2 films for Want to watch your last import added?");
+    await expect(phone.getByRole("status").filter({ hasText: "your last import added:" })).toHaveText("Remove what your last import added: 10 films from your log and 2 from Want to watch?");
     await phone.getByRole("button", { name: "Remove them" }).click();
 
     const said = phone.getByRole("status").filter({ hasText: "Removed" });
@@ -253,7 +253,7 @@ test("our own download is undone on a second browser, all of it: the films it pu
 
   await phone.getByRole("button", { name: "Undo this import" }).click();
   // The films a download puts back keep the moments they were first saved. The account's record names them.
-  await expect(phone.getByRole("status").filter({ hasText: "your last import added?" })).toHaveText("Remove the 1 film and 2 films for Want to watch your last import added?");
+  await expect(phone.getByRole("status").filter({ hasText: "your last import added:" })).toHaveText("Remove what your last import added: 1 film from your log and 2 from Want to watch?");
   await phone.getByRole("button", { name: "Remove them" }).click();
   // Said only once the account has answered for all of it. She has no films now, and the result is still said.
   await expect(phone.getByRole("status").filter({ hasText: "Removed" }).getByRole("paragraph")).toHaveText(["Removed 1 film from your log and 2 from Want to watch."]);
@@ -284,7 +284,7 @@ test("an import the account has no record of, made before it kept them, is undon
 
   await phone.getByRole("button", { name: "Undo this import" }).click();
   // The films a download puts back keep the moments they were first saved, so nothing here says they are the import's.
-  await expect(phone.getByRole("status").filter({ hasText: "your last import added?" })).toHaveText("Remove the 1 film your last import added?");
+  await expect(phone.getByRole("status").filter({ hasText: "your last import added:" })).toHaveText("Remove what your last import added: 1 film from your log?");
   await phone.getByRole("button", { name: "Remove them" }).click();
   await expect(phone.getByRole("status").filter({ hasText: "Removed" }).getByRole("paragraph")).toHaveText(["Removed 1 film from your log.", ...ELSEWHERE]);
   expect(await walk.logsOf(ada)).toEqual([]);
@@ -293,7 +293,7 @@ test("an import the account has no record of, made before it kept them, is undon
   // The laptop still has the import's note, and still offers the undo. There it takes the two films back.
   await laptop.goto("/profile/account");
   await laptop.getByRole("button", { name: "Undo this import" }).click();
-  await expect(laptop.getByRole("status").filter({ hasText: "your last import added?" })).toHaveText("Remove the 2 films for Want to watch your last import added?");
+  await expect(laptop.getByRole("status").filter({ hasText: "your last import added:" })).toHaveText("Remove what your last import added: 2 films from Want to watch?");
   await laptop.getByRole("button", { name: "Remove them" }).click();
   // She has no films now, and the result is still said.
   await expect(laptop.getByRole("status").filter({ hasText: "Removed" }).getByRole("paragraph")).toHaveText(["Removed 2 films from Want to watch."]);

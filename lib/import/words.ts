@@ -22,25 +22,26 @@ function list(parts: string[]): string {
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-/** What an export holds or an import added: "37 films, 9 films for Want to watch and 2 lists". "" when all are 0. */
-export function countsInWords({ films, want, lists }: { films: number; want: number; lists: number }): string {
+/**
+ * The films and lists of an import, each film with the place it belongs to: "10 films from your log, 2 from Want to
+ * watch and 1 list". `word` joins a film to its place: "from" for what leaves, "for" for what is about to arrive.
+ * "films" is said once, by the first of the two that has any. "" when all are 0.
+ */
+function placedInWords({ films, want, lists }: { films: number; want: number; lists: number }, word: "from" | "for"): string {
   return list([
-    ...(films > 0 ? [count(films, "film")] : []),
-    ...(want > 0 ? [`${count(want, "film")} for Want to watch`] : []),
+    ...(films > 0 ? [`${count(films, "film")} ${word} your log`] : []),
+    ...(want > 0 ? [`${films > 0 ? formatCount(want) : count(want, "film")} ${word} Want to watch`] : []),
     ...(lists > 0 ? [count(lists, "list")] : []),
   ]);
 }
 
 /**
- * What an undo removed, each thing with where it left: "10 films from your log, 2 from Want to watch and 1 list".
- * "films" is said once, by the first of the two that has any. "" when all are 0.
+ * What a file has ready to keep, said before it is kept: "37 films for your log, 9 for Want to watch and 2 lists".
+ * Films with nothing beside them need no place: "12 films". "" when all are 0.
  */
-function removedInWords({ films, want, lists }: { films: number; want: number; lists: number }): string {
-  return list([
-    ...(films > 0 ? [`${count(films, "film")} from your log`] : []),
-    ...(want > 0 ? [`${films > 0 ? formatCount(want) : count(want, "film")} from Want to watch`] : []),
-    ...(lists > 0 ? [count(lists, "list")] : []),
-  ]);
+export function readyInWords(counts: { films: number; want: number; lists: number }): string {
+  if (counts.want === 0 && counts.lists === 0) return counts.films > 0 ? count(counts.films, "film") : "";
+  return placedInWords(counts, "for");
 }
 
 /**
@@ -49,8 +50,8 @@ function removedInWords({ films, want, lists }: { films: number; want: number; l
  * has added to, removes nothing that can be counted, so those are asked in words of their own.
  */
 export function undoQuestion({ films, want, lists, putBack }: Pick<ImportCounts, "films" | "want" | "lists" | "putBack">): { question: string; button: string } {
-  const added = countsInWords({ films, want, lists });
-  if (added !== "") return { question: `Remove the ${added} your last import added?`, button: "Remove them" };
+  const added = placedInWords({ films, want, lists }, "from");
+  if (added !== "") return { question: `Remove what your last import added: ${added}?`, button: "Remove them" };
   if (putBack > 0) return { question: `Take back the watch ${putBack === 1 ? "date" : "dates"} your last import gave ${count(putBack, "log")}?`, button: "Undo it" };
   return { question: "Undo your last import?", button: "Undo it" };
 }
@@ -65,7 +66,7 @@ export function undoQuestion({ films, want, lists, putBack }: Pick<ImportCounts,
  * from any browser, and gets none of them.
  */
 export function undoneInWords({ films, want, lists, putBack, stays, elsewhere }: Omit<ImportCounts, "importId">): string[] {
-  const removed = removedInWords({ films, want, lists });
+  const removed = placedInWords({ films, want, lists }, "from");
   const it = (n: number) => (n === 1 ? "it stays" : "they stay");
   return [
     ...(removed !== "" ? [`Removed ${removed}.`] : putBack > 0 ? [] : ["Nothing was removed."]),
