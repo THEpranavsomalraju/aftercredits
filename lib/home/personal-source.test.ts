@@ -272,6 +272,17 @@ describe("getPersonalLayers", () => {
     expect([...years.films.map((film) => film.tmdbId)].sort()).toEqual([401, 402, 403, 404, 411, 412, 413].sort());
   });
 
+  it("counts films in Cantonese toward the years, and asks TMDB for them by its own code (#355)", async () => {
+    // As our database keeps them: toTmdbFilm names TMDB's "cn" Cantonese (lib/tmdb/client.ts).
+    saved.readMyLog.mockResolvedValue([
+      logged(2, { year: 2000, rating: 5, language: "Cantonese" }),
+      logged(3, { year: 2001, rating: 4, language: "Cantonese" }),
+      logged(4, { year: 2001, rating: 4, language: "Serbo-Croatian" }),
+    ]);
+    expect(of(await getPersonalLayers(TESS, NOW), "years")).toBeDefined();
+    expect(discovered.map((params) => params.get("with_original_language")).slice(0, 2)).toEqual(["cn", "sh"]);
+  });
+
   it("fills the years from every language when the person’s languages give less than a row, and when none is known", async () => {
     saved.readMyLog.mockResolvedValue([logged(2, { year: 2012, language: "Icelandic" }), logged(3, { year: 2013, language: "Icelandic" }), logged(5, { year: 2013 })]);
     const years = of(await getPersonalLayers(TESS, NOW), "years")!;

@@ -135,34 +135,75 @@ function releasesOf(releaseDates: z.infer<typeof filmSchema>["release_dates"]): 
   });
 }
 
+/**
+ * The codes TMDB files films under that the standard list of languages (Intl.DisplayNames) cannot name as TMDB
+ * means them, each with TMDB's own English name for it (#355):
+ * - "cn" is TMDB's own code for Cantonese. The standard list has no such code, so it gave no name at all.
+ * - "sh" is Serbo-Croatian, a code the standard has withdrawn. The list reads it as "Serbian (Latin)".
+ * - "mo" is Moldovan, withdrawn too. The list reads it as Romanian, which TMDB files under "ro".
+ * - "tw" is Twi. The list reads it as Akan, which TMDB files under "ak".
+ *
+ * Found by naming every code of TMDB's /configuration/languages with the standard list and reading what came out
+ * missing, or under a name another of TMDB's codes already has. Do the same again before adding to this.
+ * "xx" is TMDB's code for a film with no language. It is left without a name on purpose.
+ */
+const TMDB_OWN_LANGUAGES = new Map([
+  ["cn", "Cantonese"],
+  ["sh", "Serbo-Croatian"],
+  ["mo", "Moldovan"],
+  ["tw", "Twi"],
+]);
+
+/** True for a code the standard still uses. False for one it has replaced, such as "ji", which is "yi" now. */
+function isCurrentCode(code: string): boolean {
+  return Intl.getCanonicalLocales(code)[0] === code;
+}
+
 let codesByName: Map<string, string> | null = null;
 
 /**
  * The two-letter code of a language from its English name, as languageName gives it: "French" gives "fr".
  * "" for a name that is no language's. Our database keeps a film's language by its name, and TMDB's lists are asked by code.
+ *
+ * A name two codes share goes to the one TMDB files films under: its own codes first, then the codes the standard
+ * still uses, and a replaced code only for a name nothing else has. So "Romanian" is "ro" and never "mo".
  */
 export function languageCode(name: string): string {
   if (!codesByName) {
-    codesByName = new Map();
+    codesByName = new Map([...TMDB_OWN_LANGUAGES].map(([code, own]) => [own, code]));
+    const replaced: [string, string][] = [];
     const letters = "abcdefghijklmnopqrstuvwxyz";
     for (const first of letters) {
       for (const second of letters) {
-        const known = languageName(first + second);
-        if (known && !codesByName.has(known)) codesByName.set(known, first + second);
+        const code = first + second;
+        // The standard list's own name, also for TMDB's own codes: a film saved before they were named here has it.
+        const known = standardLanguageName(code);
+        if (known === "") continue;
+        if (!isCurrentCode(code)) replaced.push([known, code]);
+        else if (!codesByName.has(known)) codesByName.set(known, code);
       }
     }
+    for (const [known, code] of replaced) if (!codesByName.has(known)) codesByName.set(known, code);
   }
   return codesByName.get(name) ?? "";
 }
 
-/** A language code as an English name: "fr" gives "French". "" for a code that is not a known language. */
-export function languageName(code: string): string {
+/** A language code as the standard list names it in English. "" for a code it does not know. */
+function standardLanguageName(code: string): string {
   try {
     return languageNames.of(code) ?? "";
   } catch {
     // Intl throws on text that is not shaped like a language code, such as "".
     return "";
   }
+}
+
+/**
+ * A language code from TMDB as an English name: "fr" gives "French", and "cn" gives "Cantonese".
+ * "" for a code that is not a known language.
+ */
+export function languageName(code: string): string {
+  return TMDB_OWN_LANGUAGES.get(code) ?? standardLanguageName(code);
 }
 
 /** A film as TMDB describes it, in our own words. */

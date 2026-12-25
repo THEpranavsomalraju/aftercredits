@@ -269,6 +269,21 @@ describe("languageName", () => {
     // "xx" is what TMDB sends for a film with no language.
     expect(languageName("xx")).toBe("");
     expect(languageName("")).toBe("");
+    expect(languageName("constructor")).toBe("");
+  });
+
+  it("names the codes that are TMDB’s own, as TMDB names them (#355)", () => {
+    // In the Mood for Love comes with "cn".
+    expect(languageName("cn")).toBe("Cantonese");
+    expect(languageName("sh")).toBe("Serbo-Croatian");
+    expect(languageName("mo")).toBe("Moldovan");
+    expect(languageName("tw")).toBe("Twi");
+    // The codes they could be taken for keep their own names.
+    expect([languageName("zh"), languageName("sr"), languageName("ro"), languageName("ak")]).toEqual(["Chinese", "Serbian", "Romanian", "Akan"]);
+  });
+
+  it("gives a film whose language is Cantonese its language", () => {
+    expect(toTmdbFilm({ ...answer, original_language: "cn" }).details.language).toBe("Cantonese");
   });
 });
 
@@ -461,5 +476,33 @@ describe("languageCode", () => {
     for (const code of ["fr", "ko", "ja", "zh", "pt", "en", "fa"]) expect(languageCode(languageName(code))).toBe(code);
     expect(languageCode("")).toBe("");
     expect(languageCode("Klingonish")).toBe("");
+  });
+
+  it("gives TMDB’s own codes for the names it gave them (#355)", async () => {
+    const { languageCode } = await import("./client");
+    expect(languageCode("Cantonese")).toBe("cn");
+    expect(languageCode("Serbo-Croatian")).toBe("sh");
+    expect(languageCode("Moldovan")).toBe("mo");
+    expect(languageCode("Twi")).toBe("tw");
+    // A film saved before "sh" was named here keeps the standard list's name for it until it is fetched again.
+    expect(languageCode("Serbian (Latin)")).toBe("sh");
+  });
+
+  it("gives the code TMDB files films under when two codes share a name", async () => {
+    const { languageCode } = await import("./client");
+    // "mo", "ji", "iw", "in" and "jw" are codes the standard replaced. TMDB has no films under "ji".
+    expect(["Romanian", "Yiddish", "Hebrew", "Indonesian", "Javanese", "Akan"].map(languageCode)).toEqual(["ro", "yi", "he", "id", "jv", "ak"]);
+    // Tagalog has no other code of two letters, so the one TMDB uses stands.
+    expect(languageCode("Filipino")).toBe("tl");
+  });
+
+  it("gives every code of two letters back as a code with the very same name", async () => {
+    const { languageCode, languageName } = await import("./client");
+    const letters = "abcdefghijklmnopqrstuvwxyz";
+    const codes = [...letters].flatMap((first) => [...letters].map((second) => first + second)).filter((code) => languageName(code) !== "");
+    expect(codes.length).toBeGreaterThan(150);
+    for (const code of codes) expect(languageName(languageCode(languageName(code))), code).toBe(languageName(code));
+    // No two codes that are in use share a name, so each of them comes back as itself.
+    for (const code of codes.filter((one) => Intl.getCanonicalLocales(one)[0] === one)) expect(languageCode(languageName(code)), code).toBe(code);
   });
 });
