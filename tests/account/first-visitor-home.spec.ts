@@ -60,6 +60,36 @@ test("its links lead to the join page, to seeing a history first and to the prom
   await expect(early(page)).toBeVisible();
 });
 
+test("the Reviews and Thoughts tabs can be pressed, and by the arrow keys, and the page does not move", async ({ page }) => {
+  await page.goto("/");
+  const tabs = page.getByRole("tablist", { name: "An example review and an example thought" });
+  const review = page.getByText("Travis turns his chair away from the glass", { exact: false });
+  const joke = page.getByText("Cinema is back.");
+  await tabs.scrollIntoViewIfNeeded();
+
+  // Reviews is open first.
+  await expect(tabs.getByRole("tab", { name: "Reviews" })).toHaveAttribute("aria-selected", "true");
+  await expect(review).toBeVisible();
+  await expect(joke).toBeHidden();
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+
+  await tabs.getByRole("tab", { name: "Thoughts" }).click();
+  await expect(joke).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Thoughts" }).getByText("It doesn’t point to anything in the film.")).toBeVisible();
+  await expect(review).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
+
+  await tabs.getByRole("tab", { name: "Reviews" }).click();
+  await expect(review).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Reviews" }).getByText("In Reviews")).toBeVisible();
+
+  // The arrow keys choose a tab, and leave the carousel where it was.
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: "Thoughts" })).toBeFocused();
+  await expect(joke).toBeVisible();
+  await expect(page.getByText(/\b2\sof\s\d/)).toHaveCount(0);
+});
+
 test("the page cannot be opened by its own name, and fits a phone with nothing off the side", async ({ page }) => {
   expect((await page.request.get("/visitor/home")).status()).toBe(404);
 
