@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { CARD_MIN_FILMS, EVERYONE_MIN_RATINGS, RATING_MAX } from "@/lib/config";
+import { CARD_MIN_FILMS, EVERYONE_MIN_RATINGS, FIRST_VISIT_FILMS, RATING_MAX } from "@/lib/config";
 import { demoPeople } from "@/lib/demo/people";
 import FirstVisitHome from "./page";
 
@@ -40,6 +40,27 @@ describe("the first visitor's home page", () => {
     expect(headings).toEqual(["Double bills", "Reviews and Thoughts", "The Everyone score", "You on film", "Your Letterboxd history", "In progress"]);
     expect(words).toContain("Not built yet");
     expect(words).toContain("built to stand up to review bombing");
+  });
+
+  it("has the Reviews and Thoughts tabs as real tabs, with Reviews chosen first and an example in each", () => {
+    expect(html).toMatch(/role="tablist"/);
+    const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>(.*?)<\/button>/g)].map(([, on, label]) => [label, on]);
+    expect(tabs).toEqual([["Reviews", "true"], ["Thoughts", "false"]]);
+    // Reviews is what shows before any script runs. Thoughts is on the page, invisible.
+    expect(html).toMatch(/id="sorted-panel-reviews"[^>]*class="[^"]*pt-5 "/);
+    expect(html).toMatch(/id="sorted-panel-thoughts"[^>]*class="[^"]*invisible"/);
+    expect(words).toContain("An example");
+    expect(words).toContain("Travis turns his chair away from the glass");
+    expect(words).toContain("In Reviews");
+    expect(words).toContain("Cinema is back.");
+    expect(words).toContain("In Thoughts It doesn’t point to anything in the film.");
+    // The examples are nobody's, and nothing on the page looks like an appeal that can be sent.
+    expect(words).not.toContain("This is a review");
+  });
+
+  it("writes its example about a film in the list the carousel shows", () => {
+    expect(FIRST_VISIT_FILMS).toContain(655);
+    expect(words).toContain("Paris, Texas 1984");
   });
 
   it("links to the join page, to seeing a history first and to the promises, and to nothing that needs an account", () => {
