@@ -1727,6 +1727,39 @@ export const PERSONAL_YEARS_LANGUAGES = 4;
 export const PERSONAL_YEARS_POOL = 3 * PERSONAL_ROW_SIZE;
 
 /**
+ * "From [country]" is a row from the country a person's log leans to. Which country a film counts for is decided
+ * in one place (countryOf in lib/home/personal.ts): a film counts for one country, the first our database lists.
+ *
+ * PERSONAL_COUNTRY_DEFAULT is the country that never gets the row, under each name our database may hold for it.
+ * Most logs are mostly American films, so "From the United States" says nothing about the person. A film it
+ * had any hand in counts for it, and so for no other country: TMDB lists France before the United States for
+ * "Mulholland Drive", and the United Kingdom before it for "Inception".
+ *
+ * The country with the most of a person's films gets the row once it has PERSONAL_COUNTRY_MIN_FILMS of them and
+ * PERSONAL_COUNTRY_MIN_SHARE of all their films. Three, because two films from one country is chance. A fifth,
+ * because in a log like most people's no country but the default holds a tenth, so twice that is a lean.
+ * The share is lower than PERSONAL_YEARS_MIN_SHARE because the default's films are in the whole it is a share of.
+ */
+export const PERSONAL_COUNTRY_DEFAULT: readonly string[] = ["United States", "United States of America"];
+export const PERSONAL_COUNTRY_MIN_FILMS = 3;
+export const PERSONAL_COUNTRY_MIN_SHARE = 1 / 5;
+
+/**
+ * What the country row puts forward: the best rated films from that country with PERSONAL_COUNTRY_MIN_VOTES votes
+ * or more on TMDB, the floor the years use. PERSONAL_COUNTRY_PAGES pages of TMDB's list are read, one question
+ * each, kept for a day and shared by everyone whose row is of that country. Two, because the films a person has
+ * logged come off the top of the first. PERSONAL_COUNTRY_POOL is how many films the row turns over through.
+ *
+ * TMDB's list of a country's films does not say who else made a film or how many directed it, so the first
+ * PERSONAL_COUNTRY_CHECKED not in the log are each asked about once, kept for a day and shared by everyone. A
+ * row more than the pool, because some are dropped: a concert film, a film of parts, one the default made too.
+ */
+export const PERSONAL_COUNTRY_MIN_VOTES = TMDB_RATED_MIN_VOTES;
+export const PERSONAL_COUNTRY_PAGES = 2;
+export const PERSONAL_COUNTRY_POOL = 3 * PERSONAL_ROW_SIZE;
+export const PERSONAL_COUNTRY_CHECKED = 4 * PERSONAL_ROW_SIZE;
+
+/**
  * "Written lately, across Halation": reviews of films watched in the last this many days, one a person, at most
  * this many, out of the newest this many read. Thirty days, because a young site has few reviews in a week.
  */

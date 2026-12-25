@@ -1,6 +1,6 @@
 import "server-only";
-import { and, between, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { HOME_CAROUSEL_SIZE, HOME_MOST_WATCHED_DAYS, PERSONAL_FEATURE_MIN_MINUTES } from "@/lib/config";
+import { and, arrayOverlaps, between, eq, gte, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
+import { HOME_CAROUSEL_SIZE, HOME_MOST_WATCHED_DAYS, PERSONAL_COUNTRY_DEFAULT, PERSONAL_FEATURE_MIN_MINUTES } from "@/lib/config";
 import { getDatabase } from "@/lib/db";
 import { films, logs, peopleCredits } from "@/lib/db/schema";
 import type { CrewMember } from "@/lib/films/crew";
@@ -25,7 +25,7 @@ type CreditedRole = "director" | "cinematography";
 
 /**
  * A person's whole log as their home page reads it: each film once, with the one rating they have of it and
- * who directed and shot it. Nothing they wrote is read, and no date. Two reads, however long the log.
+ * who directed and shot it, and the countries that made it. Nothing they wrote is read, and no date. Two reads, however long the log.
  */
 export async function readMyLog(userId: string): Promise<LoggedFilm[]> {
   const database = getDatabase();
@@ -43,6 +43,7 @@ export async function readMyLog(userId: string): Promise<LoggedFilm[]> {
         title: films.title,
         year: films.year,
         language: films.language,
+        countries: films.countries,
       })
       .from(logs)
       .innerJoin(films, eq(films.id, logs.filmId))
@@ -80,6 +81,7 @@ export async function readMyLog(userId: string): Promise<LoggedFilm[]> {
       title: film.title,
       year: film.year,
       language: film.language ?? "",
+      countries: film.countries,
       rating: countedRating(ofFilm),
       finished: ofFilm.some((log) => !log.didNotFinish),
       directors: crew.get(filmRowId)?.director ?? [],
@@ -121,6 +123,31 @@ export async function savedFilmsOfYears(from: number, to: number): Promise<Liste
     .select(LISTED_COLUMNS)
     .from(films)
     .where(and(between(films.year, from, to), isNotNull(films.tmdbId)))
+    .orderBy(films.year, films.tmdbId)
+    .limit(SAVED_ROW_READ);
+  return rows.flatMap((row) => listedFromRow(row) ?? []);
+}
+
+/**
+ * The films our database has that count for one country, by the name it keeps, for when TMDB cannot be asked:
+ * the country is the first one listed, and PERSONAL_COUNTRY_DEFAULT had no hand in the film (countryOf in
+ * lib/home/personal.ts). A film known to run under PERSONAL_FEATURE_MIN_MINUTES is left out. In a fixed order:
+ * by year, then by TMDB's id.
+ */
+export async function savedFilmsOfCountry(name: string): Promise<ListedFilm[]> {
+  const rows = await getDatabase()
+    .select(LISTED_COLUMNS)
+    .from(films)
+    .where(
+      and(
+        // Postgres counts the places of a list from one.
+        sql`${films.countries}[1] = ${name}`,
+        not(arrayOverlaps(films.countries, [...PERSONAL_COUNTRY_DEFAULT])),
+        isNotNull(films.tmdbId),
+        isNotNull(films.year),
+        or(isNull(films.runtime), gte(films.runtime, PERSONAL_FEATURE_MIN_MINUTES)),
+      ),
+    )
     .orderBy(films.year, films.tmdbId)
     .limit(SAVED_ROW_READ);
   return rows.flatMap((row) => listedFromRow(row) ?? []);

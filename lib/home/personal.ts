@@ -3,6 +3,9 @@ import {
   HOME_CAROUSEL_SIZE,
   HOME_MOST_WATCHED_MIN_PEOPLE,
   PERSONAL_ALONE_RATING,
+  PERSONAL_COUNTRY_DEFAULT,
+  PERSONAL_COUNTRY_MIN_FILMS,
+  PERSONAL_COUNTRY_MIN_SHARE,
   PERSONAL_EVIDENCE_MIN_FILMS,
   PERSONAL_FEATURE_MIN_MINUTES,
   PERSONAL_LAYER_MIN_FILMS,
@@ -16,7 +19,7 @@ import type { CrewMember } from "@/lib/films/crew";
 import { shelfOfDay } from "@/lib/films/layers";
 import type { PoolBill } from "@/lib/films/programme-pools";
 import type { ListedFilm } from "@/lib/films/types";
-import type { Seed, YearsSpan } from "./reasons";
+import { oneLeftReason, ratedReason, seedsNamed, type Seed, type YearsSpan } from "./reasons";
 import { seenKey } from "./seen-rows";
 
 // A person's own home page (#345): which layers their log can make, and what each one holds on a given day.
@@ -29,6 +32,8 @@ import { seenKey } from "./seen-rows";
 // - A film the person has logged is never put forward, and a film is in one layer only (layOutLayers).
 // - A person's layer needs evidence (hasEvidence): one film they rated low is never a reason for anything.
 // - The layers keep their order (LAYER_ORDER). What a layer holds turns over with the day (turnedTo, shelfOfDay).
+// - No reason is given twice (#356, layOutLayers): a film of the log, or a person, that one layer's line names
+//   is not named by a layer under it, and no line is on the page twice.
 // - Where two choices are equal, the order is stated and fixed, so a tie never flips between two visits.
 
 /** One film of a person's log, as far as their home page reads it. Nothing they wrote, and nothing about how they watched it. */
@@ -44,13 +49,18 @@ export type LoggedFilm = {
   finished: boolean;
   /** The language it was made in, as our database names it: "French". "" when it is not known. */
   language: string;
+  /** The countries that made it, by the names our database keeps, in the order TMDB lists them. None when it is not known. */
+  countries: string[];
   directors: CrewMember[];
   /** Its directors of photography. */
   shotBy: CrewMember[];
 };
 
+/** A film of the log that a layer is drawn from, with the film's one name (LoggedFilm.key), by which the page knows a film it has named. */
+export type LogSeed = Seed & { key: string };
+
 /** A director or a cinematographer with the films of theirs the person liked, the highest rated first. */
-export type PersonWithEvidence = CrewMember & { seeds: Seed[] };
+export type PersonWithEvidence = CrewMember & { seeds: LogSeed[] };
 
 /** True for a film the person finished and rated PERSONAL_LIKED_MIN_RATING or more. */
 function liked(film: LoggedFilm): film is LoggedFilm & { rating: number } {
@@ -84,7 +94,7 @@ export function peopleWithEvidence(log: LoggedFilm[], role: "directors" | "shotB
     if (!liked(film)) continue;
     for (const person of role === "directors" ? directorsOf(film) : film.shotBy) {
       const known = people.get(person.id) ?? { ...person, seeds: [] };
-      known.seeds.push({ title: film.title, rating: film.rating });
+      known.seeds.push({ key: film.key, title: film.title, rating: film.rating });
       people.set(person.id, known);
     }
   }
@@ -117,7 +127,7 @@ export function directorsLogged(log: LoggedFilm[]): CrewMember[] {
 }
 
 /** The one feature of a director a person has not logged, with what their log says of the others. */
-export type OneLeft<Film> = { film: Film; logged: number; features: number; alone?: Seed };
+export type OneLeft<Film> = { film: Film; logged: number; features: number; alone?: LogSeed };
 
 /**
  * The one feature left, when a person has logged all but one of a director's features, and null otherwise.
@@ -132,11 +142,11 @@ export function oneLeftOf<Film extends { tmdbId: number }>(features: Film[], log
   if (logged.length >= PERSONAL_EVIDENCE_MIN_FILMS) return { film: left[0], logged: logged.length, features: features.length };
   const [only] = logged;
   if (!only.finished || only.rating === null || only.rating < PERSONAL_ALONE_RATING) return null;
-  return { film: left[0], logged: 1, features: features.length, alone: { title: only.title, rating: only.rating } };
+  return { film: left[0], logged: 1, features: features.length, alone: { key: only.key, title: only.title, rating: only.rating } };
 }
 
-/** A double bill a person has seen one half of: which film of the two they logged, and the rating they gave it. */
-export type HalfSeenBill = { bill: PoolBill; seen: 0 | 1; rating: number };
+/** A double bill a person has seen one half of: which film of the two they logged, its one name in their log, and the rating they gave it. */
+export type HalfSeenBill = { bill: PoolBill; seen: 0 | 1; key: string; rating: number };
 
 /**
  * The double bills, in the order they are written in, of which a person has logged exactly one film and liked
@@ -148,7 +158,7 @@ export function halfSeenBills(log: LoggedFilm[], bills: readonly PoolBill[]): Ha
     const [first, second] = bill.films.map((film) => mine.get(film.id));
     if ((first === undefined) === (second === undefined)) return [];
     const seen = first ?? second;
-    return seen && liked(seen) ? [{ bill, seen: first ? 0 : 1, rating: seen.rating }] : [];
+    return seen && liked(seen) ? [{ bill, seen: first ? 0 : 1, key: seen.key, rating: seen.rating }] : [];
   });
 }
 
@@ -205,6 +215,52 @@ export function languagesOfYears(log: LoggedFilm[], years: { from: number; to: n
     .map(([language]) => language);
 }
 
+/**
+ * THE COUNTRY A FILM COUNTS FOR, by the names our database keeps: the first country listed, so a film made by
+ * several supports one. Null for a film with no country known, and for a film PERSONAL_COUNTRY_DEFAULT had any
+ * hand in, wherever it is listed: such a film counts for the default, which never gets a layer.
+ */
+export function countryOf(countries: readonly string[]): string | null {
+  return countries.length === 0 || defaultMade(countries) ? null : countries[0];
+}
+
+/** True for a film PERSONAL_COUNTRY_DEFAULT had a hand in, alone or with others. */
+export function defaultMade(countries: readonly string[]): boolean {
+  return countries.some((country) => PERSONAL_COUNTRY_DEFAULT.includes(country));
+}
+
+/** The country a person's log leans to, by the name our database keeps: how many of their films count for it, and how many films they have. */
+export type CountryLean = { name: string; films: number; of: number };
+
+/**
+ * The country a person's log leans to: the one the most of their films count for (countryOf), which is never
+ * PERSONAL_COUNTRY_DEFAULT. Of two with as many films, the one whose best film they rated higher, and then A to
+ * Z. Null when it has fewer than PERSONAL_COUNTRY_MIN_FILMS films, or a smaller share of the person's films than
+ * PERSONAL_COUNTRY_MIN_SHARE. "Their films" are the ones the years count: finished, and with a year.
+ */
+export function countryLeanedTo(log: LoggedFilm[]): CountryLean | null {
+  const films = counted(log);
+  const found = new Map<string, { films: number; best: number }>();
+  for (const film of films) {
+    const country = countryOf(film.countries);
+    if (country === null) continue;
+    const known = found.get(country) ?? { films: 0, best: 0 };
+    found.set(country, { films: known.films + 1, best: Math.max(known.best, film.rating ?? 0) });
+  }
+  const [first] = [...found.entries()].sort(([a, x], [b, y]) => y.films - x.films || y.best - x.best || a.localeCompare(b, "en"));
+  if (!first || first[1].films < PERSONAL_COUNTRY_MIN_FILMS) return null;
+  // The same hair of room as the years: a fifth of fifteen is three.
+  return first[1].films / films.length >= PERSONAL_COUNTRY_MIN_SHARE - Number.EPSILON ? { name: first[0], films: first[1].films, of: films.length } : null;
+}
+
+/** The genres TMDB files a concert film under, both at once. */
+const CONCERT_GENRES = ["Music", "Documentary"];
+
+/** True for a film of a concert, which a row of a country's films leaves out: TMDB's best rated list of a country starts with them. */
+export function isConcertFilm(genres: readonly string[]): boolean {
+  return CONCERT_GENRES.every((genre) => genres.includes(genre));
+}
+
 /** Several lists as one, each giving its next film in turn, a film once, and no more than `size` of them. */
 export function inTurn<Film extends { tmdbId: number }>(lists: readonly (readonly Film[])[], size: number): Film[] {
   const taken = new Set<number>();
@@ -248,8 +304,61 @@ export function turnedTo<Item>(items: readonly Item[], day: number): Item[] {
 }
 
 /** The layers in the page's order. It never changes: only what each one holds does. */
-export const LAYER_ORDER = ["want", "director", "shot-by", "bill", "years", "one-left", "older"] as const;
+export const LAYER_ORDER = ["want", "director", "shot-by", "bill", "years", "country", "one-left", "older"] as const;
 export type LayerKind = (typeof LAYER_ORDER)[number];
+
+/**
+ * What a layer says it is drawn from: the line beside it ("" for a double bill, which shows the rating under
+ * the film instead), and what that line names. A name is the key of a film of the log (LoggedFilm.key) or a
+ * person (personName).
+ */
+export type Reason = { why: string; names: string[] };
+
+/**
+ * A layer's reason, given what the layers above it on the page have used: the names and lines of reasonsUsed.
+ * Null when the layer could only name a film or a person that a layer above it named.
+ */
+export type ReasonFor = (used: ReadonlySet<string>) => Reason | null;
+
+/** A person as a reason names them. A director who also shot the film is one person, whichever job the layer is for. */
+export const personName = (person: Pick<CrewMember, "id">) => `person:${person.id}`;
+const lineSaid = (why: string) => `line:${why}`;
+
+/** The reason of a layer whose line counts and names no film and no person: Want to watch, the years, a country, older than the log. */
+export function counting(why: string): ReasonFor {
+  return () => ({ why, names: [] });
+}
+
+/**
+ * The reason of "More from" and "Shot by": the person, and the films of theirs the line names (ratedReason).
+ * The line names films no layer above named, and counts the others. None when the person is named above, or
+ * every film they could be named for is.
+ */
+export function ratedBy(person: PersonWithEvidence): ReasonFor {
+  return (used) => {
+    const free = person.seeds.filter((seed) => !used.has(seed.key));
+    if (free.length === 0 || used.has(personName(person))) return null;
+    return { why: ratedReason(person.seeds, free), names: [personName(person), ...seedsNamed(person.seeds, free).map((seed) => seed.key)] };
+  };
+}
+
+/** The reason of a half-seen double bill: the half the person rated. None when a layer above named that film. */
+export function halfSeen(half: Pick<HalfSeenBill, "key">): ReasonFor {
+  return (used) => (used.has(half.key) ? null : { why: "", names: [half.key] });
+}
+
+/** The reason of "One left": the director, and the one film they are named for when there is only one. None when either is named above. */
+export function nearlyAll(director: CrewMember, left: Pick<OneLeft<unknown>, "logged" | "features" | "alone">): ReasonFor {
+  return (used) => {
+    if (used.has(personName(director)) || (left.alone && used.has(left.alone.key))) return null;
+    return { why: oneLeftReason(left), names: [personName(director), ...(left.alone ? [left.alone.key] : [])] };
+  };
+}
+
+/** What the layers of a page have used between them: every name and every line. A layer under them is given this (ReasonFor). */
+export function reasonsUsed(layers: readonly Reason[]): Set<string> {
+  return new Set(layers.flatMap((layer) => [...layer.names, ...(layer.why === "" ? [] : [lineSaid(layer.why)])]));
+}
 
 /**
  * A layer that could be on the page. `films` are the films it would put forward, every one it could, in the
@@ -261,9 +370,14 @@ export type LayerToFill<Kind extends LayerKind = LayerKind> = {
   films: ListedFilm[];
   /** True for a row put in order of year once the day's films are chosen. Want to watch keeps the order it was saved in. */
   byYear?: boolean;
+  /** What it says it is drawn from, once it is known what the layers above it said. */
+  reason: ReasonFor;
 };
 
-const ROWS: ReadonlySet<LayerKind> = new Set(["want", "director", "shot-by", "years", "older"]);
+/** A layer as the page shows it: with the films of the day, and the reason it gives in place of how to make one. */
+export type LaidOut<Layer> = Layer extends unknown ? Omit<Layer, "reason"> & Reason : never;
+
+const ROWS: ReadonlySet<LayerKind> = new Set(["want", "director", "shot-by", "years", "country", "older"]);
 
 /**
  * The layers as the page shows them on one day.
@@ -274,12 +388,16 @@ const ROWS: ReadonlySet<LayerKind> = new Set(["want", "director", "shot-by", "ye
  *   `taken` holds the films something higher up the page already shows.
  * - A row shows PERSONAL_ROW_SIZE films, the day's turn of what it has (shelfOfDay), and a row left with fewer
  *   than PERSONAL_LAYER_MIN_FILMS is left out. Nothing is added to fill it.
+ * - NO REASON TWICE. Each layer is asked for its reason with what the layers above it used (reasonsUsed). One
+ *   that can only name a film or a person named above, or whose line is on the page already, is passed over
+ *   for the next of its kind, and when there is none the layer is left out. The layer higher up always keeps
+ *   its reason: the page is read from the top.
  *
  * `logged` and `taken` hold film keys (seenKey).
  */
-export function layOutLayers<Layer extends LayerToFill>(layers: Layer[], logged: ReadonlySet<string>, taken: Iterable<string>, day: number): Layer[] {
+export function layOutLayers<Layer extends LayerToFill>(layers: Layer[], logged: ReadonlySet<string>, taken: Iterable<string>, day: number): LaidOut<Layer>[] {
   const onPage = new Set(taken);
-  const laidOut: Layer[] = [];
+  const laidOut: LaidOut<Layer>[] = [];
 
   for (const kind of LAYER_ORDER) {
     for (const layer of layers) {
@@ -294,10 +412,15 @@ export function layOutLayers<Layer extends LayerToFill>(layers: Layer[], logged:
       const row = ROWS.has(kind);
       if (free.length < (row ? PERSONAL_LAYER_MIN_FILMS : Math.max(layer.films.length, 1))) continue;
 
+      const used = reasonsUsed(laidOut);
+      const { reason: reasonFor, ...rest } = layer;
+      const reason = reasonFor(used);
+      if (!reason || (reason.why !== "" && used.has(lineSaid(reason.why)))) continue;
+
       const todays = row ? shelfOfDay(free, day, PERSONAL_ROW_SIZE) : free;
       const films = layer.byYear ? [...todays].sort((a, b) => a.year - b.year) : todays;
       for (const film of films) onPage.add(seenKey(film));
-      laidOut.push({ ...layer, films });
+      laidOut.push({ ...rest, films, why: reason.why, names: reason.names } as unknown as LaidOut<Layer>);
       break;
     }
   }

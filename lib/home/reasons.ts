@@ -1,5 +1,6 @@
 import { capital, word } from "@/lib/card/words";
 import { PERSONAL_LIKED_MIN_RATING } from "@/lib/config";
+import { countryAfterFrom } from "@/lib/films/country";
 import { formatCount } from "@/lib/format";
 
 // The line beside each layer of a person's own home page (#345): what in their log the layer is drawn from.
@@ -25,18 +26,30 @@ export function starsInWords(rating: number): string {
 }
 
 /**
+ * The films a line names, of the films a layer is drawn from. `free` are the ones no layer higher up the page
+ * has named, in the same order. With every film free it is the one film, both of two, or the first of more.
+ * Once a layer above has named one of them, it is the first that is free, and the line counts the rest.
+ */
+export function seedsNamed<Film extends Seed>(seeds: readonly Film[], free: readonly Film[] = seeds): Film[] {
+  if (free.length < seeds.length) return free.slice(0, 1);
+  return seeds.length === 2 ? [...seeds] : seeds.slice(0, 1);
+}
+
+/**
  * Why a director or a cinematographer has a layer: the films of theirs the person rated, the highest rated first
- * (the order peopleWithEvidence in lib/home/personal.ts gives).
+ * (the order peopleWithEvidence in lib/home/personal.ts gives). It names the films seedsNamed gives, so a film
+ * a layer higher up the page named is counted here and not named again. `free` must hold at least one film.
  *
  * - One film: "You gave Parasite five stars."
  * - Two at one rating: "You gave Parasite and Mother five stars each."
  * - Two: "You gave Parasite five stars and Memories of Murder four and a half."
  * - More: "You gave Parasite five stars, and two more four or above."
+ * - Two, one of them named above: "You gave Mother four stars, and one more four or above."
  */
-export function ratedReason(seeds: Seed[]): string {
-  const [first, second] = seeds;
+export function ratedReason(seeds: readonly Seed[], free: readonly Seed[] = seeds): string {
+  const [first, second] = seedsNamed(seeds, free);
   if (seeds.length === 1) return `You gave ${first.title} ${starsInWords(first.rating)}.`;
-  if (seeds.length === 2) {
+  if (second) {
     if (first.rating === second.rating) return `You gave ${first.title} and ${second.title} ${starsInWords(first.rating)} each.`;
     return `You gave ${first.title} ${starsInWords(first.rating)} and ${second.title} ${bare(second.rating)}.`;
   }
@@ -57,6 +70,21 @@ export function yearsHeading({ from, to }: Pick<YearsSpan, "from" | "to">): stri
  */
 export function yearsReason({ from, to, films, of }: YearsSpan): string {
   const where = from === to ? String(from) : `these ${word(to - from + 1)} years`;
+  if (films === of) return `All ${word(of)} of your films are from ${where}.`;
+  return `${capital(word(films))} of your ${word(of)} films are from ${where}.`;
+}
+
+/** The country a person's log leans to: its name as a sentence says it, how many of their films are from it, and how many films they have. */
+export type CountryCount = { name: string; films: number; of: number };
+
+/** "From South Korea", "From the United Kingdom". */
+export function countryHeading(name: string): string {
+  return `From ${countryAfterFrom(name)}`;
+}
+
+/** "Four of your twelve films are from South Korea." and "All ten of your films are from Japan." Thirteen and up are figures. */
+export function countryReason({ name, films, of }: CountryCount): string {
+  const where = countryAfterFrom(name);
   if (films === of) return `All ${word(of)} of your films are from ${where}.`;
   return `${capital(word(films))} of your ${word(of)} films are from ${where}.`;
 }

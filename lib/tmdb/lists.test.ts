@@ -212,3 +212,20 @@ describe("bestRatedPath", () => {
     expect(new URL(`https://tmdb.example${bestRatedPath(300, 60, { from: 2000, to: 2003 }, "ko")}`).searchParams.get("with_original_language")).toBe("ko");
   });
 });
+
+describe("bestOfCountryPath", () => {
+  it("asks for one page of the best rated films from a country, with a floor of votes and of minutes", async () => {
+    const { bestOfCountryPath } = await import("./lists");
+    const second = new URL(`https://tmdb.example${bestOfCountryPath("KR", 300, 60, 2)}`);
+    expect(second.pathname).toBe("/discover/movie");
+    expect(Object.fromEntries(second.searchParams)).toEqual({
+      include_adult: "false",
+      include_video: "false",
+      sort_by: "vote_average.desc",
+      "vote_count.gte": "300",
+      "with_runtime.gte": "60",
+      with_origin_country: "KR",
+      page: "2",
+    });
+  });
+});

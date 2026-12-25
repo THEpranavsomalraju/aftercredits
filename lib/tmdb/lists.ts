@@ -148,6 +148,23 @@ export function bestRatedPath(minVotes: number, minMinutes: number, years: { fro
   return `/discover/movie?${query}`;
 }
 
+/**
+ * One page of the best rated films from one country, a two-letter code, among those with at least `minVotes`
+ * votes and at least `minMinutes` long, the best first.
+ */
+export function bestOfCountryPath(country: string, minVotes: number, minMinutes: number, page: number): string {
+  const query = new URLSearchParams({
+    include_adult: "false",
+    include_video: "false",
+    sort_by: "vote_average.desc",
+    "vote_count.gte": String(minVotes),
+    "with_runtime.gte": String(minMinutes),
+    with_origin_country: country,
+    page: String(page),
+  });
+  return `/discover/movie?${query}`;
+}
+
 function mostSeen(narrowedBy: Record<string, string>, minVotes: number): URLSearchParams {
   return new URLSearchParams({
     include_adult: "false",

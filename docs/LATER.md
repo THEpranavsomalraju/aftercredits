@@ -281,3 +281,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - Import: a link to Home on the result of an import. Home is made from the imported films the next time it opens, and the result does not say so (#345)
 - Home: keep a person's layers between visits in a day. They are worked out on each visit from the log, with TMDB's answers cached; nothing per person is stored (#345)
 - Home: room to press for the names under "Watched by people you follow" and the film and writer in a review on a phone. They are the shared strip and review preview, under 44 pixels tall there as on People (#345)
+- Home: the country row drawn nearer to the person's own films of that country: their decades, or their languages, as the years row does. For now it is the best rated films of the country for everyone, so a log of Ozu and Kurosawa gets the same row as a log of anime (#356)
+- Home: a second country turning with the day when two hold `PERSONAL_COUNTRY_MIN_SHARE`, and a link from "From [country]" to every film of that country on Films (#356)
+- Home: count a film by the country TMDB calls its origin, not by the first production country. It is not stored, so it needs a column and a migration. Until then a film the United States had a hand in counts for the United States (#356)
+- Home: let a layer higher up give way when the one under it has only the same film to name. For now the higher layer always keeps its line and the lower one is left out (#356)

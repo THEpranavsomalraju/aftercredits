@@ -7,7 +7,8 @@ import { DOUBLE_BILLS } from "../../lib/films/programme-pools";
 // Every test uses people of its own, because they share one database. Every person and film is made up.
 //
 // This copy of the site has no TMDB token on GitHub, so every layer here is drawn from films the tests put in the
-// database: a made-up director's films, a run of years, the canon kept by hand and a double bill kept by hand.
+// database: a made-up director's films, a run of years, a country's films, the canon kept by hand and a double
+// bill kept by hand.
 // On a laptop whose .env.local has a token the same layers are there with TMDB's films in some of them, so the
 // tests ask for the headings, the lines and the made-up director's films, which TMDB cannot know.
 
@@ -25,6 +26,11 @@ const DIRECTOR = { id: 999_999_901, name: "Odile Marchetti" };
 const HERS = ["Glass Harbour", "The Quiet Ferry", "Orchard Road", "A Winter Signal", "Salt Lamp"].map((title, index) => ({ tmdb_id: 945_001 + index, title, year: 2010 + index }));
 /** Films from two years next to each other, with nobody credited. The first four are logged, and the rest are what "the years" puts forward. */
 const OF_THE_YEARS = ["Tin Roof", "Low Water", "Night Bus North", "Paper Kites", "The Long Table", "Second Platform", "Ash Wednesday Road", "Small Hours"].map((title, index) => ({ tmdb_id: 945_101 + index, title, year: 2001 + (index % 2) }));
+/** The four films of the years that are logged are from South Korea, and so are these, which “From South Korea” puts forward. */
+const KOREA = ["South Korea"];
+const FROM_KOREA = ["Quiet Tide", "The Persimmon Tree", "Ninth Floor", "A Good Umbrella"].map((title, index) => ({ tmdb_id: 945_401 + index, title, year: 1996 + index * 7 }));
+/** Made by South Korea with the United States, which counts for the United States, and one listed under France first: neither is put forward. */
+const NOT_KOREA = [{ tmdb_id: 945_411, title: "Two Flags", year: 2015, countries: ["South Korea", "United States"] }, { tmdb_id: 945_412, title: "Second Billing", year: 2016, countries: ["France", "South Korea"] }];
 /** Films with nothing in common, to make up a log of ten. */
 const OTHERS = ["Lantern Hill", "Dry Season", "The Understudy", "Cold Harbour Lane", "Half Light", "A Borrowed Coat", "Signal Box", "The Night Clerk", "Field Notes", "Stone Fruit"].map(
   (title, index) => ({ tmdb_id: 945_201 + index, title, year: 1990 + index * 3 }),
@@ -38,14 +44,37 @@ const CANON_OLDER = ["First Reel", "The Silent Street", "Gaslight Row", "An Earl
 const BILL = DOUBLE_BILLS.find((bill) => bill.films[0].id === 11878)!;
 const BILL_FILMS = [{ tmdb_id: BILL.films[0].id, title: "The Bodyguard’s Town", year: BILL.films[0].year }, { tmdb_id: BILL.films[1].id, title: "A Stranger Rides In", year: BILL.films[1].year }];
 
+// "No reason twice" (#356): a director, and two cinematographers, with films of their own. Brandt directed North
+// Pier and the seen half of a second double bill. Reiner shot North Pier and nothing else the person logs. Okafor
+// shot Grey Heron.
+const BRANDT = { id: 999_999_902, name: "Ilse Brandt" };
+const REINER = { id: 999_999_903, name: "Tomas Reiner" };
+const OKAFOR = { id: 999_999_904, name: "Mina Okafor" };
+const NORTH_PIER = { tmdb_id: 945_501, title: "North Pier", year: 2008 };
+const GREY_HERON = { tmdb_id: 945_502, title: "Grey Heron", year: 2014 };
+const BY_BRANDT = ["The Lock Keeper", "Ember Days", "A Plain Road", "Thaw"].map((title, index) => ({ tmdb_id: 945_511 + index, title, year: 2009 + index * 2 }));
+const SHOT_BY_REINER = ["Blue Hour Ferry", "The Tally Man", "Wet Slate"].map((title, index) => ({ tmdb_id: 945_521 + index, title, year: 2003 + index }));
+const SHOT_BY_OKAFOR = ["Harvest Moon Lane", "Tin Whistle", "The Far Field"].map((title, index) => ({ tmdb_id: 945_531 + index, title, year: 2016 + index }));
+const SECOND_BILL = DOUBLE_BILLS.find((bill) => bill.films[0].id === 301)!;
+const SECOND_BILL_FILMS = [{ tmdb_id: SECOND_BILL.films[0].id, title: "The Sheriff Waits", year: SECOND_BILL.films[0].year }, { tmdb_id: SECOND_BILL.films[1].id, title: "The Station Holds", year: SECOND_BILL.films[1].year }];
+
 test.beforeAll(async () => {
   // None has a poster: a made-up one would be asked of TMDB's image server, which does not have it.
-  const all = [...HERS, ...OF_THE_YEARS, ...OTHERS, ...WANTED, ...CANON_TO_RATE, ...CANON_OLDER, ...BILL_FILMS];
+  const all = [...HERS, ...OF_THE_YEARS, ...OTHERS, ...WANTED, ...CANON_TO_RATE, ...CANON_OLDER, ...BILL_FILMS, ...FROM_KOREA, NORTH_PIER, GREY_HERON, ...BY_BRANDT, ...SHOT_BY_REINER, ...SHOT_BY_OKAFOR, ...SECOND_BILL_FILMS];
   await sql`insert into films ${sql(all)} on conflict (tmdb_id) do nothing`;
+  await sql`insert into films ${sql(NOT_KOREA)} on conflict (tmdb_id) do nothing`;
+  await sql`update films set countries = ${KOREA} where tmdb_id in ${sql([...OF_THE_YEARS.slice(0, 4), ...FROM_KOREA].map((film) => film.tmdb_id))}`;
   await sql`
     insert into people_credits (film_id, role, position, name, tmdb_person_id)
     select id, 'director', 0, ${DIRECTOR.name}, ${DIRECTOR.id} from films where tmdb_id in ${sql(HERS.map((film) => film.tmdb_id))}
     on conflict do nothing`;
+  const credit = (role: string, person: { id: number; name: string }, films: { tmdb_id: number }[]) => sql`
+    insert into people_credits (film_id, role, position, name, tmdb_person_id)
+    select id, ${role}, 0, ${person.name}, ${person.id} from films where tmdb_id in ${sql(films.map((film) => film.tmdb_id))}
+    on conflict do nothing`;
+  await credit("director", BRANDT, [NORTH_PIER, SECOND_BILL_FILMS[0], ...BY_BRANDT]);
+  await credit("cinematography", REINER, [NORTH_PIER, ...SHOT_BY_REINER]);
+  await credit("cinematography", OKAFOR, [GREY_HERON, ...SHOT_BY_OKAFOR]);
 });
 
 /** Signs a new person in and gives them a username. A signed-out "/" is the first visitor's page, so Home is reached from /join. */
@@ -153,6 +182,13 @@ test("under ten films is “Seen any of these?” with what is left, the tenth r
   await expect(years.getByText("Four of your ten films are from these two years.")).toBeVisible();
   expect(await years.getByRole("listitem").count()).toBeGreaterThanOrEqual(PERSONAL_LAYER_MIN_FILMS);
 
+  // The country the log leans to: the four films of the years are from South Korea, counted from the log.
+  const country = layer(page, "From South Korea");
+  await expect(country.getByText("Four of your ten films are from South Korea.")).toBeVisible();
+  expect(await country.getByRole("listitem").count()).toBeGreaterThanOrEqual(PERSONAL_LAYER_MIN_FILMS);
+  // Never a film the United States made too, or one that lists another country first.
+  for (const film of NOT_KOREA) await expect(country.getByRole("link", { name: new RegExp(film.title) })).toHaveCount(0);
+
   // Older than the log: the oldest film logged is one of the two rated a moment ago.
   const older = layer(page, "Older than your log");
   await expect(older.getByText(`Nothing you’ve logged is from before ${CANON_TO_RATE[0].year}.`)).toBeVisible();
@@ -160,7 +196,7 @@ test("under ten films is “Seen any of these?” with what is left, the tenth r
 
   // The layers keep their order.
   const headings = await page.getByRole("main").getByRole("heading", { level: 2 }).allTextContents();
-  const order = ["Want to watch", `More from ${DIRECTOR.name}`, "A double bill you’ve half seen", "2001 to 2002", "Older than your log"];
+  const order = ["Want to watch", `More from ${DIRECTOR.name}`, "A double bill you’ve half seen", "2001 to 2002", "From South Korea", "Older than your log"];
   expect(headings.filter((heading) => order.includes(heading))).toEqual(order);
 
   // A film in the log is never put forward. The one exception is drawn as seen: the half of the double bill they rated.
@@ -170,6 +206,11 @@ test("under ten films is “Seen any of these?” with what is left, the tenth r
   // And a film is on the page once: no layer under the carousel repeats another's.
   const inLayers = await page.getByRole("main").locator('section a[href^="/films/tmdb-"][aria-label]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
   expect(new Set(inLayers).size).toBe(inLayers.length);
+
+  // No reason is given twice: every line beside a layer is said once.
+  const lines = await page.getByRole("main").locator("section p").filter({ hasText: /^(You gave|You’ve logged|Nothing you’ve logged|\w+ of your|All \w+ of your)/ }).allTextContents();
+  expect(lines.length).toBeGreaterThanOrEqual(4);
+  expect(new Set(lines).size).toBe(lines.length);
 
   // No score of any kind, nothing made up, one quiet way back, and the line about following.
   await expect(page.getByRole("main").getByText(/Everyone|Your taste|% match|Loved by|Mara Quill/)).toHaveCount(0);
@@ -271,4 +312,33 @@ test("an import of ten films or more lands on the new home", async ({ page }) =>
   await expect(homeHeading(page)).toBeAttached();
   await expect(seenHeading(page)).toHaveCount(0);
   await expect(layer(page, `More from ${DIRECTOR.name}`).getByText(`You gave ${HERS[0].title} five stars.`)).toBeVisible();
+});
+
+test("no film of the log is the reason for two layers: the cinematographer and the double bill a director’s line would repeat give way", async ({ page }) => {
+  await join(page, "home_no_repeat", "/profile");
+  await giveLogs("home_no_repeat", [
+    // Brandt directed both of these, so her line names both. Reiner shot the first, and the second is half of a double bill.
+    { tmdb_id: NORTH_PIER.tmdb_id, rating: 5 },
+    { tmdb_id: SECOND_BILL_FILMS[0].tmdb_id, rating: 5 },
+    { tmdb_id: GREY_HERON.tmdb_id, rating: 5 },
+    ...OTHERS.slice(0, 7).map((film) => ({ tmdb_id: film.tmdb_id, rating: 3 })),
+  ]);
+  await page.goto("/");
+  await expect(homeHeading(page)).toBeAttached();
+
+  const hers = layer(page, `More from ${BRANDT.name}`);
+  await expect(hers.getByText(`You gave ${NORTH_PIER.title} and ${SECOND_BILL_FILMS[0].title} five stars each.`)).toBeVisible();
+
+  // Reiner's only film in the log is North Pier, which is named already. Okafor is named for a film of her own.
+  await expect(layer(page, `Shot by ${REINER.name}`)).toHaveCount(0);
+  const shot = layer(page, `Shot by ${OKAFOR.name}`);
+  await expect(shot.getByText(`You gave ${GREY_HERON.title} five stars.`)).toBeVisible();
+  for (const film of SHOT_BY_OKAFOR) await expect(shot.getByRole("link", { name: `${film.title} (${film.year})` })).toBeVisible();
+
+  // The double bill's seen half is the other film her line names, so the bill is left out, and nothing stands in for it.
+  await expect(layer(page, "A double bill you’ve half seen")).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("You gave it")).toHaveCount(0);
+
+  // Each film of the log is named once on the page.
+  for (const film of [NORTH_PIER, SECOND_BILL_FILMS[0], GREY_HERON]) await expect(page.getByRole("main").getByText(new RegExp(`You gave .*${film.title}`))).toHaveCount(1);
 });
