@@ -51,6 +51,17 @@ export function reviewTabFrom(sent: unknown): ReviewTab {
   return sent === "thoughts" ? "thoughts" : "reviews";
 }
 
+/** The id of the part of a film's page that holds both tabs. An address that ends in `#reviews` opens the page there. */
+export const REVIEWS_SECTION_ID = "reviews";
+
+/**
+ * The address of one tab of what is written about a film, from the address of the film's page ("/films/tmdb-27205").
+ * It names the section, so the page opens on the reviews and not at its top, and the tab when that is Thoughts.
+ */
+export function reviewsAddress(filmPage: string, tab: ReviewTab = "reviews"): string {
+  return `${filmPage}${tab === "thoughts" ? "?tab=thoughts" : ""}#${REVIEWS_SECTION_ID}`;
+}
+
 /**
  * The two orders of the Reviews tab. "reader" is the order made for the person reading: writers they follow
  * first, then everyone else, each newest first. "newest" is plain newest first. Thoughts are always newest first.

@@ -18,6 +18,7 @@ import { useLogsAround } from "@/lib/logs/use-logs-around";
 import { shownFilm } from "@/lib/logs/view";
 import { showsThanksReceived } from "@/lib/responses/model";
 import { canPublish, openingLine } from "@/lib/reviews";
+import { reviewsAddress } from "@/lib/reviews/wire";
 
 /**
  * What the person wrote on one of their own logs, on the review screen. It is drawn in the
@@ -110,12 +111,13 @@ export function MyReview({ id, around, thanks }: { id: string; around: LogSurrou
 
         {film.href && (
           <p className={reviewPartClass}>
+            {/* Either way the film's page opens on that tab, and not at its top. */}
             {inThoughts === `${log.id} ${log.text}` && !log.onlyMe && !log.unpublished ? (
-              <Link href={`${film.href}?tab=thoughts#reviews` as Route} className={wordsLinkClass}>
+              <Link href={reviewsAddress(film.href, "thoughts") as Route} className={wordsLinkClass}>
                 All thoughts on {film.title}
               </Link>
             ) : (
-              <Link href={film.href as Route} className={wordsLinkClass}>
+              <Link href={reviewsAddress(film.href) as Route} className={wordsLinkClass}>
                 All reviews of {film.title}
               </Link>
             )}
