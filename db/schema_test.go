@@ -604,6 +604,176 @@ func TestUsernamesFollowTheRules(t *testing.T) {
 	}
 }
 
+// A profile holds DOUBLE_BILLS_MAX double bills, and the database holds that limit and the rest of a bill's rules
+// by itself: its copies of DOUBLE_BILLS_MAX and DOUBLE_BILL_LINE_MAX_CHARS in lib/config.ts.
+func TestDoubleBillsFollowTheRules(t *testing.T) {
+	conn := migratedDatabase(t)
+	mara, theo := addPerson(t, conn), addPerson(t, conn)
+	number := func(name string) int {
+		n, err := strconv.Atoi(configNumber(t, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	most, longest := number("DOUBLE_BILLS_MAX"), number("DOUBLE_BILL_LINE_MAX_CHARS")
+	const add = `insert into double_bills (user_id, id, first_film_id, second_film_id, line, position) values ($1, $2, $3, $4, $5, $6)`
+	id := func() string { return testdb.One[string](t, conn, `select gen_random_uuid()::text`) }
+
+	// Every place holds one bill: the first film with a film of its own.
+	first := addFilm(t, conn)
+	ids := make([]string, most)
+	for place := range most {
+		ids[place] = id()
+		if by := refusedBy(t, conn, add, mara, ids[place], first, addFilm(t, conn), "Made up", place); by != "" {
+			t.Errorf("double bill number %d of %d was refused by %s. %s", place+1, most, by, numbersDiffer)
+		}
+	}
+	extra := addFilm(t, conn)
+	if by := refusedBy(t, conn, add, mara, id(), first, extra, "Made up", most); by != "double_bills_position_in_row" {
+		t.Errorf("double bill number %d should be refused by double_bills_position_in_row, got %q. %s", most+1, by, numbersDiffer)
+	}
+	if by := refusedBy(t, conn, add, mara, id(), first, extra, "Made up", -1); by != "double_bills_position_in_row" {
+		t.Errorf("a place before the first should be refused by double_bills_position_in_row, got %q", by)
+	}
+	if by := refusedBy(t, conn, add, mara, id(), first, extra, "Made up", 0); by != "double_bills_position_key" {
+		t.Errorf("a second bill in the first place should be refused by double_bills_position_key, got %q", by)
+	}
+
+	// The whole order is turned around in one statement: places are checked when it ends, not row by row.
+	testdb.MustExec(t, conn, `update double_bills set position = $2 - 1 - position where user_id = $1`, mara, most)
+	order := testdb.List[string](t, conn, `select id::text from double_bills where user_id = $1 order by position`, mara)
+	slices.Reverse(order)
+	if !slices.Equal(order, ids) {
+		t.Errorf("the double bills should be in the opposite order, got %v, want %v", order, ids)
+	}
+
+	// Another person, so every place is free. They may use an id the first person has: an id is one person's.
+	a, b := addFilm(t, conn), addFilm(t, conn)
+	if by := refusedBy(t, conn, add, theo, ids[0], a, b, "Made up", 0); by != "" {
+		t.Errorf("a bill with another person's id was refused by %s", by)
+	}
+	if by := refusedBy(t, conn, add, theo, ids[0], a, extra, "Made up", 1); by != "double_bills_pkey" {
+		t.Errorf("a person's own id a second time should be refused by double_bills_pkey, got %q", by)
+	}
+	refused := map[string]struct {
+		values []any
+		by     string
+	}{
+		"a film with itself":            {[]any{a, a, "Made up"}, "double_bills_two_films"},
+		"the same two films again":      {[]any{a, b, "Made up"}, "double_bills_pair_key"},
+		"the same two, the other first": {[]any{b, a, "Made up"}, "double_bills_pair_key"},
+		"no line":                       {[]any{a, extra, ""}, "double_bills_line_has_words"},
+		"a line of nothing but spaces":  {[]any{a, extra, javaScriptSpaces}, "double_bills_line_has_words"},
+		"a line one character too long": {[]any{a, extra, strings.Repeat("a", longest+1)}, "double_bills_line_not_too_long"},
+	}
+	for name, one := range refused {
+		values := append(append([]any{theo, id()}, one.values...), 1)
+		if by := refusedBy(t, conn, add, values...); by != one.by {
+			t.Errorf("%s: should be refused by %s, got %q. %s", name, one.by, by, numbersDiffer)
+		}
+	}
+	for place, line := range []string{strings.Repeat("a", longest), strings.Repeat("🎬", longest)} {
+		if by := refusedBy(t, conn, add, theo, id(), addFilm(t, conn), addFilm(t, conn), line, place+1); by != "" {
+			t.Errorf("a line of %d characters was refused by %s. %s", longest, by, numbersDiffer)
+		}
+	}
+
+	// A film on a bill cannot be deleted from under it, and a bill is nobody's.
+	if by := refusedBy(t, conn, `delete from films where id = $1`, b); by != "double_bills_second_film_id_fkey" {
+		t.Errorf("deleting a film on a bill should be refused by double_bills_second_film_id_fkey, got %q", by)
+	}
+	if by := refusedBy(t, conn, add, id(), id(), a, extra, "Made up", 5); by != "double_bills_user_id_fkey" {
+		t.Errorf("a bill of nobody's should be refused by double_bills_user_id_fkey, got %q", by)
+	}
+}
+
+// The database's own rules for an entry of a person's record, and its copies of RATING_MIN, RATING_MAX and
+// RATING_STEP in lib/config.ts.
+func TestTheRecordFollowsTheRules(t *testing.T) {
+	conn := migratedDatabase(t)
+	person := addPerson(t, conn)
+	limits := []any{configNumber(t, "RATING_MIN"), configNumber(t, "RATING_MAX"), configNumber(t, "RATING_STEP")}
+
+	// Postgres does the sums, so no rating is changed by rounding on the way.
+	allowed := testdb.List[string](t, conn,
+		`select value::text from generate_series($1::text::numeric, $2::text::numeric, $3::text::numeric) value`, limits...)
+	notRatings := testdb.List[string](t, conn, `
+		with limits as (select $1::text::numeric as low, $2::text::numeric as high, $3::text::numeric as step)
+		select unnest(array[low - step, low + step / 2, high + step, high - step / 2, 0, -low, 3.04, 'NaN', 'Infinity'])::text from limits`, limits...)
+
+	const call = `insert into record_entries (user_id, film_id, mine) values ($1, $2, $3::text::numeric)`
+	const settled = `insert into record_entries (user_id, film_id, mine, settled_rating, settled_at) values ($1, $2, 4, $3::text::numeric, now())`
+	for _, rating := range allowed {
+		if by := refusedBy(t, conn, call, person, addFilm(t, conn), rating); by != "" {
+			t.Errorf("a call of %s was refused by %s. %s", rating, by, numbersDiffer)
+		}
+		if by := refusedBy(t, conn, settled, person, addFilm(t, conn), rating); by != "" {
+			t.Errorf("a rating of %s was refused by %s. %s", rating, by, numbersDiffer)
+		}
+	}
+	film := addFilm(t, conn)
+	for _, rating := range notRatings {
+		if by := refusedBy(t, conn, call, person, film, rating); by != "record_entries_mine_half_steps" {
+			t.Errorf("a call of %s should be refused by record_entries_mine_half_steps, got %q. %s", rating, by, numbersDiffer)
+		}
+		if by := refusedBy(t, conn, settled, person, film, rating); by != "record_entries_settled_rating_half_steps" {
+			t.Errorf("a rating of %s should be refused by record_entries_settled_rating_half_steps, got %q. %s", rating, by, numbersDiffer)
+		}
+	}
+
+	// The site's guess is all three parts or none, in stars, and not held to half stars.
+	const entry = `insert into record_entries (user_id, film_id, site_guess, site_usual, site_usual_from, mine, settled_rating, settled_at)
+		values ($1, $2, $3::text::numeric, $4::text::numeric, $5, $6::text::numeric, $7::text::numeric, $8::timestamptz)`
+	low, high := limits[0], limits[1]
+	kept := map[string][]any{
+		"a call with no guess":                 {nil, nil, nil, "4", nil, nil},
+		"a call with the site's guess":         {"4.3", "4.1", "everyone", "4.5", nil, nil},
+		"a call answered by a rating":          {"4.3", "4.1", "tmdb", "4.5", "4", "2026-03-09T21:30:00Z"},
+		"a guess and a rating with no call":    {"4.3", "4.1", "everyone", nil, "4", "2026-03-09T21:30:00Z"},
+		"a call answered, the site had none":   {nil, nil, nil, "4.5", "4", "2026-03-09T21:30:00Z"},
+		"a guess at each end of what stars go": {low, high, "everyone", "4", nil, nil},
+	}
+	for name, values := range kept {
+		if by := refusedBy(t, conn, entry, append([]any{person, addFilm(t, conn)}, values...)...); by != "" {
+			t.Errorf("%s: refused by %s. %s", name, by, numbersDiffer)
+		}
+	}
+	refused := map[string]struct {
+		values []any
+		by     string
+	}{
+		"a guess with no usual rating":       {[]any{"4.3", nil, nil, "4", nil, nil}, "record_entries_site_whole"},
+		"a usual rating from nowhere":        {[]any{"4.3", "4.1", nil, "4", nil, nil}, "record_entries_site_whole"},
+		"a usual rating from somewhere else": {[]any{"4.3", "4.1", "critics", "4", nil, nil}, "record_entries_site_usual_from_known"},
+		"a guess above the most stars":       {[]any{"5.1", "4.1", "tmdb", "4", nil, nil}, "record_entries_site_in_stars"},
+		"a usual rating under the fewest":    {[]any{"4.3", "0.4", "tmdb", "4", nil, nil}, "record_entries_site_in_stars"},
+		"a rating with no moment":            {[]any{nil, nil, nil, "4", "4", nil}, "record_entries_settled_whole"},
+		"a moment with no rating":            {[]any{nil, nil, nil, "4", nil, "2026-03-09T21:30:00Z"}, "record_entries_settled_whole"},
+		"nothing at all":                     {[]any{nil, nil, nil, nil, nil, nil}, "record_entries_says_something"},
+		"a guess nothing answered, no call":  {[]any{"4.3", "4.1", "tmdb", nil, nil, nil}, "record_entries_says_something"},
+		"a rating with no guess and no call": {[]any{nil, nil, nil, nil, "4", "2026-03-09T21:30:00Z"}, "record_entries_says_something"},
+	}
+	for name, one := range refused {
+		if by := refusedBy(t, conn, entry, append([]any{person, film}, one.values...)...); by != one.by {
+			t.Errorf("%s: should be refused by %s, got %q. %s", name, one.by, by, numbersDiffer)
+		}
+	}
+
+	// A film has one entry, an entry is somebody's, and its film cannot be deleted from under it.
+	testdb.MustExec(t, conn, call, person, film, "4")
+	if by := refusedBy(t, conn, call, person, film, "3"); by != "record_entries_pkey" {
+		t.Errorf("a second entry on a film should be refused by record_entries_pkey, got %q", by)
+	}
+	nobody := testdb.One[string](t, conn, `select gen_random_uuid()::text`)
+	if by := refusedBy(t, conn, call, nobody, film, "4"); by != "record_entries_user_id_fkey" {
+		t.Errorf("a call by nobody should be refused by record_entries_user_id_fkey, got %q", by)
+	}
+	if by := refusedBy(t, conn, `delete from films where id = $1`, film); by != "record_entries_film_id_fkey" {
+		t.Errorf("deleting a film with a call on it should be refused by record_entries_film_id_fkey, got %q", by)
+	}
+}
+
 // The database's own rules for a message sent with "Report a problem", and its copies of FEEDBACK_MAX_CHARS and
 // FEEDBACK_PAGE_MAX_CHARS in lib/config.ts.
 func TestFeedbackIsWordsFromAPageOfTheSite(t *testing.T) {
@@ -701,6 +871,12 @@ func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
 			with made as (insert into lists (user_id, name) values ($1, 'Made up') returning id)
 			insert into list_films (list_id, film_id, position) select id, $2, 0 from made`, one, film)
 	}
+	// Each has a double bill of the two films, and a call on the first.
+	second := addFilm(t, conn)
+	for _, one := range []string{person, other} {
+		testdb.MustExec(t, conn, `insert into double_bills (user_id, id, first_film_id, second_film_id, line, position) values ($1, gen_random_uuid(), $2, $3, 'Made up', 0)`, one, film, second)
+		testdb.MustExec(t, conn, `insert into record_entries (user_id, film_id, mine) values ($1, $2, 4)`, one, film)
+	}
 	// Each follows the other, and blocks them.
 	for _, table := range []string{"follows (follower_id, followee_id)", "blocks (blocker_id, blocked_id)"} {
 		testdb.MustExec(t, conn, `insert into `+table+` values ($1, $2), ($2, $1)`, person, other)
@@ -717,9 +893,9 @@ func TestDeletingAnAccount(t *testing.T) {
 	// What is left belongs to the other person, or to nobody.
 	rowsLeft := map[string]int{
 		"profiles": 1, "logs": 2, "review_checks": 1, "review_appeals": 1, "review_watched": 1, "imports": 1,
-		"saved_films": 1, "lists": 1, "list_films": 1, "favourites": 1,
+		"saved_films": 1, "lists": 1, "list_films": 1, "favourites": 1, "double_bills": 1, "record_entries": 1,
 		"follows": 0, "blocks": 0,
-		"reports": 1, "feedback": 1, "invites": 2, "films": 1,
+		"reports": 1, "feedback": 1, "invites": 2, "films": 2,
 		"rate_limits": 1,
 	}
 	for table, want := range rowsLeft {
@@ -728,7 +904,7 @@ func TestDeletingAnAccount(t *testing.T) {
 		}
 	}
 	// The deleted person's logs point at their imports, and both go in the one statement.
-	for _, table := range []string{"logs", "imports", "saved_films", "lists", "favourites", "feedback"} {
+	for _, table := range []string{"logs", "imports", "saved_films", "lists", "favourites", "double_bills", "record_entries", "feedback"} {
 		if left := testdb.List[string](t, conn, `select distinct user_id::text from `+table); !slices.Equal(left, []string{other}) {
 			t.Errorf("%s should hold only the other person's rows, got rows of %v", table, left)
 		}
@@ -758,7 +934,7 @@ func TestEveryTableIsLocked(t *testing.T) {
 	tables := testdb.List[string](t, conn, publicTables)
 	for _, table := range []string{
 		"profiles", "invites", "films", "people_credits", "film_genres", "logs",
-		"saved_films", "lists", "list_films", "favourites",
+		"saved_films", "lists", "list_films", "favourites", "double_bills", "record_entries",
 		"follows", "blocks", "reports", "imports", "rate_limits", "review_checks", "review_appeals", "review_watched", "feedback", "goose_db_version",
 	} {
 		if !slices.Contains(tables, table) {

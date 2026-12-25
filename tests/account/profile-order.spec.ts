@@ -49,10 +49,10 @@ async function join(page: Page, email: string, path: string) {
   await expect(page).toHaveURL(path);
 }
 
-/** Where this browser keeps something for one person: under the plain key and their id (lib/person-store.ts). */
-async function keptFor(key: string, username: string): Promise<string> {
+/** The account's id of a person, by their username. */
+async function idOf(username: string): Promise<string> {
   const [person] = await sql`select id from profiles where lower(username) = ${username}`;
-  return `${key}:${person.id}`;
+  return person.id;
 }
 
 /** Logs the film whose page is open, so the person has a log no import made. */
@@ -156,8 +156,7 @@ test("after an import the sections are in the owner's order, importing is only o
   await page.goto(`/films/tmdb-${wanted.tmdbId}`);
   await page.getByRole("button", { name: "Want to watch", exact: true }).click();
   await expect(page.getByRole("button", { name: "Want to watch", exact: true })).toHaveAttribute("aria-pressed", "true");
-  const call = { film: { filmId: `tmdb-${called.tmdbId}`, tmdbId: called.tmdbId, title: called.title, year: called.year }, mine: 4, madeAt: "2026-12-01T10:00:00.000Z" };
-  await page.evaluate(([key, record]) => localStorage.setItem(key, record), [await keptFor("record:v1", "dmitri"), JSON.stringify([call])]);
+  await sql`insert into record_entries (user_id, film_id, mine, made_at) select ${await idOf("dmitri")}, id, 4, '2026-12-01T10:00:00Z' from films where tmdb_id = ${called.tmdbId}`;
   await importFilms(page, films);
 
   const order = ["Favourites", "Recently watched", "Want to watch", "Lists", "Double bills", "On the record", "Your log"];
@@ -199,8 +198,8 @@ test("after an import the sections are in the owner's order, importing is only o
   await signIn(elsewhere, "dmitri@example.com", "/profile/account");
   await expect(importSection(elsewhere).getByRole("link", { name: "Import more" })).toBeVisible();
   await elsewhere.goto("/profile");
-  // The call was planted in the first browser only, so this one has no record to show.
-  await expect.poll(() => outline(elsewhere)).toEqual(order.filter((part) => part !== "On the record"));
+  // The call is kept in the account too (#229), so this browser has the record to show as well.
+  await expect.poll(() => outline(elsewhere)).toEqual(order);
   await expect(invitation(elsewhere)).toHaveCount(0);
   await elsewhere.context().close();
 });
@@ -237,13 +236,20 @@ test("double bills are laid out like the double bill of the day, with edit and d
   await join(page, "greer@example.com", `/films/tmdb-${first.tmdbId}`);
   // The first film is in her log, so its director could be named. This copy has no credits, so only the year is.
   await logThisFilm(page);
-  const kept = (film: MadeUpFilm, runtime?: number) => ({ filmId: `tmdb-${film.tmdbId}`, tmdbId: film.tmdbId, title: film.title, inCatalogue: true, year: film.year, ...(runtime && { runtime }) });
-  const bills = [
-    { id: "bill-one", first: kept(first, 95), second: kept(second, 100), line: "Same director, same summer.", createdAt: "2026-12-01T10:00:00.000Z" },
-    { id: "bill-two", first: kept(third, 95), second: kept(fourth), line: "Two endings at one station.", createdAt: "2026-12-02T10:00:00.000Z" },
+  await sql`update films set runtime = 100 where tmdb_id = ${second.tmdbId}`;
+  // Two bills in her account, as if she had programmed them before.
+  const greer = await idOf("greer");
+  const bills: [MadeUpFilm, MadeUpFilm, string][] = [
+    [first, second, "Same director, same summer."],
+    [third, fourth, "Two endings at one station."],
   ];
-  const billsKey = await keptFor("double-bills:v1", "greer");
-  await page.evaluate(([key, planted]) => localStorage.setItem(key, planted), [billsKey, JSON.stringify(bills)]);
+  for (const [position, [plays, with_, line]] of bills.entries()) {
+    await sql`
+      insert into double_bills (user_id, id, first_film_id, second_film_id, line, position)
+      select ${greer}, gen_random_uuid(), a.id, b.id, ${line}, ${position} from films a, films b where a.tmdb_id = ${plays.tmdbId} and b.tmdb_id = ${with_.tmdbId}`;
+  }
+  // The profile asks once for what a film lacks: here the fourth film's running time, and every director.
+  const details = page.waitForResponse((response) => response.url().includes("/api/v1/films/details") && response.ok());
   await page.goto("/profile");
 
   const section = page.getByRole("region", { name: "Double bills" });
@@ -262,7 +268,7 @@ test("double bills are laid out like the double bill of the day, with edit and d
   // A running time is only said when both are known, and it is never "0m". The profile asked, and was told there is none.
   const other = section.getByRole("listitem", { name: "Paired film 3 and Paired film 4" });
   await expect(other.getByText("Two endings at one station.")).toBeVisible();
-  await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!)[1].second.detailsChecked, billsKey)).toBe(true);
+  await details;
   await expect(other.getByText(/\d+m/)).toHaveCount(0);
 
   // Each has its controls, and the section has the way to programme another.
@@ -289,7 +295,9 @@ test("double bills are laid out like the double bill of the day, with edit and d
   await deleteIt.click();
   await expect(other).toHaveCount(0);
   await expect(bill).toBeVisible();
-  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).map((one: { id: string }) => one.id), billsKey)).toEqual(["bill-one"]);
+  // The account has the one that is left, and this browser keeps none.
+  await expect.poll(async () => (await sql`select line from double_bills where user_id = ${greer}`).map((one) => one.line)).toEqual(["Same director, same summer."]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("double-bills:v1")))).toEqual([]);
 });
 
 test("a double bill made from films found by search names each director and adds up the running times, asks once, and keeps them", async ({ page }) => {
@@ -326,9 +334,9 @@ test("a double bill made from films found by search names each director and adds
   // One request, for both films.
   expect(asked).toEqual([`${sunset.tmdbId},${mulholland.tmdbId}`]);
 
-  // They are kept with the bill, so the next visit shows them and asks for nothing.
-  const kept = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!)[0], await keptFor("double-bills:v1", "ottoline_bills"));
-  expect([kept.first.director, kept.first.runtime, kept.second.director, kept.second.runtime]).toEqual(["Billy Wilder", 110, "Ana Reyes and Jun Sato", 147]);
+  // The bill is in her account, which names each film's director and running time, so the next visit shows them
+  // and asks for nothing.
+  await expect.poll(async () => (await sql`select line from double_bills where user_id = ${await idOf("ottoline_bills")}`).map((one) => one.line)).toEqual(["Two roads into the same town."]);
   await page.reload();
   await expect(bill.getByRole("definition")).toHaveText(["Billy Wilder, 1960", "Ana Reyes and Jun Sato, 1961"]);
   await expect(bill.getByText("4h 17m")).toBeVisible();

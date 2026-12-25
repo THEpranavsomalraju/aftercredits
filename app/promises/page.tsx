@@ -81,7 +81,7 @@ const PROMISES: Commitment[] = [
   {
     statement: "You can download everything you’ve put in.",
     meaning:
-      "One zip from Account, on your profile: your log and reviews, Want to watch and your lists, as plain files other tools can read. Private logs and private reviews are in it.",
+      "One zip from Account, on your profile: your log and reviews, Want to watch, your lists, your favourites, your double bills and your calls, as plain files other tools can read. Private logs and private reviews are in it.",
   },
   {
     statement: "You can put your download back.",
@@ -130,7 +130,7 @@ const LOG_IN_ACCOUNT: Commitment = { statement: "Your log and Want to watch are 
 const ACCOUNT_CAN_BE_DELETED: Commitment = {
   statement: "You can delete your account.",
   meaning:
-    "Do it from Account, on your profile, once you have a username. Your profile, log, reviews, imports, follows and blocks are deleted, with any Want to watch, lists and favourites your account holds, and anything you sent with “Report a problem”. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
+    "Do it from Account, on your profile, once you have a username. Your profile, log, reviews, imports, follows and blocks are deleted, with any Want to watch, lists, favourites, double bills and calls your account holds, and anything you sent with “Report a problem”. Your ratings stop counting. Reports you made, or that are about you, stay with no account attached. What a browser keeps stays there until you clear its data.",
 };
 
 /**
@@ -138,6 +138,15 @@ const ACCOUNT_CAN_BE_DELETED: Commitment = {
  * addList in lib/lists/database.ts: every list is made `only_me`, and no screen changes that.
  */
 const LISTS_IN_ACCOUNT: Commitment = { statement: "Your lists are kept in your account.", meaning: "Nobody else can read them." };
+
+/**
+ * On that copy, who reads a call. True of app/api/v1/me/record: the only routes that read or write record_entries,
+ * each by the account that is signed in, and no page of another person's asks for them.
+ */
+const CALLS_IN_ACCOUNT: Commitment = {
+  statement: "Your calls are yours alone.",
+  meaning: "The rating you expect to give a film before you watch it is kept in your account. Nobody else can see it.",
+};
 
 /**
  * On that copy, what happens to the log a browser kept before. True of lib/logs/left-here.ts and lib/logs/mover.ts:
@@ -167,7 +176,7 @@ const DELETE_ACCOUNT: Commitment = {
 export default function PromisesPage() {
   const inAccount = logsKeptInAccount();
   const promises = inAccount
-    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), ...(reviewCheckConfigured() ? [REVIEW_CHECK] : []), PUBLIC_PARTS, LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
+    ? [...PROMISES.map((promise) => IN_ACCOUNT.get(promise) ?? promise), ...(reviewCheckConfigured() ? [REVIEW_CHECK] : []), PUBLIC_PARTS, LOG_IN_ACCOUNT, LISTS_IN_ACCOUNT, CALLS_IN_ACCOUNT, LOG_LEFT_IN_BROWSER, ACCOUNT_CAN_BE_DELETED]
     : PROMISES;
   // With accounts and a database, everything this page once called planned is built, so that part is left out.
   const notBuiltYet = inAccount ? [] : [LOG_IN_BROWSER, DELETE_ACCOUNT];

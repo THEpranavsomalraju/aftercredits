@@ -179,6 +179,43 @@ export const favourites = pgTable(
   ],
 );
 
+// Two films a person programmes together, with one line on why. position counts from 0 and gives the order.
+export const doubleBills = pgTable(
+  "double_bills",
+  {
+    userId: uuid("user_id").notNull(),
+    id: uuid().notNull(),
+    firstFilmId: uuid("first_film_id").notNull(),
+    secondFilmId: uuid("second_film_id").notNull(),
+    line: text().notNull(),
+    position: integer().notNull(),
+    createdAt: moment("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "double_bills_pkey", columns: [table.userId, table.id] }),
+    unique("double_bills_position_key").on(table.userId, table.position),
+    // The same two films once, whichever plays first. Written as Postgres prints it, for schema.test.ts.
+    uniqueIndex("double_bills_pair_key").on(table.userId, sql.raw("LEAST(first_film_id, second_film_id)"), sql.raw("GREATEST(first_film_id, second_film_id)")),
+  ],
+);
+
+// The record: a person's call on a film and the site's guess, beside the rating they then gave. Only theirs to read.
+export const recordEntries = pgTable(
+  "record_entries",
+  {
+    userId: uuid("user_id").notNull(),
+    filmId: uuid("film_id").notNull(),
+    siteGuess: numeric("site_guess"),
+    siteUsual: numeric("site_usual"),
+    siteUsualFrom: text("site_usual_from"),
+    mine: numeric(),
+    madeAt: moment("made_at").defaultNow().notNull(),
+    settledRating: numeric("settled_rating"),
+    settledAt: moment("settled_at"),
+  },
+  (table) => [primaryKey({ name: "record_entries_pkey", columns: [table.userId, table.filmId] })],
+);
+
 export const follows = pgTable(
   "follows",
   {
