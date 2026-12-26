@@ -93,7 +93,7 @@ const PROMISES: Commitment[] = [
 /**
  * On a copy where the review check runs (#44): it has a database and a key for the model. What is sent is
  * reviewCheckMessage in lib/reviews/check/prompt.ts, which takes the words, the title and the year and nothing
- * else. Only a public review is sent: checkReviewOf in lib/reviews/check/run.ts. The three questions and the
+ * else. Only a public review is sent: checkWaitingOf in lib/reviews/check/run.ts. The three questions and the
  * tabs are SITS_IN_THOUGHTS in lib/reviews/check/standing.ts, and the appeal is lib/reviews/check/appeals.ts.
  * The last sentence is REVIEW_SAYS_NOT_WATCHED in lib/logs/saved.ts.
  */

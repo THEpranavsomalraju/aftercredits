@@ -19,6 +19,10 @@ const repeat = Number(process.env.REPEAT ?? 1);
  * TMDB is answered inside it by tests/account/fake-tmdb.mts, so nothing leaves the machine. Every other test runs on
  * the first copy, which has no token, as on GitHub. Both share the database and the sign-in, and a browser's
  * sign-in on one is good on the other, because both are "localhost".
+ *
+ * It is also the one copy where the review check is on (tests/account/review-check-waiting.spec.ts): it has a
+ * made-up key, and the model's address is a name that leads nowhere, which tests/account/fake-review-check.mts
+ * answers inside the copy. No test asks the real model. The first copy has no key, so nothing is checked there.
  */
 export const WITH_TMDB_PORT = "3102";
 
@@ -26,6 +30,9 @@ const appEnv = {
   NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${AUTH_PORT}`,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "made-up",
   DATABASE_URL: databaseUrl,
+  // Said, and empty, so a key in a laptop's .env.local or shell is never read: the review check is off unless a
+  // copy below turns it on with a made-up key.
+  ANTHROPIC_API_KEY: "",
 };
 /**
  * The admins of this copy of the site, each with the one file of tests that signs in as them, so no two files
@@ -64,7 +71,13 @@ export default defineConfig({
       // Started once the first copy answers, so the build is there.
       command: `npm run start -- --port ${WITH_TMDB_PORT}`,
       url: `http://localhost:${WITH_TMDB_PORT}/join`,
-      env: { ...appEnv, TMDB_READ_TOKEN: "made-up", NODE_OPTIONS: "--import=./tests/account/fake-tmdb.mts" },
+      env: {
+        ...appEnv,
+        TMDB_READ_TOKEN: "made-up",
+        ANTHROPIC_API_KEY: "made-up",
+        ANTHROPIC_BASE_URL: "http://review-check.invalid",
+        NODE_OPTIONS: "--import=./tests/account/fake-tmdb.mts --import=./tests/account/fake-review-check.mts",
+      },
     },
   ],
 });

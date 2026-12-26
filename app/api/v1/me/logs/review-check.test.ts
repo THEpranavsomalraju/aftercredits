@@ -3,10 +3,9 @@ import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/t
 import { countAgain } from "@/lib/limits";
 import { SIGNED_IN_AS_HEADER } from "@/lib/logs/wire";
 import { askModel, type Asked } from "@/lib/reviews/check/ask";
-import { catchUp } from "@/lib/reviews/check/run";
 import { PATCH } from "./[id]/route";
 import { POST as batch } from "./batch/route";
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 // The review check as the routes that save a log start it (#44): after the save, never in its way.
 // A real Postgres with our real migrations in it. The sign-in and the model are made up: no test calls the API.
@@ -240,34 +239,108 @@ describe("editing a review", () => {
 });
 
 describe("logs that come in a batch", () => {
-  it("are saved and not checked here: a file can hold thousands, so the admins' catch-up asks about them", async () => {
-    const answer = await batch(new Request(`${LOGS}/batch`, write("POST", { add: [{ id: id(1), tmdbId: 1398, text: REVIEW }] })));
-    expect(answer.status).toBe(200);
-    // What a batch leaves for after its answer is reading its films' poster colours (lib/card/fill.ts), and no check.
-    for (const work of test.after.splice(0)) await work();
-    expect(asked).not.toHaveBeenCalled();
-  });
+  const sendBatch = (body: unknown) => batch(new Request(`${LOGS}/batch`, write("POST", body)));
+  const NOTHING: Asked = { answered: true, answer: { film: no, reaction: no, specific: no, not_watched: no }, tokens: { input: 1, output: 1 } };
 
-  it("are picked up by the admins' catch-up: the public ones, and never one the file's owner kept private", async () => {
-    await sql("insert into profiles (id, username) values ($1, 'tess')", [TESS]);
+  it("are saved before the model is asked anything, and the public ones are checked afterwards: never one kept private", async () => {
     const add = [
       { id: id(1), tmdbId: 1398, rating: 4, text: REVIEW },
       { id: id(2), tmdbId: 1398, rating: 3, text: "The Zone again. I slept through the trolley ride." },
       { id: id(3), tmdbId: 1398, rating: 5, text: "Kept to myself.", unpublished: true },
-      { id: id(4), tmdbId: 1398, rating: 2, text: "" },
+      { id: id(4), tmdbId: 1398, rating: 5, text: "For me alone.", onlyMe: true },
+      { id: id(5), tmdbId: 1398, rating: 2, text: "" },
     ];
-    const answer = await batch(new Request(`${LOGS}/batch`, write("POST", { add })));
+    // Each of these is asked once: an answer whose quotes are not in the review would be asked a second time.
+    asked.mockResolvedValue(NOTHING);
+    const answer = await sendBatch({ add });
     expect(answer.status).toBe(200);
-    expect(await sql("select count(*)::int as logs from logs")).toEqual([{ logs: 4 }]);
+    expect(await sql("select count(*)::int as logs from logs")).toEqual([{ logs: 5 }]);
+    expect(asked).not.toHaveBeenCalled();
     expect(await checks()).toEqual([]);
 
-    // Each of these is asked once: an answer whose quotes are not in the review would be asked a second time.
-    asked.mockResolvedValue({ answered: true, answer: { film: no, reaction: no, specific: no, not_watched: no }, tokens: { input: 1, output: 1 } });
-    expect(await catchUp()).toEqual({ checked: 2, notChecked: 0, skipped: 0, atCap: false });
-    expect(asked.mock.calls.map(([review]) => review.text).sort()).toEqual([add[0].text, add[1].text].sort());
+    await afterTheAnswer();
+    expect(asked.mock.calls.map(([review]) => review).sort((a, b) => a.text.localeCompare(b.text))).toEqual(
+      [add[0], add[1]].map(({ text }) => ({ text, filmTitle: "Stalker", filmYear: 1979 })).sort((a, b) => a.text.localeCompare(b.text)),
+    );
     expect((await checks()).map((row) => row.log_id)).toEqual([id(1), id(2)]);
-    // And they are done: a second run asks nothing.
-    expect(await catchUp()).toEqual({ checked: 0, notChecked: 0, skipped: 0, atCap: false });
-    expect(asked).toHaveBeenCalledTimes(2);
+  });
+
+  it("are checked when a private review is published, as the review screen and Your log publish them", async () => {
+    await sendBatch({ add: [{ id: id(1), tmdbId: 1398, text: REVIEW, unpublished: true }, { id: id(2), tmdbId: 1398, text: "Mine for now.", unpublished: true }] });
+    await afterTheAnswer();
+    expect(asked).not.toHaveBeenCalled();
+
+    expect((await sendBatch({ change: [{ id: id(1), unpublished: false }] })).status).toBe(200);
+    await afterTheAnswer();
+    expect(asked.mock.calls).toEqual([[{ text: REVIEW, filmTitle: "Stalker", filmYear: 1979 }]]);
+    expect(await checks()).toEqual([{ log_id: id(1), status: "checked", passes: true, not_checked_reason: null }]);
+  });
+
+  it("are checked when a log that was only the person's is shown to everyone", async () => {
+    await sendBatch({ add: [{ id: id(1), tmdbId: 1398, text: REVIEW, onlyMe: true }] });
+    await afterTheAnswer();
+    await sendBatch({ change: [{ id: id(1), onlyMe: false }] });
+    await afterTheAnswer();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(await checks()).toHaveLength(1);
+  });
+
+  it("lose what the check stored once a batch makes the review private, and nothing more is sent", async () => {
+    await sendBatch({ add: [{ id: id(1), tmdbId: 1398, text: REVIEW }] });
+    await afterTheAnswer();
+    expect(await checks()).toHaveLength(1);
+
+    await sendBatch({ change: [{ id: id(1), unpublished: true }] });
+    await afterTheAnswer();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(await checks()).toEqual([]);
+  });
+
+  it("are not asked about twice when the same file is sent again", async () => {
+    const add = [{ id: id(1), tmdbId: 1398, text: REVIEW }];
+    await sendBatch({ add });
+    await afterTheAnswer();
+    await sendBatch({ add });
+    await afterTheAnswer();
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it("start no check on a copy of the server with no key", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    await sendBatch({ add: [{ id: id(1), tmdbId: 1398, text: REVIEW }] });
+    await afterTheAnswer();
+    expect(asked).not.toHaveBeenCalled();
+    expect(await checks()).toEqual([]);
+  });
+});
+
+describe("every way a review becomes public", () => {
+  const sendBatch = (body: unknown) => batch(new Request(`${LOGS}/batch`, write("POST", body)));
+  const read = () => GET(new Request(LOGS, { headers: { [SIGNED_IN_AS_HEADER]: TESS } }));
+  const hidden = { id: id(1), tmdbId: 1398, text: REVIEW };
+
+  // lib/reviews/check/paths.test.ts keeps this list whole: it fails when a route saves a log and is not here.
+  it.each<[string, () => Promise<Response>, () => Promise<Response>]>([
+    ["a new log from the log window", async () => new Response(), () => add(log(1))],
+    ["a review written on a log that had none", () => add(log(1, { text: "" })), () => change(id(1), { text: REVIEW })],
+    ["an edit of a private review that publishes it", () => add(log(1, { unpublished: true })), () => change(id(1), { unpublished: false })],
+    ["taking “Only you can see this” off in the log window", () => add(log(1, { onlyMe: true })), () => change(id(1), { onlyMe: false })],
+    ["an import, “import more” or a restore from a download", async () => new Response(), () => sendBatch({ add: [hidden] })],
+    ["“Publish this review” and “Publish N reviews”", () => sendBatch({ add: [{ ...hidden, unpublished: true }] }), () => sendBatch({ change: [{ id: id(1), unpublished: false }] })],
+    ["a batch that shows a log that was only the person’s", () => sendBatch({ add: [{ ...hidden, onlyMe: true }] }), () => sendBatch({ change: [{ id: id(1), onlyMe: false }] })],
+    ["an undo that puts back the words a public review had", () => sendBatch({ add: [{ ...hidden, text: "" }] }), () => sendBatch({ change: [{ id: id(1), text: REVIEW }] })],
+    ["a visit, for a review whose check never ran", () => sql("insert into logs (id, user_id, film_id, review) select $1, $2, id, $3 from films", [id(1), TESS, REVIEW]).then(() => new Response()), read],
+  ])("starts the check, and sends the words, the title and the year: %s", async (_, before, becomesPublic) => {
+    await sql("insert into profiles (id, username) values ($1, 'tess')", [TESS]);
+    expect((await before()).status).toBeLessThan(300);
+    await afterTheAnswer();
+    // Nothing private has been sent.
+    expect(asked).not.toHaveBeenCalled();
+
+    expect((await becomesPublic()).status).toBeLessThan(300);
+    expect(asked).not.toHaveBeenCalled();
+    await afterTheAnswer();
+    expect(asked.mock.calls).toEqual([[{ text: REVIEW, filmTitle: "Stalker", filmYear: 1979 }]]);
+    expect(await checks()).toEqual([{ log_id: id(1), status: "checked", passes: true, not_checked_reason: null }]);
   });
 });

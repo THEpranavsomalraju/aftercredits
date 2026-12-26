@@ -1,11 +1,20 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { RATE_LIMITS, REVIEW_CHECK_CATCH_UP_MAX, REVIEW_CHECK_MODEL } from "@/lib/config";
+import {
+  RATE_LIMITS,
+  REVIEW_CHECK_CATCH_UP_MAX,
+  REVIEW_CHECK_MODEL,
+  REVIEW_CHECK_PERSON_DAILY_MAX,
+  REVIEW_CHECK_TRY_AGAIN_MINUTES,
+  REVIEW_CHECK_TURN_SECONDS,
+  REVIEW_CHECK_WAITING_AT_ONCE,
+  REVIEW_CHECK_WAITING_RUN_MS,
+} from "@/lib/config";
 import { addAccount, addFilm, testDatabase, type TestDatabase } from "@/lib/db/test-database";
 import { countAgain } from "@/lib/limits";
 import { endEveryStretch, fillLimit } from "@/lib/limits/test-limits";
 import { askModel, type Asked } from "./ask";
 import { REVIEW_CHECK_PROMPT_VERSION } from "./prompt";
-import { catchUp, checkAfterSaving, checkReviewOf } from "./run";
+import { catchUp, checkAfterSaving, checkOnVisit, checkReviewOf, checkWaitingOf } from "./run";
 import { hashOf } from "./saved";
 
 // When the review check runs and what it stores, against a real Postgres with our real migrations in it.
@@ -375,15 +384,232 @@ describe("a copy of the server where the check is off", () => {
 });
 
 describe("after a save", () => {
-  it("the check waits until the answer has gone, and then runs", async () => {
-    const log = await addLog(1);
-    checkAfterSaving(log);
+  it("the check waits until the answer has gone, and then asks about the person's waiting reviews", async () => {
+    await addLog(1);
+    await addLog(2, { user_id: MARA });
+    checkAfterSaving(TESS);
     expect(asked).not.toHaveBeenCalled();
     expect(test.after).toHaveLength(1);
 
     await test.after[0]();
     expect(asked).toHaveBeenCalledTimes(1);
-    expect(await checks()).toHaveLength(1);
+    expect(await checks()).toEqual([expect.objectContaining({ log_id: id(1) })]);
+  });
+
+  it("what was stored for a review hidden since is deleted, and the review is not sent", async () => {
+    const log = await addLog(1);
+    await checkReviewOf(log);
+    await sql("update logs set review_private = true where id = $1", [log]);
+    checkAfterSaving(TESS);
+    await test.after[0]();
+    expect(await checks()).toEqual([]);
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it("nothing is left to do on a copy of the server with no key", () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    checkAfterSaving(TESS);
+    checkOnVisit(TESS);
+    expect(test.after).toEqual([]);
+  });
+});
+
+describe("one person's waiting reviews", () => {
+  /** Lets everything that is ready to run, run: the other questions of a set start before this one is answered. */
+  const aMoment = () => new Promise((done) => setImmediate(done));
+  const turns = () => sql("select key from rate_limits where name = 'review-check-turn'");
+  const DONE = { checked: 0, notChecked: 0, skipped: 0, stopped: null };
+
+  it("are the public ones with no answers, and never a private one, a removed one or another person's", async () => {
+    asked.mockResolvedValue(NOTHING);
+    await addLog(1);
+    await addLog(2, { review: "Asked about already." });
+    await checkReviewOf(id(2));
+    await addLog(3, { review: "Only for me.", only_me: true });
+    await addLog(4, { review: "Kept private.", review_private: true });
+    await addLog(5, { review: "Taken down.", review_removed_at: "2026-12-21T10:00:00Z" });
+    await addLog(6, { review: "" });
+    await addLog(7, { review: "Mara's own.", user_id: MARA });
+    asked.mockClear();
+
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, checked: 1 });
+    expect(asked.mock.calls).toEqual([[{ text: REVIEW, filmTitle: "Stalker", filmYear: 1979 }]]);
+    expect((await checks()).map((row) => row.log_id)).toEqual([id(1), id(2)]);
+  });
+
+  it("are asked about a few at a time, however many a file brought, and all of them in the end", async () => {
+    const many = REVIEW_CHECK_WAITING_AT_ONCE * 4 + 2;
+    for (let n = 1; n <= many; n++) await addLog(n, { review: `Review number ${n}.` });
+    let atOnce = 0;
+    let most = 0;
+    asked.mockImplementation(async () => {
+      most = Math.max(most, ++atOnce);
+      await aMoment();
+      atOnce--;
+      return NOTHING;
+    });
+
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, checked: many });
+    expect(most).toBe(REVIEW_CHECK_WAITING_AT_ONCE);
+    expect(asked).toHaveBeenCalledTimes(many);
+    expect(await checks()).toHaveLength(many);
+    // And they are done: a second run asks nothing.
+    expect(await checkWaitingOf(TESS)).toEqual(DONE);
+    expect(asked).toHaveBeenCalledTimes(many);
+  });
+
+  it("are asked about by one run at a time: a second run ends at once, and the first asks about what was saved meanwhile", async () => {
+    await addLog(1, { review: "The first." });
+    let second: unknown;
+    asked.mockImplementationOnce(async () => {
+      // A second batch of the same import lands while the first run is asking, and starts a run of its own.
+      await addLog(2, { review: "The second." });
+      second = await checkWaitingOf(TESS, { saved: true });
+      return NOTHING;
+    });
+    asked.mockResolvedValue(NOTHING);
+
+    expect(await checkWaitingOf(TESS, { saved: true })).toEqual({ ...DONE, checked: 2 });
+    expect(second).toEqual({ ...DONE, stopped: "busy" });
+    expect(asked.mock.calls.map(([review]) => review.text)).toEqual(["The first.", "The second."]);
+    expect(await turns()).toEqual([]);
+  });
+
+  it("do not wait on another person's run", async () => {
+    await addLog(1);
+    await addLog(2, { user_id: MARA });
+    let mara: unknown;
+    asked.mockImplementationOnce(async () => {
+      mara = await checkWaitingOf(MARA);
+      return ALL_THREE;
+    });
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, checked: 1 });
+    expect(mara).toEqual({ ...DONE, checked: 1 });
+  });
+
+  it("are picked up by the next run when the server stopped half-way: the turn it left ends by itself", async () => {
+    for (let n = 1; n <= 3; n++) await addLog(n, { review: `Review number ${n}.` });
+    asked.mockResolvedValue(NOTHING);
+    // A run that asked about the first review and was then stopped, before it could give its turn back.
+    await checkReviewOf(id(1));
+    await sql(
+      "insert into rate_limits (name, key, count, expires_at) select 'review-check-turn', key, 7, now() + make_interval(secs => $1) from rate_limits where name = 'review-check'",
+      [REVIEW_CHECK_TURN_SECONDS],
+    );
+
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, stopped: "busy" });
+    expect(asked).toHaveBeenCalledTimes(1);
+
+    await sql("update rate_limits set expires_at = now() - interval '1 second' where name = 'review-check-turn'");
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, checked: 2 });
+    expect(await checks()).toHaveLength(3);
+    expect(await turns()).toEqual([]);
+  });
+
+  it("stop being started after a set time, and the rest are asked about by the next run", async () => {
+    const many = REVIEW_CHECK_WAITING_AT_ONCE * 2 + 1;
+    for (let n = 1; n <= many; n++) await addLog(n, { review: `Review number ${n}.` });
+    let clock = 1_800_000_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => clock);
+    // The first set of answers takes as long as a run may go on.
+    asked.mockImplementation(async () => {
+      clock += REVIEW_CHECK_WAITING_RUN_MS;
+      return NOTHING;
+    });
+
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, checked: REVIEW_CHECK_WAITING_AT_ONCE, stopped: "time" });
+    expect(await checks()).toHaveLength(REVIEW_CHECK_WAITING_AT_ONCE);
+    expect(await turns()).toEqual([]);
+
+    asked.mockImplementation(async () => NOTHING);
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, checked: many - REVIEW_CHECK_WAITING_AT_ONCE });
+    expect(await checks()).toHaveLength(many);
+  });
+
+  it("stop at the person's limit for the day, and go on when there is room again", async () => {
+    for (let n = 1; n <= 3; n++) await addLog(n, { review: `Review number ${n}.` });
+    asked.mockResolvedValue(NOTHING);
+    await fillLimit(database, "review-check", TESS, 1);
+
+    expect(await checkWaitingOf(TESS)).toEqual({ checked: 1, notChecked: 2, skipped: 0, stopped: "limit" });
+    expect(asked).toHaveBeenCalledTimes(1);
+
+    // The next day, and after the wait for a review that was held back.
+    await sql("delete from rate_limits");
+    await sql("update review_checks set checked_at = now() - make_interval(mins => $1) where status = 'not-checked'", [REVIEW_CHECK_TRY_AGAIN_MINUTES + 1]);
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, checked: 2 });
+    expect(asked).toHaveBeenCalledTimes(3);
+  });
+
+  it("stop at the day's cap for everyone", async () => {
+    await addLog(1);
+    await fillLimit(database, "review-check-all", "everyone");
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, notChecked: 1, stopped: "limit" });
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("have room in a day for a long file's reviews, and never more than a share of everyone's", () => {
+    expect(RATE_LIMITS["review-check"]).toEqual({ max: REVIEW_CHECK_PERSON_DAILY_MAX, seconds: 24 * 60 * 60 });
+    expect(REVIEW_CHECK_PERSON_DAILY_MAX).toBeGreaterThanOrEqual(500);
+    expect(REVIEW_CHECK_PERSON_DAILY_MAX).toBeLessThan(RATE_LIMITS["review-check-all"].max);
+    // A turn outlasts the longest one set of questions can take: two asks, each a try and one more, 20 seconds each.
+    expect(REVIEW_CHECK_TURN_SECONDS).toBeGreaterThan(80);
+  });
+
+  it("are not asked about again at once when the check gave no answers, and are once some time has passed", async () => {
+    await addLog(1);
+    asked.mockResolvedValue({ answered: false, reason: "timeout", tokens: null });
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, notChecked: 1 });
+    expect(await checkWaitingOf(TESS)).toEqual(DONE);
+    expect(asked).toHaveBeenCalledTimes(1);
+
+    await sql("update review_checks set checked_at = now() - make_interval(mins => $1)", [REVIEW_CHECK_TRY_AGAIN_MINUTES + 1]);
+    asked.mockResolvedValue(ALL_THREE);
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, checked: 1 });
+    expect(await checks()).toEqual([expect.objectContaining({ status: "checked", passes: true })]);
+  });
+
+  it("are asked about at once when the words changed after a check that gave no answers", async () => {
+    const log = await addLog(1);
+    asked.mockResolvedValue({ answered: false, reason: "timeout", tokens: null });
+    await checkWaitingOf(TESS);
+    await sql("update logs set review = 'Written again, with the trolley ride in it.' where id = $1", [log]);
+    asked.mockResolvedValue(NOTHING);
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, checked: 1 });
+  });
+
+  it("are asked about with the new words when they changed while the model was reading", async () => {
+    const log = await addLog(1);
+    asked.mockImplementationOnce(async () => {
+      await sql("update logs set review = 'Rewritten while it was read.' where id = $1", [log]);
+      return NOTHING;
+    });
+    asked.mockResolvedValue(NOTHING);
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, checked: 1, skipped: 1 });
+    expect(asked.mock.calls.map(([review]) => review.text)).toEqual([REVIEW, "Rewritten while it was read."]);
+    expect(await checks()).toEqual([expect.objectContaining({ text_hash: hashOf("Rewritten while it was read.") })]);
+  });
+
+  it("are left as they were, and nothing is thrown, when the database fails", async () => {
+    await addLog(1);
+    test.database = null;
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, stopped: "failed" });
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("are not looked at on a copy of the server where the check is off", async () => {
+    await addLog(1);
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    expect(await checkWaitingOf(TESS)).toEqual({ ...DONE, stopped: "off" });
+    expect(await checks()).toEqual([]);
+  });
+
+  it("are asked about on a visit, once the answer has gone", async () => {
+    await addLog(1);
+    checkOnVisit(TESS);
+    expect(asked).not.toHaveBeenCalled();
+    await test.after[0]();
+    expect(await checks()).toEqual([expect.objectContaining({ log_id: id(1), status: "checked" })]);
   });
 });
 

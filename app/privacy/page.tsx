@@ -132,9 +132,9 @@ const NEVER_SOLD: LegalLine = {
 
 /**
  * On a copy where the review check runs. What is sent is reviewCheckMessage in lib/reviews/check/prompt.ts: the
- * words, the title and the year, and nothing else. Only a public review is sent: checkReviewOf and catchUp in
+ * words, the title and the year, and nothing else. Only a public review is sent: checkWaitingOf and catchUp in
  * lib/reviews/check/run.ts. What is kept is the review_checks table, and a hidden review's row is deleted
- * (forgetCheck, forgetHidden). The same thing as REVIEW_CHECK on the promises page.
+ * (forgetCheck, forgetHidden, forgetHiddenOf). The same thing as REVIEW_CHECK on the promises page.
  */
 const SENT_TO_ANTHROPIC: LegalLine = {
   statement: "A public review is sent to Anthropic, to check it’s a review of the film.",
