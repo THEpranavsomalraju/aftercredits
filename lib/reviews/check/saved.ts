@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { ADMIN_REVIEW_CHECKS_PAGE_SIZE, REVIEW_CHECK_MODEL } from "@/lib/config";
+import { ADMIN_REVIEW_CHECKS_PAGE_SIZE, REVIEW_CHECK_MODEL, REVIEW_CHECK_TRY_AGAIN_MINUTES } from "@/lib/config";
 import { getDatabase } from "@/lib/db";
 import { films, logs, profiles, reviewChecks } from "@/lib/db/schema";
 import { REVIEW_IS_PUBLIC } from "@/lib/logs/saved";
@@ -186,6 +186,15 @@ export async function forgetHidden(): Promise<number> {
   return gone.length;
 }
 
+/** The same as forgetHidden, for one person's reviews: after a save of theirs that may have hidden one. */
+export async function forgetHiddenOf(writerId: string): Promise<number> {
+  const gone = await getDatabase()
+    .delete(reviewChecks)
+    .where(sql`${reviewChecks.logId} in (select ${logs.id} from ${logs} where ${logs.userId} = ${writerId} and not ${REVIEW_IS_PUBLIC})`)
+    .returning({ logId: reviewChecks.logId });
+  return gone.length;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // For admins
 // ---------------------------------------------------------------------------------------------------------------
@@ -213,6 +222,32 @@ export async function reviewsWaiting(limit: number): Promise<string[]> {
     .from(logs)
     .leftJoin(reviewChecks, eq(reviewChecks.logId, logs.id))
     .where(IS_WAITING)
+    .orderBy(sql`${reviewChecks.checkedAt} asc nulls first`, asc(logs.createdAt), asc(logs.id))
+    .limit(limit);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * True for a review whose check gave no answers about the words it has now, and did so less than
+ * REVIEW_CHECK_TRY_AGAIN_MINUTES ago: a timeout, a limit. It is asked about again, but not yet.
+ */
+const TRIED_JUST_NOW = sql<boolean>`coalesce(
+  ${reviewChecks.status} = 'not-checked' and ${reviewChecks.textHash} = ${HASH_NOW}
+    and ${reviewChecks.checkedAt} > now() - make_interval(mins => ${REVIEW_CHECK_TRY_AGAIN_MINUTES}::int),
+  false
+)`;
+
+/**
+ * Up to `limit` of one person's public reviews that still have to be asked about, as log ids, in reviewsWaiting's
+ * order. One whose check failed a moment ago is left out until REVIEW_CHECK_TRY_AGAIN_MINUTES have passed, so
+ * a run cannot ask about the same review over and over while the model is not answering.
+ */
+export async function reviewsWaitingOf(writerId: string, limit: number): Promise<string[]> {
+  const rows = await getDatabase()
+    .select({ id: logs.id })
+    .from(logs)
+    .leftJoin(reviewChecks, eq(reviewChecks.logId, logs.id))
+    .where(and(eq(logs.userId, writerId), IS_WAITING, sql`not ${TRIED_JUST_NOW}`))
     .orderBy(sql`${reviewChecks.checkedAt} asc nulls first`, asc(logs.createdAt), asc(logs.id))
     .limit(limit);
   return rows.map((row) => row.id);

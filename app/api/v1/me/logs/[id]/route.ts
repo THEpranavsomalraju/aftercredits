@@ -40,7 +40,7 @@ export async function PATCH(request: Request, { params }: Context) {
     if (changed === "too-much-text") return tooMuchText();
     // The review check reads the review again once this answer is on its way (#44), exactly as it does for a new
     // one, and only when the words or who may read them changed. A new rating or date alone asks nothing.
-    if (changed.reviewChanged) checkAfterSaving(changed.log.id);
+    if (changed.reviewChanged) checkAfterSaving(user.id);
     return Response.json({ log: changed.log } satisfies LogAnswer);
   });
 }

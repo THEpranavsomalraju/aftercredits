@@ -5,7 +5,7 @@ import { refuseOverLimit } from "@/lib/limits";
 import { answerWithLogs, filmNotFound, filmUnavailable, idTaken, logFull, refuseChangedAccount, tooMuchText } from "@/lib/logs/answers";
 import { filmsToFetch } from "@/lib/logs/films";
 import { addLog, listLogs } from "@/lib/logs/saved";
-import { checkAfterSaving } from "@/lib/reviews/check/run";
+import { checkAfterSaving, checkOnVisit } from "@/lib/reviews/check/run";
 import { logsPageSchema, newLogSchema, type LogAnswer, type LogsAnswer } from "@/lib/logs/wire";
 
 /**
@@ -26,6 +26,9 @@ export async function GET(request: Request) {
 
   return answerWithLogs(async () => {
     const answer: LogsAnswer = { keptIn: "account", person: user.id, ...(await listLogs(user.id, page.after)) };
+    // A page asks for the first page of logs once as it opens. Reviews of this person's that still wait for the
+    // review check are asked about then, once this answer is on its way (#372).
+    if (page.after === undefined) checkOnVisit(user.id);
     return Response.json(answer);
   });
 }
@@ -59,7 +62,7 @@ export async function POST(request: Request) {
     if (added === "too-much-text") return tooMuchText();
     if (added === "taken") return idTaken();
     // The review check reads a public review once this answer is on its way (#44). It never slows or fails the save.
-    checkAfterSaving(added.log.id);
+    checkAfterSaving(user.id);
     return Response.json({ log: added.log } satisfies LogAnswer, { status: added.made ? 201 : 200 });
   });
 }

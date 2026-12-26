@@ -357,6 +357,34 @@ export const REVIEW_CHECK_ASKS_AGAIN_AFTER_BAD_QUOTE = 1;
  */
 export const REVIEW_CHECK_DAILY_MAX = 5_000;
 
+/**
+ * The most reviews of one person's checked in a day. A person writing by hand publishes or edits a few, and a
+ * person who has just imported a file may publish every review in it at once, so this has room for a long one.
+ * It is a fifth of the day's cap for everyone, so no one person can use that up. Over it the rest wait for the
+ * next day.
+ */
+export const REVIEW_CHECK_PERSON_DAILY_MAX = 1_000;
+
+/**
+ * Checking what waits (checkWaitingOf in lib/reviews/check/run.ts): the reviews of one person's that have no
+ * answers yet, after a save of theirs or a visit. An import or "Publish N reviews" can leave hundreds.
+ * - AT_ONCE: how many are asked about at the same moment. The rest wait their turn, so a file of a thousand
+ *   reviews is never a thousand questions at once.
+ * - RUN_MS: how long one run goes on starting new questions. The run happens after an answer has been sent, and
+ *   the host stops it with the function (300 seconds on Vercel for this project). The last questions started may
+ *   take 80 seconds more (see REVIEW_CHECK_ASKS_AGAIN_AFTER_BAD_QUOTE), which ends well inside that. What is left
+ *   waits for the person's next save or visit.
+ * - TURN_SECONDS: one run at a time for one person. A run holds the turn this long and renews it before each
+ *   set of questions, so it must be longer than the 80 seconds one set can take. A run that the host stopped
+ *   leaves a turn that ends by itself after this, and then the next run starts.
+ * - TRY_AGAIN_MINUTES: how long a review whose check gave no answers (a timeout, a limit) waits before it is
+ *   asked about again, so a visit does not ask about the same failed review each time a page opens.
+ */
+export const REVIEW_CHECK_WAITING_AT_ONCE = 5;
+export const REVIEW_CHECK_WAITING_RUN_MS = 120_000;
+export const REVIEW_CHECK_TURN_SECONDS = 120;
+export const REVIEW_CHECK_TRY_AGAIN_MINUTES = 60;
+
 /** How many checks an admin reads at a time, the newest first. */
 export const ADMIN_REVIEW_CHECKS_PAGE_SIZE = 50;
 
@@ -1409,10 +1437,10 @@ export const RATE_LIMITS = {
   "seen-related": { max: 60, seconds: 60 },
   /**
    * Review checks for one person's reviews (lib/reviews/check). Each is one question to a model, which costs
-   * money. A person writing by hand publishes or edits a few reviews an hour. Over this the review is saved as
-   * always and marked "not checked".
+   * money. REVIEW_CHECK_PERSON_DAILY_MAX in a day: room for a file's reviews published at once. Over this the
+   * review is saved as always and marked "not checked", and it is asked about again when there is room.
    */
-  "review-check": { max: 30, seconds: HOUR },
+  "review-check": { max: REVIEW_CHECK_PERSON_DAILY_MAX, seconds: DAY },
   /** Review checks across everyone: one count for the whole site, REVIEW_CHECK_DAILY_MAX in a day. */
   "review-check-all": { max: REVIEW_CHECK_DAILY_MAX, seconds: DAY },
   /** Saving a profile, and "Do this later" on the welcome step. Each can take a username somebody else then cannot have. */

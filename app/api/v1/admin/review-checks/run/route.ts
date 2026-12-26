@@ -12,7 +12,8 @@ import type { ReviewChecksRunAnswer } from "@/lib/reviews/check/wire";
  * Asks about some of the public reviews that have no answers yet: REVIEW_CHECK_CATCH_UP_MAX at most. Admins only:
  * anyone else gets a 404. It takes nothing, and answers with what came of them and how many still wait, so an
  * admin sends it again until none do. The oldest are asked about first, and it stops at the day's cap
- * (catchUp in lib/reviews/check/run.ts). This is how reviews that came in a file get checked.
+ * (catchUp in lib/reviews/check/run.ts). A person's own save or visit asks about their waiting reviews by
+ * itself (checkWaitingOf), so this is for what is left: a new prompt, or a writer who has not been back.
  */
 export async function POST() {
   const admin = await requireAdmin();
