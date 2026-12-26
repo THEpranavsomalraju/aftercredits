@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured, logDatabaseFailure } from "@/lib/db";
-import { HOME_FRIENDS_SHOWN } from "@/lib/config";
+import { EVERYONE_ON_PEOPLE_SHOWN, HOME_FRIENDS_SHOWN } from "@/lib/config";
 import { demoFollowing, demoMatches } from "@/lib/demo/people";
 import { demoReviews } from "@/lib/demo/reviews";
 import { isLiveSite } from "@/lib/env";
@@ -11,13 +11,14 @@ import type { Film } from "@/lib/films/types";
 import { overLimit } from "@/lib/limits";
 import { openingLine } from "@/lib/reviews";
 import { listBlocks } from "./blocks";
+import { everyoneFor } from "./everyone";
 import { listFollowing } from "./follows";
 import { latelyFor, writtenThisWeek, type LatelyPage } from "./lately";
 import { personFor, type PersonFound } from "./profile";
 import { personForVisitors, type PersonForVisitors } from "./public";
 import type { Reader } from "./reader";
 import type { Blocked } from "./wire";
-import { personSchema, type PersonNamed, type ThroughFilm, type Watch } from "./shown";
+import { personSchema, type FoundPerson, type PersonNamed, type ThroughFilm, type Watch } from "./shown";
 import { throughFilmsFor } from "./through-film";
 
 /** Who is signed in and who they follow, where follows are kept in the database. Null when nobody is signed in. */
@@ -76,9 +77,25 @@ export type PeoplePage = {
   through: ThroughFilm[];
   /** Reviews of films watched this week, by anyone: only for a reader who follows nobody. */
   written: Watch[];
+  /** True when the page shows everyone on Halation in place of "Lately" (`?show=everyone`). */
+  showsEveryone: boolean;
+  /**
+   * People on Halation, the newest account first (#367). With `showsEveryone` it is the first page of everyone.
+   * Otherwise it is the newest few, and only for a reader who follows nobody.
+   */
+  everyone: { people: FoundPerson[]; more: boolean };
 };
 
-const NOBODY: PeoplePage = { real: false, following: [], by: null, lately: { watches: [], next: null }, through: [], written: [] };
+const NOBODY: PeoplePage = {
+  real: false,
+  following: [],
+  by: null,
+  lately: { watches: [], next: null },
+  through: [],
+  written: [],
+  showsEveryone: false,
+  everyone: { people: [], more: false },
+};
 
 /** A made-up review as a watch. `films` are the films the demo has pages for. */
 function demoWatches(films: Film[], following: string[]): Watch[] {
@@ -107,28 +124,32 @@ function demoWatches(films: Film[], following: string[]): Watch[] {
 
 /**
  * What the People page shows. `narrowTo` is the `?by=` of the address, which can be anything: only a person the
- * reader follows narrows the page, and anything else is the whole page.
+ * reader follows narrows the page, and anything else is the whole page. `showEveryone` is `?show=everyone`: the
+ * page then lists everyone on Halation the reader may be shown (lib/people/everyone.ts) in place of "Lately".
  *
  * With a database: the people the signed-in person really follows, in alphabetical order, what they watched
  * (latelyFor in lib/people/lately.ts) and people reached through a film (lib/people/through-film.ts). Never a
- * made-up person. A reader who follows nobody gets the films and, under them, reviews anyone wrote this week.
+ * made-up person. A reader who follows nobody gets the newest few people on Halation, the films and, under them,
+ * reviews anyone wrote this week.
  * This throws when the database does not answer, so the page says it did not load and never tells a person who
  * follows people that they follow nobody.
  *
  * On a copy with no database it is built from the demo's made-up data, on laptops and preview links only.
  */
-export async function getPeoplePage(narrowTo?: string): Promise<PeoplePage> {
+export async function getPeoplePage(narrowTo?: string, showEveryone = false): Promise<PeoplePage> {
   if (databaseConfigured()) {
     await connection();
     const user = await requireUser();
     if (user instanceof Response) return NOBODY;
     const following = byName(await listFollowing(user.id)).map(({ username, displayName }) => ({ username, displayName }));
+    // Everyone on Halation takes the place of "Lately", whoever the reader follows, and is never narrowed.
+    if (showEveryone) return { ...NOBODY, account: user.id, real: true, following, showsEveryone: true, everyone: await everyoneFor(user.id) };
     const by = following.find((person) => person.username === narrowTo?.toLowerCase()) ?? null;
     const page = { ...NOBODY, account: user.id, real: true, following, by };
 
     if (following.length === 0) {
-      const [through, written] = await Promise.all([throughFilmsFor(user.id), writtenThisWeek(user.id)]);
-      return { ...page, through, written };
+      const [through, written, everyone] = await Promise.all([throughFilmsFor(user.id), writtenThisWeek(user.id), everyoneFor(user.id, 1, EVERYONE_ON_PEOPLE_SHOWN)]);
+      return { ...page, through, written, everyone };
     }
     if (by) return { ...page, lately: await latelyFor(user.id, { by: by.username }) };
     const [lately, through] = await Promise.all([latelyFor(user.id), throughFilmsFor(user.id)]);

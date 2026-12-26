@@ -91,10 +91,49 @@ describe("with a database", () => {
     }
   });
 
+  it("shows everyone on Halation in place of what the followed people watched, when asked, and the newest few only to a person who follows nobody", async () => {
+    await sql("update profiles set created_at = '2026-01-01T00:00:00Z' where id = $1", [MARA]);
+    await sql("update profiles set created_at = '2026-02-01T00:00:00Z' where id = $1", [THEO]);
+    await follow(TESS, "mara_k");
+    // Following someone: no list of people on the page itself.
+    const lately = await getPeoplePage();
+    expect(lately.showsEveryone).toBe(false);
+    expect(lately.everyone).toEqual({ people: [], more: false });
+
+    // Asked for: everyone but herself, the newest account first, with her own follows marked. It is never narrowed.
+    for (const by of [undefined, "mara_k"]) {
+      const page = await getPeoplePage(by, true);
+      expect(page.showsEveryone).toBe(true);
+      expect(page.everyone).toEqual({
+        people: [
+          { username: "theo", displayName: "Theo", following: false },
+          { username: "mara_k", displayName: "Mara K", following: true },
+        ],
+        more: false,
+      });
+      expect(page.by).toBeNull();
+      expect(page.lately.watches).toEqual([]);
+      expect(page.following).toEqual([{ username: "mara_k", displayName: "Mara K" }]);
+      expect(page.account).toBe(TESS);
+    }
+  });
+
   it("never lists a made-up person, and never who someone else follows", async () => {
     await follow(MARA, "theo");
     const page = await getPeoplePage();
-    expect(page).toEqual({ account: TESS, real: true, following: [], by: null, lately: { watches: [], next: null }, through: [], written: [] });
+    // Following nobody, she is shown the other people on the site (#367), and still not who any of them follows.
+    expect(page).toEqual({
+      account: TESS,
+      real: true,
+      following: [],
+      by: null,
+      lately: { watches: [], next: null },
+      through: [],
+      written: [],
+      showsEveryone: false,
+      everyone: { people: expect.arrayContaining([{ username: "mara_k", displayName: "Mara K", following: false }, { username: "theo", displayName: "Theo", following: false }]), more: false },
+    });
+    expect(page.everyone.people).toHaveLength(2);
     for (const madeUp of demoFollowing) expect(JSON.stringify(page)).not.toContain(madeUp);
     expect(await getFriendsWatches()).toEqual({ watches: [], real: true });
     expect(await getMyFollowingCount()).toBe(0);
@@ -103,7 +142,7 @@ describe("with a database", () => {
   it("lists nobody, and gives no account, when nobody is signed in", async () => {
     await follow(TESS, "mara_k");
     test.signedInAs = null;
-    expect(await getPeoplePage()).toEqual({ real: false, following: [], by: null, lately: { watches: [], next: null }, through: [], written: [] });
+    expect(await getPeoplePage()).toEqual({ real: false, following: [], by: null, lately: { watches: [], next: null }, through: [], written: [], showsEveryone: false, everyone: { people: [], more: false } });
     expect(await getFollowingScreen()).toEqual({ real: false, following: [] });
     expect(await getFriendsWatches()).toEqual({ watches: [], real: true });
     expect(await getMyFollowingCount()).toBe(0);
@@ -161,7 +200,7 @@ describe("with no database", () => {
 
   it("is nobody on the live site", async () => {
     test.live = true;
-    expect(await getPeoplePage()).toEqual({ real: false, following: [], by: null, lately: { watches: [], next: null }, through: [], written: [] });
+    expect(await getPeoplePage()).toEqual({ real: false, following: [], by: null, lately: { watches: [], next: null }, through: [], written: [], showsEveryone: false, everyone: { people: [], more: false } });
     expect(await getFriendsWatches()).toEqual({ watches: [], real: false });
     expect(await getFollowingScreen()).toEqual({ real: false, following: [] });
     expect(await getMyFollowingCount()).toBe(0);

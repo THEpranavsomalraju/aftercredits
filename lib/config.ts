@@ -1179,6 +1179,14 @@ export const PEOPLE_SEARCH_PAGE_SIZE = 8;
 export const PEOPLE_SEARCH_MAX_PAGES = 5;
 /** How many of the people a person follows the People page names beside "Lately", before "Show all". */
 export const PEOPLE_NAMES_SHOWN = 30;
+/**
+ * Everyone on Halation, on the People page (#367). A reader who follows nobody is shown the newest this many
+ * people there, and the list of everyone holds this many a page, for at most this many pages. Two hundred pages
+ * is 4,800 people, far past the beta: past that the list needs another way through it (docs/LATER.md).
+ */
+export const EVERYONE_ON_PEOPLE_SHOWN = 6;
+export const EVERYONE_PAGE_SIZE = 24;
+export const EVERYONE_MAX_PAGES = 200;
 /** How many watches one page of "Lately" holds, on the screen and from GET /people/lately. */
 export const LATELY_PAGE_SIZE = 12;
 /** How many of those watches the home page shows: one line of posters on a wide screen. */
@@ -1346,6 +1354,11 @@ export const RATE_LIMITS = {
    * people a page it keeps one account from listing everyone on the site quickly.
    */
   "people-search": { max: 100, seconds: 60 },
+  /**
+   * A page of everyone on Halation. One read of our own database, like the search, and a person presses "Show
+   * more" far less often than they type, so one a second is plenty.
+   */
+  "people-everyone": { max: 60, seconds: 60 },
   /**
    * Making, changing and deleting a list, and setting a list's films. Every move of a film in a list is one
    * request that carries the whole list, so this is two a second, kept up for a minute: more than a person

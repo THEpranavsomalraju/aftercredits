@@ -291,3 +291,7 @@ Write one line per idea: what it is, and why it might matter. We read this list 
 - "Edit log" and "Delete log" on the posters under "Recently watched". For now the menu is on "Your log", on the film's page and on the person's own review screen (#364)
 - Thanks a reader gave a review that was later deleted stay in that reader's browser, counted nowhere (#364)
 - Say "Deleted" for a moment after a log is deleted from "Your log" or a film's page. For now the row goes and the keyboard moves to the next log (#364)
+- People: a way through everyone on Halation past `EVERYONE_MAX_PAGES` pages, and pages that do not move under a reader. Pages are counted, so a person who leaves while someone reads can make one person be missed until the page is opened again. A cursor of the day a person joined would fix it, and would send that day to the browser, which nothing does now (#367)
+- People: an index for the list of everyone. It reads `profiles` in the order accounts were made, with no index on `created_at`, which is a migration. `profiles` has one short row a person (#367)
+- People: something small about a person's taste on a row of the list of everyone, such as a favourite. The row is the search's row for now: a name and a username (#367)
+- People: sort or narrow the list of everyone, for example to people who logged a film the reader loved. Newest first is the only order (#367)

@@ -13,6 +13,8 @@ type FollowingNamesProps = {
   following: PersonNamed[];
   /** The person "Lately" is narrowed to, or null for everyone. */
   by: PersonNamed | null;
+  /** True while the page shows everyone on Halation in place of "Lately": "All" is then not where the reader is. */
+  everyone?: boolean;
 };
 
 const nameClass = (current: boolean) =>
@@ -28,7 +30,7 @@ const nameClass = (current: boolean) =>
  * THEY ARE IN ALPHABETICAL ORDER AND NO OTHER, and nothing is counted. A person followed or unfollowed on this
  * page joins or leaves the names at once. With nobody followed it draws nothing.
  */
-export function FollowingNames({ following, by }: FollowingNamesProps) {
+export function FollowingNames({ following, by, everyone = false }: FollowingNamesProps) {
   const changed = useFollowChanges();
   const names = [
     ...following.filter((person) => changed[person.username]?.on !== false),
@@ -49,7 +51,7 @@ export function FollowingNames({ following, by }: FollowingNamesProps) {
       {/* On a phone the row runs to both edges of the screen. On a wide screen it scrolls by itself when it is taller than the window. */}
       <ul className="people-names flex gap-1.5 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 max-lg:py-1 lg:-mx-1.5 lg:min-h-0 lg:flex-col lg:gap-0 lg:overflow-y-auto lg:px-1.5">
         <li>
-          <Link href="/people" scroll={false} aria-current={by === null ? "true" : undefined} className={`${nameClass(by === null)} max-lg:pl-3.5`}>
+          <Link href="/people" scroll={false} aria-current={by === null && !everyone ? "true" : undefined} className={`${nameClass(by === null && !everyone)} max-lg:pl-3.5`}>
             All
           </Link>
         </li>
