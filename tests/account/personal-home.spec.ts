@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { CARD_MIN_FILMS, PERSONAL_LAYER_MIN_FILMS, SEEN_CANON } from "../../lib/config";
+import { CARD_MIN_FILMS, PERSONAL_LAYER_MIN_FILMS, PERSONAL_LIKED_MIN_RATING, SEEN_CANON } from "../../lib/config";
 import { DOUBLE_BILLS } from "../../lib/films/programme-pools";
 
 // Home once a person has logged films (#345): the layers drawn from their own log. See playwright.account.config.ts.
@@ -129,8 +129,30 @@ const EIGHT: Logged[] = [
   ...OTHERS.slice(0, 2).map((film) => ({ tmdb_id: film.tmdb_id, rating: 3 })),
 ];
 
+/**
+ * What the first test's person gives the two films of the canon. Every film of the canon these tests use is half
+ * of a double bill, so both are rated under PERSONAL_LIKED_MIN_RATING: a bill whose seen half is rated low is
+ * not put forward.
+ */
+const CANON_RATINGS = [3.5, 3];
+
+/**
+ * The double bills a log has one half of, liked: the ones Home can put forward (halfSeenBills in
+ * lib/home/personal.ts). Home starts from a different one of them each day, so a test that asks for one bill's
+ * line needs a log that has only that bill.
+ */
+function billsHalfSeen(log: Logged[]) {
+  const ratings = new Map(log.map((film) => [film.tmdb_id, film.rating === undefined ? 3.5 : film.rating]));
+  return DOUBLE_BILLS.filter((bill) => {
+    const seen = bill.films.filter((film) => ratings.has(film.id));
+    return seen.length === 1 && (ratings.get(seen[0].id) ?? 0) >= PERSONAL_LIKED_MIN_RATING;
+  });
+}
+
 test("under ten films is “Seen any of these?” with what is left, the tenth rating gives the new home, and every layer says what in the log it is from", async ({ page }) => {
   expect(CARD_MIN_FILMS).toBe(EIGHT.length + CANON_TO_RATE.length);
+  // One half-seen double bill and no other, so the bill on the page is the same whatever the day.
+  expect(billsHalfSeen([...EIGHT, ...CANON_TO_RATE.map((film, at) => ({ tmdb_id: film.tmdb_id, rating: CANON_RATINGS[at] }))])).toEqual([BILL]);
   await join(page, "home_rater");
   await expect(seenHeading(page)).toBeVisible();
   // What the films are for, said up front, with the import in the same line and the card second.
@@ -152,12 +174,12 @@ test("under ten films is “Seen any of these?” with what is left, the tenth r
     await canon.getByRole("button", { name: `Rate ${film.title} (${film.year})` }).hover();
     await canon.getByRole("group", { name: `Your rating of ${film.title} (${film.year})` }).getByRole("radio", { name: stars, exact: true }).check({ force: true });
   };
-  await rate(CANON_TO_RATE[0], "4 stars");
+  await rate(CANON_TO_RATE[0], `${CANON_RATINGS[0]} stars`);
   await expect(toGo(page)).toHaveText("1 to go");
   await expect(seenHeading(page)).toBeVisible();
 
   // The tenth: the page gives way to the person's own home, at the same address.
-  await rate(CANON_TO_RATE[1], "3 stars");
+  await rate(CANON_TO_RATE[1], `${CANON_RATINGS[1]} stars`);
   await expect(homeHeading(page)).toBeAttached();
   await expect(seenHeading(page)).toHaveCount(0);
   await expect(page).toHaveURL("/");
