@@ -909,6 +909,8 @@ func fillEveryTable(t *testing.T, conn *pgx.Conn) (person, other string) {
 			with made as (insert into lists (user_id, name) values ($1, 'Made up') returning id)
 			insert into list_films (list_id, film_id, position) select id, $2, 0 from made`, one, film)
 	}
+	// Each has a profile picture.
+	testdb.MustExec(t, conn, `insert into profile_pictures (person_id, image, version) values ($1, '\x52494646', '0123456789abcdef'), ($2, '\x52494646', 'fedcba9876543210')`, person, other)
 	// Each has a double bill of the two films, and a call on the first.
 	second := addFilm(t, conn)
 	for _, one := range []string{person, other} {
@@ -1019,5 +1021,41 @@ func TestThePublicKeyReachesNothing(t *testing.T) {
 
 			testdb.MustExec(t, conn, `reset role`)
 		}
+	}
+}
+
+// A person has at most one profile picture, no larger than PROFILE_PICTURE_KEPT_MAX_BYTES in lib/config.ts, and it
+// goes when their account does.
+func TestAProfilePictureIsSmallAndGoesWithTheAccount(t *testing.T) {
+	conn := migratedDatabase(t)
+	person, other := addPerson(t, conn), addPerson(t, conn)
+	most, err := strconv.Atoi(configNumber(t, "PROFILE_PICTURE_KEPT_MAX_BYTES"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const save = `insert into profile_pictures (person_id, image, version) values ($1, decode(repeat('ab', $2::int), 'hex'), $3)`
+
+	if by := refusedBy(t, conn, save, person, most, "0123456789abcdef"); by != "" {
+		t.Errorf("a picture of %d bytes was refused by %s. %s", most, by, numbersDiffer)
+	}
+	if by := refusedBy(t, conn, save, other, most+1, "0123456789abcdef"); by != "profile_pictures_image_size" {
+		t.Errorf("a picture of %d bytes should be refused by profile_pictures_image_size, got %q. %s", most+1, by, numbersDiffer)
+	}
+	if by := refusedBy(t, conn, save, other, 0, "0123456789abcdef"); by != "profile_pictures_image_size" {
+		t.Errorf("a picture of no bytes should be refused by profile_pictures_image_size, got %q", by)
+	}
+	for _, version := range []string{"", "0123456789ABCDEF", "0123456789abcde", "../0123456789abc"} {
+		if by := refusedBy(t, conn, save, other, 8, version); by != "profile_pictures_version_shape" {
+			t.Errorf("a version of %q should be refused by profile_pictures_version_shape, got %q", version, by)
+		}
+	}
+	// One each: a second is refused, so a save replaces the row.
+	if by := refusedBy(t, conn, save, person, 8, "0123456789abcdef"); by != "profile_pictures_pkey" {
+		t.Errorf("a second picture for one person should be refused by profile_pictures_pkey, got %q", by)
+	}
+
+	testdb.MustExec(t, conn, `delete from auth.users where id = $1`, person)
+	if left := testdb.One[int](t, conn, `select count(*)::int from profile_pictures`); left != 0 {
+		t.Errorf("deleting an account left %d of its pictures", left)
 	}
 }

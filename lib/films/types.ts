@@ -148,6 +148,8 @@ export type Review = {
   author: string;
   /** True when the writer is a person with a profile to open, at /@author. A made-up writer on a copy with no database has none. */
   authorHasPage?: boolean;
+  /** The name of the writer's profile picture (lib/profile/picture-wire.ts). Left out when they have none. */
+  authorPicture?: string;
   /** True when the person reading follows the writer. Nobody else is ever given this about them. */
   followed?: boolean;
   rating: number;

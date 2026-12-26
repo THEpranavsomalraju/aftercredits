@@ -24,10 +24,11 @@ const EMAIL: LegalLine = {
     "It’s how you sign in, with Google or with an email and password. Supabase runs sign-in and keeps the address and the password. With Google it’s also given the name and picture on your Google account, and the site reads neither. Nobody on the site is shown your email.",
 };
 
-/** The columns of `profiles` a person can fill in: lib/profile. */
+/** The columns of `profiles` a person can fill in: lib/profile. The picture is the table profile_pictures, made by lib/profile/picture.ts, which copies pixels and nothing else (#371). */
 const PROFILE: LegalLine = {
   statement: "Your profile.",
-  meaning: "A username, and if you add them a name, pronouns, a few lines about yourself and a link.",
+  meaning:
+    "A username, and if you add them a name, pronouns, a few lines about yourself, a link and a picture. The picture is kept as a small copy the site makes, with nothing in it about where or when it was taken.",
 };
 
 /** The columns of `logs`, and the tables saved_films, lists, list_films, favourites, double_bills, record_entries, follows and blocks (lib/db/schema.ts). A call is read under /api/v1/me/record only, by its own account. */
@@ -81,11 +82,11 @@ const LIMITS: LegalLine = {
   meaning: "The count is kept against a scrambled form of your account id, or of your network address when you aren’t signed in, and of an email typed into “Forgot password?”. None of them is stored as it is.",
 };
 
-/** visitorPagePath in lib/auth/paths.ts, lib/people/public.ts, favouritesForVisitors, listsForVisitors. "The latest films" are PROFILE_RECENT_LOGS logs. The request for search engines: proxy.ts and app/visitor/layout.tsx. The switch: PERSON_IS_PUBLIC in lib/people/readable.ts (#321). */
+/** visitorPagePath in lib/auth/paths.ts, lib/people/public.ts, favouritesForVisitors, listsForVisitors. The picture: pictureForVisitors in lib/profile/picture-saved.ts. "The latest films" are PROFILE_RECENT_LOGS logs. The request for search engines: proxy.ts and app/visitor/layout.tsx. The switch: PERSON_IS_PUBLIC in lib/people/readable.ts (#321). */
 const ANYONE: LegalLine = {
   statement: "Anyone with the link to your page, signed in or not.",
   meaning:
-    "Your name, username, pronouns, what you wrote about yourself and your link. Your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. People’s pages ask search engines not to list them. “Hide my profile from people without an account”, in Account, takes all of it away from anyone who isn’t signed in.",
+    "Your name, username, picture, pronouns, what you wrote about yourself and your link. Your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. People’s pages ask search engines not to list them. “Hide my profile from people without an account”, in Account, takes all of it away from anyone who isn’t signed in.",
 };
 
 /** PUBLIC_LOG_COLUMNS in lib/people/profile.ts, and lib/people/shared.ts for "You and them". */

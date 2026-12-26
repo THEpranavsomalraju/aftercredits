@@ -1139,6 +1139,55 @@ export const PROFILE_ABOUT_MAX_CHARS = 120;
 export const PROFILE_LINK_MAX_CHARS = 200;
 export const PROFILE_PRONOUNS_MAX_CHARS = 30;
 
+/**
+ * A person's profile picture (#371). They choose a file, the browser draws the square they framed and sends that,
+ * and the server makes the one picture that is kept (lib/profile/picture.ts). It trusts nothing about what was sent.
+ *
+ * The kinds of file a picture may be chosen from, and the only kinds the server reads. What a file says it is
+ * never counts: the server looks at its first bytes.
+ */
+export const PROFILE_PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+/**
+ * The largest file a person may choose, in bytes: 20 MB, more than a phone's camera makes. The browser only
+ * reads it to draw the square, and never sends it.
+ */
+export const PROFILE_PICTURE_CHOSEN_MAX_BYTES = 20 * 1024 * 1024;
+/** The side of the square the browser draws and sends, in pixels. Twice the kept picture, so the server makes it smaller once. */
+export const PROFILE_PICTURE_SENT_PX = 512;
+/**
+ * The largest picture the server reads, in bytes: 2 MB. A square of PROFILE_PICTURE_SENT_PX pixels with nothing
+ * lost in it is under 1 MB, so this is twice what the site's own page sends.
+ */
+export const PROFILE_PICTURE_MAX_BYTES = 2 * 1024 * 1024;
+/** The most pixels along either side of a picture the server reads. More is refused before it is opened whole. */
+export const PROFILE_PICTURE_MAX_SIDE_PX = 4096;
+/**
+ * The side of the one square picture that is kept, in pixels. The largest a picture is drawn is
+ * PROFILE_PICTURE_SHOWN_PX, so this is sharp on a screen with three pixels to the point.
+ */
+export const PROFILE_PICTURE_PX = 256;
+/** The quality the kept picture is written at, as WebP, from 1 to 100. A kept picture is about 10 KB. */
+export const PROFILE_PICTURE_QUALITY = 82;
+/**
+ * The largest kept picture, in bytes. A square of PROFILE_PICTURE_PX pixels at PROFILE_PICTURE_QUALITY never
+ * gets near it. The database checks it too (profile_pictures_image_size in db/migrations/00014_profile_pictures.sql).
+ */
+export const PROFILE_PICTURE_KEPT_MAX_BYTES = 131_072;
+/** The side of the picture where a person adds or changes it, in pixels: on the welcome step and on Account. */
+export const PROFILE_PICTURE_SHOWN_PX = 72;
+/** The side of the square a person frames their picture in, in pixels. It fits the narrowest phone. */
+export const PROFILE_PICTURE_FRAME_PX = 240;
+/** How far in a person can zoom while framing: the shorter side of their file fills the square this many times over. */
+export const PROFILE_PICTURE_ZOOM_MAX = 4;
+/** How much one press of an arrow key moves the picture in its frame, as a share of the frame. */
+export const PROFILE_PICTURE_KEY_STEP = 0.04;
+/**
+ * How long a browser may keep a person's picture without asking again, in seconds: a week. The address of a
+ * picture changes whenever the picture does, so a kept one is never out of date. Only the reader's own browser
+ * may keep it, because who may be shown a picture depends on who asks.
+ */
+export const PROFILE_PICTURE_CACHE_SECONDS = 7 * 24 * 60 * 60;
+
 /** How many of a person's newest logs lead their profile, as one row of posters. */
 export const PROFILE_RECENT_LOGS = 5;
 /** How many films of Want to watch the profile shows as one row. The rest are on the list's own screen. */
@@ -1417,6 +1466,23 @@ export const RATE_LIMITS = {
   "review-check-all": { max: REVIEW_CHECK_DAILY_MAX, seconds: DAY },
   /** Saving a profile, and "Do this later" on the welcome step. Each can take a username somebody else then cannot have. */
   "profile-write": { max: 20, seconds: 10 * 60 },
+  /**
+   * Saving or removing a profile picture (#371). Each save makes the server open a picture and write a new one,
+   * which is more work than any other write a person sends. Ten in ten minutes is more than a person who is
+   * choosing between a few pictures needs.
+   */
+  "picture-write": { max: 10, seconds: 10 * 60 },
+  /**
+   * Reading people's pictures, signed in. A count of its own, because one page asks for a picture for each person
+   * it names: a page of everyone on Halation is EVERYONE_PAGE_SIZE of them, and "Show more" asks for as many
+   * again. A browser keeps each one for PROFILE_PICTURE_CACHE_SECONDS, so only new ones are asked for.
+   */
+  "picture-read": { max: 1200, seconds: 60 },
+  /**
+   * Reading the picture on a person's public page without an account, by network address. A public page shows one
+   * picture, an address can be a whole campus, and this keeps one address from trying usernames quickly.
+   */
+  "picture-read-signed-out": { max: 120, seconds: 60 },
   /**
    * Film searches, in the log window, a film picker and an import's unmatched films. A person typing pauses
    * SEARCH_TYPING_PAUSE_MS before each one, and a new search is up to SEARCH_DIRECTORS_MAX + 2 questions to TMDB,

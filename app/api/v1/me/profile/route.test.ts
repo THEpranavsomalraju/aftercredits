@@ -104,7 +104,7 @@ describe("every route", () => {
 describe("GET", () => {
   it("makes one row for a new person, also when two pages open at once, and says there is no username yet", async () => {
     for (const response of await Promise.all([GET(), GET()])) {
-      expect(await response.json()).toEqual({ keptIn: "account", profile: null });
+      expect(await response.json()).toEqual({ keptIn: "account", profile: null, picture: null });
     }
     expect(await usernames()).toEqual([{ id: TESS, username: null }]);
   });
@@ -122,7 +122,7 @@ describe("GET", () => {
   it("never gives back a link people should not press, however it got into the table", async () => {
     await send(tess);
     await sql("update profiles set link = 'javascript:alert(1)'");
-    expect(await (await GET()).json()).toEqual({ keptIn: "account", profile: tess });
+    expect(await (await GET()).json()).toEqual({ keptIn: "account", profile: tess, picture: null });
   });
 });
 
@@ -131,8 +131,8 @@ describe("PUT", () => {
     const extras = { link: " tess.example/writing ", pronouns: " she  /  her ", showCounts: false };
     const profile = { ...tess, link: "https://tess.example/writing", pronouns: "she / her", showCounts: false };
     const response = await send({ ...tess, username: " Tess ", displayName: " Tess  Lindqvist ", ...extras });
-    expect(await response.json()).toEqual({ keptIn: "account", profile });
-    expect(await (await GET()).json()).toEqual({ keptIn: "account", profile });
+    expect(await response.json()).toEqual({ keptIn: "account", profile, picture: null });
+    expect(await (await GET()).json()).toEqual({ keptIn: "account", profile, picture: null });
   });
 
   it("answers with the row as the database saved it, not with what was sent", async () => {
@@ -177,7 +177,7 @@ describe("PUT", () => {
       expect(response.status).toBe(409);
       expect(await response.json()).toEqual({ error: USERNAME_REASONS.taken });
     }
-    expect(await (await GET()).json()).toEqual({ keptIn: "account", profile: tess });
+    expect(await (await GET()).json()).toEqual({ keptIn: "account", profile: tess, picture: null });
   });
 
   it("lets one person have a name that two send at the same moment, and tells the other it is taken", async () => {
@@ -190,8 +190,8 @@ describe("PUT", () => {
     await as(TESS, () => send(tess));
     const changed = { ...tess, about: "New line." };
     expect((await send({ ...changed, id: MARA, userId: MARA })).status).toBe(200);
-    expect(await (await as(TESS, GET)).json()).toEqual({ keptIn: "account", profile: changed });
-    expect(await (await as(MARA, GET)).json()).toEqual({ keptIn: "account", profile: mara });
+    expect(await (await as(TESS, GET)).json()).toEqual({ keptIn: "account", profile: changed, picture: null });
+    expect(await (await as(MARA, GET)).json()).toEqual({ keptIn: "account", profile: mara, picture: null });
   });
 });
 
@@ -200,13 +200,13 @@ describe("skip", () => {
     const [first, second] = await Promise.all([skip(), skip()]);
     const { profile } = await first.json();
     expect(profile).toEqual({ ...tess, about: "", username: profile.username, displayName: random.displayNameFrom(profile.username) });
-    expect(await second.json()).toEqual({ keptIn: "account", profile });
-    expect(await (await GET()).json()).toEqual({ keptIn: "account", profile });
+    expect(await second.json()).toEqual({ keptIn: "account", profile, picture: null });
+    expect(await (await GET()).json()).toEqual({ keptIn: "account", profile, picture: null });
   });
 
   it("keeps the username a person already has", async () => {
     await send(tess);
-    expect(await (await skip()).json()).toEqual({ keptIn: "account", profile: tess });
+    expect(await (await skip()).json()).toEqual({ keptIn: "account", profile: tess, picture: null });
   });
 
   it("gives the username to the person who is signed in, and leaves another person who has none without one", async () => {

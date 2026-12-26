@@ -14,7 +14,8 @@ export const publicReviewSchema = z.object({
   id: z.string(),
   /** The film it is about, as the pages know a film: "tmdb-27205". */
   filmId: z.string(),
-  author: z.object({ username: z.string(), displayName: z.string() }),
+  /** `picture` is the name of the writer's profile picture (lib/profile/picture-wire.ts), left out when they have none. */
+  author: z.object({ username: z.string(), displayName: z.string(), picture: z.string().optional() }),
   /** Missing only when they did not finish the film and chose not to rate it. */
   rating: z.number().optional(),
   text: z.string(),

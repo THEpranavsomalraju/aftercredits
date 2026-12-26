@@ -18,6 +18,8 @@ export const followAddressSchema = z.object({ username: usernameSchema });
 export const followedSchema = z.object({
   username: z.string().min(1).max(USERNAME_MAX_CHARS),
   displayName: z.string(),
+  /** The name of their profile picture (lib/profile/picture-wire.ts). Left out when they have none. */
+  picture: z.string().optional(),
   /** When the follow was made, as a full date and time: "2026-12-22T19:30:00.000Z". */
   since: z.iso.datetime(),
 });

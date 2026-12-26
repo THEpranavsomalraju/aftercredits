@@ -16,7 +16,7 @@ export async function GET() {
   const over = await refuseOverLimit("me-read", user.id);
   if (over) return over;
 
-  return answerWithProfile(() => openProfile(user.id));
+  return answerWithProfile(user.id, () => openProfile(user.id));
 }
 
 /** Saves the signed-in person's own profile. A username someone else has gets a 409. */
@@ -30,5 +30,5 @@ export async function PUT(request: Request) {
   const body = check(profileDetailsSchema, await sentBody(request));
   if (body instanceof Response) return body;
 
-  return answerWithProfile(() => saveProfile(user.id, body));
+  return answerWithProfile(user.id, () => saveProfile(user.id, body));
 }

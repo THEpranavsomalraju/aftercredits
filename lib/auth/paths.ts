@@ -13,8 +13,14 @@ export const EXPIRED_LINK_PARAM = "link";
 /** Pages a signed-out visitor may open. Everything else needs sign-in. */
 const PUBLIC_PATHS = ["/join", NEW_PASSWORD_PATH, "/promises", "/privacy", "/terms", "/try", "/auth/callback", "/auth/recover", "/auth/sign-out"];
 
+/**
+ * A person's profile picture (#371): app/api/v1/people/[username]/picture. It is public because a person's
+ * public page shows it. The route itself decides who gets a picture, by the rules of the rest of the profile.
+ */
+const PERSON_PICTURE = /^\/api\/v1\/people\/[^/]+\/picture$/;
+
 export function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.includes(pathname);
+  return PUBLIC_PATHS.includes(pathname) || PERSON_PICTURE.test(pathname);
 }
 
 /**

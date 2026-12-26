@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
+import { pictureAddress } from "@/lib/profile/picture-wire";
 import { FollowControl, FollowProblem, FollowsProvider } from "@/components/follows";
 import { PersonName } from "@/components/person-name";
 import { quietLink, ScreenTitle } from "@/components/profile-parts";
@@ -31,7 +32,7 @@ export function FollowingScreen({ account, real, following }: FollowingRead) {
               {following.map((person) => (
                 <li key={person.username} className="border-b border-line py-3">
                   <div className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3">
-                    <Avatar name={person.displayName} />
+                    <Avatar name={person.displayName} picture={real ? pictureAddress(person.username, person.picture) : undefined} />
                     <div className="grid min-w-0 leading-snug">
                       <PersonName name={real ? person.username : person.displayName} label={person.displayName} hasPage={real} className="truncate font-semibold" />
                       {real && <span className="truncate text-sm text-soft">@{person.username}</span>}

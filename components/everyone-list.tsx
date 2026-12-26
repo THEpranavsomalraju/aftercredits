@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
+import { pictureAddress } from "@/lib/profile/picture-wire";
 import { Button } from "@/components/button";
 import { FollowControl, FollowProblem } from "@/components/follows";
 import { SectionHead } from "@/components/profile-parts";
@@ -55,7 +56,7 @@ export function EveryoneList({ start, label, pages = false }: EveryoneListProps)
         {people.map((person) => (
           <li key={person.username} className="border-b border-line py-2.5">
             <div className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3">
-              <Avatar name={person.displayName} />
+              <Avatar name={person.displayName} picture={pictureAddress(person.username, person.picture)} />
               <Link href={personAddress(person.username)} className="group grid min-w-0 justify-self-start rounded-xs leading-snug">
                 <span className="truncate font-semibold group-hover:underline">{person.displayName}</span>
                 <span className="truncate text-sm text-soft">@{person.username}</span>

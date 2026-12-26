@@ -14,6 +14,8 @@ type MyProfile = {
   keptIn: "account" | "browser" | null;
   /** Null until the person has a username, and until ready. */
   details: ProfileDetails | null;
+  /** The name of their profile picture (lib/profile/picture-wire.ts). Null when they have none, and until ready. */
+  picture: string | null;
 };
 
 /** What came of a save: the profile as it was saved, or why it was refused, in words for the person. */
@@ -22,8 +24,8 @@ export type SaveResult =
   /** `taken` is true when another username would solve it. */
   | { ok: false; reason: string; taken: boolean };
 
-const LOADING: MyProfile = { status: "loading", keptIn: null, details: null };
-const FAILED: MyProfile = { status: "failed", keptIn: null, details: null };
+const LOADING: MyProfile = { status: "loading", keptIn: null, details: null, picture: null };
+const FAILED: MyProfile = { status: "failed", keptIn: null, details: null, picture: null };
 
 const PROFILE_ROUTE = "/api/v1/me/profile";
 const NO_ANSWER = "The site didn’t answer, so this may not be saved. Check your connection and try again.";
@@ -48,7 +50,7 @@ export function createMyProfile(hasSignIn: boolean = supabaseConfigured) {
     for (const listener of listeners) listener();
   }
 
-  const showBrowserCopy = () => show({ status: "ready", keptIn: "browser", details: inThisBrowser.read() });
+  const showBrowserCopy = () => show({ status: "ready", keptIn: "browser", details: inThisBrowser.read(), picture: null });
 
   async function load(): Promise<void> {
     // A laptop with no sign-in keys has no accounts, so there is nobody to ask about.
@@ -61,7 +63,7 @@ export function createMyProfile(hasSignIn: boolean = supabaseConfigured) {
 
     if (!answer.ok) show(FAILED);
     else if (answer.keptIn === "browser") showBrowserCopy();
-    else show({ status: "ready", keptIn: "account", details: answer.profile });
+    else show({ status: "ready", keptIn: "account", details: answer.profile, picture: answer.picture });
   }
 
   /** Sends a write to the server and shows what it saved. Nothing changes on screen when it was refused. */
@@ -74,7 +76,7 @@ export function createMyProfile(hasSignIn: boolean = supabaseConfigured) {
     // Nobody is listening when the person left the page meanwhile. The next screen asks the server again.
     if (listeners.size > 0) {
       asked++;
-      show({ status: "ready", keptIn: "account", details: answer.profile });
+      show({ status: "ready", keptIn: "account", details: answer.profile, picture: answer.picture });
     }
     return { ok: true, details: answer.profile };
   }
@@ -92,6 +94,14 @@ export function createMyProfile(hasSignIn: boolean = supabaseConfigured) {
   /** "Do this later": the server gives the person a random username. Only for a profile kept in the account. */
   const skip = () => write("POST", `${PROFILE_ROUTE}/skip`);
 
+  /**
+   * Shows the picture the account now has, after it was saved or removed (lib/profile/picture-account.ts), on
+   * every screen that draws the person. Only for a profile kept in the account that has been read.
+   */
+  function showPicture(picture: string | null) {
+    if (current.status === "ready" && current.keptIn === "account") show({ ...current, picture });
+  }
+
   function subscribe(onChange: () => void): () => void {
     listeners.add(onChange);
     if (listeners.size === 1) {
@@ -108,7 +118,7 @@ export function createMyProfile(hasSignIn: boolean = supabaseConfigured) {
     };
   }
 
-  return { read: () => current, subscribe, load, save, skip };
+  return { read: () => current, subscribe, load, save, skip, showPicture };
 }
 
 type Answer = { ok: false; reason: string } | ({ ok: true } & ProfileAnswer);
@@ -140,6 +150,8 @@ export function useMyProfile() {
     needsUsername: profile.keptIn === "account" && profile.details === null,
     save: myProfile.save,
     skip: myProfile.skip,
+    /** Shows a picture that was just saved, or none after it was removed. */
+    showPicture: myProfile.showPicture,
     /** Asks the server again after "failed". */
     retry: myProfile.load,
   };

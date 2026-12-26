@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Route } from "next";
 import { ReviewResponses, ThanksReceived } from "@/components/review-responses";
 import { Avatar } from "@/components/avatar";
+import { pictureAddress } from "@/lib/profile/picture-wire";
+import { MyAvatar } from "@/components/my-avatar";
 import { PersonName } from "@/components/person-name";
 import { ReviewMore } from "@/components/review-more";
 import { ReviewSeen } from "@/components/review-seen";
@@ -39,7 +41,7 @@ export function FilmReview({ review, authorColor, followed = false, account, onB
 
   return (
     <article className={articleClass}>
-      <Avatar name={review.author} color={authorColor} />
+      <Avatar name={review.author} color={authorColor} picture={pictureAddress(review.author, review.authorPicture)} />
       <div>
         {/* Not a paragraph: the menu at its end holds windows of its own. */}
         <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
@@ -83,7 +85,7 @@ type OwnFilmReviewProps = {
 export function OwnFilmReview({ log, rewatch, thanks }: OwnFilmReviewProps) {
   return (
     <article className={articleClass}>
-      <Avatar name="You" />
+      <MyAvatar />
       <div>
         <p className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
           <b>You</b>

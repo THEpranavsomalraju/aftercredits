@@ -37,6 +37,7 @@ import { addList, listLists, setListFilms } from "@/lib/lists/database";
 import { listFilmsSchema, newListSchema } from "@/lib/lists/wire";
 import { logBatchSchema, newLogSchema, type NewLog } from "@/lib/logs/wire";
 import { follow, listFollowing, unfollow } from "@/lib/people/follows";
+import { myPicture, pictureFor, pictureForVisitors, removePicture, savePicture } from "@/lib/profile/picture-saved";
 import { openProfile, saveProfile } from "@/lib/profile/saved";
 import { idForNobody, saveReport } from "@/lib/reports/saved";
 import { newReportSchema } from "@/lib/reports/wire";
@@ -124,6 +125,31 @@ describe.skipIf(!address)("the driver the live site uses", () => {
     const refused = await insert.catch((error: unknown) => error);
     expect(refused).toMatchObject({ cause: { code: "23514", constraint_name: "profiles_username_allowed" } });
     expect(isAlreadyTaken(refused, "profiles_username_key")).toBe(false);
+  });
+
+  it("keeps a profile picture's bytes exactly, replaces it on a second save, and deletes it with the account", async () => {
+    const [id, reader] = [await person(), await person()];
+    await saveProfile(id, { ...mara, username: "pictured" });
+    await saveProfile(reader, { ...mara, username: "looking" });
+    // Every value a byte can have, so nothing is lost or changed on the way in or out.
+    const first = { image: Buffer.from(Array.from({ length: 512 }, (_, at) => at % 256)), version: "0123456789abcdef" };
+    const second = { image: Buffer.from("RIFF another made-up picture"), version: "fedcba9876543210" };
+
+    expect(await savePicture(id, first)).toBe(first.version);
+    expect((await myPicture(id))?.image.equals(first.image)).toBe(true);
+    expect((await pictureFor(reader, "pictured"))?.image.equals(first.image)).toBe(true);
+    expect((await pictureForVisitors("PICTURED"))?.version).toBe(first.version);
+    expect(await savePicture(id, second)).toBe(second.version);
+    expect((await pictureFor(reader, "pictured"))?.image.equals(second.image)).toBe(true);
+    expect((await listFollowing(reader)).map((followed) => followed.picture)).toEqual([]);
+    await follow(reader, "pictured");
+    expect((await listFollowing(reader)).map((followed) => followed.picture)).toEqual([second.version]);
+
+    expect(await deleteAccount(id, "pictured")).toBe(true);
+    const [{ left }] = await getDatabase().$client`select count(*)::int as left from profile_pictures where person_id = ${id}`;
+    expect(left).toBe(0);
+    expect(await pictureFor(reader, "pictured")).toBeNull();
+    expect(await removePicture(reader)).toBe(false);
   });
 
   it("deletes an account with its import and that import's logs, once, however many requests arrive together", async () => {

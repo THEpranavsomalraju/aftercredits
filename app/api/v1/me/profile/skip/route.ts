@@ -11,5 +11,5 @@ export async function POST() {
   const over = await refuseOverLimit("profile-write", user.id);
   if (over) return over;
 
-  return answerWithProfile(() => giveRandomUsername(user.id));
+  return answerWithProfile(user.id, () => giveRandomUsername(user.id));
 }

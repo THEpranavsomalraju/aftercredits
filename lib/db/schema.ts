@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, customType, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 // The tables as the app's queries see them: their columns and indexes. The tables themselves are made by the SQL in
 // db/migrations, which also has the foreign keys and the checks. Change this file by hand after a migration.
@@ -23,6 +23,17 @@ export const profiles = pgTable(
   },
   (table) => [uniqueIndex("profiles_username_key").on(sql`lower(${table.username})`)],
 );
+
+/** A column of bytes. The two database drivers hand them back as different kinds of byte array, and both are one of these. */
+const bytes = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
+
+/** A person's profile picture (#371): the one square WebP file the server made. See db/migrations/00014_profile_pictures.sql. */
+export const profilePictures = pgTable("profile_pictures", {
+  personId: uuid("person_id").primaryKey(),
+  image: bytes().notNull(),
+  version: text().notNull(),
+  updatedAt: moment("updated_at").defaultNow().notNull(),
+});
 
 export const invites = pgTable(
   "invites",

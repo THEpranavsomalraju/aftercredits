@@ -5,6 +5,7 @@ import { getDatabase } from "@/lib/db";
 import { films, follows, logs, profiles } from "@/lib/db/schema";
 import { filmIdForTmdb } from "@/lib/logs/mine";
 import { DIRECTORS, REVIEW_IS_PUBLIC } from "@/lib/logs/saved";
+import { PICTURE_OF_PERSON } from "@/lib/profile/picture-saved";
 import { displayNameFrom } from "@/lib/profile/random-username";
 import { after, REWATCH_AS_OTHERS_SEE_IT } from "@/lib/reviews/saved";
 import { writeCursor, type ReviewsCursor } from "@/lib/reviews/wire";
@@ -68,6 +69,7 @@ export async function personFor(readerId: string, username: string): Promise<Per
       id: profiles.id,
       username: profiles.username,
       displayName: profiles.displayName,
+      picture: PICTURE_OF_PERSON,
       pronouns: profiles.pronouns,
       about: profiles.about,
       link: profiles.link,
@@ -86,6 +88,7 @@ export async function personFor(readerId: string, username: string): Promise<Per
     person: {
       username: row.username,
       displayName: row.displayName ?? displayNameFrom(row.username),
+      ...(row.picture && { picture: row.picture }),
       pronouns: row.pronouns || null,
       about: row.about || null,
       link: row.link || null,

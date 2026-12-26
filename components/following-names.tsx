@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
+import { pictureAddress } from "@/lib/profile/picture-wire";
 import { useFollowChanges } from "@/components/follows";
 import { quietLink } from "@/components/profile-parts";
 import { PEOPLE_NAMES_SHOWN } from "@/lib/config";
@@ -32,10 +33,10 @@ const nameClass = (current: boolean) =>
  */
 export function FollowingNames({ following, by, everyone = false }: FollowingNamesProps) {
   const changed = useFollowChanges();
-  const names = [
+  const names: PersonNamed[] = [
     ...following.filter((person) => changed[person.username]?.on !== false),
     ...Object.entries(changed).flatMap(([username, change]) =>
-      change.on && !following.some((person) => person.username === username) ? [{ username, displayName: change.displayName }] : [],
+      change.on && !following.some((person) => person.username === username) ? [{ username, displayName: change.displayName, picture: change.picture }] : [],
     ),
   ].sort((a, b) => a.displayName.localeCompare(b.displayName, "en") || a.username.localeCompare(b.username, "en"));
 
@@ -65,7 +66,7 @@ export function FollowingNames({ following, by, everyone = false }: FollowingNam
                 aria-current={current ? "true" : undefined}
                 className={nameClass(current)}
               >
-                <Avatar name={person.displayName} size="small" />
+                <Avatar name={person.displayName} size="small" picture={pictureAddress(person.username, person.picture)} />
                 {person.displayName}
               </Link>
             </li>
