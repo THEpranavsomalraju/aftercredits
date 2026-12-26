@@ -1,6 +1,6 @@
 import type { Route } from "next";
 import { z } from "zod";
-import { PEOPLE_SEARCH_MAX_CHARS, PEOPLE_SEARCH_MAX_PAGES, PEOPLE_SEARCH_MIN_CHARS, SHARED_MAX_PAGES } from "@/lib/config";
+import { EVERYONE_MAX_PAGES, PEOPLE_SEARCH_MAX_CHARS, PEOPLE_SEARCH_MAX_PAGES, PEOPLE_SEARCH_MIN_CHARS, SHARED_MAX_PAGES } from "@/lib/config";
 import { cursorSchema } from "@/lib/reviews/wire";
 import { usernameSchema } from "@/lib/profile/username";
 
@@ -235,6 +235,28 @@ export const peopleSearchAskedSchema = z.object({
       return z.NEVER;
     }),
   page: z.coerce.number().int().min(1).max(PEOPLE_SEARCH_MAX_PAGES).default(1),
+});
+
+// Everyone on Halation (#367): the list on the People page, and GET /people/everyone.
+
+/** The People page with everyone on Halation in place of "Lately". */
+export const EVERYONE_ADDRESS = "/people?show=everyone" as Route;
+
+/** What GET /people/everyone answers: one page of people, the newest account first, and whether there is another. */
+export const everyoneAnswerSchema = peopleSearchAnswerSchema;
+export type EveryoneAnswer = z.infer<typeof everyoneAnswerSchema>;
+
+/**
+ * What GET /people/everyone is sent: `?page=`, past the first page. Only digits are a page, so "1.5", "1e2" and
+ * an empty `?page=` are refused.
+ */
+export const everyoneAskedSchema = z.object({
+  page: z
+    .string()
+    .regex(/^[1-9]\d{0,5}$/)
+    .transform(Number)
+    .pipe(z.number().max(EVERYONE_MAX_PAGES))
+    .default(1),
 });
 
 /** "Blocked" on the reader's own Account screen: where a block is seen and taken back. */

@@ -26,6 +26,10 @@ export async function sendFollow(person: string, username: string, on: boolean):
     response = await fetch(`/api/v1/people/${encodeURIComponent(username)}/follow`, {
       method: on ? "PUT" : "DELETE",
       headers: { [SIGNED_IN_AS_HEADER]: person },
+      // The button is drawn as pressed before the account has answered. A person who opens another page in that
+      // moment must not lose the follow, so the browser finishes sending it after the page has gone (#367; see
+      // `outlivesPage` in lib/api/ask.ts). There is no body, so the browser's limit on one never applies.
+      keepalive: true,
     });
     body = await response.json();
   } catch {

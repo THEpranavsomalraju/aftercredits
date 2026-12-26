@@ -22,6 +22,18 @@ describe("sendFollow", () => {
     expect(asked).toEqual([{ address: "/api/v1/people/mara_k/follow", method: "PUT", headers: { "X-Signed-In-As": TESS } }]);
   });
 
+  it("asks the browser to finish sending a follow or an unfollow after the page has gone", async () => {
+    const sent: (RequestInit | undefined)[] = [];
+    vi.stubGlobal("fetch", async (_address: string, init?: RequestInit) => {
+      sent.push(init);
+      return Response.json({});
+    });
+    await sendFollow(TESS, "mara_k", true);
+    await sendFollow(TESS, "mara_k", false);
+    expect(sent.map((init) => init?.keepalive)).toEqual([true, true]);
+    expect(sent.map((init) => init?.body)).toEqual([undefined, undefined]);
+  });
+
   it("unfollows with a DELETE", async () => {
     const asked = server(() => Response.json({ unfollowed: "mara_k" }));
     expect(await sendFollow(TESS, "mara_k", false)).toEqual({ ok: true });
