@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { shownLink } from "@/lib/profile/link";
+import { pictureAddress } from "@/lib/profile/picture-wire";
 
 // The pieces every part of the profile is set with, so the sections and the screens beside the side column
 // line up with each other and with the layers of the Films page (components/film-layers.tsx).
@@ -89,6 +90,8 @@ export function CountsLoading() {
 export type ProfileIdentityDetails = {
   displayName: string;
   username: string;
+  /** The name of their profile picture (lib/profile/picture-wire.ts). Left out, or null, when they have none. */
+  picture?: string | null;
   pronouns?: string | null;
   about?: string | null;
   link?: string | null;
@@ -117,7 +120,7 @@ export function ProfileIdentity({ person, children }: { person: ProfileIdentityD
         </div>
       ) : (
         <div className="flex items-start gap-3.5 lg:flex-col lg:gap-4">
-          <Avatar name={person.displayName} size="mark" />
+          <Avatar name={person.displayName} size="mark" picture={pictureAddress(person.username, person.picture)} />
           <div className="min-w-0">
             <h1 className="text-3xl leading-[1.15] font-bold tracking-tight wrap-anywhere">{person.displayName}</h1>
             {/* Everything the person typed is drawn as text. */}

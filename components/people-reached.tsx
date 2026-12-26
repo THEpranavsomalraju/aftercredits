@@ -2,6 +2,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Avatar } from "@/components/avatar";
+import { pictureAddress } from "@/lib/profile/picture-wire";
 import { FollowControl, FollowProblem } from "@/components/follows";
 import { WatchRow } from "@/components/lately";
 import { PersonName } from "@/components/person-name";
@@ -45,7 +46,7 @@ export function ThroughFilms({ groups }: { groups: ThroughFilm[] }) {
               <li key={person.username} className="border-t border-line py-3.5">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 md:grid-cols-[200px_minmax(0,1fr)_auto]">
                   <div className="flex min-w-0 items-center gap-3">
-                    <Avatar name={person.displayName} />
+                    <Avatar name={person.displayName} picture={pictureAddress(person.username, person.picture)} />
                     <div className="grid min-w-0 leading-snug">
                       <PersonName name={person.username} label={person.displayName} hasPage className="truncate font-semibold" />
                       <span className="text-sm">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
+import { pictureAddress } from "@/lib/profile/picture-wire";
 import { MyReview } from "@/components/my-review";
 import { PageTint } from "@/components/page-tint";
 import { PersonName } from "@/components/person-name";
@@ -61,7 +62,7 @@ async function ReviewDetail({ params }: Pick<PageProps<"/reviews/[id]">, "params
         underFilm={<ReaderAndFilm film={filmRef} standIn={standIn} toLog={toPickedFilm(film)} toSave={filmToSave(film)} />}
       >
         <div className="flex items-center gap-3.5">
-          <Avatar name={review.author} color={author?.color} size="large" />
+          <Avatar name={review.author} color={author?.color} size="large" picture={pictureAddress(review.author, review.authorPicture)} />
           <h1 className="mr-auto min-w-0 text-[clamp(26px,3vw,34px)] leading-[1.1] font-bold tracking-[-0.02em] wrap-anywhere">
             <span className="sr-only">Review of {film.title} by </span>
             <PersonName name={review.author} hasPage={review.authorHasPage} />

@@ -11,6 +11,7 @@ import {
 import { getDatabase } from "@/lib/db";
 import { films, follows, logs, profiles } from "@/lib/db/schema";
 import { REVIEW_IS_PUBLIC } from "@/lib/logs/saved";
+import { PICTURE_OF_PERSON } from "@/lib/profile/picture-saved";
 import { displayNameFrom } from "@/lib/profile/random-username";
 import { OPENING } from "./lately";
 import { FILM_SHOWN_COLUMNS, toShownFilm } from "./profile";
@@ -34,7 +35,7 @@ import type { ThroughFilm } from "./shown";
 // NOBODY IS RANKED. The people of a film come in the order they logged it, newest first, and nothing about how
 // many follow them or how much they wrote is read.
 
-type Candidate = { username: string | null; displayName: string | null; rating: string | null; opening: string | null; reviewed: boolean; id: string };
+type Candidate = { username: string | null; displayName: string | null; picture: string | null; rating: string | null; opening: string | null; reviewed: boolean; id: string };
 
 /** The people of one film: its newest highly rated logs that this reader may be shown, by people they do not follow. */
 async function lovedItToo(readerId: string, filmId: string): Promise<Candidate[]> {
@@ -51,6 +52,7 @@ async function lovedItToo(readerId: string, filmId: string): Promise<Candidate[]
       id: logs.id,
       username: profiles.username,
       displayName: profiles.displayName,
+      picture: PICTURE_OF_PERSON,
       rating: logs.rating,
       opening: OPENING,
       // Whether there are words the reader may read, and never whether there are words they may not.
@@ -103,6 +105,7 @@ export async function throughFilmsFor(readerId: string): Promise<ThroughFilm[]> 
       people.push({
         username: row.username,
         displayName: row.displayName ?? displayNameFrom(row.username),
+        ...(row.picture && { picture: row.picture }),
         rating: Number(row.rating),
         ...(row.opening && { opening: row.opening }),
         ...(row.reviewed && { reviewId: row.id }),

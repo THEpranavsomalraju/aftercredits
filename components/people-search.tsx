@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Avatar } from "@/components/avatar";
+import { pictureAddress } from "@/lib/profile/picture-wire";
 import { Button } from "@/components/button";
 import { TextInput } from "@/components/field";
 import { FollowControl, FollowProblem } from "@/components/follows";
@@ -179,7 +180,7 @@ export function PeopleSearch() {
               {found.people.map((person) => (
                 <li key={person.username} className="border-b border-line py-2.5 lg:last:border-b-0">
                   <div className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3">
-                    <Avatar name={person.displayName} />
+                    <Avatar name={person.displayName} picture={pictureAddress(person.username, person.picture)} />
                     <Link href={personAddress(person.username)} data-result className="group grid min-w-0 rounded-xs leading-snug">
                       <span className="truncate font-semibold group-hover:underline">{person.displayName}</span>
                       <span className="truncate text-sm text-soft">@{person.username}</span>

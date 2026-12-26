@@ -15,6 +15,7 @@ import { blocks, films, follows, logs, profiles } from "@/lib/db/schema";
 import { cutSchema, howWatchedSchema } from "@/lib/logs/log";
 import { filmIdForTmdb } from "@/lib/logs/mine";
 import { REVIEW_IS_PUBLIC } from "@/lib/logs/saved";
+import { PICTURE_OF_PERSON } from "@/lib/profile/picture-saved";
 import { displayNameFrom } from "@/lib/profile/random-username";
 import { SITS_IN_THOUGHTS } from "./check/standing";
 import { writeCursor, type PublicReview, type ReaderOrderCursor, type ReviewOrder, type ReviewsCursor, type ReviewTab } from "./wire";
@@ -48,7 +49,7 @@ export const REWATCH_AS_OTHERS_SEE_IT = sql<boolean>`(
 
 /**
  * THE ONLY COLUMNS OF A LOG THAT ANOTHER PERSON EVER GETS. It has no watched_with, tags, import_id, only_me or
- * review_private, and nothing of the writer but the two names on their profile. Both queries below select
+ * review_private, and nothing of the writer but the two names on their profile and the name of their picture. Both queries below select
  * exactly this, so a column that is not here cannot leak.
  */
 export const PUBLIC_REVIEW_COLUMNS = {
@@ -56,6 +57,7 @@ export const PUBLIC_REVIEW_COLUMNS = {
   tmdbId: films.tmdbId,
   username: profiles.username,
   displayName: profiles.displayName,
+  picture: PICTURE_OF_PERSON,
   rating: logs.rating,
   review: logs.review,
   spoilers: logs.spoilers,
@@ -74,7 +76,7 @@ export const PUBLIC_REVIEW_COLUMNS = {
 type PublicReviewRow = Pick<
   typeof logs.$inferSelect,
   "id" | "rating" | "review" | "spoilers" | "watchedOn" | "howWatched" | "cut" | "versionNote" | "place" | "didNotFinish"
-> & { tmdbId: number | null; username: string | null; displayName: string | null; rewatch: boolean; madeAt: string; followed?: boolean };
+> & { tmdbId: number | null; username: string | null; displayName: string | null; picture: string | null; rewatch: boolean; madeAt: string; followed?: boolean };
 
 /** A row as the review another person reads. The one function that builds it, for both routes and both pages. */
 export function toPublicReview(row: PublicReviewRow): PublicReview {
@@ -84,7 +86,7 @@ export function toPublicReview(row: PublicReviewRow): PublicReview {
     id: row.id,
     // Both queries leave out a film with no TMDB id, so there is always one.
     filmId: filmIdForTmdb(row.tmdbId ?? 0),
-    author: { username, displayName: row.displayName ?? displayNameFrom(username) },
+    author: { username, displayName: row.displayName ?? displayNameFrom(username), ...(row.picture && { picture: row.picture }) },
     // The numeric column comes back as text.
     ...(row.rating !== null && { rating: Number(row.rating) }),
     text: row.review,

@@ -390,7 +390,8 @@ test("an import of ten films or more lands on the new home", async ({ page }) =>
   await expect(seenHeading(page)).toBeVisible();
   await page.getByRole("link", { name: "import your history" }).click();
   await expect(page).toHaveURL("/import");
-  await page.locator('input[type="file"]').setInputFiles({ name: "halation.json", mimeType: "application/json", buffer: Buffer.from(text) });
+  // The page she shows, because the welcome step she came from is kept, hidden, with a file input of its own for a picture (#371).
+  await page.locator("main").filter({ visible: true }).locator('input[type="file"]').setInputFiles({ name: "halation.json", mimeType: "application/json", buffer: Buffer.from(text) });
   await page.getByRole("button", { name: "Keep these films" }).click();
   await expect(page.getByText(`${films.length} films are in your log.`)).toBeVisible();
 

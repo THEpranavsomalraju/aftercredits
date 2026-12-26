@@ -60,6 +60,11 @@ export const profileAnswerSchema = z.discriminatedUnion("keptIn", [
         showCounts: z.boolean(),
       })
       .nullable(),
+    /**
+     * The name of the person's profile picture (lib/profile/picture-wire.ts), or null when they have none. It is
+     * beside the profile and not in it, because a new person can add a picture before they have a username.
+     */
+    picture: z.string().nullable(),
   }),
   z.object({ keptIn: z.literal("browser") }),
 ]);

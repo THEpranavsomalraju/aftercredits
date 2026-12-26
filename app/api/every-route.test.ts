@@ -18,6 +18,8 @@ const OPEN_ROUTES: Record<string, string> = {
   "app/auth/callback/route.ts GET": "It finishes the sign-in, so nobody is signed in yet.",
   "app/auth/recover/route.ts GET": "It finishes the sign-in from the link in a “forgot password” email, so nobody is signed in yet.",
   "app/auth/sign-out/route.ts POST": "It only signs out the person whose sign-in the request carries.",
+  "app/api/v1/people/[username]/picture/route.ts GET":
+    "A person’s public page shows their picture. It gives a visitor only what PERSON_IS_PUBLIC allows, and has a limit for each network address.",
 };
 
 /** The server actions a signed-out visitor may use, each with the reason. */

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/button";
 import { ProfileForm } from "@/components/profile-form";
+import { ProfilePicture } from "@/components/profile-picture";
 import { afterWelcomePath } from "@/lib/auth/paths";
 import { APP_NAME } from "@/lib/config";
 import { hasHeldFile } from "@/lib/import/held-store";
@@ -55,6 +56,8 @@ export function WelcomeScreen() {
   }, []);
 
   async function goOn() {
+    // This step can be taller than the window. The next page starts at its top, not where this one was left.
+    window.scrollTo(0, 0);
     // Asked again now, because a held file is only good for a while and time has passed.
     router.replace(afterWelcomePath(asked, await hasHeldFile()) as Route);
   }
@@ -105,6 +108,9 @@ export function WelcomeScreen() {
           {onward === "/import" && " Your films come next."}
         </p>
       </div>
+
+      {/* Saved by itself, before or without a name: a picture needs no username. */}
+      <ProfilePicture busy={busy !== null} />
 
       <ProfileForm
         action="Continue"

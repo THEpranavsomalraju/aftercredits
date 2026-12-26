@@ -1,3 +1,4 @@
+import { AvatarPicture } from "@/components/avatar-picture";
 import { initialOf } from "@/lib/profile/details";
 
 const sizes = {
@@ -14,17 +15,29 @@ type AvatarProps = {
   /** The person's own color. Any CSS color. */
   color?: string;
   size?: keyof typeof sizes;
+  /**
+   * The address of the person's profile picture: pictureAddress() in lib/profile/picture-wire.ts. Left out for
+   * a person with none. The initial is drawn under it, so it shows until the picture is there, and stays when
+   * the picture does not come.
+   */
+  picture?: string;
 };
 
-/** A colored circle with a person's initial. Decorative: always show the name next to it. */
-export function Avatar({ name, color = "var(--ink)", size = "medium" }: AvatarProps) {
+/**
+ * A person's mark: their profile picture when they have one, on a colored circle with their initial.
+ * Decorative: always show the name next to it. The circle is one size whatever is in it, so nothing moves when
+ * a picture arrives.
+ */
+export function Avatar({ name, color = "var(--ink)", size = "medium", picture }: AvatarProps) {
   return (
     <span
       aria-hidden="true"
-      className={`grid flex-none place-items-center rounded-full font-bold text-bg ${sizes[size]}`}
+      className={`relative grid flex-none place-items-center overflow-hidden rounded-full font-bold text-bg ${sizes[size]}`}
       style={{ background: color }}
     >
       {initialOf(name)}
+      {/* The key starts it again for another picture, so one that did not come is not held against the next. */}
+      {picture && <AvatarPicture key={picture} src={picture} />}
     </span>
   );
 }

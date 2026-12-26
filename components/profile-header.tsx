@@ -28,7 +28,7 @@ type ProfileHeaderProps = {
  * When it could not be read, or no username was chosen yet, it is the plain heading and one line on what to do.
  */
 export function ProfileHeader({ counts, meOnFilm }: ProfileHeaderProps) {
-  const { status, details, save, retry } = useMyProfile();
+  const { status, details, picture, save, retry } = useMyProfile();
   const [editing, setEditing] = useState(false);
   // Counts how many times the edit window has been opened. Each opening starts from the profile as it is.
   const [editOpening, setEditOpening] = useState(0);
@@ -65,7 +65,7 @@ export function ProfileHeader({ counts, meOnFilm }: ProfileHeaderProps) {
   // under the header moves when the name arrives (#304). An about line and a link are not known yet: the side
   // column holds the favourites back until they are (app/globals.css).
   return (
-    <ProfileIdentity person={details}>
+    <ProfileIdentity person={details && { ...details, picture }}>
       {counts}
 
       {/* On a phone the two links sit beside the button. Down the side column they go under it. */}

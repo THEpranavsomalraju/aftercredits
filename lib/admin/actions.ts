@@ -8,6 +8,7 @@ import "server-only";
 
 export type AdminAction =
   | { action: "remove-review"; review: string }
+  | { action: "remove-picture"; person: string }
   | { action: "close-report"; report: string; outcome: string }
   | { action: "run-review-checks"; checked: number; notChecked: number; skipped: number; atCap: boolean }
   | { action: "rule-on-appeal"; review: string; ruling: string };

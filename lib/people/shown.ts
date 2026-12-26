@@ -39,6 +39,8 @@ export function personSharedAddress(username: string, page = 1): Route {
 export type PersonShown = {
   username: string;
   displayName: string;
+  /** The name of their profile picture (lib/profile/picture-wire.ts). Left out when they have none. */
+  picture?: string;
   pronouns: string | null;
   about: string | null;
   link: string | null;
@@ -172,8 +174,8 @@ export const sharedAskedSchema = z.object({ page: sharedPageSchema.optional() })
 // The People page (#297): what the people a reader follows watched lately, people reached through a film, and
 // the search for a person (#290). The same promise holds: nothing a person keeps to themselves has a place here.
 
-/** A person as a row names them. */
-export const personNamedSchema = z.object({ username: z.string(), displayName: z.string() });
+/** A person as a row names them. `picture` is the name of their profile picture (lib/profile/picture-wire.ts), left out when they have none. */
+export const personNamedSchema = z.object({ username: z.string(), displayName: z.string(), picture: z.string().optional() });
 export type PersonNamed = z.infer<typeof personNamedSchema>;
 
 /**

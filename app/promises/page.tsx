@@ -112,12 +112,13 @@ const REVIEW_CHECK: Commitment = {
  * with a watch day, each with its rating. Lists are all "only me" until a screen lets a person change that.
  * The switch is HideFromVisitorsSwitch on the Account page (#321). It sets profiles.hidden_from_visitors, and
  * PERSON_IS_PUBLIC in lib/people/readable.ts, which every one of those reads carries, then finds nobody.
+ * The picture (#371) is read by pictureForVisitors in lib/profile/picture-saved.ts, under that same rule.
  */
 const PUBLIC_PARTS: Commitment = {
   id: "public-parts",
   statement: "Part of your profile can be seen without an account, unless you turn that off.",
   meaning:
-    "Anyone with the link to your page sees your name, username and what you wrote about yourself, your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. Nothing marked “Only you can see this” and no private review is among them. The rest of your log needs an account to open. “Hide my profile from people without an account”, in Account, takes all of it away from them: your page then opens only for people who are signed in.",
+    "Anyone with the link to your page sees your name, username, picture and what you wrote about yourself, your favourites, the latest films you logged with their ratings, the reviews you published and any list you’ve made public. Nothing marked “Only you can see this” and no private review is among them. The rest of your log needs an account to open. “Hide my profile from people without an account”, in Account, takes all of it away from them: your page then opens only for people who are signed in.",
 };
 
 // Where a person's log is kept depends on the copy of the site: see logsKeptInAccount in lib/logs/source.ts and

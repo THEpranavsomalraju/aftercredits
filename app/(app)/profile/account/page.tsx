@@ -11,6 +11,7 @@ import { HideScoresSwitch } from "@/components/hide-scores-switch";
 import { ImportLast } from "@/components/import-place";
 import { LogsLeftHere } from "@/components/logs-left-here";
 import { BackToProfile, quietLink, ScreenTitle } from "@/components/profile-parts";
+import { ProfilePictureSection } from "@/components/profile-picture";
 import { WhereKept } from "@/components/where-kept";
 import { hasPassword } from "@/lib/auth/recovery";
 import { sessionClaims } from "@/lib/auth/session";
@@ -21,7 +22,7 @@ import { getMyHiddenFromVisitors } from "@/lib/profile/hidden";
 
 export const metadata: Metadata = { title: "Account" };
 
-// The settings and the ways out, beside the profile's side column: "Scores", "Privacy", "Your data" with the download,
+// The settings and the ways out, beside the profile's side column: "Picture", "Scores", "Privacy", "Your data" with the download,
 // "Import" once there is one on record, "Blocked" once the person has blocked someone, "Password" for an account
 // that signs in with one, "Sign out" and, last of all, "Delete account".
 export default function ProfileAccountPage() {
@@ -32,7 +33,10 @@ export default function ProfileAccountPage() {
         <ScreenTitle id="account">Account</ScreenTitle>
       </div>
 
-      <section aria-labelledby="scores" className="mt-7 max-w-[560px]">
+      {/* Only where the account keeps profiles: a copy with no database keeps no pictures. */}
+      <ProfilePictureSection />
+
+      <section aria-labelledby="scores" className="mt-10 max-w-[560px]">
         <h3 id="scores" className="text-xl leading-tight font-semibold">
           Scores
         </h3>

@@ -6,7 +6,7 @@ import { sendFollow } from "@/lib/people/account";
 import type { PersonNamed } from "@/lib/people/shown";
 
 /** A follow or an unfollow pressed since the page was drawn. */
-type Change = { on: boolean; displayName: string };
+type Change = { on: boolean; displayName: string; picture?: string };
 
 type Follows = {
   /** Every press since the page was drawn, by username. The newest press of a person is the one kept. */
@@ -38,7 +38,7 @@ export function FollowsProvider({ account, children }: FollowsProviderProps) {
   const [problem, setProblem] = useState<Follows["problem"]>(null);
 
   function change(person: PersonNamed, on: boolean) {
-    const press = (to: boolean) => setChanged((all) => ({ ...all, [person.username]: { on: to, displayName: person.displayName } }));
+    const press = (to: boolean) => setChanged((all) => ({ ...all, [person.username]: { on: to, displayName: person.displayName, picture: person.picture } }));
     setProblem(null);
     press(on);
     if (account === undefined) return;

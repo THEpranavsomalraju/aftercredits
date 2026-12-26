@@ -66,3 +66,8 @@ export type ClosedReportAnswer = z.infer<typeof closedReportAnswerSchema>;
 export const removedReviewAnswerSchema = z.object({ review: z.object({ id: z.string(), removedAt: z.string() }) });
 
 export type RemovedReviewAnswer = z.infer<typeof removedReviewAnswerSchema>;
+
+/** What POST /admin/people/:username/picture/remove answers with: the person, who now has no picture. */
+export const removedPictureAnswerSchema = z.object({ person: z.object({ username: z.string(), picture: z.null() }) });
+
+export type RemovedPictureAnswer = z.infer<typeof removedPictureAnswerSchema>;

@@ -23,6 +23,22 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/try")).toBe(true);
   });
 
+  it("lets signed-out visitors ask for a person's picture, which their public page shows, and for nothing else under /api", () => {
+    expect(isPublicPath("/api/v1/people/mara/picture")).toBe(true);
+    for (const path of [
+      "/api/v1/people/mara",
+      "/api/v1/people/mara/picture/extra",
+      "/api/v1/people/mara/logs",
+      "/api/v1/people/mara/x/picture",
+      "/api/v1/people/picture",
+      "/api/v1/me/profile/picture",
+      "/api/v1/admin/people/mara/picture/remove",
+      "/api/v2/people/mara/picture",
+    ]) {
+      expect(isPublicPath(path), path).toBe(false);
+    }
+  });
+
   it("protects everything else", () => {
     for (const path of ["/", "/films", "/profile", "/join/extra", "/promises/extra", "/privacy/extra", "/terms/extra", "/try/extra", "/import", "/api/v1/films", "/auth/other"]) {
       expect(isPublicPath(path)).toBe(false);

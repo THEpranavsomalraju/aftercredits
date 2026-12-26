@@ -3,6 +3,7 @@ import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { getDatabase } from "@/lib/db";
 import { films, logs, profiles } from "@/lib/db/schema";
 import { REVIEW_IS_PUBLIC } from "@/lib/logs/saved";
+import { PICTURE_OF_PERSON } from "@/lib/profile/picture-saved";
 import { displayNameFrom } from "@/lib/profile/random-username";
 import { FILM_SHOWN_COLUMNS, LOG_IS_SHOWN, NEWEST_FIRST, PERSON_REVIEW_COLUMNS, toPersonReview, toShownFilm } from "./profile";
 import { PERSON_IS_PUBLIC } from "./readable";
@@ -48,12 +49,14 @@ export const LOG_IS_OPEN_TO_VISITORS = sql<boolean>`true`;
 export type PersonForVisitors = Omit<PersonShown, "filmsLogged">;
 
 /**
- * THE ONLY COLUMNS OF A PROFILE A VISITOR IS GIVEN. What the person typed about themselves, and nothing else:
- * no account id, no show_counts, no avatar, no moment they joined, and nothing about who follows whom.
+ * THE ONLY COLUMNS OF A PROFILE A VISITOR IS GIVEN. What the person typed about themselves and the name of their
+ * picture (#371), and nothing else: no account id, no show_counts, no moment they joined, and nothing about who
+ * follows whom.
  */
 const VISITOR_PERSON_COLUMNS = {
   username: profiles.username,
   displayName: profiles.displayName,
+  picture: PICTURE_OF_PERSON,
   pronouns: profiles.pronouns,
   about: profiles.about,
   link: profiles.link,
@@ -66,6 +69,7 @@ export async function personForVisitors(username: string): Promise<PersonForVisi
   return {
     username: row.username,
     displayName: row.displayName ?? displayNameFrom(row.username),
+    ...(row.picture && { picture: row.picture }),
     pronouns: row.pronouns || null,
     about: row.about || null,
     link: row.link || null,

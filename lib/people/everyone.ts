@@ -3,6 +3,7 @@ import { and, desc, ne, sql } from "drizzle-orm";
 import { EVERYONE_PAGE_SIZE } from "@/lib/config";
 import { getDatabase } from "@/lib/db";
 import { follows, profiles } from "@/lib/db/schema";
+import { PICTURE_OF_PERSON } from "@/lib/profile/picture-saved";
 import { displayNameFrom } from "@/lib/profile/random-username";
 import { personCanBeReadBy } from "./readable";
 import type { FoundPerson } from "./shown";
@@ -32,6 +33,7 @@ export async function everyoneFor(readerId: string, page = 1, size = EVERYONE_PA
     .select({
       username: profiles.username,
       displayName: profiles.displayName,
+      picture: PICTURE_OF_PERSON,
       // The reader's own follow, and never anyone else's.
       following: sql<boolean>`exists (
         select 1 from ${follows} where ${follows.followerId} = ${readerId} and ${follows.followeeId} = ${profiles.id}
@@ -47,7 +49,7 @@ export async function everyoneFor(readerId: string, page = 1, size = EVERYONE_PA
 
   return {
     people: rows.slice(0, size).flatMap((row) =>
-      row.username === null ? [] : [{ username: row.username, displayName: row.displayName ?? displayNameFrom(row.username), following: row.following }],
+      row.username === null ? [] : [{ username: row.username, displayName: row.displayName ?? displayNameFrom(row.username), ...(row.picture && { picture: row.picture }), following: row.following }],
     ),
     more: rows.length > size,
   };

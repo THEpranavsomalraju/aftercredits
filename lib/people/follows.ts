@@ -3,6 +3,7 @@ import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { FOLLOWS_MAX } from "@/lib/config";
 import { getDatabase, type DatabaseOrTransaction } from "@/lib/db";
 import { follows, profiles } from "@/lib/db/schema";
+import { PICTURE_OF_PERSON } from "@/lib/profile/picture-saved";
 import { displayNameFrom } from "@/lib/profile/random-username";
 import { ensureProfileRow, holdPerson } from "@/lib/profile/saved";
 import { personCanBeReadBy } from "./readable";
@@ -22,6 +23,8 @@ import { personCanBeReadBy } from "./readable";
 export type Followed = {
   username: string;
   displayName: string;
+  /** The name of their profile picture (lib/profile/picture-wire.ts). Left out when they have none. */
+  picture?: string;
   /** When the follow was made, as a full date and time: "2026-12-22T19:30:00.000Z". */
   since: string;
 };
@@ -35,6 +38,7 @@ const canBeFollowedBy = personCanBeReadBy;
 const FOLLOWED_COLUMNS = {
   username: profiles.username,
   displayName: profiles.displayName,
+  picture: PICTURE_OF_PERSON,
   // Made by the database, so it is the same from every driver.
   since: sql<string>`to_char(${follows.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
 };
@@ -49,7 +53,7 @@ async function readFollowing(database: DatabaseOrTransaction, userId: string, wh
     // The username breaks a tie, so two follows made in one moment always come in the same order.
     .orderBy(desc(follows.createdAt), profiles.username);
   return rows.flatMap((row) =>
-    row.username === null ? [] : [{ username: row.username, displayName: row.displayName ?? displayNameFrom(row.username), since: row.since }],
+    row.username === null ? [] : [{ username: row.username, displayName: row.displayName ?? displayNameFrom(row.username), ...(row.picture && { picture: row.picture }), since: row.since }],
   );
 }
 

@@ -59,6 +59,11 @@ export function byName<Person extends PersonNamed>(people: Person[]): Person[] {
   return [...people].sort((a, b) => a.displayName.localeCompare(b.displayName, "en") || a.username.localeCompare(b.username, "en"));
 }
 
+/** A followed person as a row names them: who they are and the name of their picture, and not when the follow was made. */
+function namedOnly({ username, displayName, picture }: PersonNamed): PersonNamed {
+  return { username, displayName, ...(picture !== undefined && { picture }) };
+}
+
 export type PeoplePage = {
   /**
    * The id of the signed-in person, when their follows are kept in the account. The page sends it back with
@@ -141,7 +146,7 @@ export async function getPeoplePage(narrowTo?: string, showEveryone = false): Pr
     await connection();
     const user = await requireUser();
     if (user instanceof Response) return NOBODY;
-    const following = byName(await listFollowing(user.id)).map(({ username, displayName }) => ({ username, displayName }));
+    const following = byName(await listFollowing(user.id)).map(namedOnly);
     // Everyone on Halation takes the place of "Lately", whoever the reader follows, and is never narrowed.
     if (showEveryone) return { ...NOBODY, account: user.id, real: true, following, showsEveryone: true, everyone: await everyoneFor(user.id) };
     const by = following.find((person) => person.username === narrowTo?.toLowerCase()) ?? null;
@@ -181,7 +186,7 @@ export async function getFollowingScreen(): Promise<FollowingScreen> {
     await connection();
     const user = await requireUser();
     if (user instanceof Response) return { real: false, following: [] };
-    return { account: user.id, real: true, following: byName(await listFollowing(user.id)).map(({ username, displayName }) => ({ username, displayName })) };
+    return { account: user.id, real: true, following: byName(await listFollowing(user.id)).map(namedOnly) };
   }
   if (isLiveSite()) return { real: false, following: [] };
   return { real: false, following: byName(demoFollowing.map((name) => ({ username: name, displayName: name }))) };
